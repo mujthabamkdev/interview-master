@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'; img-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Isolated practice runner</title></head><body><script>
+'use strict';
+let current=null;
+addEventListener('message', event=>{
+ if(event.source!==parent||!event.data||event.data.channel!=='interview-master-lab')return;
+ const {id,code,tests}=event.data;
+ if(typeof id!=='string'||typeof code!=='string'||typeof tests!=='string'||code.length>50000||tests.length>20000)return;
+ if(current)current.terminate();
+ const workerSource=`'use strict';const entries=[];let finished=false;const send=self.postMessage.bind(self);self.fetch=undefined;self.XMLHttpRequest=undefined;self.WebSocket=undefined;self.importScripts=undefined;self.console={log:(...args)=>entries.push({passed:true,message:args.map(x=>String(x).slice(0,300)).join(' ').slice(0,600)}),error:()=>{}};function assert(condition,message){entries.push({passed:!!condition,message:String(message).slice(0,300)});if(!condition)throw new Error(message);}onmessage=async e=>{try{const run=new Function('assert', 'return (async()=>{'+e.data.code+'\\n'+e.data.tests+'\\n})()');await run(assert);send({results:entries.slice(0,30),passed:entries.every(x=>x.passed),complete:true});}catch(error){send({results:entries.slice(0,30),passed:false,error:String(error.message||error).slice(0,600),complete:true});}};`;
+ const url=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
+ try{current=new Worker(url);}catch{parent.postMessage({channel:'interview-master-lab',id,error:'This browser does not support the isolated runner. Use a Chromium browser.',passed:false},'*');URL.revokeObjectURL(url);return;}
+ URL.revokeObjectURL(url);let done=false;
+ const timeout=setTimeout(()=>{if(done)return;done=true;current.terminate();parent.postMessage({channel:'interview-master-lab',id,error:'Execution stopped after 2.5 seconds.',passed:false},'*');},2500);
+ current.onmessage=e=>{if(done)return;done=true;clearTimeout(timeout);const data=e.data||{};parent.postMessage({channel:'interview-master-lab',id,passed:!!data.passed,results:Array.isArray(data.results)?data.results.slice(0,30):[],error:typeof data.error==='string'?data.error.slice(0,600):undefined},'*');current.terminate();};
+ current.onerror=()=>{if(done)return;done=true;clearTimeout(timeout);current.terminate();parent.postMessage({channel:'interview-master-lab',id,error:'Code execution failed in the isolated runner.',passed:false},'*');};
+ current.postMessage({code,tests});
+});
+parent.postMessage({channel:'interview-master-lab',ready:true},'*');
+</script></body></html>

@@ -1,0 +1,30 @@
+import { chromium } from 'playwright';import { spawn } from 'node:child_process';import { once } from 'node:events';import {mkdir} from 'node:fs/promises';import assert from 'node:assert/strict';
+const port=Number(process.env.SMOKE_PORT||4321),base=`http://127.0.0.1:${port}`;
+const server=spawn(process.execPath,['--import','tsx','tests/browser-server.ts'],{env:{...process.env,SMOKE_PORT:String(port)},stdio:['ignore','pipe','pipe']});
+let logs='';server.stdout.on('data',d=>logs+=d);server.stderr.on('data',d=>logs+=d);
+let browser,page;
+const wait=async(fn,timeout=12000)=>{const start=Date.now();let last;while(Date.now()-start<timeout){try{return await fn();}catch(e){last=e;await new Promise(r=>setTimeout(r,100));}}throw last||new Error('Timed out');};
+try{
+ await wait(async()=>{const r=await fetch(base+'/api/health');assert.equal(r.status,200);});
+ browser=await chromium.launch({headless:true});page=await browser.newPage({viewport:{width:1440,height:1000}});const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ await page.goto(base);await page.getByRole('heading',{name:'A little practice. A lot of progress.'}).waitFor();
+ await page.getByRole('button',{name:'Connections',exact:true}).click();await page.getByRole('button',{name:'Continue as local owner'}).click();await page.getByRole('heading',{name:'Your workspace is unlocked'}).waitFor();
+ assert.equal(await page.locator('.provider-card').count(),4);
+ await page.getByRole('button',{name:'Profile',exact:true}).click();await page.getByRole('button',{name:'Save profile',exact:true}).click();await page.getByText('Profile confirmed and saved to the encrypted vault.',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Today',exact:true}).click();await page.getByRole('button',{name:'Start an interview',exact:false}).click();await page.getByRole('button',{name:'Begin interview',exact:false}).click();await page.locator('#answer').waitFor();
+ await page.locator('#answer').dispatchEvent('paste');await page.getByText('Paste is disabled in strict mode. Use your own words.').waitFor();
+ await page.locator('#answer').fill('I used switchMap to cancel stale requests, and tested rapid filter changes.');await page.getByRole('button',{name:'Send answer',exact:false}).click();await page.getByRole('heading',{name:'What failure case would you test first?'}).waitFor();assert.equal(await page.getByText('82/100',{exact:true}).count(),0);
+ await page.locator('#answer').fill('I would delay the first response, send a second filter, and assert only the newest result appears.');await page.getByRole('button',{name:'Send answer',exact:false}).click();await page.getByText('The interview is complete. Finish and save to review the evidence.').waitFor();await page.getByRole('button',{name:'Finish & save session'}).click();await page.getByText('Assessment received · 82/100',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Keep learning'}).click();await page.getByRole('heading',{name:'Learn. Explain. Apply.'}).waitFor();
+ await page.locator('.curriculum-card').filter({hasText:'Deduplicate request results'}).click();await page.getByRole('textbox',{name:'Exercise code',exact:true}).fill('function uniqueById(items) { const seen = new Set(); return items.filter(item => { if(seen.has(item.id)) return false; seen.add(item.id); return true; }); }');await page.getByRole('button',{name:'Run tests',exact:true}).click();
+ await wait(async()=>{const texts=await page.locator('.lab-result').allTextContents();assert.ok(texts.join('').includes('Retains first occurrence and order'),await page.locator('.exercise-workbench').innerText());});
+ assert.equal(await page.locator('.lab-result.failed').count(),0);
+ await page.getByRole('button',{name:'Save your work'}).click();await page.getByText('Your work is saved to the encrypted vault.',{exact:true}).waitFor();
+ const leaked=await page.evaluate(()=>Object.values(localStorage).join('').includes('switchMap')||Object.values(localStorage).join('').includes('uniqueById'));assert.equal(leaked,false,'No plaintext interview/code copies in localStorage');
+ await page.getByRole('button',{name:'Progress',exact:true}).click();await page.getByRole('heading',{name:'Your effort, made visible.'}).waitFor();await mkdir('output/qa',{recursive:true});await page.screenshot({path:'output/qa/progress-desktop.png',fullPage:true});
+ await page.getByRole('button',{name:'Today',exact:true}).click();await page.screenshot({path:'output/qa/today-desktop.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:'output/qa/today-mobile.png',fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'No mobile horizontal overflow');
+ await page.setViewportSize({width:1440,height:1000});await page.getByRole('button',{name:'Connections',exact:true}).click();await page.getByRole('button',{name:'Lock workspace',exact:true}).click();await page.getByRole('heading',{name:'Unlock your private workspace'}).waitFor();
+ await page.getByRole('button',{name:'Interviews',exact:true}).click();assert.equal(await page.locator('.history-row').count(),0,'Lock clears personal session history from UI');assert.deepEqual(errors,[],'No browser runtime errors');
+ console.log('Browser smoke passed: unlock, profile, strict interview, private debrief, learning lab, encrypted save, progress, mobile, lock.');
+} catch(error){await mkdir('output/qa',{recursive:true});await page?.screenshot({path:'output/qa/browser-failure.png',fullPage:true}).catch(()=>{});console.error('Page diagnostic:',await page?.locator('.auth-panel').innerText().catch(()=>''));console.error(error);console.error('Fixture server:',logs.slice(-2500));process.exitCode=1;}finally{await browser?.close();server.kill('SIGTERM');await Promise.race([once(server,'exit'),new Promise(r=>setTimeout(r,2000))]);}
