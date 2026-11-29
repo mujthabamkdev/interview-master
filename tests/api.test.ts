@@ -103,6 +103,11 @@ test('active exams withhold feedback on every response and defer exercises until
     assert.equal(integrity.turns[0].assessment, undefined);
     const cancelled = (await f.app.inject({ method: 'POST', url: `/api/interviews/${created.id}/cancel`, headers: f.headers })).json();
     assert.equal(cancelled.interview.turns[0].assessment, undefined);
+    const progress = (await f.app.inject({ method: 'POST', url: `/api/interviews/${created.id}/save-progress`, headers: f.headers, payload: { elapsedSeconds: 91, draft: 'A private draft for the next question.' } })).json();
+    assert.equal(progress.interview.draft, 'A private draft for the next question.');
+    assert.equal(progress.interview.elapsedSeconds, 91);
+    assert.equal(progress.interview.turns[0].assessment, undefined);
+    assert.equal(progress.interview.assessment, undefined);
     assert.equal((await f.app.inject({ url: '/api/tasks', headers: f.headers })).json().length, 40);
     assert.equal((await f.app.inject({ url: '/api/learning-plan', headers: f.headers })).json().signals.length, 0);
     assert.equal((await f.app.inject({ method: 'POST', url: '/api/export', headers: f.headers, payload: { passphrase: 'a long backup passphrase' } })).statusCode, 409);
@@ -110,8 +115,27 @@ test('active exams withhold feedback on every response and defer exercises until
     assert.equal(complete.turns[0].assessment.score, 80);
     const tasks = (await f.app.inject({ url: '/api/tasks', headers: f.headers })).json();
     assert.equal(tasks.length, 41);
+    assert.equal(tasks[0].sessionId, created.id, 'New interview exercises lead the learning queue.');
     assert.ok(tasks.some((task: { sessionId?: string }) => task.sessionId === created.id));
     assert.equal((await f.app.inject({ url: '/api/learning-plan', headers: f.headers })).json().completedInterviews, 1);
+  } finally { await f.close(); }
+});
+
+test('draft progress returns the persisted round for resume and never decreases elapsed time', async () => {
+  const f = await fixture();
+  try {
+    const created = (await f.app.inject({ method: 'POST', url: '/api/interviews', headers: f.headers, payload: newInterview })).json();
+    const url = `/api/interviews/${created.id}/save-progress`;
+    const progress = await f.app.inject({ method: 'POST', url, headers: f.headers, payload: { elapsedSeconds: 120, draft: 'My explanation before pausing.' } });
+    assert.equal(progress.statusCode, 200);
+    assert.equal(progress.json().interview.id, created.id);
+    assert.equal(progress.json().interview.draft, 'My explanation before pausing.');
+    const later = (await f.app.inject({ method: 'POST', url, headers: f.headers, payload: { elapsedSeconds: 60, draft: 'Revised draft.' } })).json();
+    assert.equal(later.interview.elapsedSeconds, 120);
+    const resumed = (await f.app.inject({ url: `/api/interviews/${created.id}`, headers: f.headers })).json();
+    assert.equal(resumed.draft, 'Revised draft.');
+    await f.app.inject({ method: 'POST', url: `/api/interviews/${created.id}/complete`, headers: f.headers });
+    assert.equal((await f.app.inject({ method: 'POST', url, headers: f.headers, payload: { elapsedSeconds: 130, draft: 'Too late.' } })).statusCode, 409);
   } finally { await f.close(); }
 });
 

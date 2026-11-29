@@ -106,7 +106,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   const visibleTasks = (owner: string) => tasksFor(owner).filter(task => {
     const session = task.sessionId ? getInterview(owner, task.sessionId) : undefined;
     return !session || session.mode !== 'exam' || session.status === 'completed';
-  });
+  }).sort((a, b) => Number(Boolean(b.sessionId)) - Number(Boolean(a.sessionId)) || a.dueAt.localeCompare(b.dueAt));
   app.addHook('onRequest', async (request, reply) => {
     if (request.ownerId && busy.has(`${request.ownerId}:import`) && !['GET', 'HEAD'].includes(request.method)) return reply.code(409).send({ error: 'Wait for the backup import to finish.' });
   });
@@ -199,7 +199,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     const interview=getInterview(request.ownerId,id);if(!interview)return reply.code(404).send({error:'Interview not found.'});
     if(interview.status!=='active')return reply.code(409).send({error:'This interview is complete.'});
     interview.elapsedSeconds=Math.max(interview.elapsedSeconds??0,input.elapsedSeconds);interview.draft=input.draft;interview.updatedAt=new Date().toISOString();
-    store.put(request.ownerId,'interviews',id,interview);return {ok:true};
+    store.put(request.ownerId,'interviews',id,interview);return {ok:true,interview:visibleInterview(interview)};
   });
   app.post('/api/interviews/:id/complete', async (request, reply) => {
     const { id } = request.params as { id: string };

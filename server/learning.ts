@@ -24,7 +24,7 @@ export function buildLearningPlan(profile:Profile,interviews:Interview[],tasks:L
   if(comparable.length>=3){const recent=comparable.slice(-3);const delta=recent[2]!.score-recent[0]!.score;trend=delta>8?'improving':delta < -8?'needs_review':'plateau';}
   signals.push({skill,attempts:values.length,independentAttempts:values.filter(v=>v.independent).length,latestScore:last.score,trend,evidence:values.map(v=>v.quote).filter(Boolean).slice(-2),next:trend==='plateau'?'Change approach: work through a prerequisite, explain it aloud, then try a new problem.':'Practice a related task, then reassess independently on a different problem.'});
  }
- const outstanding=tasks.filter(t=>!t.completed).sort((a,b)=>a.dueAt.localeCompare(b.dueAt));
+ const outstanding=tasks.filter(t=>!t.completed).sort((a,b)=>Number(Boolean(b.sessionId))-Number(Boolean(a.sessionId))||a.dueAt.localeCompare(b.dueAt));
  const gapWords=profile.gaps.flatMap(g=>g.toLowerCase().split(/[^a-z]+/)).filter(w=>w.length>3);
  const completedIds=new Set(tasks.filter(t=>t.completed).map(t=>t.id.replace(/^curriculum-/,'')));
  const ranked=curriculum.filter(e=>!completedIds.has(e.id)).map(exercise=>{

@@ -1,0 +1,17 @@
+# Local private data and credentials must never enter a CLI upload.
+.data/
+.env
+.env.*
+!.env.example
+.aws/
+.codex/
+.agents/
+
+# Rebuilt dependencies, generated files, and local test artifacts.
+node_modules/
+dist/
+.angular/
+output/
+coverage/
+*.log
+.DS_Store

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { generateTurn, ProviderError, providerTesting as p } from '../server/providers.js';
@@ -166,4 +166,37 @@ test('invalid input and pre-cancelled generation never launch a harness', async 
   await assert.rejects(generateTurn({ ...input, model: '--untrusted-flag' }), { code: 'INVALID_MODEL' });
   const signal = AbortSignal.abort();
   await assert.rejects(generateTurn({ ...input, signal }), { code: 'CANCELLED' });
+});
+
+
+test('cancellation kills same-group descendants after the harness exits', { skip: process.platform === 'win32', timeout: 5000 }, async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'interview-descendant-test-'));
+  const ready = join(cwd, 'descendant.pid');
+  const descendantSource = `process.on('SIGTERM', () => {});require('node:fs').writeFileSync(${JSON.stringify(ready)}, String(process.pid));setInterval(() => {}, 1000);`;
+  const parentSource = `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(descendantSource)}], { stdio: 'ignore' });setInterval(() => {}, 1000);`;
+  const controller = new AbortController();
+  let descendant: number | undefined;
+  const pending = p.runProcess({ binary: process.execPath, args: ['-e', parentSource], cwd, env: p.environment('codex', cwd), signal: controller.signal });
+  const cancelled = assert.rejects(pending, { code: 'CANCELLED' });
+  try {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      try { descendant = Number(await readFile(ready, 'utf8')); break; }
+      catch { await new Promise(resolve => setTimeout(resolve, 10)); }
+    }
+    assert.ok(descendant, 'The descendant must install its SIGTERM handler before cancellation.');
+    controller.abort();
+    await cancelled;
+    let alive = true;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      try { process.kill(descendant, 0); }
+      catch { alive = false; break; }
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    assert.equal(alive, false, 'A cancelled harness must not leave its descendants running.');
+  } finally {
+    controller.abort();
+    if (descendant) try { process.kill(descendant, 'SIGKILL'); } catch { /* Already exited. */ }
+    await cancelled;
+    await rm(cwd, { recursive: true, force: true });
+  }
 });

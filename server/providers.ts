@@ -113,7 +113,10 @@ function runProcess(request: ProcessRequest): Promise<ProcessResult> {
     child.once('error', () => { failure = new ProviderError('LAUNCH_FAILED', 'The local harness could not be started. Check its installation.'); });
     child.once('close', code => {
       stdout += decoders.stdout.end(); stderr += decoders.stderr.end();
-      finished = true; clearTimeout(timeout); if (forceKill) clearTimeout(forceKill);
+      finished = true; clearTimeout(timeout);
+      // The CLI may exit before its same-group descendants. Finish cancellation before
+      // removing the escalation timer, including descendants with closed output pipes.
+      if (forceKill) { kill('SIGKILL'); clearTimeout(forceKill); }
       request.signal?.removeEventListener('abort', cancel);
       if (failure) reject(failure); else resolve({ stdout, stderr, code: code ?? -1 });
     });
