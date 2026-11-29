@@ -5218,3 +5218,13 @@ nav svg {
 .task-check-box { display: grid; place-items: center; width: 20px; height: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; font-size: var(--type-caption); line-height: 1; color: var(--surface); }
 
 .task-check.checked .task-check-box { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+
+.workspace-auth {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .topbar-right .private-label {
+    display: none;
+  }
+}

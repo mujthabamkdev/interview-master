@@ -18,7 +18,8 @@
     "setup:speech": "node scripts/setup-speech.mjs",
     "setup:labs": "docker build -t interview-master-lab:local labs",
     "test:e2e": "node tests/browser-smoke.mjs",
-    "test:preview": "node tests/static-preview.mjs"
+    "test:preview": "node tests/static-preview.mjs",
+    "test:speech": "node tests/speech-browser.mjs"
   },
   "dependencies": {
     "@angular/animations": "^22.3.0",

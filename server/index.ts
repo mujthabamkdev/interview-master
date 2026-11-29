@@ -21,6 +21,8 @@ const text = (max: number) => z.string().max(max);
 const providerSchema = z.enum(['codex', 'claude', 'opencode', 'antigravity']);
 const roundSchema = z.enum(['project', 'technical', 'coding', 'writing', 'design', 'behavioral', 'hr']);
 const profileSchema = z.object({ name: text(160), role: text(300), experience: text(1000), employer: text(300), location: text(300).optional(), stack: z.array(text(120)).max(40), markets: z.array(text(120)).max(20), goal: text(3000), targetDate: text(30), weeklyHours: z.number().min(0).max(80), gaps: z.array(text(500)).max(30), projects: z.array(text(1000)).max(30), confirmed: z.boolean(), company: text(200).optional(), companyType: z.enum(['mnc','startup','product','bank']).optional(), jobDescription: text(12000).optional(), resumeText: text(60000).optional(), resumeName: text(200).optional() });
+// Validate edits without invalidating older snapshots or portable archives.
+const profileUpdateSchema = profileSchema.extend({ name: text(160).trim().min(1), role: text(300).trim().min(1), targetDate: z.iso.date(), weeklyHours: z.number().int().min(1).max(40) });
 const assessmentSchema = z.object({ status: z.enum(['assessed', 'not_assessed']), score: z.number().min(0).max(100).optional(), confidence: z.enum(['low', 'medium', 'high']).optional(), strengths: z.array(text(1500)).max(10), improvements: z.array(text(1500)).max(10), evidence: z.array(z.object({ quote: text(2000), observation: text(1500) })).max(12), nextExercise: text(4000), rubricVersion: text(80), reason: text(3000).optional() }).superRefine((value, context) => {
   if (value.status === 'not_assessed' && value.score !== undefined) context.addIssue({ code: 'custom', message: 'Unassessed answers cannot have a score.' });
   if (value.status === 'assessed' && value.score === undefined) context.addIssue({ code: 'custom', message: 'An assessed answer needs a score.' });
@@ -112,7 +114,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   });
   app.get('/api/health', async () => ({ ok: true, storage: 'AES-256-GCM / SQLite', host: 'loopback' }));
   app.get('/api/profile', async request => profileFor(request.ownerId));
-  app.put('/api/profile', async request => store.put(request.ownerId, 'profile', 'main', profileSchema.parse(request.body)));
+  app.put('/api/profile', async request => store.put(request.ownerId, 'profile', 'main', profileUpdateSchema.parse(request.body)));
   app.get('/api/learning-plan', async request => buildLearningPlan(profileFor(request.ownerId), store.list<Interview>(request.ownerId, 'interviews'), visibleTasks(request.ownerId)));
   app.get('/api/providers', async () => (options.providerStatuses ?? getProviderStatuses)());
   app.post('/api/providers/:id/check', async request => (options.providerCheck ?? checkProvider)(providerSchema.parse((request.params as { id: string }).id)));

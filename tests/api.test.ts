@@ -18,6 +18,41 @@ async function fixture(generate: AppOptions['generate'] = async () => structured
 }
 const newInterview = { provider: 'codex', round: 'technical', mode: 'learn', durationMinutes: 30 };
 
+test('profile edits reject invalid required fields without changing the saved profile', async () => {
+  const f = await fixture();
+  try {
+    const profile = (await f.app.inject({ url: '/api/profile', headers: f.headers })).json();
+    for (const patch of [{ name: '' }, { name: '   ' }, { role: '' }, { role: '   ' }, { targetDate: '' }, { targetDate: '2027-02-30' }, { weeklyHours: 0 }, { weeklyHours: 41 }, { weeklyHours: 2.5 }]) {
+      const response = await f.app.inject({ method: 'PUT', url: '/api/profile', headers: f.headers, payload: { ...profile, ...patch } });
+      assert.equal(response.statusCode, 400, JSON.stringify(patch));
+      assert.deepEqual((await f.app.inject({ url: '/api/profile', headers: f.headers })).json(), profile);
+    }
+    for (const weeklyHours of [1, 40]) {
+      const saved = await f.app.inject({ method: 'PUT', url: '/api/profile', headers: f.headers, payload: { ...profile, name: ' QA Owner ', role: ' Senior Engineer ', weeklyHours } });
+      assert.equal(saved.statusCode, 200);
+      assert.equal(saved.json().name, 'QA Owner');
+      assert.equal(saved.json().role, 'Senior Engineer');
+      assert.equal(saved.json().weeklyHours, weeklyHours);
+    }
+  } finally { await f.close(); }
+});
+
+test('local sign out revokes the session and sign in reopens the same workspace', async () => {
+  const f = await fixture();
+  try {
+    const profile = (await f.app.inject({ url: '/api/profile', headers: f.headers })).json();
+    await f.app.inject({ method: 'PUT', url: '/api/profile', headers: f.headers, payload: { ...profile, name: 'QA Owner' } });
+    assert.equal((await f.app.inject({ method: 'POST', url: '/api/auth/logout', headers: f.headers, payload: {} })).statusCode, 200);
+    assert.equal((await f.app.inject({ url: '/api/profile', headers: f.headers })).statusCode, 401);
+    const login = await f.app.inject({ method: 'POST', url: '/api/auth/local', payload: {} });
+    assert.equal(login.statusCode, 200);
+    assert.notEqual(`Bearer ${login.json().accessToken}`, f.headers.authorization);
+    const restored = await f.app.inject({ url: '/api/profile', headers: { authorization: `Bearer ${login.json().accessToken}` } });
+    assert.equal(restored.statusCode, 200);
+    assert.equal(restored.json().name, 'QA Owner');
+  } finally { await f.close(); }
+});
+
 test('API requires auth and rejects arbitrary origins and DNS rebinding hosts', async () => {
   const f = await fixture();
   try {

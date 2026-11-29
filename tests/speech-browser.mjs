@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { chromium } from 'playwright';
+
+// Exercise the actual Angular event handlers without relying on an external speech service
+// or the test machine's microphone. The fixture never invokes a real interview provider.
+const port = Number(process.env.SPEECH_TEST_PORT || 4323), base = `http://127.0.0.1:${port}`;
+const server = spawn(process.execPath, ['--import', 'tsx', 'tests/browser-server.ts'], {
+  env: { ...process.env, SMOKE_PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'],
+});
+let logs = '', browser;
+server.stdout.on('data', data => logs += data);
+server.stderr.on('data', data => logs += data);
+try {
+  for (let i = 0; ; i++) {
+    try { assert.equal((await fetch(base + '/api/health')).status, 200); break; }
+    catch (error) { if (i === 100) throw error; await new Promise(resolve => setTimeout(resolve, 100)); }
+  }
+  browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  let localReady = false, speechChecks = 0, transcriptions = 0;
+  await page.route('**/api/speech', route => {
+    speechChecks++;
+    return route.fulfill({ json: { ready: localReady, message: 'Test local speech status.' } });
+  });
+  await page.route('**/api/speech/transcribe', route => {
+    transcriptions++;
+    return route.fulfill({ json: { text: 'Locally dictated answer.' } });
+  });
+  await page.addInitScript(() => {
+    window.testSpeech = { instances: [], tracksStopped: 0, recorders: [], throwStart: false, micError: '', holdMic: false, releaseMic: null };
+    window.SpeechRecognition = class {
+      constructor() { window.testSpeech.instances.push(this); }
+      start() { if (window.testSpeech.throwStart) throw new DOMException('Blocked', 'NotAllowedError'); }
+      stop() { this.onend?.(); }
+      abort() { this.onerror?.({ error: 'aborted' }); this.onend?.(); }
+    };
+    window.MediaRecorder = class {
+      state = 'inactive'; mimeType = 'audio/webm';
+      constructor() { window.testSpeech.recorders.push(this); }
+      start() { this.state = 'recording'; }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({ data: new Blob(['test audio']) });
+        this.onstop?.();
+      }
+    };
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
+      if (window.testSpeech.micError) throw new DOMException('Test microphone failure', window.testSpeech.micError);
+      if (window.testSpeech.holdMic) await new Promise(resolve => window.testSpeech.releaseMic = resolve);
+      return { getTracks: () => [{ stop: () => window.testSpeech.tracksStopped++ }] };
+    }});
+  });
+  await page.goto(base);
+  await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
+  await page.getByRole('button', { name: 'Begin browser practice', exact: false }).click();
+  const mic = page.locator('.answer-actions button').first();
+  const speechError = page.locator('.answer-actions + .error-text');
+  const emitError = async code => page.evaluate(code => {
+    const recognition = window.testSpeech.instances.at(-1);
+    recognition.onerror({ error: code }); recognition.onend();
+  }, code);
+
+  await page.locator('#answer').fill('Existing draft.');
+  await mic.click();
+  await emitError('network');
+  await speechError.filter({ hasText: 'browser speech service could not be reached (network)' }).waitFor();
+  assert.match(await speechError.innerText(), /sign in as local owner/);
+  assert.equal(await page.locator('#answer').inputValue(), 'Existing draft.');
+  assert.equal(await mic.isEnabled(), true);
+  for (const [code, message] of [
+    ['not-allowed', 'operating system'], ['audio-capture', 'input device'],
+    ['no-speech', 'No speech was detected'], ['service-not-allowed', 'service-not-allowed'],
+    ['language-not-supported', 'English speech recognition is unavailable'],
+  ]) {
+    await mic.click(); await emitError(code);
+    assert.ok((await speechError.innerText()).includes(message), code);
+  }
+  await page.evaluate(() => window.testSpeech.throwStart = true);
+  await mic.click(); await speechError.filter({ hasText: 'access was blocked' }).waitFor();
+  assert.equal(await mic.isEnabled(), true, 'A synchronous start failure must allow retry.');
+  await page.evaluate(() => window.testSpeech.throwStart = false);
+  await mic.click();
+  await page.evaluate(() => {
+    const recognition = window.testSpeech.instances.at(-1);
+    recognition.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'Browser dictated answer.' }], { isFinal: true })] });
+  });
+  await page.waitForFunction(() => document.querySelector('#answer')?.value === 'Existing draft. Browser dictated answer.');
+  assert.equal(await page.getByRole('button', { name: 'Send answer', exact: false }).isDisabled(), true);
+  await mic.click();
+  assert.equal(await speechError.count(), 0, 'Manual stop must not display a permissions failure.');
+  await mic.click();
+  await page.getByRole('button', { name: 'Finish temporary practice', exact: true }).click();
+  await page.evaluate(() => {
+    const recognition = window.testSpeech.instances.at(-1);
+    recognition.onerror({ error: 'network' }); recognition.onend();
+    recognition.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'Stale answer.' }], { isFinal: true })] });
+  });
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).click();
+  await page.getByRole('heading', { name: 'Your workspace is unlocked', exact: true }).waitFor();
+  await page.getByText('Test local speech status.', { exact: true }).waitFor();
+  const checksBefore = speechChecks;
+  localReady = true; // Simulate setup finishing after the workspace was loaded.
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
+  await page.getByRole('button', { name: 'Begin interview', exact: false }).click();
+  await page.locator('#answer').waitFor();
+  const browserStarts = await page.evaluate(() => window.testSpeech.instances.length);
+  await mic.click();
+  await mic.filter({ hasText: 'Stop dictation' }).waitFor();
+  assert.ok(speechChecks > checksBefore, 'Mic must refresh local readiness after setup.');
+  assert.equal(await page.evaluate(() => window.testSpeech.instances.length), browserStarts, 'Ready local speech must bypass the browser speech service.');
+  await mic.click();
+  await page.waitForFunction(() => document.querySelector('#answer')?.value === 'Locally dictated answer.');
+  assert.equal(transcriptions, 1);
+  assert.ok(await page.evaluate(() => window.testSpeech.tracksStopped > 0));
+  await page.evaluate(() => window.testSpeech.micError = 'NotReadableError');
+  await mic.click(); await speechError.filter({ hasText: 'input device' }).waitFor();
+  assert.doesNotMatch(await speechError.innerText(), /permission|not granted/i, 'Device failures must not be reported as permission denial.');
+  await page.evaluate(() => { window.testSpeech.micError = ''; window.testSpeech.holdMic = true; });
+  await mic.click();
+  await page.waitForFunction(() => !!window.testSpeech.releaseMic);
+  await page.locator('.finish-button').click();
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).waitFor();
+  const stoppedBefore = await page.evaluate(() => window.testSpeech.tracksStopped);
+  await page.evaluate(() => window.testSpeech.releaseMic());
+  await page.waitForFunction(count => window.testSpeech.tracksStopped > count, stoppedBefore);
+  assert.equal(transcriptions, 1, 'A permission request resolved after close must not transcribe.');
+  assert.deepEqual(errors, [], 'No browser runtime errors.');
+  console.log('Speech browser regression passed: specific errors, retry, dictation, quiet stop, stale callbacks, refreshed local readiness, local transcription, device errors, and cleanup after delayed permission.');
+} catch (error) { console.error(logs.slice(-2000)); throw error; }
+finally {
+  await browser?.close(); server.kill('SIGTERM');
+  await Promise.race([once(server, 'exit'), new Promise(resolve => setTimeout(resolve, 2000))]);
+}

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { createClient } from '@supabase/supabase-js';
 
@@ -62,7 +62,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (this.mobileNavOpen && event.key === 'Escape') { event.preventDefault(); this.toggleNavigation(); return; }
     if (this.mobileNavOpen && event.key === 'Tab') { const elements = Array.from(document.querySelectorAll<HTMLElement>('.sidebar a[href],.sidebar button')).filter(element => element.offsetParent !== null); const first = elements[0], last = elements.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } return; }
     if(this.sessionStage==='closed')return;
-    if(event.key==='Escape'){event.preventDefault();if(this.sessionStage!=='live')this.closeSession();else this.notify('Use Finish & save session to keep your work.');return;}
+    if(event.key==='Escape'){event.preventDefault();if(this.sessionStage!=='live')this.closeSession();else this.notify(this.sessionSource==='server'?'Use Finish & save to vault to keep your work.':'Use Finish temporary practice to review your answers. This practice is not saved.');return;}
     if(event.key==='Tab'){const modal=document.querySelector('.interview-modal');if(!modal)return;const elements=Array.from(modal.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),a[href],summary,[tabindex="0"]')).filter(element=>element.offsetParent!==null);const first=elements[0],last=elements[elements.length-1];if(!first)return;if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
   };
   onMessage = (event: MessageEvent) => this.receiveLabResult(event);
@@ -137,6 +137,10 @@ export class AppComponent implements OnInit, OnDestroy {
   audioTimeout?:ReturnType<typeof setTimeout>;
   discardAudio=false;
   listening = false;
+  speechStarting = false;
+  speechError = '';
+  private speechGeneration = 0;
+  private readonly speechZone = inject(NgZone);
   speechSupported = typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
   profileSaving = false;
   pasteWarning = '';
@@ -203,7 +207,7 @@ export class AppComponent implements OnInit, OnDestroy {
   setAuth(token: string, label: string): void { this.accessToken = token; this.authLabel = label; sessionStorage.setItem('im-access-token', token); sessionStorage.setItem('im-auth-label', label); }
   async signInLocal(): Promise<void> { this.authBusy = true; this.authError = ''; try { const auth = await this.request('/api/auth/local', {method:'POST',body:'{}'}); this.setAuth(auth.accessToken, 'Local owner'); await this.loadRemote(); this.notify('Local workspace unlocked on this computer.'); } catch(error) { this.authError = this.errorText(error); } finally { this.authBusy = false; } }
   async signInGithub(): Promise<void> { if (!this.authConfig?.supabase) return; this.authBusy = true; try { const client = createClient(this.authConfig.supabase.url, this.authConfig.supabase.anonKey, {auth:{storage:sessionStorage,persistSession:true}}); const {error} = await client.auth.signInWithOAuth({provider:'github', options:{redirectTo:location.origin}}); if(error) throw error; } catch(error) { this.authError=this.errorText(error); this.authBusy=false; } }
-  async signOut(): Promise<void> {const logout=this.request('/api/auth/logout',{method:'POST',body:'{}'}).catch(()=>{});this.accessToken='';this.authLabel='';sessionStorage.removeItem('im-access-token');sessionStorage.removeItem('im-auth-label');if(this.authConfig?.supabase){const client=createClient(this.authConfig.supabase.url,this.authConfig.supabase.anonKey,{auth:{storage:sessionStorage,persistSession:true}});void client.auth.signOut({scope:'local'});}this.resetPrivateState();this.backendMessage='Local service locked. Unlock your workspace to load your encrypted vault.';this.notify('Workspace locked. Personal data cleared from this page; the encrypted vault is unchanged.');await logout;}
+  async signOut(): Promise<void> {const logout=this.request('/api/auth/logout',{method:'POST',body:'{}'}).catch(()=>{});this.accessToken='';this.authLabel='';sessionStorage.removeItem('im-access-token');sessionStorage.removeItem('im-auth-label');if(this.authConfig?.supabase){const client=createClient(this.authConfig.supabase.url,this.authConfig.supabase.anonKey,{auth:{storage:sessionStorage,persistSession:true}});void client.auth.signOut({scope:'local'});}this.resetPrivateState();this.go('Connections');this.backendMessage='Local service locked. Sign in to load your encrypted vault.';this.notify('Workspace locked. Personal data cleared from this page; the encrypted vault is unchanged.');await logout;}
   async loadRemote(): Promise<void> {
     const [profile, providers, interviews, tasks, curriculum] = await Promise.all([this.request('/api/profile'),this.request('/api/providers'),this.request('/api/interviews'),this.request('/api/tasks'),this.request('/api/curriculum')]);
     this.backendProfile = profile; this.profile = {...this.profile, name:profile.name,role:profile.role,experience:parseFloat(profile.experience)||0,location:profile.location||this.profile.location,targetMarket:profile.markets.join(' & '),targetDate:profile.targetDate,weeklyHours:profile.weeklyHours,focus:profile.goal,cvName:profile.resumeName||this.profile.cvName};
@@ -247,7 +251,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if(this.sessionSource==='server') {
       try { const result=await this.request(`/api/interviews/${encodeURIComponent(this.sessionId)}/turn`,{method:'POST',body:JSON.stringify({answer:content,elapsedSeconds:this.sessionElapsed})});this.updateActive(result.interview);this.transcript=this.mapTranscript(result.interview);this.questionIndex=Math.max(0,result.interview.turns.length-1);this.sessionAssessment=result.interview.assessment;this.retryAnswer=result.recoverableError?content:'';this.sessionError=result.recoverableError||'';if(result.interview.status==='completed'){this.sessionComplete=true;this.sessionError='The interview is complete. Finish and save to review the evidence.';} }
       catch(error){if(tokenAtStart!==this.accessToken)return;this.retryAnswer=content;this.sessionError=`Follow-up unavailable: ${this.errorText(error)} Your answer is retained. Retry the same answer or finish.`;}
-    } else {this.questionIndex++;const next=this.selectedRound.questions[this.questionIndex];this.sessionComplete=!next;this.transcript.push({role:'interviewer',content:next||'That completes this practice round. Take a moment to reflect, then finish the session to save your answers.'});}
+    } else {this.questionIndex++;const next=this.selectedRound.questions[this.questionIndex];this.sessionComplete=!next;this.transcript.push({role:'interviewer',content:next||'That completes this practice round. Finish temporary practice to review your answers. This review is not saved to the encrypted vault.'});}
     this.sessionBusy=false;this.speakQuestion();
   }
   makeSession(): Session { return { id: this.sessionId, title: this.selectedRound.title, date: new Date().toISOString(), minutes: Math.max(1, Math.ceil(this.sessionElapsed / 60)), answers: this.candidateAnswers, strict: this.strictMode, transcript: [...this.transcript], source: this.sessionSource, assessment: this.sessionAssessment, round:this.roundType() }; }
@@ -269,28 +273,129 @@ export class AppComponent implements OnInit, OnDestroy {
     catch { this.cameraError = 'Camera access was not granted. You can continue with voice or text.'; }
   }
   async toggleSpeech(): Promise<void> {
-    if(this.localSpeechReady){await this.toggleLocalSpeech();return;}
-    if (this.listening) { this.recognition?.stop(); return; }
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) { this.notify('Speech recognition is unavailable in this browser. Type your answer below.'); return; }
-    this.recognition = new SpeechRecognition(); this.recognition.lang = 'en-US'; this.recognition.continuous = true; this.recognition.interimResults = false;
-    this.recognition.onresult = (event: any) => { for (let i = event.resultIndex; i < event.results.length; i++) if (event.results[i].isFinal) this.answer += (this.answer ? ' ' : '') + event.results[i][0].transcript; };
-    this.recognition.onend = () => this.listening = false;
-    this.recognition.onerror = () => { this.listening = false; this.notify('Microphone recognition stopped. Check browser permissions or type your answer.'); };
-    this.recognition.start(); this.listening = true;
+    if (this.speechStarting || this.speechTranscribing) return;
+    if (this.audioRecorder?.state === 'recording') { this.audioRecorder.stop(); return; }
+    if (this.recognition) { this.recognition.stop(); return; }
+    if (this.sessionStage !== 'live' || this.sessionBusy || this.sessionComplete || this.retryAnswer) return;
+    this.speechError = '';
+    this.speechStarting = true;
+    const generation = ++this.speechGeneration;
+    try {
+      // Local speech can become ready after the workspace was loaded (for example after setup:speech).
+      if (this.accessToken) {
+        try {
+          const status = await this.request('/api/speech');
+          if (generation !== this.speechGeneration) return;
+          this.localSpeechReady = status.ready === true;
+          this.localSpeechMessage = status.message;
+        } catch { if (generation === this.speechGeneration) this.localSpeechReady = false; }
+      } else this.localSpeechReady = false;
+      if (generation !== this.speechGeneration) return;
+      window.speechSynthesis?.cancel();
+      if (this.localSpeechReady) { await this.toggleLocalSpeech(); return; }
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      if (!SpeechRecognition) { this.speechError = 'Speech recognition is unavailable in this browser. Sign in to the local workspace in Connections to use local Whisper dictation, or type your answer.'; return; }
+      const recognition = new SpeechRecognition();
+      this.recognition = recognition;
+      recognition.lang = 'en-US'; recognition.continuous = true; recognition.interimResults = false;
+      const active = () => generation === this.speechGeneration && this.recognition === recognition;
+      recognition.onresult = (event: any) => this.speechZone.run(() => {
+        if (!active() || this.sessionStage !== 'live' || this.sessionBusy || this.sessionComplete || this.retryAnswer) return;
+        for (let i = event.resultIndex; i < event.results.length; i++) if (event.results[i].isFinal) this.answer += (this.answer ? ' ' : '') + event.results[i][0].transcript;
+        this.onAnswerChanged();
+      });
+      recognition.onend = () => this.speechZone.run(() => { if (active()) { this.listening = false; this.recognition = undefined; } });
+      recognition.onerror = (event: { error: string }) => this.speechZone.run(() => {
+        if (!active()) return;
+        this.listening = false;
+        if (event.error !== 'aborted') this.speechError = this.speechFailure(event.error);
+      });
+      recognition.start(); this.listening = true;
+    } catch (error) {
+      if (generation === this.speechGeneration) {
+        this.recognition = undefined;
+        this.listening = false;
+        this.speechError = this.speechFailure(error instanceof Error ? error.name : 'unknown');
+      }
+    } finally { if (generation === this.speechGeneration) this.speechStarting = false; }
   }
-  async toggleLocalSpeech():Promise<void>{
-    if(this.speechTranscribing)return;
-    if(this.audioRecorder?.state==='recording'){this.audioRecorder.stop();return;}
-    try{
-      this.discardAudio=false;this.audioChunks=[];this.audioStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
-      this.audioRecorder=new MediaRecorder(this.audioStream);const token=this.accessToken;
-      this.audioRecorder.ondataavailable=event=>{if(event.data.size)this.audioChunks.push(event.data);};
-      this.audioRecorder.onstop=()=>{this.listening=false;this.audioStream?.getTracks().forEach(track=>track.stop());if(this.audioTimeout)clearTimeout(this.audioTimeout);if(this.discardAudio){this.audioChunks=[];return;}void(async()=>{this.speechTranscribing=true;try{const blob=new Blob(this.audioChunks,{type:this.audioRecorder?.mimeType||'audio/webm'});this.audioChunks=[];const base64=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(new Error('Audio could not be read.'));reader.readAsDataURL(blob);});const result=await this.request('/api/speech/transcribe',{method:'POST',body:JSON.stringify({base64})});if(token===this.accessToken&&this.sessionStage==='live')this.answer+=(this.answer?' ':'')+result.text;}catch(error){if(token===this.accessToken)this.notify(this.errorText(error));}finally{this.speechTranscribing=false;}})();};
-      this.audioRecorder.start();this.listening=true;this.audioTimeout=setTimeout(()=>{if(this.audioRecorder?.state==='recording')this.audioRecorder.stop();},60000);
-    }catch{this.listening=false;this.notify('Microphone access was not granted. Continue by typing your answer.');}
+  speechFailure(code: string): string {
+    const local = this.accessToken
+      ? 'Check private voice dictation in Connections to use local Whisper instead.'
+      : 'In Connections, sign in as local owner to use local Whisper instead.';
+    switch (code) {
+      case 'network': return `The browser speech service could not be reached (network). Microphone permission alone does not make that service available. ${local}`;
+      case 'service-not-allowed': return `This browser does not allow its speech recognition service (service-not-allowed). ${local}`;
+      case 'not-allowed': case 'NotAllowedError': case 'SecurityError': return 'Microphone or speech access was blocked. Check this site’s microphone permission and your operating system’s microphone access for this browser, then try again.';
+      case 'audio-capture': case 'NotFoundError': case 'NotReadableError': return 'The microphone could not capture audio. Check your input device and whether another app is using it, then try again.';
+      case 'no-speech': return 'No speech was detected. Check your microphone input level, then click the microphone and try speaking again.';
+      case 'language-not-supported': return `English speech recognition is unavailable in this browser. ${local}`;
+      default: return `Speech recognition could not start or continue. ${local} You can also type your answer.`;
+    }
   }
-  stopMedia(): void {this.discardAudio=true;if(this.audioTimeout)clearTimeout(this.audioTimeout);if(this.audioRecorder?.state==='recording')this.audioRecorder.stop();this.audioStream?.getTracks().forEach(track=>track.stop());this.audioChunks=[]; window.speechSynthesis?.cancel(); this.cameraStream?.getTracks().forEach(track => track.stop()); this.cameraStream = undefined; this.cameraOn = false; this.recognition?.stop(); this.listening = false; }
+  async toggleLocalSpeech(): Promise<void> {
+    if (this.speechTranscribing) return;
+    if (this.audioRecorder?.state === 'recording') { this.audioRecorder.stop(); return; }
+    const generation = this.speechGeneration, token = this.accessToken, sessionId = this.sessionId;
+    const active = () => generation === this.speechGeneration && token === this.accessToken && sessionId === this.sessionId && this.sessionStage === 'live';
+    let stream: MediaStream | undefined;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+        this.speechError = 'Local audio recording is unavailable in this browser. Open the app on localhost or HTTPS in a browser with microphone recording support.';
+        return;
+      }
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      if (!active()) { stream.getTracks().forEach(track => track.stop()); return; }
+      this.discardAudio = false;
+      this.audioStream = stream;
+      const recorder = new MediaRecorder(stream), chunks: Blob[] = [];
+      this.audioRecorder = recorder;
+      let failed = false;
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      const release = () => { stream?.getTracks().forEach(track => track.stop()); if (timeout) clearTimeout(timeout); };
+      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      recorder.onerror = () => this.speechZone.run(() => {
+        failed = true; release();
+        if (active()) { this.listening = false; this.speechError = 'Audio recording failed. Check your microphone input and try again.'; }
+        if (recorder.state !== 'inactive') recorder.stop();
+      });
+      recorder.onstop = () => this.speechZone.run(() => {
+        release();
+        if (!active()) return;
+        this.listening = false;
+        if (failed || this.discardAudio) return;
+        void (async () => {
+          this.speechTranscribing = true;
+          try {
+            const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+            if (!blob.size) { this.speechError = 'No audio was recorded. Check your microphone input and try again.'; return; }
+            const base64 = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = () => reject(new Error('Audio could not be read.')); reader.readAsDataURL(blob); });
+            if (!active()) return;
+            const result = await this.request('/api/speech/transcribe', { method: 'POST', body: JSON.stringify({ base64 }) });
+            if (active()) {
+              if (result.text?.trim()) { this.answer += (this.answer ? ' ' : '') + result.text; this.onAnswerChanged(); }
+              else this.speechError = 'No speech was detected. Check your microphone input and try again.';
+            }
+          } catch (error) { if (active()) this.speechError = this.errorText(error); }
+          finally { if (active()) this.speechTranscribing = false; }
+        })();
+      });
+      recorder.start(); this.listening = true;
+      this.audioTimeout = timeout = setTimeout(() => { if (recorder.state === 'recording') recorder.stop(); }, 60000);
+    } catch (error) {
+      stream?.getTracks().forEach(track => track.stop());
+      if (active()) { this.listening = false; this.speechError = this.speechFailure(error instanceof Error ? error.name : 'unknown'); }
+    }
+  }
+  stopMedia(): void {
+    this.speechGeneration++; this.speechStarting = false; this.speechTranscribing = false; this.speechError = '';
+    this.discardAudio = true;
+    if (this.audioTimeout) clearTimeout(this.audioTimeout);
+    if (this.audioRecorder?.state === 'recording') this.audioRecorder.stop();
+    this.audioStream?.getTracks().forEach(track => track.stop()); this.audioStream = undefined; this.audioChunks = [];
+    const recognition = this.recognition; this.recognition = undefined; recognition?.abort();
+    window.speechSynthesis?.cancel(); this.cameraStream?.getTracks().forEach(track => track.stop()); this.cameraStream = undefined; this.cameraOn = false; this.listening = false;
+  }
   preventPaste(event: ClipboardEvent): void { if (this.strictMode) { event.preventDefault(); this.pasteWarning = 'Paste is disabled in strict mode. Use your own words.'; this.recordIntegrity('paste_blocked','A paste attempt was blocked.'); setTimeout(() => this.pasteWarning = '', 4000); } }
   toggleTask(task: typeof this.tasks[number]): void { task.done = !task.done; if(task.done)this.taskCompletionDates[task.id]=new Date().toISOString();else delete this.taskCompletionDates[task.id];this.saveLocal('im-task-dates',this.taskCompletionDates); if(this.accessToken)void this.request(`/api/tasks/${task.id}`,{method:'PUT',body:JSON.stringify({completed:task.done})}).catch(()=>this.notify('Task change is temporary. The encrypted vault could not be updated.')); }
   async saveProfile(): Promise<void> {
