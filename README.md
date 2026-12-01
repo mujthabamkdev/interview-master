@@ -54,6 +54,8 @@ The check follows redirects, requires a successful HTML response, and confirms t
 
 ### Hosted companion deployment
 
+For the provisioned Oracle host, verified settings, Free Tier restrictions, and pending access/deployment work, see the [Oracle Cloud setup checkpoint](docs/oracle-setup.md).
+
 The repository includes a production-shaped Docker image and Compose file for a separately hosted companion API. This mode uses Supabase GitHub access tokens for per-user authentication and stores the encrypted SQLite vault in a persistent `/data` volume. It is a starting point for a controlled deployment; verify provider CLIs, speech dependencies, backups, limits, and monitoring on the target host before calling it production-ready.
 
 1. Copy the remote environment template to an untracked file and fill every required value:
