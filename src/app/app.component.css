@@ -141,6 +141,40 @@ nav svg {
   color: var(--secondary);
 }
 
+.account-menu {
+  position: relative;
+}
+
+.account-actions {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: 0 8px 28px rgb(20 44 30 / 8%);
+}
+
+.account-actions button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  font-size: var(--type-body);
+}
+
+.account-actions button:hover,
+.account-actions button:focus-visible {
+  background: var(--surface-soft);
+}
+
 .topbar {
   display: flex;
   align-items: center;

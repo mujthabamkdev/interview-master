@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdir } from 'node:fs/promises';
 
 const port = Number(process.env.FRONTEND_REGRESSION_PORT || 4322);
 const base = `http://127.0.0.1:${port}`;
@@ -42,11 +43,34 @@ try {
   });
   await page.goto(base);
   await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
+  const account = page.getByRole('button', { name: 'Account options', exact: true });
+  await account.click();
+  await page.locator('#account-actions').getByRole('button', { name: 'Sign in', exact: true }).waitFor();
+  assert.equal(await page.locator('#account-actions').getByRole('button', { name: 'Sign out', exact: true }).count(), 0, 'Locked accounts offer sign-in');
+  await page.locator('#account-actions').getByRole('button', { name: 'Sign in', exact: true }).click();
+  assert.equal(await account.getAttribute('aria-expanded'), 'false', 'Account navigation closes the menu');
   await page.getByRole('button', { name: 'Connections', exact: true }).click();
   await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).click();
   await page.getByRole('heading', { name: 'Your workspace is unlocked', exact: true }).waitFor();
   await page.waitForTimeout(500);
   await page.waitForLoadState('networkidle');
+
+  // Account actions are discoverable and dismissible with keyboard and pointer.
+  await account.focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#account-actions').getByRole('button', { name: 'Sign out', exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await account.getAttribute('aria-expanded'), 'false');
+  assert.equal(await account.evaluate(element => element === document.activeElement), true, 'Escape returns focus to the account');
+  await account.click();
+  await page.getByRole('heading', { name: 'Connections', exact: true }).click();
+  assert.equal(await account.getAttribute('aria-expanded'), 'false', 'Clicking outside closes account actions');
+  await account.click();
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator('#account-actions button').first().evaluate(element => element === document.activeElement), true);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  assert.equal(await account.getAttribute('aria-expanded'), 'false', 'Tabbing outside closes account actions');
 
   // Every primary vault request can fail temporarily without locking the current session.
   for (const path of ['/api/profile', '/api/providers', '/api/interviews', '/api/tasks', '/api/curriculum']) {
@@ -126,9 +150,21 @@ try {
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByText('0.5 / 5h', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('im-task-dates')), null);
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  const oldToken = await page.evaluate(() => sessionStorage.getItem('im-access-token'));
+  await account.click();
+  await mkdir('output/qa', { recursive: true });
+  await page.screenshot({ path: 'output/qa/account-menu-desktop.png', fullPage: true });
+  const logoutResponse = page.waitForResponse(response => response.url() === `${base}/api/auth/logout`);
+  await page.locator('#account-actions').getByRole('button', { name: 'Sign out', exact: true }).click();
+  assert.equal((await logoutResponse).status(), 200);
   await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('im-access-token')), null, 'Account sign-out clears the browser token');
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('im-auth-label')), null, 'Account sign-out clears the browser identity');
+  assert.equal((await page.request.get(`${base}/api/profile`, { headers: { Authorization: `Bearer ${oldToken}` } })).status(), 401, 'Account sign-out revokes the local session');
+  await page.getByRole('button', { name: 'Interviews', exact: true }).click();
+  assert.equal(await page.locator('.continue-round').count(), 0, 'Account sign-out clears private interview data');
+  await page.reload();
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
   await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).click();
   await page.getByRole('heading', { name: 'Your workspace is unlocked', exact: true }).waitFor();
   await page.getByText('Local workspace unlocked. A CLI harness is ready for interviews.', { exact: true }).waitFor();
@@ -142,7 +178,24 @@ try {
   assert.equal(await page.evaluate(() => localStorage.getItem('im-task-dates')), null);
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByText('0.0 / 5h', { exact: true }).waitFor();
-  console.log('Frontend regressions passed: delayed camera permission, transient hydration, auth rollback, and lock/reload task dates.');
+
+  // The account menu also works inside the mobile navigation drawer.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
+  await account.click();
+  await page.locator('#account-actions').getByRole('button', { name: 'Sign out', exact: true }).waitFor();
+  const menuBounds = await page.locator('#account-actions').boundingBox();
+  assert.ok(menuBounds && menuBounds.x >= 0 && menuBounds.y >= 0 && menuBounds.x + menuBounds.width <= 390 && menuBounds.y + menuBounds.height <= 844, 'Mobile account actions fit within the viewport');
+  await page.screenshot({ path: 'output/qa/account-menu-mobile.png', fullPage: true });
+  await page.keyboard.press('Escape');
+  assert.equal(await account.getAttribute('aria-expanded'), 'false');
+  assert.equal(await page.getByRole('button', { name: 'Open navigation', exact: true }).getAttribute('aria-expanded'), 'true', 'Escape closes the account before the drawer');
+  await account.click();
+  await page.locator('#account-actions').getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('heading', { name: 'Unlock your private workspace', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Open navigation', exact: true }).getAttribute('aria-expanded'), 'false', 'Mobile sign-out closes the navigation');
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('im-access-token')), null);
+  console.log('Frontend regressions passed: account-menu sign-out on desktop/mobile, keyboard dismissal, token revocation, delayed camera permission, transient hydration, auth rollback, and lock/reload task dates.');
 } catch (error) {
   console.error(error);
   console.error('Page diagnostic:', (await page?.locator('body').innerText().catch(() => ''))?.slice(-2500));

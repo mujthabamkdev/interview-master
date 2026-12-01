@@ -59,6 +59,7 @@ export class AppComponent implements OnInit, OnDestroy {
   diagramNote = '';
   modalReturnFocus: HTMLElement | null = null;
   onKeydown = (event: KeyboardEvent) => {
+    if (this.accountMenuOpen && event.key === 'Escape') { event.preventDefault(); this.accountMenuOpen = false; document.querySelector<HTMLElement>('.user-switch')?.focus(); return; }
     if (this.mobileNavOpen && event.key === 'Escape') { event.preventDefault(); this.toggleNavigation(); return; }
     if (this.mobileNavOpen && event.key === 'Tab') { const elements = Array.from(document.querySelectorAll<HTMLElement>('.sidebar a[href],.sidebar button')).filter(element => element.offsetParent !== null); const first = elements[0], last = elements.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } return; }
     if(this.sessionStage==='closed')return;
@@ -66,6 +67,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if(event.key==='Tab'){const modal=document.querySelector('.interview-modal');if(!modal)return;const elements=Array.from(modal.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),a[href],summary,[tabindex="0"]')).filter(element=>element.offsetParent!==null);const first=elements[0],last=elements[elements.length-1];if(!first)return;if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
   };
   onMessage = (event: MessageEvent) => this.receiveLabResult(event);
+  onDocumentClick = (event: MouseEvent) => { if (!(event.target instanceof Element) || !event.target.closest('.account-menu')) this.accountMenuOpen = false; };
   onVisibility = () => { if (document.hidden && this.sessionStage === 'live' && this.strictMode) this.recordIntegrity('tab_hidden', 'Candidate moved away from the interview tab.'); };
   readonly nav: { name: View; icon: string }[] = [
     { name: 'Today', icon: 'M3 10l9-7 9 7v10H3z M9 20v-7h6v7' },
@@ -77,6 +79,7 @@ export class AppComponent implements OnInit, OnDestroy {
   ];
   view: View = 'Today';
   mobileNavOpen = false;
+  accountMenuOpen = false;
   profile: Profile = { name: 'Mujthaba', role: 'Senior / Lead Angular Engineer', experience: 8, location: 'Kuala Lumpur, Malaysia', targetMarket: 'Malaysia & Germany', targetDate: '2027-04-01', weeklyHours: 5, focus: 'Angular architecture, full-stack systems, technical leadership', cvName: '', cvSize: 0 };
   private readonly initialProfile: Profile = {...this.profile};
   readonly rounds: Round[] = [
@@ -152,16 +155,18 @@ export class AppComponent implements OnInit, OnDestroy {
     window.addEventListener('message', this.onMessage);
     document.addEventListener('visibilitychange', this.onVisibility);
     document.addEventListener('keydown', this.onKeydown);
+    document.addEventListener('click', this.onDocumentClick);
     void this.checkConnection();
   }
-  ngOnDestroy(): void { window.removeEventListener('message', this.onMessage); document.removeEventListener('visibilitychange', this.onVisibility); document.removeEventListener('keydown', this.onKeydown); this.sandboxFrame?.remove(); if (this.labTimeout) clearTimeout(this.labTimeout); this.stopMedia(); if (this.timer) clearInterval(this.timer); if (this.toastTimer) clearTimeout(this.toastTimer); if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer); }
+  ngOnDestroy(): void { window.removeEventListener('message', this.onMessage); document.removeEventListener('visibilitychange', this.onVisibility); document.removeEventListener('keydown', this.onKeydown); document.removeEventListener('click', this.onDocumentClick); this.sandboxFrame?.remove(); if (this.labTimeout) clearTimeout(this.labTimeout); this.stopMedia(); if (this.timer) clearInterval(this.timer); if (this.toastTimer) clearTimeout(this.toastTimer); if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer); }
   removeLegacyBrowserContent():void {try{const keys=Object.keys(localStorage).filter(key=>['im-profile','im-sessions','im-learning','im-task-dates'].includes(key)||['im-answer-','im-code-','im-native-','im-diagram-'].some(prefix=>key.startsWith(prefix)));for(const key of keys)localStorage.removeItem(key);}catch{}}
   readLocal<T>(key: string, fallback: T): T { return this.temporaryWork[key]??fallback; }
   saveLocal(key: string, value: unknown): void { if(!['im-profile','im-sessions','im-learning'].includes(key))this.temporaryWork[key]=value; }
   resetPrivateState():void {this.stopMedia();if(this.timer)clearInterval(this.timer);this.sandboxFrame?.remove();if(this.labTimeout)clearTimeout(this.labTimeout);this.profile={...this.initialProfile};this.backendProfile=undefined;this.sessions=[];this.activeInterviews=[];if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);this.progressSaving=false;this.progressStatus='';this.pausing=false;this.tasks=this.initialTasks.map(task=>({...task}));this.providers=[];this.curriculum=[];this.learningPlan=undefined;this.nativeLab=undefined;this.exercise=undefined;this.exerciseAnswer='';this.labCode='';this.nativeCode='';this.labResults=[];this.nativeResults=[];this.labBusy=false;this.nativeBusy=false;this.nativeError='';this.labError='';this.temporaryWork={};this.protectedTaskAnswers={};this.diagramNodes=[];this.diagramEdges=[];this.diagramNote='';this.nodeLabel='';this.selectedNode=0;this.selectedHistory=undefined;this.lastSession=undefined;this.transcript=[];this.answer='';this.retryAnswer='';this.sessionAssessment=undefined;this.sessionStage='closed';this.sessionError='';this.sessionId='';this.sessionBusy=false;this.finishing=false;this.resumeBusy=false;this.profileSaving=false;this.backupBusy=false;this.cvError='';this.backupPassphrase='';this.backupError='';this.configured=false;this.expandedTask='';this.taskCompletionDates={};try{localStorage.removeItem('im-task-dates');}catch{}}
   notify(message: string): void { this.toast = message; if (this.toastTimer) clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => this.toast = '', 4500); }
-  go(view: View): void { const fromMobile = this.mobileNavOpen; this.view = view; this.mobileNavOpen = false; this.selectedHistory = undefined; window.scrollTo(0, 0); if (fromMobile) setTimeout(() => { const heading = document.querySelector<HTMLElement>('.page h1'); heading?.setAttribute('tabindex', '-1'); heading?.focus({preventScroll: true}); }); }
-  toggleNavigation(): void { this.mobileNavOpen = !this.mobileNavOpen; setTimeout(() => document.querySelector<HTMLElement>(this.mobileNavOpen ? '.sidebar nav button' : '.mobile-menu')?.focus()); }
+  go(view: View): void { const fromMobile = this.mobileNavOpen; this.accountMenuOpen = false; this.view = view; this.mobileNavOpen = false; this.selectedHistory = undefined; window.scrollTo(0, 0); if (fromMobile) setTimeout(() => { const heading = document.querySelector<HTMLElement>('.page h1'); heading?.setAttribute('tabindex', '-1'); heading?.focus({preventScroll: true}); }); }
+  toggleNavigation(): void { this.accountMenuOpen = false; this.mobileNavOpen = !this.mobileNavOpen; setTimeout(() => document.querySelector<HTMLElement>(this.mobileNavOpen ? '.sidebar nav button' : '.mobile-menu')?.focus()); }
+  onAccountFocusOut(event: FocusEvent): void { if (!(event.relatedTarget instanceof Node) || !(event.currentTarget as HTMLElement).contains(event.relatedTarget)) this.accountMenuOpen = false; }
   openLearningTask(id: string): void { this.go('Learning'); const exercise = this.curriculum.find(item => item.id === id); const task = this.tasks.find(item => item.id === id) || (id === 'project-story' ? this.tasks.find(item => item.id === 'story') : undefined); if (exercise) this.openExercise(exercise); else if (task) this.openTask(task); }
   get initials(): string { return this.profile.name.split(' ').map(part => part[0]).join('').slice(0, 2) || 'ME'; }
   get totalMinutes(): number { return this.sessions.reduce((total, session) => total + session.minutes, 0); }

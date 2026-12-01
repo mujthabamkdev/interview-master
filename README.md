@@ -23,7 +23,7 @@ Open <http://127.0.0.1:4200>. This runs Angular on port 4200 and the companion o
 
 The companion loads `.env` from the current working directory on startup. Environment changes require a restart. `PORT` changes the companion port (1024–65535); update `proxy.conf.json` too when developing. `INTERVIEW_DATA_DIR` changes the vault directory from `.data`; it does not change the default speech model path.
 
-Use **Sign in** in the header, then choose **Sign in as local owner** in **Connections**. Review and confirm the profile before starting an interview. **Sign out** in the header or Connections locks the workspace and clears private data from the page while retaining the encrypted vault. This personal workspace does not require registration. Local owner unlock is always available and has no password. This is a single-owner application for a trusted OS account, not a multi-user or remotely exposed service. Sessions last 12 hours and are lost when the companion restarts.
+Use **Sign in** in the header, then choose **Sign in as local owner** in **Connections**. Review and confirm the profile before starting an interview. Open your account at the bottom of the sidebar and choose **Sign out** to lock the workspace and clear private data from the page while retaining the encrypted vault. Sign out is also available in the header and Connections. This personal workspace does not require registration. Local owner unlock is always available and has no password. This is a single-owner application for a trusted OS account, not a multi-user or remotely exposed service. Sessions last 12 hours and are lost when the companion restarts.
 
 ## Build and run locally
 
