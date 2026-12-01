@@ -6,7 +6,7 @@ Last verified in the Oracle console: **December 1, 2026**.
 
 The user submitted **Create** for `interview-master-api`. Oracle's Create instance work request **Succeeded (100%)**, and the instance was verified **Running**. Provisioning completed at 03:23:17 UTC (11:23:17 Asia/Kuala_Lumpur).
 
-**The authenticated backend is deployed and verified on the VM.** After explicit user confirmation, the ephemeral public IPv4 address **129.154.40.71** was assigned and verified in the Oracle console. The account was rechecked as Free Tier with no payment method before the change; no upgrade or paid option was enabled. The user has approved the remaining OAuth and web-ingress setup. Guest-firewall rules for TCP 80/443 are now saved, while the API remains on loopback behind Caddy. Oracle cloud ingress and public TLS verification remain pending.
+**The authenticated backend is deployed and verified on the VM.** After explicit user confirmation, the ephemeral public IPv4 address **129.154.40.71** was assigned and verified in the Oracle console. The account was rechecked as Free Tier with no payment method before the change; no upgrade or paid option was enabled. The user has approved the remaining OAuth and web-ingress setup. Guest and cloud TCP 80/443 rules are saved, while the API remains on loopback behind Caddy. Trusted public HTTPS, API access boundaries, Supabase provider activation, and the connected Vercel production deployment are verified. GitHub account consent and authenticated vault checks remain pending.
 
 ## Verified instance configuration
 
@@ -50,7 +50,7 @@ Official references used during setup:
 - [Oracle Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
 - [Oracle Free Cloud Promotion signup and upgrade terms](https://docs.oracle.com/en-us/iaas/Content/GSG/Tasks/signingup_topic-Sign_Up_for_Free_Oracle_Cloud_Promotion.htm)
 
-## Verified networking and pending changes
+## Verified networking
 
 - VCN: `vcn-20261201-1023`.
 - Subnet: `subnet-20261201-1023`; configured CIDR `10.0.0.0/24`.
@@ -58,7 +58,7 @@ Official references used during setup:
 - Public IPv4: **129.154.40.71 (Ephemeral)**, assigned after explicit user confirmation on December 1, 2026.
 - Primary VNIC: attached; no network security group assigned.
 - Route table: `Default Route Table for vcn-20261201-1023`. Oracle's connectivity review confirmed that the internet gateway and required route already existed.
-- The associated default security list was inspected: stateful inbound TCP destination port 22 from `0.0.0.0/0`; ICMP type 3/code 4 from `0.0.0.0/0`; ICMP type 3 from `10.0.0.0/16`; stateful outbound all protocols to `0.0.0.0/0`. No application-port ingress rules were present or added. These cloud rules do not independently verify guest SSH authentication settings.
+- The associated default security list was inspected: stateful inbound TCP destination port 22 from `0.0.0.0/0`; ICMP type 3/code 4 from `0.0.0.0/0`; ICMP type 3 from `10.0.0.0/16`; stateful outbound all protocols to `0.0.0.0/0`. This was the initial baseline. After explicit confirmation, two stateful TCP ingress rules were added from `0.0.0.0/0` to destination ports 80 and 443, described as Interview Master Caddy HTTP and HTTPS. The console shows five ingress rules total; no 4317 rule was added. These cloud rules do not independently verify guest SSH authentication settings.
 - Oracle offered a connectivity quick action. Its completed review showed an existing internet gateway and the needed route rule, so the action was cancelled without creating an extra gateway or network security group.
 - In the VNIC's **Edit Private IP Address** panel, **Ephemeral public IP** was selected and **Update** submitted after the user confirmed public SSH exposure. The resulting IP administration table verified `129.154.40.71 (Ephemeral)` against primary private IP `10.0.0.245`.
 
@@ -66,7 +66,7 @@ The approved public-IP assignment is complete. The user subsequently approved pu
 
 ### Approved guest-firewall change
 
-On December 1, 2026, the existing IPv4 input rules were backed up on the VM before adding stateful TCP rules for destination ports 80 and 443. The existing SSH rule and final reject rule were preserved. `netfilter-persistent save` succeeded, and the resulting rule listing was verified. The API was separately confirmed listening only on `127.0.0.1:4317`. A subsequent public HTTPS probe timed out; the Oracle cloud security-list change and certificate verification remain incomplete.
+On December 1, 2026, the existing IPv4 input rules were backed up on the VM before adding stateful TCP rules for destination ports 80 and 443. The existing SSH rule and final reject rule were preserved. `netfilter-persistent save` succeeded, and the resulting rule listing was verified. The API was separately confirmed listening only on `127.0.0.1:4317`. The initial public HTTPS probe timed out before cloud ingress was enabled. After the cloud rules were saved, Caddy was validated and restarted to retry certificate issuance; it obtained a trusted Let’s Encrypt certificate. Normal TLS validation now passes and HTTP redirects to HTTPS with 308.
 
 ### SSH reachability check
 
@@ -78,15 +78,21 @@ A direct TCP probe to `129.154.40.71:22` returned SSH banner `SSH-2.0-OpenSSH_9.
 - The API release is installed under `/opt/interview-master/current`; encrypted SQLite data persists in `/var/lib/interview-master`; `/etc/interview-master/api.env` is mode `0600`.
 - Loopback checks passed: `/api/health` returned 200 with `deployment: remote`; protected profile access returned 401; local-owner sign-in returned 404; hostile hosts and origins returned 403; the configured frontend origin received the expected CORS response; `/api/config` exposed no secret values.
 - A stopped vault-directory copy reopened with the original key and rejected a wrong key. The check preserved the encrypted remote-owner binding required for recovery.
-- The GitHub OAuth application is registered as **Interview Master**. Its homepage is `https://interview-master-six.vercel.app`, and its exact callback is `https://moqbbljirnvsnflwdggo.supabase.co/auth/v1/callback`. Supabase's GitHub provider was rechecked as disabled with empty credential fields. The user completed GitHub's **Confirm access** identity check and the client secret was generated. Its transfer to Supabase is pending destination-specific confirmation after automatic approval review blocked the write; the secret has not been committed.
-- Caddy is enabled and listening on ports 80 and 443, but Oracle cloud ingress still allows SSH only. No public HTTPS request was accepted during this checkpoint.
+- The GitHub OAuth application is registered as **Interview Master**. Its homepage is `https://interview-master-six.vercel.app`, and its exact callback is `https://moqbbljirnvsnflwdggo.supabase.co/auth/v1/callback`. After GitHub identity verification and explicit destination-specific confirmation, its client secret was saved directly in Supabase and the provider was verified enabled. Supabase Site URL and its single exact redirect allowlist entry are `https://interview-master-six.vercel.app`. Users without an email remain disallowed. No secret was committed. The browser reaches the expected GitHub read-only email consent screen; account consent and authenticated callback checks remain pending.
+- Caddy and the API services are active. Caddy listens on public 80/443; the API was rechecked on `127.0.0.1:4317` only. Public health returns 200, unauthenticated or invalid-token profile requests return 401, local-owner sign-in returns 404, hostile origins return 403, the approved frontend CORS header matches exactly, and non-API root requests return 404. Public Auth settings report GitHub enabled. The configured verified-email allowlist matches the single approved email address.
 
-## Remaining deployment work
+## Connected Vercel production
 
-1. GitHub identity verification is complete and the OAuth client secret has been generated. Automatic approval review blocked its transfer to Supabase because the prior-chat summary could not establish the earlier approval; destination-specific confirmation is pending. Enable GitHub in Supabase after confirmation, keep the callback URL exact, and retain the verified email allowlist. Never commit the client secret. Supabase currently has Site URL `http://localhost:3000` and no redirect allowlist entries; configure the exact production frontend origin before testing OAuth.
-2. Apply the approved TCP 80/443 rules to the existing Oracle cloud security list, then verify Caddy's public certificate and API route. The guest-firewall change is complete. Keep port 4317 private.
-3. Keep optional local transcription and Docker labs disabled until resource use and isolation have been evaluated on this 1 GB host.
-4. Set Vercel `INTERVIEW_API_BASE_URL` to `https://interview-master.129.154.40.71.sslip.io` and redeploy the frontend.
-5. Verify the deployed health endpoint, authentication and allowlist, persistence, and frontend-to-API integration before declaring deployment complete.
+- Production `INTERVIEW_API_BASE_URL` is `https://interview-master.129.154.40.71.sslip.io`.
+- Deployment `dpl_AYGosisGvoUdQich24AF66qBrZAY` is Ready and aliased to `https://interview-master-six.vercel.app`.
+- The stable public frontend passes `npm run test:vercel`; its runtime configuration matches the API origin exactly. The browser Connections page reports the hosted service Connected.
+- Vercel CLI generated temporary protection access for deployment verification. That bypass secret was removed afterward; the protection settings remain enabled, and the dashboard shows no bypass secret or active shareable links. Stable production checks also pass without the temporary access.
 
-This checkpoint records infrastructure provisioning, private API deployment, and local recovery verification. Public HTTPS ingress, GitHub OAuth activation, Vercel integration, and end-to-end browser validation remain unverified.
+## Remaining release validation
+
+1. Complete the pending GitHub read-only email consent, then verify the callback, live verified-email allowlist acceptance, and authenticated vault persistence across reload and relock. No additional OAuth scopes are requested.
+2. Keep optional transcription and Docker labs disabled on this 1 GB Oracle host until resource use and isolation have been evaluated. The local Docker Angular/RxJS integration passes separately.
+3. Complete deliberate model-provider turns and real-microphone validation with the intended environment and credentials; these are not covered by public infrastructure checks.
+4. Extend the existing stopped-copy key/recovery proof into an isolated deployment restore with authenticated user records.
+
+This checkpoint verifies public HTTPS ingress, API access boundaries, GitHub provider configuration, and Vercel integration. End-to-end authenticated browser and vault-persistence checks await account consent.
