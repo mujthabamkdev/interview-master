@@ -6,7 +6,7 @@ Last verified in the Oracle console: **December 1, 2026**.
 
 The user submitted **Create** for `interview-master-api`. Oracle's Create instance work request **Succeeded (100%)**, and the instance was verified **Running**. Provisioning completed at 03:23:17 UTC (11:23:17 Asia/Kuala_Lumpur).
 
-**The backend has not been deployed or verified.** The instance has no public IP and is not reachable directly from the internet. Public IP assignment and internet connectivity were proposed, but approval is still pending; the request to document this checkpoint does not authorize those changes.
+**The authenticated backend is deployed and verified on the VM.** After explicit user confirmation, the ephemeral public IPv4 address **129.154.40.71** was assigned and verified in the Oracle console. The account was rechecked as Free Tier with no payment method before the change. Existing internet routing and firewall rules were retained; no upgrade or paid option was enabled. Public web ingress is still pending confirmation; the API currently listens on loopback behind a configured Caddy service.
 
 ## Verified instance configuration
 
@@ -55,20 +55,34 @@ Official references used during setup:
 - VCN: `vcn-20261201-1023`.
 - Subnet: `subnet-20261201-1023`; configured CIDR `10.0.0.0/24`.
 - Primary private IPv4: `10.0.0.245`.
-- Public IPv4: **not assigned**.
+- Public IPv4: **129.154.40.71 (Ephemeral)**, assigned after explicit user confirmation on December 1, 2026.
 - Primary VNIC: attached; no network security group assigned.
-- Route table: `Default Route Table for vcn-20261201-1023`. Its route rules and the subnet security-list rules have not yet been inspected.
-- Oracle offered a quick action to connect the public subnet to the internet by configuring an internet gateway, network security group, and route table. That action was not applied.
-- The VNIC's **Edit Private IP Address** panel was opened for inspection. **No public IP** remained selected; ephemeral and reserved public IP options were available. No update was submitted.
+- Route table: `Default Route Table for vcn-20261201-1023`. Oracle's connectivity review confirmed that the internet gateway and required route already existed.
+- The associated default security list was inspected: stateful inbound TCP destination port 22 from `0.0.0.0/0`; ICMP type 3/code 4 from `0.0.0.0/0`; ICMP type 3 from `10.0.0.0/16`; stateful outbound all protocols to `0.0.0.0/0`. No application-port ingress rules were present or added. These cloud rules do not independently verify guest SSH authentication settings.
+- Oracle offered a connectivity quick action. Its completed review showed an existing internet gateway and the needed route rule, so the action was cancelled without creating an extra gateway or network security group.
+- In the VNIC's **Edit Private IP Address** panel, **Ephemeral public IP** was selected and **Update** submitted after the user confirmed public SSH exposure. The resulting IP administration table verified `129.154.40.71 (Ephemeral)` against primary private IP `10.0.0.245`.
 
-The next proposed access change is an Always Free-eligible ephemeral public IP plus internet connectivity for key-based SSH on port 22. **Obtain the required confirmation before applying public exposure**, verify current Free Tier eligibility and network rules, and keep application ports closed until their deployment and security requirements are established. Do not assume attaching an IP alone creates a working or appropriately restricted route.
+The approved public-IP assignment is complete. Retain the Free Tier-only restriction and keep application ports closed until their deployment and security requirements are established. The public IP is ephemeral and must be rechecked before future connections or DNS changes.
+
+### SSH reachability check
+
+A direct TCP probe to `129.154.40.71:22` returned SSH banner `SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.20`. This verifies network reachability, not authenticated SSH login. The initial sandboxed probe was denied locally; the permitted network probe succeeded.
+
+### Backend deployment verification
+
+- Node.js `v22.22.3` and the Ubuntu Caddy package are installed. The API runs as the unprivileged `interview-master` system user under a hardened systemd unit.
+- The API release is installed under `/opt/interview-master/current`; encrypted SQLite data persists in `/var/lib/interview-master`; `/etc/interview-master/api.env` is mode `0600`.
+- Loopback checks passed: `/api/health` returned 200 with `deployment: remote`; protected profile access returned 401; local-owner sign-in returned 404; hostile hosts and origins returned 403; the configured frontend origin received the expected CORS response; `/api/config` exposed no secret values.
+- A stopped vault-directory copy reopened with the original key and rejected a wrong key. The check preserved the encrypted remote-owner binding required for recovery.
+- Supabase public-key configuration is reachable, but its GitHub provider is currently disabled. GitHub OAuth registration was prepared with the exact Supabase callback URL, but registration and Supabase provider activation remain pending explicit browser confirmation.
+- Caddy is enabled and listening on ports 80 and 443, but Oracle cloud ingress still allows SSH only. No public HTTPS request was accepted during this checkpoint.
 
 ## Remaining deployment work
 
-1. Obtain confirmation for the proposed public network access, verify its free eligibility and exact rules, then apply and test connectivity.
-2. Deploy the authenticated companion API with persistent storage, a dedicated vault key, Supabase GitHub authentication, and TLS. Follow the [hosted companion instructions](../README.md#hosted-companion-deployment); never commit secrets or SSH private keys.
+1. Confirm the GitHub OAuth application registration and enable GitHub in Supabase. Keep the callback URL exact and retain the verified email allowlist.
+2. After explicit confirmation, add only TCP 80 and 443 to the existing Oracle security list and guest firewall, then verify Caddy's public certificate and API route. Keep port 4317 private.
 3. Keep optional local transcription and Docker labs disabled until resource use and isolation have been evaluated on this 1 GB host.
-4. Set Vercel `INTERVIEW_API_BASE_URL` to the verified public TLS API origin and redeploy the frontend.
+4. Set Vercel `INTERVIEW_API_BASE_URL` to `https://interview-master.129.154.40.71.sslip.io` and redeploy the frontend.
 5. Verify the deployed health endpoint, authentication and allowlist, persistence, and frontend-to-API integration before declaring deployment complete.
 
-This checkpoint records infrastructure provisioning only. SSH connectivity, server software installation, API deployment, TLS, Vercel integration, and end-to-end validation remain unverified.
+This checkpoint records infrastructure provisioning, private API deployment, and local recovery verification. Public HTTPS ingress, GitHub OAuth activation, Vercel integration, and end-to-end browser validation remain unverified.
