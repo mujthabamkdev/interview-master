@@ -168,6 +168,43 @@ test('invalid input and pre-cancelled generation never launch a harness', async 
   await assert.rejects(generateTurn({ ...input, signal }), { code: 'CANCELLED' });
 });
 
+test('provider readiness slot bounds concurrent checks and releases queued work', async () => {
+  const gate = p.readiness;
+  gate.clear();
+  let active = 0;
+  let peak = 0;
+  const tasks = Array.from({ length: gate.maxParallel + 3 }, (_, index) => gate.withSlot(async () => {
+    active++;
+    peak = Math.max(peak, active);
+    await new Promise(resolve => setTimeout(resolve, 15));
+    active--;
+    return index;
+  }));
+  assert.deepEqual((await Promise.all(tasks)).sort((a, b) => a - b), [0, 1, 2, 3, 4]);
+  assert.equal(peak, gate.maxParallel);
+  assert.equal(gate.active(), 0);
+  assert.equal(gate.queued(), 0);
+});
+
+test('provider readiness cache coalesces in-flight checks and expires shortly afterward', async () => {
+  const gate = p.readiness;
+  gate.clear();
+  let checks = 0;
+  let release!: (value: { id: ProviderId; name: string; installed: boolean; ready: boolean; message: string; models: string[] }) => void;
+  const pending = new Promise<{ id: ProviderId; name: string; installed: boolean; ready: boolean; message: string; models: string[] }>(resolve => { release = resolve; });
+  const check = () => { checks++; return pending; };
+  const first = gate.cache('codex', check, 20);
+  const second = gate.cache('codex', check, 20);
+  assert.equal(checks, 1);
+  release({ id: 'codex', name: 'Codex', installed: false, ready: false, message: 'test', models: [] });
+  assert.deepEqual(await first, await second);
+  assert.equal(gate.cache('codex', check, 20), first, 'A recent result should be reused while cached.');
+  await new Promise(resolve => setTimeout(resolve, 25));
+  await gate.cache('codex', check, 20);
+  assert.equal(checks, 2, 'An expired result should trigger a fresh readiness check.');
+  gate.clear();
+});
+
 
 test('cancellation kills same-group descendants after the harness exits', { skip: process.platform === 'win32', timeout: 5000 }, async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'interview-descendant-test-'));
@@ -193,6 +230,37 @@ test('cancellation kills same-group descendants after the harness exits', { skip
       await new Promise(resolve => setTimeout(resolve, 10));
     }
     assert.equal(alive, false, 'A cancelled harness must not leave its descendants running.');
+  } finally {
+    controller.abort();
+    if (descendant) try { process.kill(descendant, 'SIGKILL'); } catch { /* Already exited. */ }
+    await cancelled;
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+
+test('Windows cancellation kills harness descendants with tree cleanup', { skip: process.platform !== 'win32', timeout: 10_000 }, async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'interview-descendant-test-'));
+  const ready = join(cwd, 'descendant.pid');
+  const descendantSource = `require('node:fs').writeFileSync(${JSON.stringify(ready)}, String(process.pid));setInterval(() => {}, 1000);`;
+  const parentSource = `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(descendantSource)}], { stdio: 'ignore' });setInterval(() => {}, 1000);`;
+  const controller = new AbortController();
+  let descendant: number | undefined;
+  const pending = p.runProcess({ binary: process.execPath, args: ['-e', parentSource], cwd, env: p.environment('codex', cwd), signal: controller.signal });
+  const cancelled = assert.rejects(pending, { code: 'CANCELLED' });
+  try {
+    for (let attempt = 0; attempt < 200; attempt++) {
+      try { descendant = Number(await readFile(ready, 'utf8')); break; }
+      catch { await new Promise(resolve => setTimeout(resolve, 20)); }
+    }
+    assert.ok(descendant, 'The descendant must be running before cancellation.');
+    controller.abort();
+    await cancelled;
+    let alive = true;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      try { process.kill(descendant, 0); } catch { alive = false; break; }
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    assert.equal(alive, false, 'Windows cancellation must not leave descendants running.');
   } finally {
     controller.abort();
     if (descendant) try { process.kill(descendant, 'SIGKILL'); } catch { /* Already exited. */ }

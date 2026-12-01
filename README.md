@@ -7,6 +7,7 @@ A personal interview practice workspace built with Angular, TypeScript, and a lo
 - Node.js **22.22.3 or newer in the 22.x series** and npm (see `package.json` engines).
 - macOS Keychain access, or a persistent `INTERVIEW_VAULT_KEY` in the companion environment. On other operating systems this key is required: use exactly 32 random bytes encoded as 64 hexadecimal characters or base64. Keep it outside source control and retain a secure backup.
 - For AI assessments, one compatible, separately installed model CLI with supported authentication. No model is bundled.
+- For a hosted deployment, a separately hosted companion API with persistent storage, Supabase GitHub OAuth, and a separately managed vault key. See [Hosted companion deployment](#hosted-companion-deployment).
 
 ## Install and develop
 
@@ -31,17 +32,49 @@ npm run build
 npm start
 ```
 
-Open <http://127.0.0.1:4317>. The companion serves the compiled Angular application from `dist/web/browser` and the API on the loopback interface. Run these commands from the project root. This is the built application path; `npm run dev` uses Angular's development server instead. The companion rejects non-loopback hosts and unapproved browser origins; remote hosting and LAN access are not supported.
+Open <http://127.0.0.1:4317>. The companion serves the compiled Angular application from `dist/web/browser` and the API on the loopback interface. Run these commands from the project root. This is the built application path; `npm run dev` uses Angular's development server instead. Local mode rejects non-loopback hosts and unapproved browser origins; remote hosting uses the separately documented remote mode.
 
 ## Vercel frontend deployment
 
 The root `vercel.json` explicitly selects Angular, installs with `npm ci`, runs `npm run build:web`, and publishes only `dist/web/browser`. The Node engine is restricted to the tested 22.x release line so deployment does not silently move to a new major version. Keep the Vercel Root Directory set to the repository root. `npm run build` remains the complete local frontend-and-companion build.
 
-This deploys a **frontend preview with temporary browser practice**. The current companion is local-only: hosted account sign-in, encrypted-vault persistence, AI harness calls, CV extraction, code preparation, Docker labs, and Whisper processing are not provided by this static deployment. The UI reports the companion as unavailable and labels browser practice as temporary. Publishing the frontend does not connect it to a visitor's localhost companion.
+This deploys the Angular frontend. Without an API base URL it remains a **frontend preview with temporary browser practice**: the hosted site does not connect to a visitor's localhost companion. To use the hosted API, set the Vercel build environment variable `INTERVIEW_API_BASE_URL` to the public API origin (for example, `https://api.example.com`, with no `/api` suffix), then redeploy. This URL is public frontend configuration; never put credentials or tokens in it. The API must be configured separately as described below.
 
-Keep the companion on loopback. Do not upload the vault, its encryption key, `.env`, or CLI authentication files to make the hosted preview work. `.vercelignore` excludes private data and generated files from CLI uploads. A fully hosted backend requires a separate authenticated API and persistent storage design; it is not created by these deployment settings.
+For the frontend-only preview, keep any local companion on loopback. Do not upload a local vault, its encryption key, `.env`, or CLI authentication files to Vercel; `.vercelignore` excludes private data and generated files from CLI uploads. The hosted API requires its own dedicated key and persistent volume as described below.
 
 Commit `vercel.json`, `.vercelignore`, `package.json`, and `package-lock.json` to the connected repository before redeploying through the Git integration. Existing dashboard overrides are superseded by the checked-in build and output settings. Check the actual deployment log after redeploying; a successful local build does not establish that a remote deployment succeeded.
+
+After the Git integration reports a deployment, verify the deployed URL from a machine that can reach it:
+
+```sh
+npm run test:vercel -- https://your-deployment.vercel.app
+```
+
+The check follows redirects, requires a successful HTML response, and confirms that the Interview Master Angular shell was served. If Vercel Authentication redirects the request to its login page, the check reports that deployment protection blocked public verification; run it from an authorized session or use Vercel's approved protection-bypass flow. It does not sign in, unlock a vault, or prove companion-backed features. `VERCEL_DEPLOYMENT_URL` (or `VERCEL_URL`) can be used instead of the positional URL for scripts and release jobs. Keep the URL for the deployment you actually intend to publish; a local build and a Vercel dashboard success message do not replace exercising that URL.
+
+### Hosted companion deployment
+
+The repository includes a production-shaped Docker image and Compose file for a separately hosted companion API. This mode uses Supabase GitHub access tokens for per-user authentication and stores the encrypted SQLite vault in a persistent `/data` volume. It is a starting point for a controlled deployment; verify provider CLIs, speech dependencies, backups, limits, and monitoring on the target host before calling it production-ready.
+
+1. Copy the remote environment template to an untracked file and fill every required value:
+
+   ```sh
+   cp .env.remote.example .env.remote
+   ```
+
+   Set `INTERVIEW_REMOTE_MODE=1`, `SUPABASE_URL`, a public `SUPABASE_ANON_KEY`, `INTERVIEW_VAULT_KEY` (32 random bytes as 64 hex characters or base64), and `INTERVIEW_WEB_ORIGIN` to the exact frontend origin, including scheme and host but no trailing slash (for example, `https://interview.example.com`). Set `INTERVIEW_ALLOWED_EMAILS` when access should be limited to verified GitHub emails. Set `INTERVIEW_API_HOSTS` to the exact `Host` value accepted by the API (for example, `api.example.com` or `api.example.com:4317` when the port is present); this prevents requests sent to an unexpected host.
+
+2. Start the API on a host with a persistent Docker volume and TLS/reverse proxy:
+
+   ```sh
+   docker compose -f docker-compose.remote.yml up --build -d
+   ```
+
+   The Compose file mounts the named `interview-master-vault` volume at `/data`, sets `INTERVIEW_DATA_DIR=/data`, and listens on port 4317. Back up the volume and vault key separately. Do not commit `.env.remote` or copy it into the image.
+
+3. Configure the Vercel project with `INTERVIEW_API_BASE_URL` and redeploy the frontend. In Supabase, enable GitHub OAuth and allow the frontend origin and callback URL. Exercise the deployed frontend and API health endpoint through the public TLS origin; local build success does not prove the remote API is reachable or correctly authenticated.
+
+The remote API does not turn provider CLIs, Whisper/ffmpeg, or native Docker labs into managed cloud services. Install and isolate those dependencies on the API host or keep those features disabled until their operational and security requirements are met. Keep the API behind TLS and a restricted network policy, and never expose the vault key, Supabase secrets, or CLI credentials to the browser.
 
 To verify the static-host behavior locally after building, run `npm run test:preview`. It checks that an HTML fallback at an API URL is not mistaken for a connected companion, and that temporary browser practice remains usable. This uses Playwright Chromium and a disposable static server; it does not open the real vault or invoke AI providers.
 
@@ -51,7 +84,7 @@ Configure GitHub as an OAuth provider in your own Supabase project, including th
 
 Set `SUPABASE_URL` and a public `SUPABASE_ANON_KEY` in the companion environment or untracked `.env`. The implementation accepts a Supabase publishable key or a JWT with the `anon` role; do not supply a service-role or other secret key. The public configuration is returned to the browser.
 
-Optionally set `INTERVIEW_ALLOWED_EMAILS` to comma-separated email addresses. When present, GitHub sign-in requires a matching verified email. The first accepted GitHub account binds to the existing local owner; later different accounts are refused. This does not create another workspace or disable local-owner unlock. Supabase/GitHub sign-in requires network access; interview data is stored in the local vault, not synchronized to Supabase.
+Optionally set `INTERVIEW_ALLOWED_EMAILS` to comma-separated email addresses. When present, GitHub sign-in requires a matching verified email. In local mode, the first accepted GitHub account binds to the existing local owner; later different accounts are refused, and local-owner unlock remains available. In hosted remote mode, GitHub identity maps to a separate vault owner, and local-owner unlock is disabled. Supabase/GitHub sign-in requires network access; interview data remains in the companion's SQLite vault, not synchronized to Supabase.
 
 ## Model connections
 
@@ -100,10 +133,16 @@ The build downloads a Node base image and Angular/RxJS dependencies. The optiona
 
 ## Checks
 
+See [TODO.md](TODO.md) for the current production-readiness findings and release gates.
+
 ```sh
 npm test
 npm run check
 ```
+
+Pull requests and pushes to `main` run the same `npm ci`, `npm test`, and `npm run check` commands in GitHub Actions on Node 22.22.3. Protect the production branch by requiring the CI checks before deployment. A separate scheduled workflow runs `npm run audit:dependencies` on Mondays and whenever dependency manifests change; run it locally when reviewing dependency updates. The audit fails for high and critical advisories and requires npm registry access.
+
+Automated tests use fake providers, fixtures, and mocked browser devices. Before a production release, exercise the deployed OAuth callback and allowlist with the real Supabase/GitHub project, complete a deliberate test turn for each provider CLI version you support, and test Whisper with the installed model and a real microphone. Those checks may require external credentials, network access, or incur provider cost. Rehearse both backup paths before storing valuable data: import an encrypted portable backup into a clean test workspace using its separate passphrase, and restore a stopped API's persistent volume together with its separate vault key into an isolated test deployment.
 
 Unit/API tests use fixtures and do not require paid inference. `check` type-checks the server and builds Angular. Docker integration is skipped by default; after starting Docker and building the lab image, opt in with:
 

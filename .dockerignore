@@ -1,0 +1,16 @@
+.git
+.vercel
+.angular
+node_modules
+dist
+.data
+.env
+.env.*
+!.env.example
+!.env.remote.example
+.aws
+.codex
+.agents
+output
+coverage
+*.log

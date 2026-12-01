@@ -12,8 +12,8 @@ interface Session { id: string; title: string; date: string; minutes: number; an
 @Component({ selector: 'app-root', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, imports: [CommonModule, FormsModule], templateUrl: './app.component.html', styleUrl: './app.component.css' })
 export class AppComponent implements OnInit, OnDestroy {
   @ViewChild('cameraPreview') cameraPreview?: ElementRef<HTMLVideoElement>;
-  readonly api = '';
-  readonly serviceAddress = 'http://127.0.0.1:4317';
+  readonly api = typeof window !== 'undefined' ? String((window as any).__INTERVIEW_API_BASE__ || '').replace(/\/$/, '') : '';
+  get serviceAddress(): string { return this.api || (location.hostname === '127.0.0.1' && location.port === '4200' ? 'http://127.0.0.1:4317' : location.origin); }
   accessToken = sessionStorage.getItem('im-access-token') || '';
   authBusy = false;
   authLabel = sessionStorage.getItem('im-auth-label') || '';
@@ -127,6 +127,7 @@ export class AppComponent implements OnInit, OnDestroy {
   cameraStream?: MediaStream;
   cameraOn = false;
   cameraError = '';
+  private cameraGeneration = 0;
   recognition: any;
   localSpeechReady=false;
   localSpeechMessage='';
@@ -154,10 +155,10 @@ export class AppComponent implements OnInit, OnDestroy {
     void this.checkConnection();
   }
   ngOnDestroy(): void { window.removeEventListener('message', this.onMessage); document.removeEventListener('visibilitychange', this.onVisibility); document.removeEventListener('keydown', this.onKeydown); this.sandboxFrame?.remove(); if (this.labTimeout) clearTimeout(this.labTimeout); this.stopMedia(); if (this.timer) clearInterval(this.timer); if (this.toastTimer) clearTimeout(this.toastTimer); if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer); }
-  removeLegacyBrowserContent():void {try{const keys=Object.keys(localStorage).filter(key=>['im-profile','im-sessions','im-learning'].includes(key)||['im-answer-','im-code-','im-native-','im-diagram-'].some(prefix=>key.startsWith(prefix)));for(const key of keys)localStorage.removeItem(key);}catch{}}
-  readLocal<T>(key: string, fallback: T): T { if(key!=='im-task-dates')return this.temporaryWork[key]??fallback;try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; } }
-  saveLocal(key: string, value: unknown): void { if(key==='im-task-dates'){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}else if(!['im-profile','im-sessions','im-learning'].includes(key))this.temporaryWork[key]=value; }
-  resetPrivateState():void {this.stopMedia();if(this.timer)clearInterval(this.timer);this.sandboxFrame?.remove();if(this.labTimeout)clearTimeout(this.labTimeout);this.profile={...this.initialProfile};this.backendProfile=undefined;this.sessions=[];this.activeInterviews=[];if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);this.progressSaving=false;this.progressStatus='';this.pausing=false;this.tasks=this.initialTasks.map(task=>({...task}));this.providers=[];this.curriculum=[];this.learningPlan=undefined;this.nativeLab=undefined;this.exercise=undefined;this.exerciseAnswer='';this.labCode='';this.nativeCode='';this.labResults=[];this.nativeResults=[];this.labBusy=false;this.nativeBusy=false;this.nativeError='';this.labError='';this.temporaryWork={};this.protectedTaskAnswers={};this.diagramNodes=[];this.diagramEdges=[];this.diagramNote='';this.nodeLabel='';this.selectedNode=0;this.selectedHistory=undefined;this.lastSession=undefined;this.transcript=[];this.answer='';this.retryAnswer='';this.sessionAssessment=undefined;this.sessionStage='closed';this.sessionError='';this.sessionId='';this.sessionBusy=false;this.finishing=false;this.resumeBusy=false;this.profileSaving=false;this.backupBusy=false;this.cvError='';this.backupPassphrase='';this.backupError='';this.configured=false;this.expandedTask='';this.taskCompletionDates={};}
+  removeLegacyBrowserContent():void {try{const keys=Object.keys(localStorage).filter(key=>['im-profile','im-sessions','im-learning','im-task-dates'].includes(key)||['im-answer-','im-code-','im-native-','im-diagram-'].some(prefix=>key.startsWith(prefix)));for(const key of keys)localStorage.removeItem(key);}catch{}}
+  readLocal<T>(key: string, fallback: T): T { return this.temporaryWork[key]??fallback; }
+  saveLocal(key: string, value: unknown): void { if(!['im-profile','im-sessions','im-learning'].includes(key))this.temporaryWork[key]=value; }
+  resetPrivateState():void {this.stopMedia();if(this.timer)clearInterval(this.timer);this.sandboxFrame?.remove();if(this.labTimeout)clearTimeout(this.labTimeout);this.profile={...this.initialProfile};this.backendProfile=undefined;this.sessions=[];this.activeInterviews=[];if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);this.progressSaving=false;this.progressStatus='';this.pausing=false;this.tasks=this.initialTasks.map(task=>({...task}));this.providers=[];this.curriculum=[];this.learningPlan=undefined;this.nativeLab=undefined;this.exercise=undefined;this.exerciseAnswer='';this.labCode='';this.nativeCode='';this.labResults=[];this.nativeResults=[];this.labBusy=false;this.nativeBusy=false;this.nativeError='';this.labError='';this.temporaryWork={};this.protectedTaskAnswers={};this.diagramNodes=[];this.diagramEdges=[];this.diagramNote='';this.nodeLabel='';this.selectedNode=0;this.selectedHistory=undefined;this.lastSession=undefined;this.transcript=[];this.answer='';this.retryAnswer='';this.sessionAssessment=undefined;this.sessionStage='closed';this.sessionError='';this.sessionId='';this.sessionBusy=false;this.finishing=false;this.resumeBusy=false;this.profileSaving=false;this.backupBusy=false;this.cvError='';this.backupPassphrase='';this.backupError='';this.configured=false;this.expandedTask='';this.taskCompletionDates={};try{localStorage.removeItem('im-task-dates');}catch{}}
   notify(message: string): void { this.toast = message; if (this.toastTimer) clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => this.toast = '', 4500); }
   go(view: View): void { const fromMobile = this.mobileNavOpen; this.view = view; this.mobileNavOpen = false; this.selectedHistory = undefined; window.scrollTo(0, 0); if (fromMobile) setTimeout(() => { const heading = document.querySelector<HTMLElement>('.page h1'); heading?.setAttribute('tabindex', '-1'); heading?.focus({preventScroll: true}); }); }
   toggleNavigation(): void { this.mobileNavOpen = !this.mobileNavOpen; setTimeout(() => document.querySelector<HTMLElement>(this.mobileNavOpen ? '.sidebar nav button' : '.mobile-menu')?.focus()); }
@@ -179,7 +180,7 @@ export class AppComponent implements OnInit, OnDestroy {
       const response = await fetch(this.api + path, { ...options, signal: controller.signal, headers: { 'Content-Type': 'application/json', ...(this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : {}), ...options.headers } });
       const body = await response.json().catch(() => { throw new Error('The interview API is unavailable at this address. Use the local app for connected interviews.'); });
       if(requestToken && requestToken!==this.accessToken)throw new Error('The workspace was locked. This response was discarded.');
-      if (!response.ok) throw new Error(body.error || body.message || `Service returned ${response.status}.`);
+      if (!response.ok) { const error = new Error(body.error || body.message || `Service returned ${response.status}.`); (error as Error & {status?:number}).status = response.status; throw error; }
       return body;
     } finally { clearTimeout(timeout); }
   }
@@ -189,6 +190,7 @@ export class AppComponent implements OnInit, OnDestroy {
   get latestAssessment(): any { return this.assessedSessions[0]?.assessment; }
   get selectedProviderReady(): boolean { return !!this.providers.find(provider => provider.id === this.harness)?.ready; }
   async checkConnection(): Promise<void> {
+    const tokenAtCheck=this.accessToken;
     this.backend = 'checking';
     try {
       const health = await this.request('/api/health');
@@ -202,12 +204,14 @@ export class AppComponent implements OnInit, OnDestroy {
         const {data} = await client.auth.getSession();
         if (data.session) { const auth = await this.request('/api/auth/github', { method:'POST', body:JSON.stringify({accessToken:data.session.access_token}) }); this.setAuth(auth.accessToken, 'GitHub account'); await this.loadRemote(); history.replaceState(null, '', location.pathname); }
       }
-    } catch (error) { this.configured=false;if(this.backend==='online'){this.accessToken='';this.authLabel='';sessionStorage.removeItem('im-access-token');sessionStorage.removeItem('im-auth-label');this.resetPrivateState();this.backendMessage='Local service connected. Your session expired; unlock your workspace again.';}else{this.backend='offline';this.backendMessage='Local service is unavailable. Browser practice is temporary and is not saved to the encrypted vault.';} }
+    } catch (error) { if(this.backend==='online'){if(!tokenAtCheck&&this.accessToken){this.clearAuthState();this.backendMessage='Local service connected, but sign-in could not load private data. Try unlocking again.';}else if(this.isAuthRejection(error)){this.clearAuthState();this.backendMessage='Local service connected. Your session expired; unlock your workspace again.';}else{this.backendMessage='Local service connected, but private data could not be refreshed. Your current session is still available; try checking the connection again.';}}else{this.backend='offline';this.backendMessage='Local service is unavailable. Browser practice is temporary and is not saved to the encrypted vault.';} }
   }
+  private isAuthRejection(error: unknown): boolean { const status=(error as {status?:number})?.status; return status===401||status===403||/Service returned (401|403)\b/.test(this.errorText(error)); }
+  private clearAuthState(): void { this.accessToken='';this.authLabel='';sessionStorage.removeItem('im-access-token');sessionStorage.removeItem('im-auth-label');this.resetPrivateState(); }
   setAuth(token: string, label: string): void { this.accessToken = token; this.authLabel = label; sessionStorage.setItem('im-access-token', token); sessionStorage.setItem('im-auth-label', label); }
-  async signInLocal(): Promise<void> { this.authBusy = true; this.authError = ''; try { const auth = await this.request('/api/auth/local', {method:'POST',body:'{}'}); this.setAuth(auth.accessToken, 'Local owner'); await this.loadRemote(); this.notify('Local workspace unlocked on this computer.'); } catch(error) { this.authError = this.errorText(error); } finally { this.authBusy = false; } }
+  async signInLocal(): Promise<void> { const tokenBefore=this.accessToken; this.authBusy = true; this.authError = ''; let signedInHere=false; try { const auth = await this.request('/api/auth/local', {method:'POST',body:'{}'}); this.setAuth(auth.accessToken, 'Local owner'); signedInHere=true; await this.loadRemote(); this.notify('Local workspace unlocked on this computer.'); } catch(error) { if(signedInHere && this.accessToken!==tokenBefore)this.clearAuthState(); this.authError = this.errorText(error); } finally { this.authBusy = false; } }
   async signInGithub(): Promise<void> { if (!this.authConfig?.supabase) return; this.authBusy = true; try { const client = createClient(this.authConfig.supabase.url, this.authConfig.supabase.anonKey, {auth:{storage:sessionStorage,persistSession:true}}); const {error} = await client.auth.signInWithOAuth({provider:'github', options:{redirectTo:location.origin}}); if(error) throw error; } catch(error) { this.authError=this.errorText(error); this.authBusy=false; } }
-  async signOut(): Promise<void> {const logout=this.request('/api/auth/logout',{method:'POST',body:'{}'}).catch(()=>{});this.accessToken='';this.authLabel='';sessionStorage.removeItem('im-access-token');sessionStorage.removeItem('im-auth-label');if(this.authConfig?.supabase){const client=createClient(this.authConfig.supabase.url,this.authConfig.supabase.anonKey,{auth:{storage:sessionStorage,persistSession:true}});void client.auth.signOut({scope:'local'});}this.resetPrivateState();this.go('Connections');this.backendMessage='Local service locked. Sign in to load your encrypted vault.';this.notify('Workspace locked. Personal data cleared from this page; the encrypted vault is unchanged.');await logout;}
+  async signOut(): Promise<void> {const logout=this.request('/api/auth/logout',{method:'POST',body:'{}'}).catch(()=>{});this.clearAuthState();if(this.authConfig?.supabase){const client=createClient(this.authConfig.supabase.url,this.authConfig.supabase.anonKey,{auth:{storage:sessionStorage,persistSession:true}});void client.auth.signOut({scope:'local'});}this.go('Connections');this.backendMessage='Local service locked. Sign in to load your encrypted vault.';this.notify('Workspace locked. Personal data cleared from this page; the encrypted vault is unchanged.');await logout;}
   async loadRemote(): Promise<void> {
     const [profile, providers, interviews, tasks, curriculum] = await Promise.all([this.request('/api/profile'),this.request('/api/providers'),this.request('/api/interviews'),this.request('/api/tasks'),this.request('/api/curriculum')]);
     this.backendProfile = profile; this.profile = {...this.profile, name:profile.name,role:profile.role,experience:parseFloat(profile.experience)||0,location:profile.location||this.profile.location,targetMarket:profile.markets.join(' & '),targetDate:profile.targetDate,weeklyHours:profile.weeklyHours,focus:profile.goal,cvName:profile.resumeName||this.profile.cvName};
@@ -267,10 +271,11 @@ export class AppComponent implements OnInit, OnDestroy {
   }
   closeSession(): void { if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);this.sessionStage = 'closed';setTimeout(()=>this.modalReturnFocus?.focus()); this.stopMedia(); if (this.timer) clearInterval(this.timer); }
   async toggleCamera(): Promise<void> {
-    if (this.cameraOn) { this.cameraStream?.getTracks().forEach(track => track.stop()); this.cameraStream = undefined; this.cameraOn = false; return; }
+    if (this.cameraOn) { this.cameraGeneration++; this.cameraStream?.getTracks().forEach(track => track.stop()); this.cameraStream = undefined; this.cameraOn = false; return; }
     this.cameraError = '';
-    try { this.cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }); this.cameraOn = true; setTimeout(() => { if (this.cameraPreview) { this.cameraPreview.nativeElement.srcObject = this.cameraStream!; void this.cameraPreview.nativeElement.play(); } }); }
-    catch { this.cameraError = 'Camera access was not granted. You can continue with voice or text.'; }
+    const generation=++this.cameraGeneration, sessionId=this.sessionId;
+    try { const stream=await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }); if(generation!==this.cameraGeneration||this.sessionStage!=='live'||sessionId!==this.sessionId){stream.getTracks().forEach(track=>track.stop());return;} this.cameraStream = stream; this.cameraOn = true; setTimeout(() => { if (this.cameraOn && this.cameraStream===stream && this.cameraPreview) { this.cameraPreview.nativeElement.srcObject = stream; void this.cameraPreview.nativeElement.play(); } }); }
+    catch { if(generation===this.cameraGeneration&&this.sessionStage==='live'&&sessionId===this.sessionId)this.cameraError = 'Camera access was not granted. You can continue with voice or text.'; }
   }
   async toggleSpeech(): Promise<void> {
     if (this.speechStarting || this.speechTranscribing) return;
@@ -388,7 +393,7 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
   stopMedia(): void {
-    this.speechGeneration++; this.speechStarting = false; this.speechTranscribing = false; this.speechError = '';
+    this.speechGeneration++; this.cameraGeneration++; this.speechStarting = false; this.speechTranscribing = false; this.speechError = '';
     this.discardAudio = true;
     if (this.audioTimeout) clearTimeout(this.audioTimeout);
     if (this.audioRecorder?.state === 'recording') this.audioRecorder.stop();

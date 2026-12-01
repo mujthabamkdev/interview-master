@@ -81,6 +81,20 @@ async function executable(id: ProviderId): Promise<string | undefined> {
 interface ProcessRequest { binary: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv; input?: string; signal?: AbortSignal; timeoutMs?: number }
 interface ProcessResult { stdout: string; stderr: string; code: number }
 
+/** Keep status checks from creating an unbounded number of CLI processes. */
+const READINESS_PARALLEL = 2;
+const READINESS_CACHE_MS = 2_000;
+let readinessActive = 0;
+const readinessQueue: (() => void)[] = [];
+const readinessCache = new Map<ProviderId, { expiresAt: number; promise: Promise<ProviderStatus> }>();
+
+async function withReadinessSlot<T>(task: () => Promise<T>): Promise<T> {
+  if (readinessActive >= READINESS_PARALLEL) await new Promise<void>(resolve => readinessQueue.push(resolve));
+  readinessActive++;
+  try { return await task(); }
+  finally { readinessActive--; readinessQueue.shift()?.(); }
+}
+
 /** No shell, no inherited stdin, bounded buffers, and a separate process group for cancellation. */
 function runProcess(request: ProcessRequest): Promise<ProcessResult> {
   if (request.signal?.aborted) return Promise.reject(new ProviderError('CANCELLED', 'The model request was cancelled.'));
@@ -91,7 +105,17 @@ function runProcess(request: ProcessRequest): Promise<ProcessResult> {
     let finished = false;
     let forceKill: NodeJS.Timeout | undefined;
     const kill = (signal: NodeJS.Signals) => {
-      try { if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, signal); else child.kill(signal); } catch { /* Already exited. */ }
+      try {
+        if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, signal);
+        else {
+          // Windows has no portable process-group signal. taskkill /T walks the
+          // descendant tree; child.kill remains a fallback for restricted hosts.
+          if (child.pid) {
+            const taskkill = spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' });
+            taskkill.once('error', () => { try { child.kill(signal); } catch { /* Already exited. */ } });
+          } else child.kill(signal);
+        }
+      } catch { /* Already exited. */ }
     };
     const stop = (error: ProviderError) => {
       if (failure || finished) return;
@@ -266,7 +290,7 @@ const capabilityRequirements: Record<ProviderId, string[]> = {
 };
 
 /** Status checks are local CLI metadata/auth checks only; they never submit an inference prompt. */
-export async function checkProvider(id: ProviderId): Promise<ProviderStatus> {
+async function checkProviderUncached(id: ProviderId): Promise<ProviderStatus> {
   const definition = providerDefinition(id);
   const binary = await executable(id);
   const status: ProviderStatus = { id, name: definition.name, installed: !!binary, ready: false, message: 'Install this CLI to use it.', models: [] };
@@ -307,6 +331,29 @@ export async function checkProvider(id: ProviderId): Promise<ProviderStatus> {
   finally { await rm(path, { recursive: true, force: true }); }
 }
 
+/**
+ * Status checks are coalesced for a short interval. This protects both the API
+ * and local CLIs when several browser tabs refresh provider status together.
+ */
+export async function checkProvider(id: ProviderId): Promise<ProviderStatus> {
+  providerDefinition(id);
+  return cachedReadiness(id, () => checkProviderUncached(id));
+}
+
+function cachedReadiness(id: ProviderId, task: () => Promise<ProviderStatus>, ttlMs = READINESS_CACHE_MS): Promise<ProviderStatus> {
+  const cached = readinessCache.get(id);
+  if (cached && cached.expiresAt > Date.now()) return cached.promise;
+  const promise = withReadinessSlot(task);
+  const entry = { expiresAt: Number.POSITIVE_INFINITY, promise };
+  readinessCache.set(id, entry);
+  promise.then(() => {
+    if (readinessCache.get(id) === entry) entry.expiresAt = Date.now() + ttlMs;
+  }, () => {
+    if (readinessCache.get(id)?.promise === promise) readinessCache.delete(id);
+  });
+  return promise;
+}
+
 export async function getProviderStatuses(): Promise<ProviderStatus[]> {
   return Promise.all(providers.map(provider => checkProvider(provider.id)));
 }
@@ -344,4 +391,15 @@ export async function generateTurn(input: GenerateTurnInput): Promise<ModelResul
 }
 
 /** Pure seams for cost-free fixture tests; no model invocation occurs on import. */
-export const providerTesting = { parseOutput, validateResult, promptFor, launch, environment, runProcess, schema };
+export const providerTesting = {
+  parseOutput, validateResult, promptFor, launch, environment, runProcess, schema,
+  readiness: {
+    active: () => readinessActive,
+    queued: () => readinessQueue.length,
+    withSlot: withReadinessSlot,
+    cache: cachedReadiness,
+    clear: () => readinessCache.clear(),
+    cacheMs: READINESS_CACHE_MS,
+    maxParallel: READINESS_PARALLEL,
+  },
+};

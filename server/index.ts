@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z, ZodError } from 'zod';
 import { VaultStore, loadVaultKey, encryptBackup, decryptBackup } from './store.js';
-import { configureAuth, configureLocalBoundary } from './auth.js';
+import { configureAuth, configureLocalBoundary, isRemoteDeployment, type VerifiedSupabaseIdentity } from './auth.js';
 import { generateTurn, getProviderStatuses, checkProvider, ProviderError } from './providers.js';
 import { defaultProfile, rounds } from '../shared/seed.js';
 import { curriculum } from '../shared/curriculum.js';
@@ -15,6 +15,7 @@ import { registerNativeLabRoutes } from './native-labs.js';
 import { registerSpeechRoutes } from './speech.js';
 import { buildLearningPlan } from './learning.js';
 import { summarizeInterview } from './scoring.js';
+import { parseResumePdf } from './pdf.js';
 import type { Assessment, Interview, LearningTask, ModelResult, Profile, RoundType } from '../shared/types.js';
 
 const text = (max: number) => z.string().max(max);
@@ -36,7 +37,7 @@ const passphraseSchema = z.string().min(12).max(1024);
 const encryptedBackupSchema = z.object({ version: z.literal(1), algorithm: z.literal('AES-256-GCM'), kdf: z.literal('scrypt'), salt: text(64), iv: text(64), tag: text(64), ciphertext: text(8 * 1024 * 1024) });
 const notAssessed = (reason: string): Assessment => ({ status: 'not_assessed', strengths: [], improvements: [], evidence: [], nextExercise: '', rubricVersion: 'v1', reason });
 type GenerateInput = Parameters<typeof generateTurn>[0];
-export interface AppOptions { store?: VaultStore; env?: NodeJS.ProcessEnv; generate?: (input: GenerateInput) => Promise<ModelResult>; providerStatuses?: typeof getProviderStatuses; providerCheck?: typeof checkProvider; staticRoot?: string | false }
+export interface AppOptions { store?: VaultStore; env?: NodeJS.ProcessEnv; generate?: (input: GenerateInput) => Promise<ModelResult>; providerStatuses?: typeof getProviderStatuses; providerCheck?: typeof checkProvider; verifySupabaseToken?: (token: string) => Promise<VerifiedSupabaseIdentity | undefined>; staticRoot?: string | false }
 
 function openingQuestion(profile: Profile, round: RoundType, history: Interview[]): string {
   const candidates = curriculum.filter(exercise => exercise.round === round);
@@ -68,8 +69,8 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   const env = options.env ?? process.env;
   const store = options.store ?? new VaultStore(resolve(env.INTERVIEW_DATA_DIR || '.data', 'vault.sqlite'), loadVaultKey(env));
   const app = Fastify({ logger: env.NODE_ENV !== 'test', bodyLimit: 8 * 1024 * 1024 });
-  configureLocalBoundary(app);
-  configureAuth(app, store, env);
+  configureLocalBoundary(app, env);
+  configureAuth(app, store, env, options.verifySupabaseToken);
   await registerLabRoutes(app);
   await registerNativeLabRoutes(app);
   await registerSpeechRoutes(app);
@@ -112,7 +113,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   app.addHook('onRequest', async (request, reply) => {
     if (request.ownerId && busy.has(`${request.ownerId}:import`) && !['GET', 'HEAD'].includes(request.method)) return reply.code(409).send({ error: 'Wait for the backup import to finish.' });
   });
-  app.get('/api/health', async () => ({ ok: true, storage: 'AES-256-GCM / SQLite', host: 'loopback' }));
+  app.get('/api/health', async () => ({ ok: true, storage: 'AES-256-GCM / SQLite', host: isRemoteDeployment(env) ? 'remote' : 'loopback', deployment: isRemoteDeployment(env) ? 'remote' : 'local' }));
   app.get('/api/profile', async request => profileFor(request.ownerId));
   app.put('/api/profile', async request => store.put(request.ownerId, 'profile', 'main', profileUpdateSchema.parse(request.body)));
   app.get('/api/learning-plan', async request => buildLearningPlan(profileFor(request.ownerId), store.list<Interview>(request.ownerId, 'interviews'), visibleTasks(request.ownerId)));
@@ -274,10 +275,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     let extracted: string;
     if (name.toLowerCase().endsWith('.txt')) extracted = data.toString('utf8');
     else if (name.toLowerCase().endsWith('.pdf') && data.subarray(0, 5).toString() === '%PDF-') {
-      const { PDFParse } = await import('pdf-parse');
-      const parser = new PDFParse({ data });
-      try { const result = await parser.getText({ first: 20 }); extracted = result.text; }
-      finally { await parser.destroy(); }
+      extracted = await parseResumePdf(data);
     } else throw Object.assign(new Error('Upload a PDF or UTF-8 text resume.'), { statusCode: 400 });
     if (!extracted.trim()) throw Object.assign(new Error('No readable text was found. Use a text-based PDF or paste your resume.'), { statusCode: 400 });
     return { name, text: extracted.slice(0, 60000) };
@@ -294,6 +292,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (existsSync('.env')) process.loadEnvFile('.env');
   const port = z.coerce.number().int().min(1024).max(65535).parse(process.env.PORT || '4317');
   const app = await buildApp();
-  await app.listen({ host: '127.0.0.1', port });
+  const remote = isRemoteDeployment(process.env);
+  await app.listen({ host: remote ? (process.env.HOST || '0.0.0.0') : '127.0.0.1', port });
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void app.close());
 }

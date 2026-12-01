@@ -4,22 +4,25 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.22.3"
+    "node": ">=22.22.3 <23"
   },
   "scripts": {
     "dev": "concurrently -k -n companion,web -c cyan,green \"npm:dev:server\" \"npm:dev:web\"",
     "dev:server": "node --import tsx --watch server/index.ts",
     "dev:web": "ng serve --host 127.0.0.1 --port 4200 --proxy-config proxy.conf.json",
-    "build": "ng build && tsc -p tsconfig.server.json",
-    "build:web": "ng build",
+    "build": "npm run build:web && tsc -p tsconfig.server.json",
+    "build:web": "ng build && node scripts/write-runtime-config.mjs",
     "start": "node dist/server/server/index.js",
     "test": "node --import tsx --test tests/*.test.ts",
     "check": "tsc --noEmit -p tsconfig.server.json && ng build",
     "setup:speech": "node scripts/setup-speech.mjs",
     "setup:labs": "docker build -t interview-master-lab:local labs",
     "test:e2e": "node tests/browser-smoke.mjs",
+    "test:frontend": "node tests/frontend-regressions.mjs",
     "test:preview": "node tests/static-preview.mjs",
-    "test:speech": "node tests/speech-browser.mjs"
+    "test:speech": "node tests/speech-browser.mjs",
+    "test:vercel": "node scripts/verify-vercel-release.mjs",
+    "audit:dependencies": "npm audit --audit-level=high"
   },
   "dependencies": {
     "@angular/animations": "^22.3.0",

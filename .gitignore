@@ -6,7 +6,9 @@ dist/
 .env
 .env.*
 !.env.example
+!.env.remote.example
 *.log
 coverage/
 .DS_Store
 output/qa/
+.vercel

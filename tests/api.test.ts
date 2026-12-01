@@ -241,6 +241,34 @@ test('backup import validates records and deletion removes stored user data', as
   } finally { await f.close(); }
 });
 
+test('encrypted backup restores profile, completed interview, and tasks into a clean vault', async () => {
+  const source = await fixture();
+  const target = await fixture();
+  try {
+    const sourceProfile = (await source.app.inject({ url: '/api/profile', headers: source.headers })).json();
+    await source.app.inject({ method: 'PUT', url: '/api/profile', headers: source.headers, payload: { ...sourceProfile, name: 'Backup Recovery Owner' } });
+    const created = await source.app.inject({ method: 'POST', url: '/api/interviews', headers: source.headers, payload: newInterview });
+    assert.equal(created.statusCode, 200);
+    const answered = await source.app.inject({ method: 'POST', url: `/api/interviews/${created.json().id}/turn`, headers: source.headers, payload: { answer: 'I used switchMap to cancel the stale request.' } });
+    assert.equal(answered.statusCode, 200);
+    await source.app.inject({ method: 'POST', url: `/api/interviews/${created.json().id}/complete`, headers: source.headers, payload: {} });
+    const sourceTasks = (await source.app.inject({ url: '/api/tasks', headers: source.headers })).json();
+    await source.app.inject({ method: 'PUT', url: `/api/tasks/${sourceTasks[0].id}`, headers: source.headers, payload: { completed: true, answer: 'Verified recovery task.' } });
+
+    const passphrase = 'separate production-like recovery phrase';
+    const backup = (await source.app.inject({ method: 'POST', url: '/api/export', headers: source.headers, payload: { passphrase } })).json();
+    assert.equal((await target.app.inject({ method: 'POST', url: '/api/import', headers: target.headers, payload: { passphrase, backup } })).statusCode, 200);
+    assert.equal((await target.app.inject({ url: '/api/profile', headers: target.headers })).json().name, 'Backup Recovery Owner');
+    const interviews = (await target.app.inject({ url: '/api/interviews', headers: target.headers })).json();
+    assert.equal(interviews.length, 1);
+    assert.equal(interviews[0].status, 'completed');
+    assert.match(interviews[0].turns[0].answer, /switchMap/);
+    const restoredTasks = (await target.app.inject({ url: '/api/tasks', headers: target.headers })).json();
+    assert.equal(restoredTasks.find((task: { id: string }) => task.id === sourceTasks[0].id).answer, 'Verified recovery task.');
+    assert.equal(restoredTasks.find((task: { id: string }) => task.id === sourceTasks[0].id).completed, true);
+  } finally { await source.close(); await target.close(); }
+});
+
 test('resume extraction and task updates validate local input', async () => {
   const f = await fixture();
   try {

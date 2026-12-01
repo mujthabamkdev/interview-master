@@ -53,7 +53,7 @@ try {
   await page.getByRole('button', { name: 'Dismiss notification', exact: true }).click();
   await page.getByRole('button', { name: 'Sign in to local workspace', exact: true }).click();
   await page.getByText('Offline', { exact: true }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).isDisabled(), true);
+  assert.equal(await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).count(), 0, 'A static preview without a reachable API must not offer local-owner sign-in.');
   await page.getByText('Local service is unavailable. Browser practice is temporary and is not saved to the encrypted vault.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Start browser practice', exact: false }).click();
   await page.getByRole('button', { name: 'Begin browser practice', exact: false }).click();
