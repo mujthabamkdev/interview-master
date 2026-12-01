@@ -93,7 +93,7 @@ test('all launch plans isolate configuration and place model arguments in one va
   for (const id of ['codex', 'claude', 'opencode', 'antigravity'] as const) {
     const plan = p.launch(id, '/private/tmp/isolated-harness', 'provider/model#small');
     assert.equal(plan.env.HOME, '/private/tmp/isolated-harness');
-    assert.equal(plan.env.XDG_CONFIG_HOME, '/private/tmp/isolated-harness/.config');
+    assert.equal(plan.env.XDG_CONFIG_HOME, join('/private/tmp/isolated-harness', '.config'));
     assert.equal(plan.args[plan.args.indexOf('--model') + 1], 'provider/model#small');
     assert.ok(!plan.args.some(arg => arg === '--dangerously-skip-permissions' || arg === '--dangerously-bypass-approvals-and-sandbox' || arg === '--auto'));
     for (const bad of ['--dangerously-skip-permissions', 'x;touch /tmp/owned', 'x\n--tools Bash', '$(cat secret)', '../bad model']) assert.throws(() => p.launch(id, '/tmp/private', bad), { code: 'INVALID_MODEL' });
