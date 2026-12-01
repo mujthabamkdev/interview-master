@@ -6,7 +6,7 @@ Last verified in the Oracle console: **December 1, 2026**.
 
 The user submitted **Create** for `interview-master-api`. Oracle's Create instance work request **Succeeded (100%)**, and the instance was verified **Running**. Provisioning completed at 03:23:17 UTC (11:23:17 Asia/Kuala_Lumpur).
 
-**The authenticated backend is deployed and verified on the VM.** After explicit user confirmation, the ephemeral public IPv4 address **129.154.40.71** was assigned and verified in the Oracle console. The account was rechecked as Free Tier with no payment method before the change. Existing internet routing and firewall rules were retained; no upgrade or paid option was enabled. Public web ingress is still pending confirmation; the API currently listens on loopback behind a configured Caddy service.
+**The authenticated backend is deployed and verified on the VM.** After explicit user confirmation, the ephemeral public IPv4 address **129.154.40.71** was assigned and verified in the Oracle console. The account was rechecked as Free Tier with no payment method before the change; no upgrade or paid option was enabled. The user has approved the remaining OAuth and web-ingress setup. Guest-firewall rules for TCP 80/443 are now saved, while the API remains on loopback behind Caddy. Oracle cloud ingress and public TLS verification remain pending.
 
 ## Verified instance configuration
 
@@ -62,7 +62,11 @@ Official references used during setup:
 - Oracle offered a connectivity quick action. Its completed review showed an existing internet gateway and the needed route rule, so the action was cancelled without creating an extra gateway or network security group.
 - In the VNIC's **Edit Private IP Address** panel, **Ephemeral public IP** was selected and **Update** submitted after the user confirmed public SSH exposure. The resulting IP administration table verified `129.154.40.71 (Ephemeral)` against primary private IP `10.0.0.245`.
 
-The approved public-IP assignment is complete. Retain the Free Tier-only restriction and keep application ports closed until their deployment and security requirements are established. The public IP is ephemeral and must be rechecked before future connections or DNS changes.
+The approved public-IP assignment is complete. The user subsequently approved public TCP 80/443 for Caddy; port 4317 must remain private. Retain the Free Tier-only restriction. The public IP is ephemeral and must be rechecked before future connections or DNS changes.
+
+### Approved guest-firewall change
+
+On December 1, 2026, the existing IPv4 input rules were backed up on the VM before adding stateful TCP rules for destination ports 80 and 443. The existing SSH rule and final reject rule were preserved. `netfilter-persistent save` succeeded, and the resulting rule listing was verified. The API was separately confirmed listening only on `127.0.0.1:4317`. A subsequent public HTTPS probe timed out; the Oracle cloud security-list change and certificate verification remain incomplete.
 
 ### SSH reachability check
 
@@ -74,13 +78,13 @@ A direct TCP probe to `129.154.40.71:22` returned SSH banner `SSH-2.0-OpenSSH_9.
 - The API release is installed under `/opt/interview-master/current`; encrypted SQLite data persists in `/var/lib/interview-master`; `/etc/interview-master/api.env` is mode `0600`.
 - Loopback checks passed: `/api/health` returned 200 with `deployment: remote`; protected profile access returned 401; local-owner sign-in returned 404; hostile hosts and origins returned 403; the configured frontend origin received the expected CORS response; `/api/config` exposed no secret values.
 - A stopped vault-directory copy reopened with the original key and rejected a wrong key. The check preserved the encrypted remote-owner binding required for recovery.
-- Supabase public-key configuration is reachable, but its GitHub provider is currently disabled. GitHub OAuth registration was prepared with the exact Supabase callback URL, but registration and Supabase provider activation remain pending explicit browser confirmation.
+- The GitHub OAuth application is registered as **Interview Master**. Its homepage is `https://interview-master-six.vercel.app`, and its exact callback is `https://moqbbljirnvsnflwdggo.supabase.co/auth/v1/callback`. Supabase's GitHub provider was rechecked as disabled with empty credential fields. Creating the approved client secret reached GitHub's **Confirm access** passkey check; the user must complete that identity verification before setup can continue.
 - Caddy is enabled and listening on ports 80 and 443, but Oracle cloud ingress still allows SSH only. No public HTTPS request was accepted during this checkpoint.
 
 ## Remaining deployment work
 
-1. Confirm the GitHub OAuth application registration and enable GitHub in Supabase. Keep the callback URL exact and retain the verified email allowlist.
-2. After explicit confirmation, add only TCP 80 and 443 to the existing Oracle security list and guest firewall, then verify Caddy's public certificate and API route. Keep port 4317 private.
+1. Complete GitHub's identity verification, generate the approved OAuth client secret, and enable GitHub in Supabase. Keep the callback URL exact and retain the verified email allowlist. Never commit the client secret.
+2. Apply the approved TCP 80/443 rules to the existing Oracle cloud security list, then verify Caddy's public certificate and API route. The guest-firewall change is complete. Keep port 4317 private.
 3. Keep optional local transcription and Docker labs disabled until resource use and isolation have been evaluated on this 1 GB host.
 4. Set Vercel `INTERVIEW_API_BASE_URL` to `https://interview-master.129.154.40.71.sslip.io` and redeploy the frontend.
 5. Verify the deployed health endpoint, authentication and allowlist, persistence, and frontend-to-API integration before declaring deployment complete.
