@@ -22,7 +22,10 @@
     "test:preview": "node tests/static-preview.mjs",
     "test:speech": "node tests/speech-browser.mjs",
     "test:vercel": "node scripts/verify-vercel-release.mjs",
-    "audit:dependencies": "npm audit --audit-level=high"
+    "audit:dependencies": "npm audit --audit-level=high",
+    "test:adaptive": "node tests/adaptive-browser.mjs",
+    "test:ai": "node --env-file-if-exists=.env --import tsx scripts/verify-live-ai.ts",
+    "test:media-spike": "node --import tsx --test tests/live-media-spike.test.ts"
   },
   "dependencies": {
     "@angular/animations": "^22.3.0",
