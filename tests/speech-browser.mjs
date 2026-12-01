@@ -21,14 +21,14 @@ try {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  let localReady = false, speechChecks = 0, transcriptions = 0;
+  let localReady = false, speechChecks = 0, transcriptions = 0, transcriptionFails = false;
   await page.route('**/api/speech', route => {
     speechChecks++;
-    return route.fulfill({ json: { ready: localReady, message: 'Test local speech status.' } });
+    return route.fulfill({ json: { ready: localReady, message: 'Test local speech status.', destination: 'companion' } });
   });
   await page.route('**/api/speech/transcribe', route => {
     transcriptions++;
-    return route.fulfill({ json: { text: 'Locally dictated answer.' } });
+    return transcriptionFails ? route.fulfill({ status: 503, json: { error: 'Transient test transcription failure.' } }) : route.fulfill({ json: { text: 'Locally dictated answer.' } });
   });
   await page.addInitScript(() => {
     window.testSpeech = { instances: [], tracksStopped: 0, recorders: [], throwStart: false, micError: '', holdMic: false, releaseMic: null };
@@ -55,60 +55,37 @@ try {
     }});
   });
   await page.goto(base);
-  await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
-  await page.getByRole('button', { name: 'Begin browser practice', exact: false }).click();
-  const mic = page.locator('.answer-actions button').first();
-  const speechError = page.locator('.answer-actions + .error-text');
-  const emitError = async code => page.evaluate(code => {
-    const recognition = window.testSpeech.instances.at(-1);
-    recognition.onerror({ error: code }); recognition.onend();
-  }, code);
-
-  await page.locator('#answer').fill('Existing draft.');
-  await mic.click();
-  await emitError('network');
-  await speechError.filter({ hasText: 'browser speech service could not be reached (network)' }).waitFor();
-  assert.match(await speechError.innerText(), /sign in as local owner/);
-  assert.equal(await page.locator('#answer').inputValue(), 'Existing draft.');
-  assert.equal(await mic.isEnabled(), true);
-  for (const [code, message] of [
-    ['not-allowed', 'operating system'], ['audio-capture', 'input device'],
-    ['no-speech', 'No speech was detected'], ['service-not-allowed', 'service-not-allowed'],
-    ['language-not-supported', 'English speech recognition is unavailable'],
-  ]) {
-    await mic.click(); await emitError(code);
-    assert.ok((await speechError.innerText()).includes(message), code);
-  }
-  await page.evaluate(() => window.testSpeech.throwStart = true);
-  await mic.click(); await speechError.filter({ hasText: 'access was blocked' }).waitFor();
-  assert.equal(await mic.isEnabled(), true, 'A synchronous start failure must allow retry.');
-  await page.evaluate(() => window.testSpeech.throwStart = false);
-  await mic.click();
-  await page.evaluate(() => {
-    const recognition = window.testSpeech.instances.at(-1);
-    recognition.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'Browser dictated answer.' }], { isFinal: true })] });
-  });
-  await page.waitForFunction(() => document.querySelector('#answer')?.value === 'Existing draft. Browser dictated answer.');
-  assert.equal(await page.getByRole('button', { name: 'Send answer', exact: false }).isDisabled(), true);
-  await mic.click();
-  assert.equal(await speechError.count(), 0, 'Manual stop must not display a permissions failure.');
-  await mic.click();
-  await page.getByRole('button', { name: 'Finish temporary practice', exact: true }).click();
-  await page.evaluate(() => {
-    const recognition = window.testSpeech.instances.at(-1);
-    recognition.onerror({ error: 'network' }); recognition.onend();
-    recognition.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'Stale answer.' }], { isFinal: true })] });
-  });
-  await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
+  assert.equal(await page.locator('.sidebar').count(), 0);
+  await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
+  await page.getByRole('heading', { name: 'Profile & goals', exact: true }).waitFor();
+  await page.locator('input[name=name]').fill('QA Candidate');
+  await page.locator('input[name=role]').fill('Backend Engineer');
+  await page.locator('input[name=target]').fill('2027-04-01');
+  await page.locator('input[name=hours]').fill('5');
+  await page.getByRole('button', { name: 'Save profile', exact: true }).click();
+  await page.locator('.toast').filter({ hasText: 'Profile confirmed and saved to your encrypted vault.' }).waitFor();
+  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Connections', exact: true }).click();
-  await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).click();
-  await page.getByRole('heading', { name: 'Your workspace is unlocked', exact: true }).waitFor();
   await page.getByText('Test local speech status.', { exact: true }).waitFor();
   const checksBefore = speechChecks;
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
+  assert.equal(await page.getByRole('button', { name: 'Begin browser practice', exact: false }).count(), 0);
+  await page.getByRole('button', { name: 'Begin AI interview', exact: false }).click();
+  await page.locator('#answer').waitFor();
+  const mic = page.locator('.answer-actions button').first();
+  const speechError = page.locator('.answer-actions + .error-text');
+  const browserStartsWhenLocalUnavailable = await page.evaluate(() => window.testSpeech.instances.length);
+  await mic.click();
+  await speechError.filter({ hasText: 'Browser speech was not started' }).waitFor();
+  assert.equal(await page.evaluate(() => window.testSpeech.instances.length), browserStartsWhenLocalUnavailable, 'A failed authenticated local readiness check must not silently activate browser recognition.');
+  await page.locator('.finish-button').click();
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
   localReady = true; // Simulate setup finishing after the workspace was loaded.
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
-  await page.getByRole('button', { name: 'Begin interview', exact: false }).click();
+  await page.getByRole('button', { name: 'Begin AI interview', exact: false }).click();
   await page.locator('#answer').waitFor();
   const browserStarts = await page.evaluate(() => window.testSpeech.instances.length);
   await mic.click();
@@ -119,20 +96,36 @@ try {
   await page.waitForFunction(() => document.querySelector('#answer')?.value === 'Locally dictated answer.');
   assert.equal(transcriptions, 1);
   assert.ok(await page.evaluate(() => window.testSpeech.tracksStopped > 0));
-  await page.evaluate(() => window.testSpeech.micError = 'NotReadableError');
-  await mic.click(); await speechError.filter({ hasText: 'input device' }).waitFor();
-  assert.doesNotMatch(await speechError.innerText(), /permission|not granted/i, 'Device failures must not be reported as permission denial.');
+  for (const [code, message] of [['NotAllowedError', 'access was blocked'], ['NotReadableError', 'input device'], ['NotFoundError', 'input device']]) {
+    await page.evaluate(code => window.testSpeech.micError = code, code);
+    await mic.click();
+    await speechError.filter({ hasText: message }).waitFor();
+    assert.equal(await mic.isEnabled(), true, 'Microphone failures allow retry.');
+    if (code !== 'NotAllowedError') assert.doesNotMatch(await speechError.innerText(), /permission|not granted/i, 'Device failures must not be reported as permission denial.');
+    assert.equal(await page.locator('#answer').inputValue(), 'Locally dictated answer.', 'Microphone failures preserve the typed or transcribed draft.');
+  }
+  await page.evaluate(() => window.testSpeech.micError = '');
+  transcriptionFails = true;
+  await mic.click();
+  await mic.filter({ hasText: 'Stop dictation' }).waitFor();
+  await mic.click();
+  await speechError.filter({ hasText: 'Transient test transcription failure.' }).waitFor();
+  assert.equal(await page.locator('#answer').inputValue(), 'Locally dictated answer.', 'Transcription failure keeps the existing draft.');
+  assert.equal(transcriptions, 2);
+  transcriptionFails = false;
   await page.evaluate(() => { window.testSpeech.micError = ''; window.testSpeech.holdMic = true; });
   await mic.click();
   await page.waitForFunction(() => !!window.testSpeech.releaseMic);
   await page.locator('.finish-button').click();
+  await page.getByRole('button',{name:'Finish without submitting draft',exact:true}).click();
   await page.getByRole('button', { name: 'Close dialog', exact: true }).waitFor();
   const stoppedBefore = await page.evaluate(() => window.testSpeech.tracksStopped);
   await page.evaluate(() => window.testSpeech.releaseMic());
   await page.waitForFunction(count => window.testSpeech.tracksStopped > count, stoppedBefore);
-  assert.equal(transcriptions, 1, 'A permission request resolved after close must not transcribe.');
+  assert.equal(transcriptions, 2, 'A permission request resolved after close must not transcribe.');
+  assert.equal(await page.evaluate(() => window.testSpeech.instances.length), 0, 'Authenticated interviews never fall back to a browser speech service.');
   assert.deepEqual(errors, [], 'No browser runtime errors.');
-  console.log('Speech browser regression passed: specific errors, retry, dictation, quiet stop, stale callbacks, refreshed local readiness, local transcription, device errors, and cleanup after delayed permission.');
+  console.log('Speech browser regression passed: login-only gating, generated interviews, no browser fallback, refreshed local readiness, local transcription, retryable microphone and transcription errors, and cleanup after delayed permission.');
 } catch (error) { console.error(logs.slice(-2000)); throw error; }
 finally {
   await browser?.close(); server.kill('SIGTERM');

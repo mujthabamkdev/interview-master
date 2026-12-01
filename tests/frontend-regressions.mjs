@@ -42,15 +42,19 @@ try {
     };
   });
   await page.goto(base);
-  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
+  await mkdir('output/qa', { recursive: true });
+  await page.screenshot({path:'output/qa/login-desktop.png',fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:'output/qa/login-mobile.png',fullPage:true});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await page.setViewportSize({width:1440,height:1000});
+  assert.equal(await page.getByRole('button', { name: 'Today', exact: true }).count(), 0, 'Unauthenticated users see only the sign-in screen.');
+  assert.equal(await page.getByRole('button', { name: 'Start an interview', exact: false }).count(), 0, 'Guest practice is not available before sign-in.');
+  await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
+  await page.getByRole('heading', { name: 'Profile & goals', exact: true }).waitFor();
   const account = page.getByRole('button', { name: 'Account options', exact: true });
-  await account.click();
-  await page.locator('#account-actions').getByRole('button', { name: 'Sign in', exact: true }).waitFor();
-  assert.equal(await page.locator('#account-actions').getByRole('button', { name: 'Sign out', exact: true }).count(), 0, 'Locked accounts offer sign-in');
-  await page.locator('#account-actions').getByRole('button', { name: 'Sign in', exact: true }).click();
-  assert.equal(await account.getAttribute('aria-expanded'), 'false', 'Account navigation closes the menu');
   await page.getByRole('button', { name: 'Connections', exact: true }).click();
-  await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).click();
   await page.getByRole('heading', { name: 'Your workspace is unlocked', exact: true }).waitFor();
   await page.waitForTimeout(500);
   await page.waitForLoadState('networkidle');
@@ -85,7 +89,7 @@ try {
     });
     await page.getByRole('button', { name: 'Check connection', exact: true }).click();
     await wait(() => assert.equal(intercepted, true, `${path} request should be intercepted`));
-    await page.getByText('Local service connected, but private data could not be refreshed. Your current session is still available; try checking the connection again.', { exact: true }).waitFor();
+    await page.getByText('The interview service is available, but your private workspace could not be refreshed. Try again.', { exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Sign out', exact: true }).count(), 1);
     assert.ok(await page.evaluate(() => sessionStorage.getItem('im-access-token')), 'Temporary failures preserve the current credential');
     await page.unroute(route);
@@ -101,7 +105,7 @@ try {
     });
     await page.getByRole('button', { name: 'Check connection', exact: true }).click();
     await wait(() => assert.equal(intercepted, true, `${path} request should be intercepted`));
-    await page.getByText('Local workspace unlocked. A CLI harness is ready for interviews.', { exact: true }).waitFor();
+    await page.getByText('Workspace unlocked. A CLI harness is ready for interviews.', { exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Sign out', exact: true }).count(), 1);
     await page.unroute(route);
   }
@@ -110,29 +114,33 @@ try {
   const authFailureRoute = `${base}/api/providers`;
   await page.route(authFailureRoute, intercepted => intercepted.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'expired' }) }));
   await page.getByRole('button', { name: 'Check connection', exact: true }).click();
-  await page.getByText('Local service connected. Your session expired; unlock your workspace again.', { exact: true }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).count(), 1);
+  await page.getByText('Your session expired. Sign in again to open your workspace.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).count(), 1);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('im-access-token')), null, 'Confirmed auth rejection clears the credential');
   await page.unroute(authFailureRoute);
 
   // A newly issued token is rolled back when its first vault hydration fails.
   const signInFailureRoute = `${base}/api/profile`;
   await page.route(signInFailureRoute, intercepted => intercepted.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'vault unavailable' }) }));
-  await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).click();
+  await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
   await page.getByText('vault unavailable', { exact: true }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).count(), 1);
+  assert.equal(await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).count(), 1);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('im-access-token')), null, 'Failed sign-in hydration rolls back the new credential');
   await page.unroute(signInFailureRoute);
 
   // Reconnect for the camera, lock, and reload checks.
-  await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).click();
-  await page.getByRole('heading', { name: 'Your workspace is unlocked', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Profile', exact: true }).click();
+  await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
+  await page.getByRole('heading', { name: 'Profile & goals', exact: true }).waitFor();
+  await page.locator('input[name=name]').fill('QA Candidate');
+  await page.locator('input[name=role]').fill('Backend Engineer');
+  await page.locator('input[name=target]').fill('2027-04-01');
+  await page.locator('input[name=hours]').fill('5');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
-  await page.locator('.toast').filter({ hasText: 'Profile confirmed and saved to the encrypted vault.' }).waitFor();
+  await page.locator('.toast').filter({ hasText: 'Profile confirmed and saved to your encrypted vault.' }).waitFor();
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
-  await page.getByRole('button', { name: 'Begin interview', exact: false }).click();
+  await page.locator('.strict-toggle input').uncheck();
+  await page.getByRole('button', { name: 'Begin AI interview', exact: false }).click();
   await page.getByRole('button', { name: 'Enable camera preview', exact: true }).click();
   await page.waitForFunction(() => window.__cameraPending === true);
   await page.getByRole('button', { name: 'Save & pause round', exact: true }).waitFor();
@@ -142,6 +150,9 @@ try {
   await page.waitForFunction(() => window.__cameraStopped() === true);
 
   await page.getByRole('button', { name: 'Learning', exact: true }).click();
+  await page.locator('#coach-message').fill('Create a focused exercise for request cancellation.');
+  await page.getByRole('button', {name:'Send to tutor',exact:true}).click();
+  await page.locator('.learning-task').first().waitFor();
   const taskSave = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/api/tasks/'));
   await page.locator('.task-check').first().click();
   const savedTaskResponse = await taskSave;
@@ -157,21 +168,20 @@ try {
   const logoutResponse = page.waitForResponse(response => response.url() === `${base}/api/auth/logout`);
   await page.locator('#account-actions').getByRole('button', { name: 'Sign out', exact: true }).click();
   assert.equal((await logoutResponse).status(), 200);
-  await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).waitFor();
   assert.equal(await page.evaluate(() => sessionStorage.getItem('im-access-token')), null, 'Account sign-out clears the browser token');
   assert.equal(await page.evaluate(() => sessionStorage.getItem('im-auth-label')), null, 'Account sign-out clears the browser identity');
   assert.equal((await page.request.get(`${base}/api/profile`, { headers: { Authorization: `Bearer ${oldToken}` } })).status(), 401, 'Account sign-out revokes the local session');
-  await page.getByRole('button', { name: 'Interviews', exact: true }).click();
-  assert.equal(await page.locator('.continue-round').count(), 0, 'Account sign-out clears private interview data');
+  assert.equal(await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).count(), 1, 'Account sign-out returns to the login-only screen');
+  assert.equal(await page.getByRole('heading', { name: 'Your interview practice', exact: true }).count(), 0, 'Private workspace content is hidden after sign-out');
   await page.reload();
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
-  await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).click();
-  await page.getByRole('heading', { name: 'Your workspace is unlocked', exact: true }).waitFor();
-  await page.getByText('Local workspace unlocked. A CLI harness is ready for interviews.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
+  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByText('0.0 / 5h', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Learning', exact: true }).click();
-  await page.locator('.learning-task').nth(4).waitFor();
+  await page.locator('.backlog-toggle').click();
+  await page.locator('.learning-task').first().waitFor();
   assert.match(await page.locator('.page-heading .target-pill').innerText(), /^1 of \d+ completed$/, 'Vault task completion persists after relocking');
   await page.reload();
   await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
@@ -192,10 +202,21 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Open navigation', exact: true }).getAttribute('aria-expanded'), 'true', 'Escape closes the account before the drawer');
   await account.click();
   await page.locator('#account-actions').getByRole('button', { name: 'Sign out', exact: true }).click();
-  await page.getByRole('heading', { name: 'Unlock your private workspace', exact: true }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Open navigation', exact: true }).getAttribute('aria-expanded'), 'false', 'Mobile sign-out closes the navigation');
+  await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Open navigation', exact: true }).count(), 0, 'Mobile sign-out removes the navigation');
   assert.equal(await page.evaluate(() => sessionStorage.getItem('im-access-token')), null);
-  console.log('Frontend regressions passed: account-menu sign-out on desktop/mobile, keyboard dismissal, token revocation, delayed camera permission, transient hydration, auth rollback, and lock/reload task dates.');
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
+  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  const resetDialog = page.waitForEvent('dialog').then(async dialog => { assert.match(dialog.message(), /Permanently delete all personal data/); await dialog.accept(); });
+  await page.getByRole('button', { name: 'Delete my data and sign out', exact: true }).click();
+  await resetDialog;
+  await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('im-access-token')), null, 'Reset deletes user data and clears the browser session.');
+  assert.equal(await page.getByRole('heading', { name: 'Your interview practice', exact: true }).count(), 0, 'The reset path returns to the login-only page.');
+  console.log('Frontend regressions passed: login-only gating, account-menu sign-out, keyboard dismissal, token revocation, owner-scoped reset, delayed camera permission, transient hydration, auth rollback, and lock/reload task dates.');
 } catch (error) {
   console.error(error);
   console.error('Page diagnostic:', (await page?.locator('body').innerText().catch(() => ''))?.slice(-2500));

@@ -14,6 +14,23 @@ const WHISPER_TIMEOUT_MS = 90_000;
 const AUDIO_KILL_GRACE_MS = 400;
 let transcribing = false;
 
+export type SpeechDestination = 'companion' | 'hosted';
+export interface SpeechStatus {
+  ready: boolean;
+  engine: 'whisper.cpp';
+  destination: SpeechDestination;
+  retention: 'temporary';
+  message: string;
+  model: string;
+  whisper?: string;
+  ffmpeg?: string;
+  sandbox?: string;
+}
+
+function speechDestination(env: NodeJS.ProcessEnv = process.env): SpeechDestination {
+  return env.INTERVIEW_REMOTE_MODE === '1' || env.INTERVIEW_DEPLOYMENT === 'remote' ? 'hosted' : 'companion';
+}
+
 async function binary(name: string) {
   for (const directory of (process.env.PATH || '').split(delimiter).filter(Boolean)) {
     const path = join(directory, name);
@@ -29,15 +46,24 @@ async function sandboxBinary() {
   return undefined;
 }
 
-export async function speechStatus() {
-  const model = resolve(process.env.WHISPER_MODEL || '.data/models/ggml-tiny.en.bin');
+export async function speechStatus(env: NodeJS.ProcessEnv = process.env): Promise<SpeechStatus> {
+  const model = resolve(env.WHISPER_MODEL || '.data/models/ggml-tiny.en.bin');
   const [whisper, ffmpeg, sandbox] = await Promise.all([binary('whisper-cli'), binary('ffmpeg'), sandboxBinary()]);
   let available = false;
   try { await access(model, constants.R_OK); available = true; } catch { /* Report an unavailable model below. */ }
+  const destination = speechDestination(env);
+  const unavailable = !whisper || !ffmpeg
+    ? destination === 'hosted' ? 'Install whisper.cpp and ffmpeg on the hosted companion to enable private dictation.' : 'Install whisper.cpp and ffmpeg to use private local dictation.'
+    : !sandbox ? 'Local transcription requires an OS sandbox (bubblewrap on Linux or sandbox-exec on macOS).'
+    : !available ? 'Download the local speech model with npm run setup:speech.'
+    : destination === 'hosted' ? 'Hosted speech is ready. Audio is sent to the authenticated companion and temporary files are removed after transcription.'
+    : 'Local speech is ready. Audio is sent to this computer’s companion and temporary files are removed after transcription.';
   return {
     ready: !!whisper && !!ffmpeg && !!sandbox && available,
     engine: 'whisper.cpp',
-    message: !whisper || !ffmpeg ? 'Install whisper.cpp and ffmpeg to use private local dictation.' : !sandbox ? 'Local transcription requires an OS sandbox (bubblewrap on Linux or sandbox-exec on macOS).' : !available ? 'Download the local speech model with npm run setup:speech.' : 'Local speech is ready. Audio stays on this computer.',
+    destination,
+    retention: 'temporary',
+    message: unavailable,
     model, whisper, ffmpeg, sandbox,
   };
 }
@@ -122,7 +148,7 @@ async function withAudioWorkspace<T>(operation: (directory: string) => Promise<T
 }
 
 export async function registerSpeechRoutes(app: FastifyInstance, statusFor: typeof speechStatus = speechStatus) {
-  app.get('/api/speech', async () => { const status = await statusFor(); return { ready: status.ready, engine: status.engine, message: status.message }; });
+  app.get('/api/speech', async () => { const status = await statusFor(); return { ready: status.ready, engine: status.engine, destination: status.destination, retention: status.retention, message: status.message }; });
   app.post('/api/speech/transcribe', async (request, reply) => {
     const parsed = z.object({ base64: z.string().min(1).max(7 * 1024 * 1024) }).parse(request.body);
     if (!/^[A-Za-z\d+/]*={0,2}$/.test(parsed.base64)) return reply.code(400).send({ error: 'Invalid audio encoding.' });
@@ -149,7 +175,7 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
         const whisper = await runAudioProcess({ ...whisperCommand, env, signal: controller.signal, timeoutMs: WHISPER_TIMEOUT_MS });
         if (whisper.code !== 0) throw new Error('whisper failed');
         const text = (await readFile(out + '.txt', 'utf8')).trim().slice(0, 18_000);
-        return { text, engine: 'whisper.cpp', local: true };
+        return { text, engine: 'whisper.cpp', local: status.destination === 'companion', destination: status.destination, retention: status.retention };
       });
     } catch (error) {
       if (error instanceof AudioProcessError && error.code === 'CANCELLED') return reply.code(499).send({ error: 'Local transcription was cancelled.' });

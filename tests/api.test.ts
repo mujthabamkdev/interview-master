@@ -4,19 +4,37 @@ import { buildApp, type AppOptions } from '../server/index.js';
 import { VaultStore } from '../server/store.js';
 import type { ModelResult } from '../shared/types.js';
 import { encryptBackup, decryptBackup } from '../server/store.js';
-import { curriculum } from '../shared/curriculum.js';
+import type { GenerateTurnInput } from '../server/providers.js';
 
 const assessment: ModelResult = { question: 'What trade-off did you make?', done: false, assessment: { status: 'assessed', score: 80, confidence: 'medium', strengths: ['Concrete ownership'], improvements: ['Explain trade-offs'], evidence: [{ quote: 'switchMap', observation: 'Names a cancellation operator.' }], nextExercise: 'Demonstrate cancellation with a test.', rubricVersion: 'v1' } };
+const opening = async (input: GenerateTurnInput): Promise<ModelResult> => ({question:`For ${input.profile.role}, explain a real technical decision. Conversation ${(input.recentHistory?.length??0)+1}.`,done:false,assessment:{status:'not_assessed',strengths:[],improvements:[],evidence:[],nextExercise:'',rubricVersion:'interview-v1',reason:'No answer submitted.'}});
 async function fixture(generate: AppOptions['generate'] = async () => structuredClone(assessment)) {
   const store = new VaultStore(':memory:', Buffer.alloc(32, 3));
-  const app = await buildApp({ store, env: { NODE_ENV: 'test' }, generate, staticRoot: false });
+  const app = await buildApp({ store, env: { NODE_ENV: 'test' }, generate:input=>input.turns.length?generate!(input):opening(input), staticRoot: false });
   const login = await app.inject({ method: 'POST', url: '/api/auth/local', payload: {} });
   const headers = { authorization: `Bearer ${login.json().accessToken}` };
   const profile = (await app.inject({ url: '/api/profile', headers })).json();
-  await app.inject({ method: 'PUT', url: '/api/profile', headers, payload: { ...profile, confirmed: true } });
-  return { app, headers, close: async () => { await app.close(); store.close(); } };
+  await app.inject({ method: 'PUT', url: '/api/profile', headers, payload: { ...profile, name:'Test Candidate',role:'Backend Engineer',targetDate:'2027-04-01',weeklyHours:5,confirmed: true } });
+  return { app, headers, store, close: async () => { await app.close(); store.close(); } };
 }
 const newInterview = { provider: 'codex', round: 'technical', mode: 'learn', durationMinutes: 30 };
+
+test('first profile read is blank and does not create a preset vault record', async () => {
+  const store = new VaultStore(':memory:', Buffer.alloc(32, 9));
+  const app = await buildApp({ store, env: { NODE_ENV: 'test' }, staticRoot: false });
+  try {
+    const login = await app.inject({ method: 'POST', url: '/api/auth/local', payload: {} });
+    const headers = { authorization: `Bearer ${login.json().accessToken}` };
+    const profile = await app.inject({ url: '/api/profile', headers });
+    assert.equal(profile.statusCode, 200);
+    assert.equal(profile.json().name, '');
+    assert.equal(profile.json().role, '');
+    assert.equal(profile.json().weeklyHours, 0);
+    assert.equal(profile.json().confirmed, false);
+    assert.equal(store.get(login.json().user.id, 'profile', 'main'), undefined, 'Reading a new account must not persist a generated profile.');
+    assert.equal((await app.inject({ url: '/api/learning-plan', headers })).json().weeklyMinutes, 0);
+  } finally { await app.close(); store.close(); }
+});
 
 test('profile edits reject invalid required fields without changing the saved profile', async () => {
   const f = await fixture();
@@ -66,12 +84,12 @@ test('API requires auth and rejects arbitrary origins and DNS rebinding hosts', 
     assert.equal((await f.app.inject('/api/learning-plan')).statusCode, 401);
     const plan = (await f.app.inject({ url: '/api/learning-plan', headers: f.headers })).json();
     assert.equal(plan.completedInterviews, 0);
-    assert.equal(plan.recommended.length, 3);
+    assert.equal(plan.recommended.length, 0);
     assert.equal(plan.weeklyMinutes, 300);
   } finally { await f.close(); }
 });
 
-test('session creation requires confirmation and rotates relevant curriculum questions without inference', async () => {
+test('session creation requires confirmation and uses the generated opening with prior context', async () => {
   let calls = 0;
   const f = await fixture(async () => { calls++; return structuredClone(assessment); });
   try {
@@ -81,9 +99,8 @@ test('session creation requires confirmation and rotates relevant curriculum que
     await f.app.inject({ method: 'PUT', url: '/api/profile', headers: f.headers, payload: { ...profile, role: 'Senior Backend Engineer', stack: ['Node.js', 'SQL'], gaps: ['event-loop ordering'], goal: 'Explain backend execution ordering', confirmed: true } });
     const first = (await f.app.inject({ method: 'POST', url: '/api/interviews', headers: f.headers, payload: newInterview })).json();
     const second = (await f.app.inject({ method: 'POST', url: '/api/interviews', headers: f.headers, payload: newInterview })).json();
-    const technical = curriculum.filter(exercise => exercise.round === 'technical');
-    assert.ok(technical.some(exercise => first.turns[0].question.includes(exercise.prompt)));
-    assert.ok(technical.some(exercise => second.turns[0].question.includes(exercise.prompt)));
+    assert.match(first.turns[0].question,/Senior Backend Engineer/);
+    assert.match(second.turns[0].question,/Conversation 2/);
     assert.notEqual(first.turns[0].question, second.turns[0].question);
     assert.equal(calls, 0);
   } finally { await f.close(); }
@@ -143,13 +160,13 @@ test('active exams withhold feedback on every response and defer exercises until
     assert.equal(progress.interview.elapsedSeconds, 91);
     assert.equal(progress.interview.turns[0].assessment, undefined);
     assert.equal(progress.interview.assessment, undefined);
-    assert.equal((await f.app.inject({ url: '/api/tasks', headers: f.headers })).json().length, 40);
+    assert.equal((await f.app.inject({ url: '/api/tasks', headers: f.headers })).json().length, 0);
     assert.equal((await f.app.inject({ url: '/api/learning-plan', headers: f.headers })).json().signals.length, 0);
     assert.equal((await f.app.inject({ method: 'POST', url: '/api/export', headers: f.headers, payload: { passphrase: 'a long backup passphrase' } })).statusCode, 409);
     const complete = (await f.app.inject({ method: 'POST', url: `/api/interviews/${created.id}/complete`, headers: f.headers })).json();
     assert.equal(complete.turns[0].assessment.score, 80);
     const tasks = (await f.app.inject({ url: '/api/tasks', headers: f.headers })).json();
-    assert.equal(tasks.length, 41);
+    assert.equal(tasks.length, 1);
     assert.equal(tasks[0].sessionId, created.id, 'New interview exercises lead the learning queue.');
     assert.ok(tasks.some((task: { sessionId?: string }) => task.sessionId === created.id));
     assert.equal((await f.app.inject({ url: '/api/learning-plan', headers: f.headers })).json().completedInterviews, 1);
@@ -187,7 +204,7 @@ test('interviews persist evidence-based assessments and create the next exercise
     assert.equal(response.json().interview.turns[0].assessment.score, 80);
     assert.equal(response.json().interview.turns.length, 2);
     const tasks = await f.app.inject({ url: '/api/tasks', headers: f.headers });
-    assert.equal(tasks.json().length, 41);
+    assert.equal(tasks.json().length, 1);
     assert.ok(tasks.json().some((task: { sessionId?: string }) => task.sessionId === interview.id));
   } finally { await f.close(); }
 });

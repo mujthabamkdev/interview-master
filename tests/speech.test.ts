@@ -13,7 +13,7 @@ test('speech reserves its busy gate before checking readiness and releases it on
   let release!: () => void;
   const blocked = new Promise<void>(resolve => { release = resolve; });
   let checks = 0;
-  const unavailable: Awaited<ReturnType<typeof speechStatus>> = { ready: false, engine: 'whisper.cpp', message: 'Test speech is unavailable.', model: '/test/model', whisper: undefined, ffmpeg: undefined };
+  const unavailable: Awaited<ReturnType<typeof speechStatus>> = { ready: false, engine: 'whisper.cpp', destination: 'companion', retention: 'temporary', message: 'Test speech is unavailable.', model: '/test/model', whisper: undefined, ffmpeg: undefined };
   await registerSpeechRoutes(app, async () => {
     checks++;
     started();
@@ -36,6 +36,23 @@ test('speech reserves its busy gate before checking readiness and releases it on
     await first;
     await app.close();
   }
+});
+
+test('speech status discloses the authenticated audio destination and temporary retention', async () => {
+  const app = Fastify();
+  await registerSpeechRoutes(app, async () => ({
+    ready: true, engine: 'whisper.cpp', destination: 'hosted', retention: 'temporary',
+    message: 'Hosted speech is ready. Audio is sent to the authenticated companion and temporary files are removed after transcription.',
+    model: '/test/model', whisper: '/test/whisper', ffmpeg: '/test/ffmpeg', sandbox: '/test/sandbox',
+  }));
+  try {
+    const response = await app.inject('/api/speech');
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.json(), {
+      ready: true, engine: 'whisper.cpp', destination: 'hosted', retention: 'temporary',
+      message: 'Hosted speech is ready. Audio is sent to the authenticated companion and temporary files are removed after transcription.',
+    });
+  } finally { await app.close(); }
 });
 
 test('malformed media is rejected by the sandboxed parser and leaves no temporary audio files', async () => {

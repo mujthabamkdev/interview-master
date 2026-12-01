@@ -1,0 +1,204 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildApp, type AppOptions } from '../server/index.js';
+import { VaultStore } from '../server/store.js';
+import { defaultProfile } from '../shared/seed.js';
+import { curriculum } from '../shared/curriculum.js';
+import type { Interview } from '../shared/types.js';
+
+async function fixture(options: Partial<AppOptions> = {}) {
+  const store = new VaultStore(':memory:', Buffer.alloc(32, 31));
+  const app = await buildApp({ store, staticRoot: false, env: { NODE_ENV: 'test' }, ...options });
+  const login = await app.inject({ method: 'POST', url: '/api/auth/local', payload: {} });
+  const headers = { authorization: `Bearer ${login.json().accessToken}` };
+  const call = (method: 'GET'|'POST'|'PUT'|'DELETE', url: string, payload?: unknown) => app.inject({ method, url, headers, ...(payload === undefined ? {} : { payload }) });
+  return { app, store, headers, call, owner: login.json().user.id as string, close: async () => { await app.close(); store.close(); } };
+}
+const artifactInput = { taskId: curriculum[0]!.id, kind: 'code', content: { code: 'return 1;' } };
+const story = { title: 'Recovery decision', situation: 'The service failed.', action: 'I isolated a dependency.', ownership: 'I owned diagnosis.', tradeoffs: 'Rollback delayed features.', competencies: ['behavioral.ownership.v1'], sourceQuote: 'The service failed. I isolated a dependency. I owned diagnosis. Rollback delayed features.', confirmed: false };
+const outcome = { idempotencyKey: 'baseline-one', competencyId: 'backend.idempotency.v1', phase: 'baseline', activeMinutes: 12, assistance: 'none', itemId: 'unseen-one', score: 40 };
+function interview(status: 'active'|'completed' = 'completed'): Interview {
+  return { id: 'saved-interview', provider: 'codex', round: 'behavioral', mode: 'learn', durationMinutes: 30, createdAt: '2026-12-01', updatedAt: '2026-12-01', status, integrity: [], profileSnapshot: defaultProfile, turns: [{ id: 'saved-turn', question: 'What did you do?', answer: 'We restored the service.', at: '2026-12-01', assessment: { status: 'assessed', score: 70, strengths: [], improvements: [], evidence: [{ quote: 'We restored the service.', observation: 'Team outcome only.' }], nextExercise: '', rubricVersion: 'interview-v1' } }] };
+}
+
+test('practice routes require authentication and remote owners cannot read or attach to another owner', async () => {
+  const store = new VaultStore(':memory:', Buffer.alloc(32, 32));
+  const app = await buildApp({ store, staticRoot: false, env: { NODE_ENV: 'test', INTERVIEW_REMOTE_MODE: '1', SUPABASE_URL: 'https://fixture.supabase.co', SUPABASE_ANON_KEY: 'sb_publishable_practice_fixture', INTERVIEW_ALLOWED_ORIGINS: 'https://practice.example', INTERVIEW_API_HOSTS: 'api.example' }, verifySupabaseToken: async token => token === 'practice.identity.one' ? { id: 'one', provider: 'github', emailConfirmed: true } : token === 'practice.identity.two' ? { id: 'two', provider: 'github', emailConfirmed: true } : undefined });
+  const headers = (owner: string) => ({ host: 'api.example', origin: 'https://practice.example', authorization: `Bearer practice.identity.${owner}` });
+  try {
+    for (const url of ['/api/practice', '/api/role-packs']) assert.equal((await app.inject({ url, headers: { host: 'api.example' } })).statusCode, 401);
+    for (const [method, url, payload] of [
+      ['POST', '/api/practice/artifacts', artifactInput], ['PUT', '/api/practice/stories', story],
+      ['PUT', '/api/practice/consent', { enabled: true }], ['POST', '/api/practice/outcomes', outcome],
+      ['POST', '/api/practice/delivery', { interviewId: 'unknown' }],
+      ['PUT', '/api/practice/corrections', { interviewId: 'unknown', turnId: 'unknown', text: 'Candidate correction' }],
+      ['DELETE', '/api/practice/outcomes', undefined],
+    ] as const) assert.equal((await app.inject({ method, url, headers: { host: 'api.example' }, ...(payload ? { payload } : {}) })).statusCode, 401, `${method} ${url}`);
+    const saved = await app.inject({ method: 'POST', url: '/api/practice/artifacts', headers: headers('one'), payload: artifactInput });
+    assert.equal(saved.statusCode, 200, saved.body);
+    const savedStory = await app.inject({ method: 'PUT', url: '/api/practice/stories', headers: headers('one'), payload: { ...story, confirmed: true } });
+    assert.equal(savedStory.statusCode, 200, savedStory.body);
+    assert.equal((await app.inject({ url: `/api/practice/stories/${savedStory.json().id}/prompts`, headers: headers('two') })).statusCode, 409);
+    await app.inject({ method: 'PUT', url: '/api/practice/consent', headers: headers('one'), payload: { enabled: true } });
+    assert.equal((await app.inject({ method: 'POST', url: '/api/practice/outcomes', headers: headers('two'), payload: outcome })).statusCode, 409, 'Consent cannot be inherited from another identity.');
+    const privateState = await app.inject({ url: '/api/practice', headers: headers('two') });
+    assert.equal(privateState.statusCode, 200, privateState.body);
+    assert.deepEqual(privateState.json().artifacts, []);
+    assert.deepEqual(privateState.json().stories, []);
+    assert.deepEqual(privateState.json().outcomes, []);
+    assert.equal(privateState.json().consent, undefined);
+    const otherCheck = await app.inject({ method: 'POST', url: `/api/practice/artifacts/${saved.json().id}/checks`, headers: headers('two'), payload: { testVersion: 'v1', results: [] } });
+    assert.equal(otherCheck.statusCode, 404);
+  } finally { await app.close(); store.close(); }
+});
+
+test('artifact revisions are idempotent and checks remain linked to the exact content revision', async () => {
+  const f = await fixture();
+  try {
+    const saved = await f.call('POST', '/api/practice/artifacts', artifactInput);
+    assert.equal(saved.statusCode, 200, saved.body);
+    const first = saved.json();
+    const duplicate = await f.call('POST', '/api/practice/artifacts', { ...artifactInput, idempotencyKey: 'retry' });
+    assert.deepEqual(duplicate.json(), first);
+    const checked = await f.call('POST', `/api/practice/artifacts/${first.id}/checks`, { testVersion: 'exercise-v1', results: [{ name: 'returns one', passed: true }] });
+    assert.equal(checked.statusCode, 200, checked.body);
+    const check = checked.json().checks[0];
+    assert.equal(check.codeHash, first.contentHash);
+    assert.equal(check.testVersion, 'exercise-v1');
+    assert.equal(check.environment, 'browser-reported');
+    const repeated = await f.call('POST', `/api/practice/artifacts/${first.id}/checks`, { testVersion: 'exercise-v1', results: [{ name: 'returns one', passed: true }] });
+    assert.equal(repeated.json().checks.length, 1);
+    const revised = await f.call('POST', '/api/practice/artifacts', { ...artifactInput, content: { code: 'return 2;' } });
+    assert.equal(revised.json().revision, 2);
+    assert.notEqual(revised.json().contentHash, first.contentHash);
+    assert.deepEqual(revised.json().checks, [], 'Changed code must not inherit a prior passing check.');
+    const state = (await f.call('GET', '/api/practice')).json();
+    assert.equal(state.artifacts.find((entry: {id:string}) => entry.id === first.id).checks.length, 1);
+    assert.equal((await f.call('POST', `/api/practice/artifacts/${first.id}/checks`, { testVersion: 'v1', results: [], environment: 'restricted-container' })).statusCode, 400, 'A client cannot claim container execution.');
+  } finally { await f.close(); }
+});
+
+test('artifact validation rejects unknown tasks, empty code, and inconsistent diagrams', async () => {
+  const f = await fixture();
+  try {
+    for (const [payload, status] of [
+      [{ ...artifactInput, taskId: 'unknown-task' }, 404],
+      [{ ...artifactInput, content: { code: ' ' } }, 400],
+      [{ ...artifactInput, kind: 'diagram', content: { nodes: [{ id: 1, label: 'API', x: 0, y: 0 }], edges: [{ from: 1, to: 2 }] } }, 400],
+      [{ ...artifactInput, kind: 'diagram', content: { nodes: [{ id: 1, label: 'A', x: 0, y: 0 }, { id: 1, label: 'B', x: 1, y: 1 }] } }, 400],
+    ] as const) assert.equal((await f.call('POST', '/api/practice/artifacts', payload)).statusCode, status);
+    assert.deepEqual((await f.call('GET', '/api/practice')).json().artifacts, []);
+  } finally { await f.close(); }
+});
+
+test('stories require grounded candidate facts and confirmation before rehearsal', async () => {
+  const f = await fixture();
+  try {
+    assert.equal((await f.call('PUT', '/api/practice/stories', { ...story, outcome: 'Revenue doubled.' })).statusCode, 400);
+    const saved = await f.call('PUT', '/api/practice/stories', story);
+    assert.equal(saved.statusCode, 200, saved.body);
+    assert.equal(saved.json().missing.length, 1);
+    assert.equal((await f.call('GET', `/api/practice/stories/${saved.json().id}/prompts`)).statusCode, 409);
+    const confirmed = await f.call('PUT', '/api/practice/stories', { ...story, id: saved.json().id, confirmed: true });
+    assert.equal(confirmed.statusCode, 200);
+    const prompts = await f.call('GET', `/api/practice/stories/${saved.json().id}/prompts`);
+    assert.equal(prompts.statusCode, 200);
+    assert.ok(prompts.json().followups.some((entry: string) => entry.includes('actually observe')));
+    assert.doesNotMatch(JSON.stringify(prompts.json()), /Revenue doubled/);
+    await f.call('DELETE', `/api/practice/stories/${saved.json().id}`);
+    assert.deepEqual((await f.call('GET', '/api/practice')).json().stories, []);
+  } finally { await f.close(); }
+});
+
+test('delivery coaching is optional and transcript corrections invalidate prior assessment', async () => {
+  const f = await fixture();
+  try {
+    f.store.put(f.owner, 'interviews', 'saved-interview', interview('active'));
+    assert.equal((await f.call('POST', '/api/practice/delivery', { interviewId: 'saved-interview' })).statusCode, 409);
+    assert.equal((await f.call('PUT', '/api/practice/corrections', { interviewId: 'saved-interview', turnId: 'saved-turn', text: 'I restored service.' })).statusCode, 409);
+    f.store.put(f.owner, 'interviews', 'saved-interview', interview());
+    const delivery = await f.call('POST', '/api/practice/delivery', { interviewId: 'saved-interview' });
+    assert.equal(delivery.statusCode, 200, delivery.body);
+    assert.match(delivery.json().note, /accent.*not inferred or graded/);
+    assert.match(delivery.json().suggestions[0].observation, /own contribution/);
+    const corrected = await f.call('PUT', '/api/practice/corrections', { interviewId: 'saved-interview', turnId: 'saved-turn', text: 'I isolated the failing dependency.' });
+    assert.equal(corrected.statusCode, 200);
+    assert.equal(corrected.json().invalidatesAssessment, true);
+    const source = f.store.get<Interview>(f.owner, 'interviews', 'saved-interview')!;
+    assert.equal(source.turns[0]!.answer, 'We restored the service.', 'Original transcript remains immutable source evidence.');
+    assert.equal(source.turns[0]!.assessment?.score, 70, 'Original evaluation remains reviewable provenance.');
+    const currentView = (await f.call('GET', '/api/interviews/saved-interview')).json();
+    assert.equal(currentView.turns[0].answer, 'I isolated the failing dependency.');
+    assert.notEqual(currentView.turns[0].assessment?.status, 'assessed', 'Current projection cannot remain assessed from the old transcript.');
+    assert.equal(currentView.turns[0].assessment?.score, undefined, 'Current projection cannot display a score based on the old transcript.');
+    assert.equal(currentView.turns[0].originalAnswer, source.turns[0]!.answer);
+    assert.equal(currentView.turns[0].originalAssessment.score, 70);
+    assert.equal(currentView.turns[0].correctionId, corrected.json().id);
+    const planResponse = await f.call('GET', '/api/learning-plan');
+    assert.equal(planResponse.statusCode, 200, planResponse.body);
+    const plan = planResponse.json();
+    assert.deepEqual(plan.signals, [], 'A corrected transcript cannot retain its prior score signal.');
+    const revised = await f.call('POST', '/api/practice/delivery', { interviewId: 'saved-interview' });
+    assert.equal(revised.json().suggestions[0].quote, 'I isolated the failing dependency.');
+    const state = (await f.call('GET', '/api/practice')).json();
+    assert.equal(state.corrections.length, 1);
+  } finally { await f.close(); }
+});
+
+test('outcomes require explicit consent and enforce idempotent event keys', async () => {
+  const f = await fixture();
+  try {
+    assert.equal((await f.call('POST', '/api/practice/outcomes', outcome)).statusCode, 409);
+    assert.equal((await f.call('PUT', '/api/practice/consent', { enabled: true })).statusCode, 200);
+    const saved = await f.call('POST', '/api/practice/outcomes', outcome);
+    assert.equal(saved.statusCode, 200, saved.body);
+    assert.equal(saved.json().source, 'candidate-reported');
+    assert.deepEqual((await f.call('POST', '/api/practice/outcomes', outcome)).json(), saved.json());
+    assert.equal((await f.call('POST', '/api/practice/outcomes', { ...outcome, score: 99 })).statusCode, 409);
+    assert.equal((await f.call('POST', '/api/practice/outcomes', { ...outcome, idempotencyKey: 'other', sessionId: 'other-owner-session' })).statusCode, 404);
+    await f.call('PUT', '/api/practice/consent', { enabled: false });
+    assert.equal((await f.call('POST', '/api/practice/outcomes', { ...outcome, idempotencyKey: 'later' })).statusCode, 409);
+    assert.equal((await f.call('GET', '/api/practice')).json().outcomes.length, 1);
+    assert.deepEqual((await f.call('GET', '/api/learning-plan')).json().signals, [], 'Candidate-reported research outcomes cannot create assessed competence.');
+    await f.call('DELETE', '/api/practice/outcomes');
+    const removed = (await f.call('GET', '/api/practice')).json();
+    assert.deepEqual(removed.outcomes, []);
+    assert.equal(removed.consent, undefined);
+  } finally { await f.close(); }
+});
+
+test('encrypted backup retains practice provenance and requires fresh outcome consent after restore', async () => {
+  const source = await fixture(), target = await fixture();
+  try {
+    source.store.put(source.owner, 'interviews', 'saved-interview', interview());
+    for (const response of [
+      await source.call('POST', '/api/practice/artifacts', artifactInput),
+      await source.call('PUT', '/api/practice/stories', { ...story, confirmed: true }),
+      await source.call('PUT', '/api/practice/consent', { enabled: true }),
+      await source.call('POST', '/api/practice/outcomes', outcome),
+      await source.call('PUT', '/api/practice/corrections', { interviewId: 'saved-interview', turnId: 'saved-turn', text: 'I isolated the failing dependency.' }),
+      await source.call('POST', '/api/practice/delivery', { interviewId: 'saved-interview' }),
+    ]) assert.equal(response.statusCode, 200, response.body);
+    const passphrase = 'practice backup recovery phrase';
+    const exported = await source.call('POST', '/api/export', { passphrase });
+    assert.equal(exported.statusCode, 200, exported.body);
+    assert.equal(JSON.stringify(exported.json()).includes(story.situation), false);
+    const restored = await target.call('POST', '/api/import', { passphrase, backup: exported.json() });
+    assert.equal(restored.statusCode, 200, restored.body);
+    const original = (await source.call('GET', '/api/practice')).json(), copy = (await target.call('GET', '/api/practice')).json();
+    for (const field of ['artifacts', 'stories', 'outcomes', 'delivery', 'corrections']) assert.deepEqual(copy[field], original[field], field);
+    assert.equal(copy.consent.enabled, false);
+    const originalSource = target.store.get<Interview>(target.owner, 'interviews', 'saved-interview')!;
+    assert.equal(originalSource.turns[0]!.answer, 'We restored the service.');
+    assert.equal(originalSource.turns[0]!.assessment?.score, 70);
+    const currentView = (await target.call('GET', '/api/interviews/saved-interview')).json();
+    assert.equal(currentView.turns[0].answer, 'I isolated the failing dependency.');
+    assert.notEqual(currentView.turns[0].assessment?.status, 'assessed');
+    assert.equal(currentView.turns[0].assessment?.score, undefined);
+    assert.equal((await target.call('POST', '/api/practice/outcomes', { ...outcome, idempotencyKey: 'after-restore' })).statusCode, 409);
+    assert.equal((await target.call('DELETE', '/api/data')).statusCode, 200);
+    const cleared = (await target.call('GET', '/api/practice')).json();
+    for (const field of ['artifacts', 'stories', 'delivery', 'outcomes', 'corrections']) assert.deepEqual(cleared[field], [], field);
+    assert.equal(cleared.consent, undefined);
+  } finally { await source.close(); await target.close(); }
+});
