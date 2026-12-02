@@ -4,7 +4,7 @@ import { buildApp, type AppOptions } from '../server/index.js';
 import { VaultStore } from '../server/store.js';
 import { rolePacks } from '../shared/role-packs.js';
 import type { GenerateTurnInput } from '../server/providers.js';
-import type { ModelResult } from '../shared/types.js';
+import type { LearningTask, ModelResult } from '../shared/types.js';
 import type { RecallCheck } from '../server/diagnostics.js';
 
 const backend = rolePacks.find(pack => pack.id === 'backend')!;
@@ -44,6 +44,58 @@ test('diagnostics require confirmation, use role prompts, and reuse the same req
   } finally { await f.close(); }
 });
 
+test('diagnostic targets follow the current goal and opening difficulty follows stated experience', async () => {
+  const retry = await fixture(), transaction = await fixture(), junior = await fixture(), senior = await fixture();
+  try {
+    const first = await retry.start();
+    await transaction.call('PUT', '/api/profile', { ...transaction.profile, goal: 'Design database transactions and reconciliation' });
+    const second = await transaction.start();
+    assert.equal(first.checks[0].competencyId, backend.competencies[0]!.id);
+    assert.equal(second.checks[0].competencyId, backend.competencies[1]!.id);
+
+    await junior.call('PUT', '/api/profile', { ...junior.profile, experience: 'Junior engineer' });
+    await senior.call('PUT', '/api/profile', { ...senior.profile, experience: 'Senior engineer' });
+    const juniorStart = await junior.start(), seniorStart = await senior.start();
+    assert.notEqual(juniorStart.checks[0].question, seniorStart.checks[0].question);
+  } finally { await retry.close(); await transaction.close(); await junior.close(); await senior.close(); }
+});
+
+test('experienced candidates may stop after fewer distinct supported competencies', async () => {
+  const f = await fixture();
+  try {
+    await f.call('PUT', '/api/profile', { ...f.profile, experience: 'Senior engineer' });
+    let session = await f.start();
+    for (let index = 0; index < 2; index++) {
+      const check = session.checks.at(-1);
+      assert.equal((await f.answer(check.id, `Supported senior observation ${index + 1}.`)).json().status, 'assessed');
+      session = (await f.call('POST', `/api/diagnostics/${session.id}/next`, {})).json();
+    }
+    assert.equal(session.status, 'completed');
+    assert.match(session.stopReason, /2 supported competencies/);
+  } finally { await f.close(); }
+});
+
+test('an uncertain diagnostic answer gets another prompt in the same competency before advancing', async () => {
+  const f = await fixture();
+  try {
+    let session = await f.start();
+    const initial = session.checks[0];
+    const uncertain = await f.answer(initial.id, 'I may have misheard that.', { transcriptionQuality: 'uncertain' });
+    assert.equal(uncertain.json().status, 'not_assessed');
+    session = (await f.call('POST', `/api/diagnostics/${session.id}/next`, {})).json();
+    const probe = session.checks.at(-1);
+    assert.equal(probe.competencyId, initial.competencyId);
+    assert.notEqual(probe.itemId, initial.itemId);
+
+    const answer = 'I persist a stable key and reconcile unknown outcomes.';
+    assert.equal((await f.call('PUT', `/api/retrieval/${initial.id}/correction`, { answer })).statusCode, 200);
+    assert.equal((await f.answer(initial.id, answer, { transcriptionQuality: 'corrected' })).json().status, 'assessed');
+    assert.equal((await f.answer(probe.id, answer)).json().status, 'assessed');
+    session = (await f.call('POST', `/api/diagnostics/${session.id}/next`, {})).json();
+    assert.equal(session.checks.at(-1).competencyId, session.competencyIds[1]);
+  } finally { await f.close(); }
+});
+
 test('recall requires an answer before revealing a grounded role-pack lesson', async () => {
   const f = await fixture();
   try {
@@ -55,8 +107,11 @@ test('recall requires an answer before revealing a grounded role-pack lesson', a
     const revealed = await f.call('POST', `/api/retrieval/${check.id}/reveal`, {});
     assert.equal(revealed.statusCode, 200, revealed.body);
     assert.deepEqual(revealed.json().lesson, competency.lesson);
+    assert.ok(revealed.json().lesson.sourceUrl && revealed.json().lesson.sourceVersion);
     assert.match(revealed.json().scaffolding, /worked example is optional/);
     assert.ok(revealed.json().check.revealedAt);
+    f.store.put(f.owner, 'interviews', 'active-exam', { mode: 'exam', status: 'active' });
+    assert.equal((await f.call('POST', `/api/retrieval/${check.id}/reveal`, {})).statusCode, 409);
   } finally { await f.close(); }
 });
 
@@ -135,10 +190,22 @@ test('delayed checks enforce due dates and distinguish unseen and repeated item 
     f.store.put(f.owner, 'recall-checks', second.id, { ...f.store.get<RecallCheck>(f.owner, 'recall-checks', second.id)!, notBeforeAt: new Date(Date.now() - 1000).toISOString() });
     const due = await f.answer(second.id);
     assert.equal(due.json().status, 'assessed');
+    assert.equal(due.json().delay, 'delayed');
     const third = await f.recall('third');
     assert.equal(third.exposure, 'repeated-item');
     assert.ok([first.itemId, second.itemId].includes(third.itemId));
     assert.equal((await f.call('POST', '/api/retrieval', { requestId: 'second', competencyId: backend.competencies[1]!.id })).statusCode, 409);
+  } finally { await f.close(); }
+});
+
+test('retrieval delay reflects elapsed time rather than merely a future review date', async () => {
+  const f = await fixture();
+  try {
+    const first = await f.recall('same-day-first');
+    await f.answer(first.id);
+    const next = await f.recall('same-day-second');
+    assert.ok(Date.parse(next.notBeforeAt) > Date.now(), 'The review schedule is in the future.');
+    assert.equal(next.delay, 'immediate', 'The candidate has not actually waited for the scheduled interval.');
   } finally { await f.close(); }
 });
 
@@ -162,6 +229,8 @@ test('goal changes reject stale check answers and in-flight evaluation without l
     assert.equal(saved.assessment, undefined);
     assert.equal((await f.answer(check.id, answer)).statusCode, 409);
     assert.equal((await f.call('POST', `/api/diagnostics/${session.id}/next`, {})).statusCode, 409);
+    assert.equal((await f.call('PUT', `/api/retrieval/${check.id}/correction`, { answer: 'Stale correction.' })).statusCode, 409);
+    assert.equal((await f.call('POST', `/api/retrieval/${check.id}/reveal`, {})).statusCode, 409);
     assert.equal((await f.call('GET', '/api/diagnostics')).json().sessions[0].status, 'invalidated');
   } finally { finish(supported('Unused cleanup evidence')); await f.close(); }
 });
@@ -192,6 +261,31 @@ test('diagnostic probes stop after three supported observations and encrypted ba
   } finally { await source.close(); await target.close(); }
 });
 
+test('correcting a diagnostic answer reopens its session so the diagnosis can be refreshed', async () => {
+  const f = await fixture();
+  try {
+    let session = await f.start();
+    for (let index = 0; index < 3; index++) {
+      const check = session.checks.at(-1);
+      assert.equal((await f.answer(check.id, `Supported observation ${index + 1}.`)).json().status, 'assessed');
+      session = (await f.call('POST', `/api/diagnostics/${session.id}/next`, {})).json();
+    }
+    assert.equal(session.status, 'completed');
+    const revisedAnswer = 'I persist one stable key, reject payload reuse, and reconcile unknown outcomes.';
+    assert.equal((await f.call('PUT', `/api/retrieval/${session.checkIds[0]}/correction`, { answer: revisedAnswer })).statusCode, 200);
+    assert.equal((await f.call('GET', '/api/diagnostics')).json().sessions[0].status, 'active');
+    assert.equal((await f.answer(session.checkIds[0], revisedAnswer, { transcriptionQuality: 'corrected' })).json().status, 'assessed');
+    const refreshed = await f.call('POST', `/api/diagnostics/${session.id}/next`, {});
+    assert.equal(refreshed.json().status, 'completed');
+    assert.equal(refreshed.json().checks[0].answer, revisedAnswer);
+    const observations = f.store.list<any>(f.owner, 'learner-observations').filter(item => item.sourceIds.includes(session.checkIds[0]));
+    assert.ok(observations.length >= 3, 'Initial, corrected-unassessed and reassessed evidence remain in the encrypted vault.');
+    const current = observations.find(item => item.id === refreshed.json().checks[0].learnerObservationId);
+    assert.ok(current.supersedesObservationIds.length >= 1, 'The corrected assessment supersedes old wording while preserving its record.');
+    assert.ok(observations.some(item => item.id === current.supersedesObservationIds[0]));
+  } finally { await f.close(); }
+});
+
 test('a later completed retrieval check clears stale due reminders for the same competency', async () => {
   const f = await fixture();
   try {
@@ -207,4 +301,170 @@ test('a later completed retrieval check clears stale due reminders for the same 
     assert.ok(view.checks.some((item: {id:string}) => item.id === first.id), 'Older attempts remain reviewable provenance.');
     assert.ok(view.checks.some((item: {id:string}) => item.id === later.id));
   } finally { await f.close(); }
+});
+
+test('candidate-selected workbench findings keep their exact retest target and reject stale or foreign evidence', async () => {
+  const f = await fixture(async input => supported(input.turns[0]!.answer!, 45));
+  const other = await fixture();
+  try {
+    const session = await f.start();
+    const initial = (await f.answer(session.checks[0].id)).json() as RecallCheck;
+    const task = f.store.list<LearningTask>(f.owner, 'tasks').find(item => item.targetObservationId === initial.learnerObservationId)!;
+    const reviewRevision = async (text: string, requestId: string) => {
+      const saved = await f.call('POST', '/api/practice/artifacts', { taskId: task.id, kind: 'text', content: { text } });
+      assert.equal(saved.statusCode, 200, saved.body);
+      const review = await f.call('POST', `/api/practice/artifacts/${saved.json().id}/review`, { requestId, competencyId: initial.competencyId, assistance: 'none' });
+      assert.equal(review.statusCode, 200, review.body);
+      const assessed = await f.answer(review.json().id, text);
+      assert.equal(assessed.statusCode, 200, assessed.body);
+      return assessed.json() as RecallCheck;
+    };
+    const practice = await reviewRevision('My saved revision still needs a clear recovery boundary.', 'selected-workbench');
+    const payload = { requestId: 'chosen-finding', competencyId: practice.competencyId, targetObservationId: practice.learnerObservationId };
+    const response = await f.call('POST', '/api/retrieval', payload);
+    assert.equal(response.statusCode, 200, response.body);
+    const check = response.json() as RecallCheck;
+    assert.equal(check.targetObservationId, practice.learnerObservationId, 'Use the reviewed source instead of an older automatic target.');
+    assert.equal(check.retestOfAttemptId, practice.learnerAttemptId);
+    assert.equal(check.requiresIndependent, true);
+    assert.equal(check.exposure, 'unseen-bank-item');
+    assert.equal((await f.call('POST', '/api/retrieval', payload)).json().id, check.id);
+    assert.equal((await f.call('POST', '/api/retrieval', { ...payload, targetObservationId: initial.learnerObservationId })).statusCode, 409);
+    const count = f.store.list(f.owner, 'recall-checks').length;
+    assert.equal((await f.call('POST', '/api/retrieval', { ...payload, requestId: 'missing-target', targetObservationId: 'not-owned' })).statusCode, 409);
+    assert.equal((await other.call('POST', '/api/retrieval', payload)).statusCode, 409, 'Another owner cannot select this finding.');
+    assert.equal((await f.call('POST', '/api/retrieval', { ...payload, requestId: 'wrong-competency', competencyId: backend.competencies[1]!.id })).statusCode, 409);
+    assert.equal((await f.call('POST', '/api/retrieval', { ...payload, requestId: 'another-target', targetObservationId: initial.learnerObservationId })).statusCode, 409, 'Keep the existing pending check rather than silently switching its target.');
+    assert.equal(f.store.list(f.owner, 'recall-checks').length, count);
+    assert.equal((await f.answer(check.id, 'I would inspect the durable recovery record.', { assistance: 'hint' })).statusCode, 409);
+    assert.equal((await f.call('POST', `/api/retrieval/${check.id}/reveal`, {})).statusCode, 409);
+
+    await reviewRevision('A later saved revision changes the recovery evidence.', 'newer-workbench');
+    assert.equal((await f.call('POST', '/api/retrieval', { ...payload, requestId: 'stale-revision' })).statusCode, 409, 'An older artifact revision cannot remain the chosen current gap.');
+    await f.call('PUT', '/api/profile', { ...f.profile, goal: 'Explain database transaction isolation' });
+    assert.equal((await f.call('POST', '/api/retrieval', { ...payload, requestId: 'old-goal', targetObservationId: initial.learnerObservationId })).statusCode, 409);
+  } finally { await f.close(); await other.close(); }
+});
+
+for (const correctedScore of [45, 85]) {
+  test(`reassessing a corrected diagnostic at ${correctedScore} preserves its practice task and independent retest chain`, async () => {
+    let evaluations = 0;
+    const f = await fixture(async input => supported(input.turns[0]!.answer!, ++evaluations === 1 ? 40 : correctedScore));
+    const restored = await fixture();
+    try {
+      const session = await f.start();
+      const first = (await f.answer(session.checks[0].id, 'I retry every request without checking the previous outcome.')).json() as RecallCheck;
+      const originalTask = f.store.list<LearningTask>(f.owner, 'tasks').find(task => task.targetObservationId === first.learnerObservationId)!;
+      assert.ok(originalTask);
+      const savedTask = { ...originalTask, answer: 'My saved remediation notes.', durationMinutes: 15 };
+      f.store.put(f.owner, 'tasks', savedTask.id, savedTask);
+      const completedTask = { ...originalTask, id: 'completed-practice', completed: true, answer: 'Previously saved completed work.' };
+      f.store.put(f.owner, 'tasks', completedTask.id, completedTask);
+
+      const answer = 'I use a stable idempotency key and reconcile an unknown outcome before retrying.';
+      const correction = await f.call('PUT', `/api/retrieval/${first.id}/correction`, { answer });
+      assert.equal(correction.statusCode, 200, correction.body);
+      assert.equal(correction.json().status, 'not_assessed', 'A wording correction alone earns no assessment.');
+      assert.equal(f.store.get<LearningTask>(f.owner, 'tasks', savedTask.id)?.targetObservationId, first.learnerObservationId);
+      const reassessed = await f.answer(first.id, answer, { transcriptionQuality: 'corrected' });
+      assert.equal(reassessed.statusCode, 200, reassessed.body);
+      const updated = reassessed.json() as RecallCheck;
+      assert.equal(updated.status, 'assessed');
+      assert.notEqual(updated.learnerObservationId, first.learnerObservationId);
+      const tasks = f.store.list<LearningTask>(f.owner, 'tasks');
+      assert.equal(tasks.length, 2, 'Reassessment updates the open objective rather than duplicating it.');
+      const task = tasks.find(item => item.id === savedTask.id)!;
+      assert.equal(task.targetObservationId, updated.learnerObservationId);
+      assert.equal(task.targetAttemptId, updated.learnerAttemptId);
+      assert.equal(task.answer, savedTask.answer);
+      assert.equal(task.durationMinutes, savedTask.durationMinutes);
+      assert.equal(task.completed, false, 'A corrected or reassessed answer does not complete practice.');
+      assert.match(task.planReason!, /independent retest remains open/i);
+      assert.deepEqual(tasks.find(item => item.id === completedTask.id), completedTask, 'Completed candidate work is preserved.');
+      assert.deepEqual(updated.revisions?.[0]?.answer, first.answer);
+
+      const evidenceCount = f.store.list(f.owner, 'learner-attempts').length;
+      assert.equal((await f.answer(first.id, answer, { transcriptionQuality: 'corrected' })).json().learnerAttemptId, updated.learnerAttemptId);
+      assert.equal(f.store.list(f.owner, 'learner-attempts').length, evidenceCount, 'Retrying does not duplicate progress.');
+      const retest = await f.recall('after-correction', updated.competencyId);
+      assert.equal(retest.targetObservationId, updated.learnerObservationId);
+      assert.equal(retest.retestOfAttemptId, updated.learnerAttemptId);
+      assert.equal(retest.requiresIndependent, true);
+      assert.notEqual(retest.itemId, updated.itemId);
+      assert.equal((await f.call('POST', `/api/retrieval/${retest.id}/reveal`, {})).statusCode, 409);
+      assert.equal((await f.answer(retest.id, answer, { assistance: 'hint' })).statusCode, 409);
+
+      const passphrase = 'corrected objective recovery phrase';
+      const backup = await f.call('POST', '/api/export', { passphrase });
+      assert.equal(backup.statusCode, 200, backup.body);
+      const imported = await restored.call('POST', '/api/import', { passphrase, backup: backup.json() });
+      assert.equal(imported.statusCode, 200, imported.body);
+      assert.deepEqual(restored.store.get(restored.owner, 'tasks', task.id), task);
+      assert.deepEqual(restored.store.get(restored.owner, 'recall-checks', first.id), f.store.get(f.owner, 'recall-checks', first.id));
+      assert.equal(restored.store.get<RecallCheck>(restored.owner, 'recall-checks', retest.id)?.retestOfAttemptId, updated.learnerAttemptId);
+      const evidence = (await restored.call('GET', '/api/learner-evidence')).json();
+      const current = evidence.backup.observations.find((item: { id: string }) => item.id === updated.learnerObservationId);
+      assert.ok(current.supersedesObservationIds.includes(first.learnerObservationId));
+      assert.ok(evidence.backup.observations.some((item: { id: string }) => item.id === first.learnerObservationId));
+      assert.ok(evidence.state.competencies.length > 0);
+      assert.ok(evidence.state.competencies.every((item: { mastery: string }) => item.mastery === 'not-established'));
+    } finally { await f.close(); await restored.close(); }
+  });
+}
+
+test('a supported diagnostic gap launches an unseen linked retrieval and persists its provenance in backup', async () => {
+  let calls = 0;
+  const f = await fixture(async input => supported(input.turns[0]!.answer!, ++calls === 1 ? 45 : 85));
+  const target = await fixture();
+  try {
+    const session = await f.start('targeted-gap');
+    const weak = await f.answer(session.checks[0].id, 'I would identify the retry boundary and persist a stable key.');
+    assert.equal(weak.json().status, 'assessed');
+    assert.ok(weak.json().learnerObservationId);
+    const weakObservation = f.store.get<any>(f.owner, 'learner-observations', weak.json().learnerObservationId);
+    assert.equal(weakObservation.evaluation.outcome, 'not-demonstrated');
+    const targetedTasks = f.store.list<any>(f.owner, 'tasks').filter(task => task.targetObservationId === weak.json().learnerObservationId);
+    assert.equal(targetedTasks.length, 1, 'A weak assessed answer creates one targeted practice task.');
+    assert.equal(targetedTasks[0].completed, false, 'The task starts incomplete and cannot itself award mastery.');
+
+    const check = await f.recall('targeted-retest', weak.json().competencyId);
+    assert.notEqual(check.itemId, weak.json().itemId, 'The follow-up uses a different bank item.');
+    assert.equal(check.exposure, 'unseen-bank-item');
+    assert.equal(check.requiresIndependent, true, 'A retest after an assessed gap is explicitly marked as a no-help transfer check.');
+    assert.equal(check.targetObservationId, weak.json().learnerObservationId);
+    assert.equal(check.retestOfAttemptId, weak.json().learnerAttemptId);
+    assert.ok(Date.parse(check.notBeforeAt) <= Date.now(), 'A supported gap can launch immediate targeted practice.');
+    const helped = await f.answer(check.id, 'I persist a unique idempotency key and reconcile an unknown outcome.', { assistance: 'hint' });
+    assert.equal(helped.statusCode, 409, 'Assisted answers cannot be saved or evaluated for this transfer check.');
+    assert.equal(calls, 1, 'A rejected assisted answer never reaches the evaluator.');
+    assert.equal(f.store.get<RecallCheck>(f.owner, 'recall-checks', check.id)?.answer, undefined);
+    assert.equal(f.store.list(f.owner, 'learner-attempts').length, 1, 'A rejected assisted answer creates no attempt evidence.');
+    assert.equal((await f.call('POST', `/api/retrieval/${check.id}/reveal`, {})).statusCode, 409, 'The transfer item cannot reveal its solution.');
+    // Defense in depth for an older/restored record that already has a reveal marker.
+    const storedCheck = f.store.get<RecallCheck>(f.owner, 'recall-checks', check.id)!;
+    f.store.put(f.owner, 'recall-checks', check.id, { ...storedCheck, revealedAt: new Date().toISOString() });
+    const revealed = await f.answer(check.id, 'I persist a unique idempotency key and reconcile an unknown outcome.');
+    assert.equal(revealed.statusCode, 409, 'A revealed solution invalidates the no-help attempt even if the request claims no assistance.');
+    const afterReveal = f.store.get<RecallCheck>(f.owner, 'recall-checks', check.id)!;
+    f.store.put(f.owner, 'recall-checks', check.id, { ...afterReveal, revealedAt: undefined });
+    const response = await f.answer(check.id, 'I persist a unique idempotency key and reconcile an unknown outcome.');
+    assert.equal(response.json().status, 'assessed');
+    assert.equal(response.json().assistance, 'none');
+    assert.equal(response.json().targetObservationId, weak.json().learnerObservationId);
+    assert.ok(response.json().retestOfAttemptId);
+    const retest = f.store.get<any>(f.owner, 'learner-attempts', response.json().learnerAttemptId);
+    assert.equal(retest.targetObservationId, weak.json().learnerObservationId);
+    assert.equal(retest.retestOfAttemptId, weak.json().learnerAttemptId);
+    assert.equal(retest.identity.itemId, check.itemId);
+
+    const passphrase = 'durable evidence backup phrase';
+    const exported = await f.call('POST', '/api/export', { passphrase });
+    assert.equal(exported.statusCode, 200, exported.body);
+    assert.equal(exported.json().version, 1, 'The API returns the encrypted backup envelope.');
+    assert.equal((await target.call('POST', '/api/import', { passphrase, backup: exported.json() })).statusCode, 200);
+    const sourceEvidence = (await f.call('GET', '/api/learner-evidence')).json();
+    const restoredEvidence = (await target.call('GET', '/api/learner-evidence')).json();
+    assert.deepEqual(restoredEvidence.backup, sourceEvidence.backup);
+    assert.deepEqual(restoredEvidence.state.competencies, sourceEvidence.state.competencies);
+  } finally { await f.close(); await target.close(); }
 });

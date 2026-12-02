@@ -117,7 +117,7 @@ try {
   await mic.click();
   await page.waitForFunction(() => !!window.testSpeech.releaseMic);
   await page.locator('.finish-button').click();
-  await page.getByRole('button',{name:'Finish without submitting draft',exact:true}).click();
+  await page.getByRole('button',{name:'Finish & discard unsent answer',exact:true}).click();
   await page.getByRole('button', { name: 'Close dialog', exact: true }).waitFor();
   const stoppedBefore = await page.evaluate(() => window.testSpeech.tracksStopped);
   await page.evaluate(() => window.testSpeech.releaseMic());

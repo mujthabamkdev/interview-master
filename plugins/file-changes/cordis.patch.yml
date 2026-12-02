@@ -1,0 +1,3 @@
+- insert:
+    - id: file-changes
+      name: '@local/file-changes'

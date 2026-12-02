@@ -1,29 +1,36 @@
 import { goalFingerprint as profileGoalFingerprint } from './learner-identity.js';
 import { selectRolePacks } from '../shared/role-packs.js';
 import type { LearnerMemory, Interview, LearningTask, Profile } from '../shared/types.js';
+import type { LearnerEvidenceBackup } from '../shared/evidence-contract.js';
 export interface SkillSignal {skill:string; attempts:number; independentAttempts:number; latestScore:number|null; trend:'insufficient_evidence'|'improving'|'plateau'|'needs_review'; evidence:string[];next:string}
 export function buildLearningPlan(profile:Profile,interviews:Interview[],tasks:LearningTask[],now=new Date()) {
  const completed=interviews.filter(s=>s.status==='completed');
  const independent=completed.filter(s=>s.mode==='exam'&&s.integrity.length===0);
- const observed=new Map<string,{score:number;at:string;independent:boolean;quote:string;provider:string;rubric:string}[]>();
+ const observed=new Map<string,{score:number;at:string;independent:boolean;quote:string;provider:string;rubric:string;sessionId:string;skill:string}[]>();
  const roundSkill:Record<string,string>={project:'Project deep dive',technical:'Technical reasoning',coding:'Coding',writing:'Technical writing',design:'System design',behavioral:'Behavioral',hr:'HR'};
  for(const session of completed)for(const turn of session.turns){
   const assessment=turn.assessment;
-  if(assessment?.status!=='assessed'||assessment.score===undefined)continue;
-  const skill=roundSkill[session.round]??session.round;
-  const observations=observed.get(skill)??[];
-  observations.push({score:assessment.score,at:turn.at,independent:session.mode==='exam'&&session.integrity.length===0,quote:assessment.evidence[0]?.quote??'',provider:session.provider+':'+(session.model??'default'),rubric:assessment.rubricVersion});
-  observed.set(skill,observations);
+  if(assessment?.status!=='assessed'||assessment.score===undefined||profileGoalFingerprint(session.profileSnapshot)!==profileGoalFingerprint(profile))continue;
+  const title=roundSkill[session.round]??session.round;
+  // A round label is too broad to make questions comparable. Reuse only the same
+  // exact prompt under the same stated experience level and rubric identity.
+  const question=turn.question.trim().replace(/\s+/g,' '),key=JSON.stringify([session.round,question,session.profileSnapshot.experience.trim().toLowerCase()]);
+  const observations=observed.get(key)??[];
+  observations.push({score:assessment.score,at:turn.at,independent:session.mode==='exam'&&session.integrity.length===0,quote:assessment.evidence[0]?.quote??'',provider:session.provider+':'+(session.model??'default'),rubric:assessment.rubricVersion,sessionId:session.id,skill:`${title}: ${question.slice(0,100)}`});
+  observed.set(key,observations);
  }
  const signals:SkillSignal[]=[];
  for(const [skill,values]of observed){
   values.sort((a,b)=>a.at.localeCompare(b.at));
   const last=values.at(-1)!;
+  const perSession=new Map<string,typeof values[number]>();
+  for(const item of values)if(!perSession.has(item.sessionId)||item.at>=perSession.get(item.sessionId)!.at)perSession.set(item.sessionId,item);
+  const independentValues=[...perSession.values()].filter(item=>item.independent);
   // Compare only independent answers assessed under the same rubric and model selection.
-  const comparable=values.filter(v=>v.independent&&v.provider===last.provider&&v.rubric===last.rubric);
+  const comparable=independentValues.filter(v=>v.provider===last.provider&&v.rubric===last.rubric);
   let trend:SkillSignal['trend']='insufficient_evidence';
   if(comparable.length>=3){const recent=comparable.slice(-3);const delta=recent[2]!.score-recent[0]!.score;trend=delta>8?'improving':delta < -8?'needs_review':'plateau';}
-  signals.push({skill,attempts:values.length,independentAttempts:values.filter(v=>v.independent).length,latestScore:last.score,trend,evidence:values.map(v=>v.quote).filter(Boolean).slice(-2),next:trend==='plateau'?'Change approach: work through a prerequisite, explain it aloud, then try a new problem.':'Practice a related task, then reassess independently on a different problem.'});
+  signals.push({skill,attempts:perSession.size,independentAttempts:independentValues.length,latestScore:last.score,trend,evidence:values.map(v=>v.quote).filter(Boolean).slice(-2),next:trend==='plateau'?'Change approach: work through a prerequisite, explain it aloud, then try a new problem.':'Practice a related task, then reassess independently on a different problem.'});
  }
  const outstanding=tasks.filter(t=>!t.completed).sort((a,b)=>Number(Boolean(a.prerequisiteIds?.length))-Number(Boolean(b.prerequisiteIds?.length))||Number(Boolean(b.sessionId))-Number(Boolean(a.sessionId))||a.dueAt.localeCompare(b.dueAt));
  const minutes=Math.max(0,Math.round(profile.weeklyHours*60)),daily=profile.dailyMinutes??Math.min(240,minutes),days=new Set(profile.studyDays??[0,1,2,3,4,5,6]);
@@ -46,12 +53,12 @@ export function buildLearningPlan(profile:Profile,interviews:Interview[],tasks:L
   signals,outstanding,backlog,calendar,schedulingTimezone:'UTC',recommended:[],scheduledMinutes:scheduled.reduce((sum,task)=>sum+task.durationMinutes,0),
   decisions:outstanding.map(task=>({taskId:task.id,action:scheduled.some(entry=>entry.id===task.id)?'keep':'defer',reason:reasons.get(task.id)!})),
   schedule:scheduled.map(task=>({title:task.title,count:1,minutesEach:task.durationMinutes})),
-  note:'Coaching signals are not hiring predictions. Trend comparisons exclude assisted or interrupted exams and require three comparable observations; they do not establish mastery.'
+  note:'Coaching signals are not hiring predictions. A trend requires the same exact question, stated experience level, provider/model and rubric across three distinct independent exam sessions. Round-level similarity does not establish comparability or mastery.'
  };
 }
 
 /** Rebuilt from source records on every request; assistant claims never become evidence. */
-export function buildLearnerMemory(profile: Profile, interviews: Interview[], limit = 16, checks: {id:string;competencyId:string;goalFingerprint:string;answer?:string;assessment?:Interview['assessment'];status:string;assistance:string;transcriptionQuality:string;attemptedAt?:string;evaluator?:string;supersedes?:string}[] = []): LearnerMemory {
+export function buildLearnerMemory(profile: Profile, interviews: Interview[], limit = 16, checks: {id:string;competencyId:string;goalFingerprint:string;answer?:string;assessment?:Interview['assessment'];status:string;assistance:string;transcriptionQuality:string;attemptedAt?:string;evaluator?:string;supersedes?:string;purpose?:string;artifactId?:string;artifactTaskId?:string;artifactKind?:string;artifactRevision?:number;learnerObservationId?:string;learnerAttemptId?:string}[] = [], durableEvidence?: LearnerEvidenceBackup): LearnerMemory {
  const goalFingerprint=profileGoalFingerprint(profile);
  const observations: LearnerMemory['observations'] = [];
  const unresolved: LearnerMemory['unresolved'] = [];
@@ -66,13 +73,22 @@ export function buildLearnerMemory(profile: Profile, interviews: Interview[], li
   }
  }
  const superseded=new Set(checks.map(check=>check.supersedes).filter(Boolean));
+ const supersededObservations=new Set(durableEvidence?.observations.flatMap(item=>item.supersedesObservationIds??[])??[]);
+ const latestPractice=new Map<string,typeof checks[number]>();
+ for(const check of checks.filter(item=>item.goalFingerprint===goalFingerprint&&item.purpose==='practice')){
+  const key=JSON.stringify([check.artifactTaskId,check.artifactKind,check.competencyId]),prior=latestPractice.get(key);
+  if(!prior||(check.artifactRevision??0)>(prior.artifactRevision??0)||check.artifactRevision===prior.artifactRevision&&(check.attemptedAt??'')>(prior.attemptedAt??''))latestPractice.set(key,check);
+ }
  const allowed=new Set(selectRolePacks(profile).flatMap(pack=>pack.competencies.map(competency=>competency.id)));
  for(const check of checks) {
   if(check.goalFingerprint!==goalFingerprint||check.status!=='assessed'||check.transcriptionQuality==='uncertain'||!check.answer||check.assessment?.status!=='assessed'||!allowed.has(check.competencyId)||superseded.has(check.id))continue;
+  const durable=check.learnerObservationId?durableEvidence?.observations.find(item=>item.id===check.learnerObservationId):undefined;
+  if(durableEvidence&&check.learnerObservationId&&(!durable||supersededObservations.has(durable.id)||durable.sourceKind!=='candidate-answer'||durable.evaluation.status!=='assessed'||durable.candidateResponse!==check.answer||!durable.sourceIds.includes(check.id)))continue;
+  if(check.purpose==='practice'&&latestPractice.get(JSON.stringify([check.artifactTaskId,check.artifactKind,check.competencyId]))?.id!==check.id)continue;
   for(const [index,evidence]of check.assessment.evidence.entries()) {
    if(evidence.quote.length<3||!check.answer.includes(evidence.quote))continue;
    const id=`${check.id}:${index}`;
-   observations.push({id,source:{sessionId:'recall-checks',turnId:check.id,checkId:check.id},competencyId:check.competencyId,quote:evidence.quote.slice(0,1000),observation:evidence.observation.slice(0,600),at:check.attemptedAt??'',assisted:check.assistance!=='none',uncertainty:check.assessment.confidence==='high'?'medium':'high',rubricVersion:check.assessment.rubricVersion,evaluator:check.evaluator??'unresolved'});
+   observations.push({id,source:{sessionId:'recall-checks',turnId:check.id,checkId:check.id,...(check.artifactId?{artifactId:check.artifactId,taskId:check.artifactTaskId}:{}),...(durable?{observationId:durable.id,attemptId:durable.attemptId}:{})},competencyId:check.competencyId,quote:evidence.quote.slice(0,1000),observation:evidence.observation.slice(0,600),at:check.attemptedAt??'',assisted:check.assistance!=='none',uncertainty:check.assessment.confidence==='high'?'medium':'high',rubricVersion:check.assessment.rubricVersion,evaluator:check.evaluator??'unresolved'});
    for(const[number,text]of check.assessment.improvements.entries())unresolved.push({id:`${id}:gap:${number}`,sourceId:id,competencyId:check.competencyId,text:text.slice(0,600)});
   }
  }

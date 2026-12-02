@@ -5,17 +5,47 @@ import { VaultStore } from './store.js';
 import { curriculum } from '../shared/curriculum.js';
 import type { Interview, LearningTask } from '../shared/types.js';
 import { rolePacks, selectRolePacks } from '../shared/role-packs.js';
+import { appendLearnerObservation, rebuildLearnerState } from './learner-evidence.js';
 
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const bounded = (max: number) => z.string().trim().max(max);
-const nodeSchema = z.object({ id: z.number().finite(), label: bounded(200), x: z.number().finite(), y: z.number().finite() }).strict();
+const nodeSchema = z.object({ id: z.number().int().finite(), label: bounded(200).min(1), x: z.number().finite(), y: z.number().finite() }).strict();
 const contentSchema = z.object({ code: z.string().max(30000).optional(), text: z.string().max(18000).optional(), nodes: z.array(nodeSchema).max(12).optional(), edges: z.array(z.object({ from: z.number().finite(), to: z.number().finite() }).strict()).max(100).optional(), note: bounded(4000).optional() }).strict();
 const artifactInput = z.object({ taskId: bounded(120).min(1), kind: z.enum(['code','diagram','text']), content: contentSchema, idempotencyKey: bounded(100).optional() }).strict();
 const checkSchema = z.object({ id: bounded(100), codeHash: bounded(64), testVersion: bounded(100), environment: z.enum(['browser-reported','restricted-container']), results: z.array(z.object({ name: bounded(300), passed: z.boolean() }).strict()).max(30), error: bounded(1000).optional(), at: bounded(80) }).strict();
-export const artifactSchema = z.object({ id: bounded(100), taskId: bounded(120), kind: z.enum(['code','diagram','text']), content: contentSchema, contentHash: bounded(64), revision: z.number().int().min(1), createdAt: bounded(80), checks: z.array(checkSchema).max(50) }).strict();
+function validArtifactContent(kind:'code'|'diagram'|'text',content:z.infer<typeof contentSchema>):boolean {
+  if(kind==='code')return !!content.code?.trim()&&!content.text&&content.nodes===undefined&&content.edges===undefined;
+  if(kind==='text')return !!content.text?.trim()&&!content.code&&content.nodes===undefined&&content.edges===undefined;
+  const nodes=content.nodes??[],ids=new Set(nodes.map(node=>node.id));
+  return !content.code&&!content.text&&nodes.length>0&&ids.size===nodes.length&&!content.edges?.some(edge=>!ids.has(edge.from)||!ids.has(edge.to));
+}
+const browserTestVersion = (taskId: string) => {
+  const exercise = curriculum.find(item => item.id === taskId && item.tests);
+  return exercise?.tests ? `browser-${createHash('sha256').update(exercise.tests).digest('hex').slice(0,20)}` : undefined;
+};
+const checkId = (artifactId: string, testVersion: string, environment: 'browser-reported'|'restricted-container', results: {name:string;passed:boolean}[], error?: string) => `check-${hash([artifactId,testVersion,environment,results,error]).slice(0,48)}`;
+const artifactChecksMatch = (artifact: {id:string;taskId:string;kind:'code'|'diagram'|'text';contentHash:string}, checks: z.infer<typeof checkSchema>[]) => checks.every(check => {
+  if (artifact.kind !== 'code' || check.codeHash !== artifact.contentHash || check.id !== checkId(artifact.id,check.testVersion,check.environment,check.results,check.error)) return false;
+  if (check.environment === 'browser-reported') return check.testVersion === browserTestVersion(artifact.taskId);
+  return (artifact.taskId === 'signals' || artifact.taskId === 'race') && /^angular-rxjs-v1:sha256:[a-f0-9]{64}$/.test(check.testVersion);
+});
+export const artifactSchema = z.object({ id: bounded(100), taskId: bounded(120), kind: z.enum(['code','diagram','text']), content: contentSchema, contentHash: bounded(64), revision: z.number().int().min(1), createdAt: bounded(80), checks: z.array(checkSchema).max(50) }).strict().superRefine((artifact, ctx) => {
+  const contentHash=hash({kind:artifact.kind,content:artifact.content});
+  if(!validArtifactContent(artifact.kind,artifact.content))ctx.addIssue({code:z.ZodIssueCode.custom,path:['content'],message:'Artifact content does not match its saved type or is empty.'});
+  if(artifact.contentHash!==contentHash)ctx.addIssue({code:z.ZodIssueCode.custom,path:['contentHash'],message:'Artifact content hash does not match its saved content.'});
+  if(artifact.id!==`artifact-${hash([artifact.taskId,contentHash]).slice(0,48)}`)ctx.addIssue({code:z.ZodIssueCode.custom,path:['id'],message:'Artifact id does not match its task and content.'});
+  if(!artifactChecksMatch(artifact,artifact.checks))ctx.addIssue({code:z.ZodIssueCode.custom,path:['checks'],message:'Check evidence does not match this artifact revision and supported test version.'});
+});
 export type ArtifactRevision = z.infer<typeof artifactSchema>;
-const storyInput = z.object({ id: bounded(100).optional(), title: bounded(200).min(1), situation: bounded(1500).min(1), action: bounded(2000).min(1), ownership: bounded(1000).min(1), tradeoffs: bounded(1500), outcome: bounded(1500).optional(), competencies: z.array(bounded(100).min(1)).min(1).max(8), sourceQuote: bounded(8000).min(1), confirmed: z.boolean() }).strict();
-const storySchema = storyInput.extend({ id: bounded(100).min(1), updatedAt: bounded(80), missing: z.array(bounded(100)).max(5) });
+const supportedStoryCompetencies = new Set(rolePacks.flatMap(pack=>pack.competencies.map(competency=>competency.id)));
+const storyInput = z.object({ id: bounded(100).optional(), title: bounded(200).min(1), situation: bounded(1500).min(1), action: bounded(2000).min(1), ownership: bounded(1000).min(1), tradeoffs: bounded(1500), outcome: bounded(1500).optional(), competencies: z.array(bounded(100).min(1)).min(1).max(8).refine(ids=>new Set(ids).size===ids.length&&ids.every(id=>supportedStoryCompetencies.has(id)),{message:'Story competencies must be unique supported competency IDs.'}), sourceQuote: bounded(8000).min(1), confirmed: z.boolean() }).strict();
+const storyFacts = (story: Pick<z.infer<typeof storyInput>,'situation'|'action'|'ownership'|'tradeoffs'|'outcome'|'sourceQuote'>) => [story.situation,story.action,story.ownership,story.tradeoffs,story.outcome].every(value=>!value||story.sourceQuote.includes(value));
+const missingOutcomePrompt='What outcome did you actually observe? It is fine to say it was not measured.';
+const storySchema = storyInput.extend({ id: bounded(100).min(1), updatedAt: bounded(80), missing: z.array(bounded(100)).max(5) }).superRefine((story,ctx)=>{
+  if(!storyFacts(story))ctx.addIssue({code:z.ZodIssueCode.custom,path:['sourceQuote'],message:'Story facts must appear in the candidate source statement.'});
+  const expectedMissing=story.outcome?.trim()?[]:[missingOutcomePrompt];
+  if(JSON.stringify(story.missing)!==JSON.stringify(expectedMissing))ctx.addIssue({code:z.ZodIssueCode.custom,path:['missing'],message:'Missing-outcome prompts must match the saved outcome.'});
+});
 const deliverySchema = z.object({ id: bounded(100), interviewId: bounded(100), createdAt: bounded(80), methodVersion: z.literal('observable-delivery-v1'), suggestions: z.array(z.object({ turnId: bounded(100), quote: bounded(1000), observation: bounded(1000), drill: bounded(1000) })).max(8), note: bounded(2000) });
 const outcomeInput = z.object({ idempotencyKey: bounded(100).min(1), competencyId: bounded(100).min(1), sessionId: bounded(100).optional(), phase: z.enum(['baseline','practice','novel-check','delayed-check','usefulness','withdrawal']), activeMinutes: z.number().finite().min(0).max(480), assistance: z.enum(['none','hint','worked-example','unknown']), itemId: bounded(100).optional(), score: z.number().finite().min(0).max(100).optional(), usefulness: z.number().int().min(1).max(5).optional(), rubricVersion: bounded(100).optional(), evaluator: bounded(200).optional(), note: bounded(1000).optional() }).strict();
 const outcomeSchema = outcomeInput.extend({ id: bounded(100), recordedAt: bounded(80), source: z.literal('candidate-reported') });
@@ -37,12 +67,7 @@ export function importPracticeState(store: VaultStore, owner: string, raw: unkno
 }
 export function createArtifactRevision(store: VaultStore, owner: string, raw: z.input<typeof artifactInput>): ArtifactRevision {
   const input = artifactInput.parse(raw);
-  if (input.kind === 'code' && !input.content.code?.trim()) throw Object.assign(new Error('Provide code for this revision.'), {statusCode:400});
-  if (input.kind === 'text' && !input.content.text?.trim()) throw Object.assign(new Error('Provide an answer for this revision.'), {statusCode:400});
-  if (input.kind === 'diagram') {
-    const ids = new Set((input.content.nodes ?? []).map(node => node.id));
-    if (ids.size !== (input.content.nodes ?? []).length || input.content.edges?.some(edge => !ids.has(edge.from) || !ids.has(edge.to))) throw Object.assign(new Error('Diagram edges must refer to unique saved nodes.'), {statusCode:400});
-  }
+  if(!validArtifactContent(input.kind,input.content))throw Object.assign(new Error(input.kind==='code'?'Provide code for this revision.':input.kind==='text'?'Provide an answer for this revision.':'A diagram needs saved nodes, and each edge must refer to unique saved nodes.'),{statusCode:400});
   const contentHash=hash({kind:input.kind,content:input.content}), id=`artifact-${hash([input.taskId,contentHash]).slice(0,48)}`;
   const existing=store.get<ArtifactRevision>(owner,'artifacts',id); if(existing) return existing;
   const previous=store.list<ArtifactRevision>(owner,'artifacts');
@@ -53,8 +78,11 @@ export function createArtifactRevision(store: VaultStore, owner: string, raw: z.
 export function recordArtifactCheck(store: VaultStore, owner: string, artifactId: string, input: {testVersion:string;environment:'browser-reported'|'restricted-container';results:unknown[];error?:string}): ArtifactRevision {
   const artifact=store.get<ArtifactRevision>(owner,'artifacts',artifactId);
   if(!artifact)throw Object.assign(new Error('Artifact revision not found.'),{statusCode:404});
+  if(artifact.kind!=='code')throw Object.assign(new Error('Execution checks can only attach to code revisions.'),{statusCode:400});
+  if(input.environment==='browser-reported'&&input.testVersion!==browserTestVersion(artifact.taskId))throw Object.assign(new Error('Test version does not match the saved exercise.'),{statusCode:400});
+  if(input.environment==='restricted-container'&&(!(artifact.taskId==='signals'||artifact.taskId==='race')||!/^angular-rxjs-v1:sha256:[a-f0-9]{64}$/.test(input.testVersion)))throw Object.assign(new Error('Container check does not match a supported local exercise runner.'),{statusCode:400});
   const results=input.results.slice(0,30).map(value=>{const item=value as Record<string,unknown>;return {name:String(item?.name??item?.message??item?.label??'Practice check').slice(0,300),passed:item?.passed===true};});
-  const check=checkSchema.parse({...input,results,id:`check-${hash([artifact.id,input.testVersion,input.environment,results,input.error]).slice(0,48)}`,codeHash:artifact.contentHash,at:new Date().toISOString()});
+  const check=checkSchema.parse({...input,results,id:checkId(artifact.id,input.testVersion,input.environment,results,input.error),codeHash:artifact.contentHash,at:new Date().toISOString()});
   if(artifact.checks.some(item=>item.id===check.id))return artifact;
   return store.put(owner,'artifacts',artifact.id,{...artifact,checks:[...artifact.checks,check].slice(-50)});
 }
@@ -63,10 +91,15 @@ function deliveryFor(interview: Interview, corrections: z.infer<typeof correctio
   for(const turn of interview.turns) {
     const corrected=corrections.find(item=>item.turnId===turn.id), answer=corrected?.text??turn.answer;
     if(!answer?.trim())continue;
-    const words=answer.trim().split(/\s+/).length,quote=answer.slice(0,600);
-    if(/\bwe\b/i.test(answer)&&! /\bI\b/.test(answer))suggestions.push({turnId:turn.id,quote,observation:'This answer describes team action using “we” without naming your own contribution. This is an optional structure observation, not a competence score.',drill:'Retell the same event using one sentence for the team result and one truthful sentence for your own action.'});
+    const beforeTurn=suggestions.length, words=answer.trim().split(/\s+/).length;
+    const teamAction=answer.match(/\bwe\b/i);
+    if(teamAction&&! /\bi\b/i.test(answer)) {
+      const start=Math.max(0,teamAction.index!-240),end=Math.min(answer.length,teamAction.index!+360);
+      suggestions.push({turnId:turn.id,quote:answer.slice(start,end),observation:'This answer describes team action using “we” without naming your own contribution. This is an optional structure observation, not a competence score.',drill:'Retell the same event using one sentence for the team result and one truthful sentence for your own action.'});
+    }
+    const quote=answer.slice(0,600);
     if(words>250)suggestions.push({turnId:turn.id,quote,observation:`This transcript answer contains approximately ${words} words. Length alone does not establish relevance, pace, or quality.`,drill:'Try a brief answer with context, your decision, and evidence; keep the longer version for follow-up questions.'});
-    if(!suggestions.length)suggestions.push({turnId:turn.id,quote,observation:'Use this specific answer to review whether the listener can identify the situation, your decision, and the observed outcome. No delivery deficit is inferred.',drill:'Retell it aloud in your own words, then ask whether the main decision and its evidence are clear.'});
+    if(suggestions.length===beforeTurn)suggestions.push({turnId:turn.id,quote,observation:'Use this specific answer to review whether the listener can identify the situation, your decision, and the observed outcome. No delivery deficit is inferred.',drill:'Retell it aloud in your own words, then ask whether the main decision and its evidence are clear.'});
     if(suggestions.length>=8)break;
   }
   return deliverySchema.parse({id:`delivery-${hash([interview.id,interview.updatedAt,corrections]).slice(0,48)}`,interviewId:interview.id,createdAt:new Date().toISOString(),methodVersion:'observable-delivery-v1',suggestions:suggestions.slice(0,8),note:'Optional transcript structure coaching. Transcription may be inaccurate; corrections invalidate prior assessment for the corrected turn. Audio timing, interruptions, accent, emotion, honesty, personality, disability and camera use are not inferred or graded. No universal speaking-rate target is used.'});
@@ -88,8 +121,8 @@ export async function registerPracticeRoutes(app: FastifyInstance, store: VaultS
     const before=store.get(request.ownerId,'stories',id);
     if(!before&&store.list(request.ownerId,'stories').length>=200)throw Object.assign(new Error('Story limit reached.'),{statusCode:409});
     // Every factual field must be grounded in the candidate's reviewable original statement.
-    if([input.situation,input.action,input.ownership,input.tradeoffs,input.outcome].some(value=>value&&!input.sourceQuote.includes(value)))throw Object.assign(new Error('Include the exact factual fields in your source statement before confirming this story.'),{statusCode:400});
-    const missing=input.outcome?.trim()?[]:['What outcome did you actually observe? It is fine to say it was not measured.'];
+    if(!storyFacts(input))throw Object.assign(new Error('Include the exact factual fields in your source statement before confirming this story.'),{statusCode:400});
+    const missing=input.outcome?.trim()?[]:[missingOutcomePrompt];
     return store.put(request.ownerId,'stories',id,{...input,id,missing,updatedAt:new Date().toISOString()});
   });
   app.delete('/api/practice/stories/:id',async request=>{store.delete(request.ownerId,'stories',(request.params as {id:string}).id);return {ok:true};});
@@ -110,8 +143,10 @@ export async function registerPracticeRoutes(app: FastifyInstance, store: VaultS
     if(!interview?.turns.some(turn=>turn.id===input.turnId&&turn.answer!==undefined))throw Object.assign(new Error('Submitted answer not found.'),{statusCode:404});
     if(interview.status!=='completed')throw Object.assign(new Error('Complete the interview before correcting its transcript.'),{statusCode:409});
     const correctionId=`correction-${hash([input.interviewId,input.turnId]).slice(0,48)}`;
-    store.put(request.ownerId,'corrections',correctionId,{...input,id:correctionId,updatedAt:new Date().toISOString(),invalidatesAssessment:true});
-    return store.get(request.ownerId,'corrections',correctionId);
+    const priorEvidence=store.list<any>(request.ownerId,'learner-observations').filter(item=>item.sourceIds.includes(input.turnId)&&!item.sourceIds.includes(correctionId));
+    for(const prior of priorEvidence) appendLearnerObservation(store,request.ownerId,{idempotencyKey:`transcript-correction:${correctionId}:${prior.id}:${hash(input.text).slice(0,16)}`,assessmentGroupId:prior.assessmentGroupId,identity:prior.identity,sourceKind:'candidate-answer',sourceIds:[input.interviewId,input.turnId,correctionId],candidateResponse:input.text,candidateQuote:'',assistance:prior.assistance,uncertainty:'high',evaluation:{status:'not-assessed',reason:'Transcript correction invalidated the prior assessment; reassess the corrected answer separately.'},supersedesObservationIds:[prior.id],at:new Date().toISOString()});
+    rebuildLearnerState(store,request.ownerId);
+    return store.put(request.ownerId,'corrections',correctionId,{...input,id:correctionId,updatedAt:new Date().toISOString(),invalidatesAssessment:true});
   });
   app.put('/api/practice/consent',async request=>{
     const {enabled}=z.object({enabled:z.boolean()}).strict().parse(request.body);

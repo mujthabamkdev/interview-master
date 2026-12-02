@@ -1,6 +1,28 @@
 # Oracle Cloud setup checkpoint
 
-Last verified in the Oracle console: **December 1, 2026**.
+Last verified in the Oracle console: **December 2, 2026**.
+
+## December 2 production follow-up: new Vercel domain
+
+The Vercel project now has `https://personalinterviewer.vercel.app` attached and verified, and its latest production deployment is Ready. The API's configured CORS origins still need to be checked and updated to include this domain while preserving any existing production origin. The repository code reads `INTERVIEW_ALLOWED_ORIGINS` (preferred, comma-separated) or `INTERVIEW_WEB_ORIGIN`; the new domain should be added to the API's existing `/etc/interview-master/api.env`, then the existing API service restarted. No source-code deployment is needed for this configuration-only fix.
+
+On December 2, authenticated Oracle access succeeded in Brave at the user's request. The console still showed **Free Tier**, the existing `interview-master-api` instance **Running**, shape `VM.Standard.E2.1.Micro`, and public IP **129.154.40.71**. The Dynamic Groups list was empty. The enabled, running Compute Instance Run Command plugin explicitly reported missing permission to consume commands; `domain-origin-inspect` and `domain-origin-fix` were both **Expired**. The production frontend at `https://personalinterviewer.vercel.app` loaded in Brave but displayed **The interview service is unavailable**. This confirms the frontend symptom; the live CORS response has not yet been inspected.
+
+After the user approved the VM-only IAM changes, the dynamic group `interview-master-api-run-command` was created on December 2 at 10:41:50 UTC and its saved matching rule was verified as `instance.id = 'ocid1.instance.oc1.ap-hyderabad-1.anuhsljr43gecuqcf3ju26xvm4z6rkmmnnlwugxwbaai6tlxkgrffwsxgzfq'`. Its OCID is `ocid1.dynamicgroup.oc1..aaaaaaaa2xmgox4dvwc5lw4z3u42nfo7l45ffqycenfntjthdtfe3qktpsta`. Do not recreate the group.
+
+The user clicked Create for the policy `interview-master-api-run-command`. Oracle subsequently showed it **Active**, created December 2 at **11:30:00 UTC**. Its OCID is `ocid1.policy.oc1..aaaaaaaaedwco3mp4wec2i7uegedi5jd6qg7v26t53w2626hmj5f45kj2yza`. The saved statement was verified as `Allow dynamic-group id ocid1.dynamicgroup.oc1..aaaaaaaa2xmgox4dvwc5lw4z3u42nfo7l45ffqycenfntjthdtfe3qktpsta to use instance-agent-command-execution-family in tenancy where request.instance.id=target.instance.id`. Do not recreate the group or policy. The user has also approved incidental browser-tab-title visibility while keeping all browser actions limited to the Oracle task.
+
+The read-only command **domain-origin-inspect-v2** was submitted at **11:39:09 UTC** with a 120-second execution timeout, pasted script, and text output. It prints only the execution user, existing API/Caddy unit status, environment-file mode, configured origin lines, and loopback health. It does not print other environment values or create storage resources. As of the **11:50 UTC** check, delivery was **Visible**, execution **Accepted**, and no response was available; the plugin still reported missing permission to consume commands. Oracle's Run Command documentation allows up to 30 minutes after adding an existing VM to a dynamic group. Wait for propagation and recheck the existing command rather than creating duplicates.
+
+An attempt to disable/re-enable only the Run Command plugin to refresh its permission check was rejected by automatic approval review before disabling because that action had not been specifically authorized. It was not retried; the plugin was verified **Enabled / Running**, and the safer alternative is to wait for IAM propagation. Do not bypass that rejection. A conservative origin-update helper is prepared at `/private/tmp/interview-master-origin-update-20261202.py` and passes **15 local checks** for effective-origin preservation, idempotence, rejected ambiguous input, backup creation, and retained file permissions. It has not run on Oracle. Inspect the actual API configuration and service name before using it.
+
+After waiting further and refreshing the management page, two successive read-only attempts to inspect the command status timed out in automatic permission approval review, including the permitted retry. A subsequent local-only browser-runtime diagnostic also timed out in review. These are tooling timeouts, not evidence that Oracle rejected or failed the command. The command's latest execution result is therefore **unverified**. Do not resubmit it or recreate the saved IAM objects. Ask the user to open **Run command → domain-origin-inspect-v2 → Actions → View command details** and report its Response, or resume a scoped read when automatic review is available. No production environment edit or API restart has been submitted.
+
+No CORS environment change or API service restart has been submitted in this follow-up, and no successful VM command execution has been verified. No compute, storage, network-capacity, billing, payment, or account-tier settings were changed. No usable SSH key was found at the exact previously recorded key filename in the project, `.ssh`, Downloads, or Desktop; local network probes were unavailable in the restricted execution environment and are not evidence that the API itself is down.
+
+On December 2, the Oracle console showed **Free Tier**, account type **Promo**, no payment method, and a disabled account-upgrade button. No billing or account-tier settings were changed. Treat this as a dated observation and recheck before future cloud mutations; do not infer an unconditional guarantee against future provider policy changes.
+
+The app's Supabase Site URL and redirect allowlist still refer to `https://interview-master-six.vercel.app`. If GitHub sign-in must work on the new domain, update the Site URL and exact redirect allowlist entry in Supabase as a separate authentication configuration change, then verify callback behavior.
 
 ## Current status
 

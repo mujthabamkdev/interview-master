@@ -33,12 +33,43 @@ try {
   await page.addInitScript(() => {
     let resolveCamera;
     let stopped = false;
+    let microphoneCalls = 0;
+    let microphoneTrackStops = 0;
     window.__cameraPending = false;
     window.__cameraStopped = () => stopped;
     window.__resolveCamera = () => resolveCamera?.({ getTracks: () => [{ stop: () => { stopped = true; } }] });
-    navigator.mediaDevices.getUserMedia = () => {
+    window.__microphoneCalls = () => microphoneCalls;
+    window.__microphoneTrackStops = () => microphoneTrackStops;
+    window.__recorderConstructed = 0;
+    window.__microphoneConstraints = [];
+    navigator.mediaDevices.getUserMedia = constraints => {
+      if (constraints?.audio === true && constraints?.video === false) {
+        microphoneCalls++;
+        window.__microphoneConstraints.push(constraints);
+        if (microphoneCalls === 1) {
+          const track = { kind: 'audio', stop: () => { microphoneTrackStops++; } };
+          return Promise.resolve({ getAudioTracks: () => [track], getTracks: () => [track] });
+        }
+        return Promise.reject(Object.assign(new Error('permission denied'), { name: 'NotAllowedError' }));
+      }
       window.__cameraPending = true;
       return new Promise(resolve => { resolveCamera = resolve; });
+    };
+    window.__toneStarted = 0;
+    window.AudioContext = class {
+      state = 'running';
+      currentTime = 0;
+      destination = {};
+      createOscillator() {
+        const oscillator = { frequency: { value: 0 }, onended: undefined, connect() {}, start: () => { window.__toneStarted++; }, stop: () => setTimeout(() => oscillator.onended?.(), 0) };
+        return oscillator;
+      }
+      createGain() { return { gain: { value: 0 }, connect() {} }; }
+      resume() { return Promise.resolve(); }
+      close() { return Promise.resolve(); }
+    };
+    window.MediaRecorder = class {
+      constructor() { window.__recorderConstructed++; }
     };
   });
   await page.goto(base);
@@ -139,8 +170,32 @@ try {
   await page.locator('.toast').filter({ hasText: 'Profile confirmed and saved to your encrypted vault.' }).waitFor();
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
-  await page.locator('.strict-toggle input').uncheck();
+  await page.getByRole('heading', { name: 'Optional audio check', exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.__microphoneCalls()), 0, 'Opening the prepare screen does not request microphone permission');
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'The prepare screen remains within a mobile viewport');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('button', { name: 'Check microphone permission', exact: true }).click();
+  await page.getByText(/Microphone permission granted and browser recording support is available/).waitFor();
+  assert.equal(await page.evaluate(() => window.__microphoneCalls()), 1, 'Microphone permission is requested only after the user clicks the check');
+  assert.equal(await page.evaluate(() => window.__microphoneTrackStops()), 1, 'Preflight immediately stops every microphone track it acquires');
+  assert.equal(await page.evaluate(() => window.__recorderConstructed), 1, 'The browser recorder is constructed only for the explicit check and is never started');
+  assert.equal(await page.evaluate(() => window.__microphoneConstraints[0].video), false, 'The microphone check does not request camera access');
+  await page.getByRole('button', { name: 'Play a short speaker test tone', exact: true }).click();
+  await page.getByText(/Confirm whether you heard it; this does not automatically verify your speakers or output hardware/).waitFor();
+  assert.equal(await page.evaluate(() => window.__toneStarted), 1, 'The speaker test plays a browser-generated tone without using a media device');
+  await page.getByRole('button', { name: 'I did not hear it', exact: true }).click();
+  await page.getByText(/You did not hear the tone/).waitFor();
+  await page.getByRole('button', { name: 'Check microphone permission', exact: true }).click();
+  await page.getByText(/Microphone permission was denied or blocked/).waitFor();
+  assert.equal(await page.evaluate(() => window.__microphoneCalls()), 2);
+  assert.equal(await page.getByRole('button', { name: 'Begin AI interview', exact: false }).isEnabled(), true, 'Microphone denial does not block the interview start action');
+  await page.locator('.strict-toggle').click();
+  assert.equal(await page.locator('.strict-toggle input').isChecked(), false, 'Strict mode remains operable through its visible label');
   await page.getByRole('button', { name: 'Begin AI interview', exact: false }).click();
+  await page.locator('#answer').waitFor();
+  assert.equal(await page.locator('#answer').isEnabled(), true, 'A denied microphone preflight does not block typed participation');
+  await page.locator('#answer').fill('I would first clarify the constraints, then describe a small testable approach.');
   await page.getByRole('button', { name: 'Enable camera preview', exact: true }).click();
   await page.waitForFunction(() => window.__cameraPending === true);
   await page.getByRole('button', { name: 'Save & pause round', exact: true }).waitFor();
@@ -161,6 +216,38 @@ try {
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByText('0.5 / 5h', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('im-task-dates')), null);
+  // Reviewing a saved gap offers a draft tutor question or an explicitly linked no-help check.
+  const sourceCheck = { id: 'fixture-workbench-check', purpose: 'practice', competencyId: 'backend.idempotency.v1', goalFingerprint: 'fixture-goal', learnerObservationId: 'fixture-observation', learnerAttemptId: 'fixture-attempt', status: 'assessed', answer: 'I retry without reconciling the earlier request.', assessment: { status: 'assessed', score: 45 }, assistance: 'none' };
+  const observation = { id: 'fixture-memory', source: { checkId: sourceCheck.id, observationId: sourceCheck.learnerObservationId, turnId: sourceCheck.id }, competencyId: sourceCheck.competencyId, quote: sourceCheck.answer, observation: 'The recovery boundary is not yet explained.', uncertainty: 'high', assisted: false, rubricVersion: 'fixture-v1', evaluator: 'local-fixture' };
+  const learningRoute = `${base}/api/learning-plan`, diagnosticRoute = `${base}/api/diagnostics`, retrievalRoute = `${base}/api/retrieval`;
+  await page.route(learningRoute, async intercepted => { const response = await intercepted.fetch(); const data = await response.json(); await intercepted.fulfill({ response, json: { ...data, memory: { version: 'learner-context-v1', observations: [observation], unresolved: [{ id: 'fixture-gap', sourceId: observation.id, text: observation.observation }], context: { estimatedCharacters: 400, omitted: 0 } } } }); });
+  await page.route(diagnosticRoute, intercepted => intercepted.fulfill({ json: { goalFingerprint: 'fixture-goal', checks: [sourceCheck], sessions: [], due: [] } }));
+  let selectedTarget, tutorCalls = 0;
+  const countTutorCalls = request => { if (request.url() === `${base}/api/coach` && request.method() === 'POST') tutorCalls++; };
+  page.on('request', countTutorCalls);
+  await page.route(retrievalRoute, async intercepted => { selectedTarget = intercepted.request().postDataJSON(); await intercepted.fulfill({ json: { id: 'fixture-independent-check', competencyId: sourceCheck.competencyId, question: 'How would you reconcile an unknown retry outcome?', status: 'awaiting_answer', requiresIndependent: true, targetObservationId: sourceCheck.learnerObservationId, retestOfAttemptId: sourceCheck.learnerAttemptId, exposure: 'unseen-bank-item', delay: 'immediate', assistance: 'unknown', notBeforeAt: '2026-12-01T00:00:00.000Z' } }); });
+  await page.reload();
+  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Learning', exact: true }).click();
+  await page.locator('.learner-memory > summary').click();
+  await page.getByRole('button', { name: 'Draft a tutor question about this gap', exact: true }).click();
+  assert.match(await page.locator('#coach-message').inputValue(), /fixture-observation/);
+  assert.ok((await page.locator('#coach-message').inputValue()).includes(sourceCheck.answer));
+  assert.equal(tutorCalls, 0, 'Choosing tutor support drafts a reviewable message without making a model call.');
+  await page.getByRole('button', { name: 'Check this gap with a new question', exact: true }).click();
+  await page.getByRole('heading', { name: 'How would you reconcile an unknown retry outcome?', exact: true }).waitFor();
+  assert.equal(selectedTarget.targetObservationId, sourceCheck.learnerObservationId);
+  assert.equal(selectedTarget.competencyId, sourceCheck.competencyId);
+  assert.equal(await page.locator('select[name=recallAssistance]').inputValue(), 'none');
+  assert.equal(await page.locator('select[name=recallAssistance]').isDisabled(), true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'Source-linked gap support fits the mobile viewport.');
+  await page.screenshot({ path: 'output/qa/evidence-support-mobile.png', fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.unroute(learningRoute); await page.unroute(diagnosticRoute); await page.unroute(retrievalRoute);
+  page.off('request', countTutorCalls);
+  await page.reload();
+  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
   const oldToken = await page.evaluate(() => sessionStorage.getItem('im-access-token'));
   await account.click();
   await mkdir('output/qa', { recursive: true });
@@ -216,7 +303,7 @@ try {
   await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.equal(await page.evaluate(() => sessionStorage.getItem('im-access-token')), null, 'Reset deletes user data and clears the browser session.');
   assert.equal(await page.getByRole('heading', { name: 'Your interview practice', exact: true }).count(), 0, 'The reset path returns to the login-only page.');
-  console.log('Frontend regressions passed: login-only gating, account-menu sign-out, keyboard dismissal, token revocation, owner-scoped reset, delayed camera permission, transient hydration, auth rollback, and lock/reload task dates.');
+  console.log('Frontend regressions passed: login-only gating, account-menu sign-out, keyboard dismissal, token revocation, owner-scoped reset, audio preflight track cleanup, speaker confirmation, microphone denial with typed participation, delayed camera permission, transient hydration, auth rollback, and lock/reload task dates.');
 } catch (error) {
   console.error(error);
   console.error('Page diagnostic:', (await page?.locator('body').innerText().catch(() => ''))?.slice(-2500));

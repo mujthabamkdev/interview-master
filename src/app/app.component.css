@@ -5377,3 +5377,14 @@ nav svg {
 .button.danger { border:1px solid #a12622; background:#a12622; color:#fff; }
 .button.danger:hover:not(:disabled) { background:#841e1b; }
 @media (max-width:620px) { .login-screen { padding:16px; } .login-card { padding:28px 22px; } .login-brand { margin-bottom:34px; } .reset-panel { grid-template-columns:1fr; align-items:start; } .reset-panel .button { width:100%; } }
+
+.media-preflight { display:grid; gap:16px; margin:18px 0 22px; padding:18px; border:1px solid var(--border); border-radius:10px; background:var(--surface-soft); }
+.media-preflight h3 { margin:0 0 6px; font-size:var(--type-body); font-weight:600; }
+.media-preflight p { margin:0; color:var(--muted); font-size:var(--type-caption); line-height:1.6; }
+.media-check-actions { display:grid; justify-items:start; gap:8px; }
+.media-check-actions .button { min-height:44px; }
+.speaker-confirm { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
+.speaker-confirm span { font-size:var(--type-caption); font-weight:600; }
+.media-preflight .camera-check-note { padding-top:12px; border-top:1px solid var(--border); }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+@media(max-width:600px) { .media-preflight { padding:16px; } .media-check-actions { justify-items:stretch; } .media-check-actions > .button { width:100%; } }

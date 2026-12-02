@@ -14,9 +14,11 @@ import { selectRolePacks } from '../shared/role-packs.js';
 import { registerLabRoutes } from './labs.js';
 import { registerNativeLabRoutes } from './native-labs.js';
 import { registerSpeechRoutes, speechStatus } from './speech.js';
-import { exportPracticeState, importPracticeState, practiceStateSchema, registerPracticeRoutes } from './practice.js';
+import { artifactSchema, exportPracticeState, importPracticeState, practiceStateSchema, registerPracticeRoutes } from './practice.js';
 import { registerDiagnosticRoutes, diagnosticStateSchema, exportDiagnosticState, importDiagnosticState, diagnosticView } from './diagnostics.js';
 import { buildLearnerMemory, buildLearningPlan } from './learning.js';
+import { appendLearnerAttempt, appendLearnerObservation, exportLearnerEvidence, importLearnerEvidence, rebuildLearnerState } from './learner-evidence.js';
+import { learnerEvidenceBackupSchema } from '../shared/evidence-contract.js';
 import { summarizeInterview } from './scoring.js';
 import { parseResumePdf } from './pdf.js';
 import type { Assessment, CoachMessage, Interview, LearningTask, ModelResult, Profile } from '../shared/types.js';
@@ -32,17 +34,18 @@ const assessmentSchema = z.object({ status: z.enum(['assessed', 'not_assessed'])
   if (value.status === 'assessed' && value.score === undefined) context.addIssue({ code: 'custom', message: 'An assessed answer needs a score.' });
 });
 const integritySchema = z.object({ type: text(80).min(1), at: text(80).optional(), detail: text(1000).optional() });
-const turnSchema = z.object({ id: text(100).min(1), question: text(6000), answer: text(18000).optional(), at: text(80), assessment: assessmentSchema.optional() });
+const turnSchema = z.object({ id: text(100).min(1), question: text(6000), answer: text(18000).optional(), at: text(80), answeredAt:text(80).optional(),answerElapsedSeconds:z.number().int().min(0).max(43200).optional(),answerStartElapsedSeconds:z.number().int().min(0).max(43200).optional(),answerEndElapsedSeconds:z.number().int().min(0).max(43200).optional(),interviewerAction: z.enum(['ask','clarify','repeat','wait','probe','constraint_change','candidate_question','finish']).optional(), assessment: assessmentSchema.optional() }).superRefine((turn,context)=>{if(turn.answerStartElapsedSeconds!==undefined&&turn.answerEndElapsedSeconds!==undefined&&turn.answerEndElapsedSeconds<turn.answerStartElapsedSeconds)context.addIssue({code:'custom',path:['answerEndElapsedSeconds'],message:'Answer end time cannot precede its start time.'});});
 const interviewerSettingsSchema=z.object({stage:z.enum(['screen','technical','behavioral','work_sample']),persona:z.enum(['supportive','neutral','probing']),pressure:z.enum(['relaxed','standard','timeboxed'])}).strict();
-const interviewSchema = z.object({ id: text(100).min(1), provider: providerSchema, model: text(200).optional(), round: roundSchema, mode: z.enum(['learn', 'exam']), durationMinutes: z.number().int().min(5).max(120), createdAt: text(80), updatedAt: text(80), status: z.enum(['active', 'completed']), settings:interviewerSettingsSchema.optional(),elapsedSeconds: z.number().int().min(0).max(43200).optional(), draft: text(18000).optional(), turns: z.array(turnSchema).min(1).max(21), integrity: z.array(z.object({ type: text(80), at: text(80), detail: text(1000).optional() })).max(1000), profileSnapshot: profileSchema, assessment: assessmentSchema.optional() });
-const taskSchema = z.object({ id: text(120).min(1), title: text(300), skill: text(300), instruction: text(4000), sourceUrl: z.string().url().max(2000).refine(value => /^https?:\/\//.test(value)).optional(), durationMinutes: z.number().int().min(1).max(240), completed: z.boolean(), dueAt: text(80), sessionId: text(100).optional(), answer: text(18000).optional(), source: z.enum(['coach','interview','library']).optional(),updatedAt:text(80).optional(),competencyId:text(100).optional(),prerequisiteIds:z.array(text(120)).max(12).optional(),planState:z.enum(['active','deferred']).optional(),planReason:text(1200).optional() });
+const learningTargetSchema=z.object({competencyId:text(100).min(1),title:text(300),observationId:text(200).min(1),sourceCheckId:text(100).min(1),attemptId:text(200).min(1),difficultyId:text(200).min(1)}).strict();
+const interviewSchema = z.object({ id: text(100).min(1), provider: providerSchema, model: text(200).optional(), round: roundSchema, mode: z.enum(['learn', 'exam']), durationMinutes: z.number().int().min(5).max(120), createdAt: text(80), updatedAt: text(80), status: z.enum(['active', 'completed']), settings:interviewerSettingsSchema.optional(),workSample:artifactSchema.optional(),learningTarget:learningTargetSchema.optional(),elapsedSeconds: z.number().int().min(0).max(43200).optional(), draft: text(18000).optional(), turns: z.array(turnSchema).min(1).max(21), integrity: z.array(z.object({ type: text(80), at: text(80), detail: text(1000).optional() })).max(1000), profileSnapshot: profileSchema, assessment: assessmentSchema.optional() });
+const taskSchema = z.object({ id: text(120).min(1), title: text(300), skill: text(300), instruction: text(4000), sourceUrl: z.string().url().max(2000).refine(value => /^https?:\/\//.test(value)).optional(), durationMinutes: z.number().int().min(1).max(240), completed: z.boolean(), dueAt: text(80), sessionId: text(100).optional(), answer: text(18000).optional(), source: z.enum(['coach','interview','diagnostic','library']).optional(),updatedAt:text(80).optional(),competencyId:text(100).optional(),prerequisiteIds:z.array(text(120)).max(12).optional(),targetObservationId:text(200).optional(),targetAttemptId:text(200).optional(),retestOfAttemptId:text(200).optional(),planState:z.enum(['active','deferred']).optional(),planReason:text(1200).optional() });
 const coachMessageSchema = z.object({ id: text(100).min(1), role: z.enum(['user','assistant']), content: text(12000), at: text(80) });
-const suggestionsSchema = profileSchema.pick({role:true,experience:true,employer:true,location:true,stack:true,markets:true,goal:true,gaps:true,projects:true}).partial().strict();
+const suggestionsSchema = profileSchema.pick({role:true,experience:true,employer:true,location:true,stack:true,markets:true,goal:true,gaps:true,projects:true,language:true,accommodations:true,interviewStages:true,targetDate:true,weeklyHours:true,dailyMinutes:true,studyDays:true}).partial().strict();
 const coachStateSchema = z.object({ messages:z.array(coachMessageSchema).max(200), profileSuggestions:suggestionsSchema, generatedAt:text(80),teachingAction:z.string().max(100).optional(),planDecision:z.string().max(100).optional(),planReason:text(1200).optional() });
 const taskChangeSchema=z.object({taskId:text(120).min(1),action:z.enum(['keep','modify','defer']),reason:text(1200).min(1),durationMinutes:z.number().int().min(5).max(120).optional(),instruction:text(4000).trim().min(1).optional()}).strict();
 const coachResultSchema = z.object({reply:text(12000).trim().min(1),teachingAction:z.enum(['clarify','explain','worked_example','guided_attempt','hint','teach_back','independent_check','reflection']).optional(),planDecision:z.enum(['keep','append','modify','defer','replace']).optional(),planReason:text(1200).optional(),taskChanges:z.array(taskChangeSchema).max(12).optional(),profileSuggestions:suggestionsSchema,tasks:z.array(z.object({title:text(300).trim().min(1),skill:text(300).trim().min(1),instruction:text(4000).trim().min(1),durationMinutes:z.number().int().min(5).max(120),competencyId:text(100).optional(),prerequisiteIds:z.array(text(120)).max(12).optional()}).strict()).max(4)}).strict();
 const coachReplaySchema=z.object({id:text(100).min(1),fingerprint:text(64),response:coachResultSchema.extend({tasks:z.array(taskSchema).max(50000),messages:z.array(coachMessageSchema).max(200),policyVersion:text(100).optional(),appliedChanges:z.array(taskChangeSchema).max(12).optional()})});
-const archiveSchema = z.object({ version: z.literal(1), profile: profileSchema, interviews: z.array(interviewSchema).max(10000), tasks: z.array(taskSchema).max(50000), coach:coachStateSchema.optional(), practice:practiceStateSchema.optional(),diagnostics:diagnosticStateSchema.optional(),coachRequests:z.array(coachReplaySchema).max(200).optional() });
+const archiveSchema = z.object({ version: z.literal(1), profile: profileSchema, interviews: z.array(interviewSchema).max(10000), tasks: z.array(taskSchema).max(50000), coach:coachStateSchema.optional(), practice:practiceStateSchema.optional(),diagnostics:diagnosticStateSchema.optional(),learnerEvidence:learnerEvidenceBackupSchema.optional(),coachRequests:z.array(coachReplaySchema).max(200).optional() });
 const passphraseSchema = z.string().min(12).max(1024);
 const encryptedBackupSchema = z.object({ version: z.literal(1), algorithm: z.literal('AES-256-GCM'), kdf: z.literal('scrypt'), salt: text(64), iv: text(64), tag: text(64), ciphertext: text(8 * 1024 * 1024) });
 const notAssessed = (reason: string): Assessment => ({ status: 'not_assessed', strengths: [], improvements: [], evidence: [], nextExercise: '', rubricVersion: 'v1', reason });
@@ -107,7 +110,20 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   };
   const evidenceInterviews = (owner:string) => store.list<Interview>(owner,'interviews').map(session=>projectInterview(owner,session));
   const coachRequestsFor=(owner:string)=>(store.get<string[]>(owner,'meta','coachRequestKeys')??[]).slice(-200).flatMap(id=>{const saved=store.get<{fingerprint:string;response:unknown}>(owner,'coach-requests',id);return saved?[{id,...saved}]:[];});
-  const memoryFor=(owner:string)=>buildLearnerMemory(profileFor(owner),evidenceInterviews(owner),16,exportDiagnosticState(store,owner).checks);
+  const memoryFor=(owner:string)=>({...buildLearnerMemory(profileFor(owner),evidenceInterviews(owner),16,exportDiagnosticState(store,owner).checks,exportLearnerEvidence(store,owner)),learnerState:rebuildLearnerState(store,owner)});
+  const learningTargetFor=(owner:string,memory:ReturnType<typeof memoryFor>,requestedId?:string):Interview['learningTarget']=>{
+    const competencies=selectRolePacks(profileFor(owner)).flatMap(pack=>pack.competencies),evidence=exportLearnerEvidence(store,owner);
+    for(const item of [...memory.observations].sort((a,b)=>b.at.localeCompare(a.at)||Number(Boolean(b.source.artifactId))-Number(Boolean(a.source.artifactId)))){
+      if(requestedId&&item.source.observationId!==requestedId)continue;
+      if(!item.source.checkId||!item.source.observationId||!memory.unresolved.some(gap=>gap.sourceId===item.id))continue;
+      const competency=competencies.find(value=>value.id===item.competencyId),observation=evidence.observations.find(value=>value.id===item.source.observationId);
+      if(competency&&observation?.attemptId&&observation.evaluation.status==='assessed'&&observation.evaluation.outcome==='not-demonstrated')return {competencyId:competency.id,title:competency.title,observationId:observation.id,sourceCheckId:item.source.checkId,attemptId:observation.attemptId,difficultyId:observation.identity.difficultyId};
+    }
+  };
+  const targetContext=(profile:Profile,target:Interview['learningTarget'],mode:Interview['mode'])=>{
+    const competency=target?selectRolePacks(profile).flatMap(pack=>pack.competencies).find(item=>item.id===target.competencyId):undefined;
+    return competency?{purpose:'targeted-interview',competencyId:competency.id,rubric:competency.rubric,assistance:mode==='exam'?'none':'unknown'}:undefined;
+  };
   const busy = new Set<string>();
   const controllers = new Map<string, AbortController>();
   await registerDiagnosticRoutes(app,store,{generate:options.generate??generateTurn,busy,controllers});
@@ -123,6 +139,25 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       store.put(owner, 'tasks', id, task);
     });
   };
+  const persistInterviewEvidence = (owner: string, interview: Interview, turn: Interview['turns'][number]) => {
+    if (!turn.answer) return;
+    const assessment = turn.assessment;
+    const quote = assessment?.status === 'assessed' ? assessment.evidence.find(item => item.quote.length >= 3 && turn.answer!.includes(item.quote))?.quote ?? '' : '';
+    const evaluation = assessment?.status === 'assessed'
+      ? { status: 'assessed' as const, outcome: (assessment.score ?? 0) >= 75 ? 'demonstrated' as const : (assessment.score ?? 0) < 60 ? 'not-demonstrated' as const : 'inconclusive' as const, evaluator: `${interview.provider}:${interview.model ?? 'unresolved-default'}`, modelVersion: interview.model ?? 'unresolved-default', rubricVersion: assessment.rubricVersion || 'unresolved-rubric' }
+      : { status: 'not-assessed' as const, reason: assessment?.reason ?? 'No supported assessment was returned.' };
+    const identity = { competencyId: interview.learningTarget?.competencyId ?? `round:${interview.round}`, itemId: `interview-item-${createHash('sha256').update(turn.question).digest('hex').slice(0, 32)}`, difficultyId: interview.learningTarget?.difficultyId ?? `${interview.round}:${interview.profileSnapshot.experience.trim().toLowerCase().slice(0, 80) || 'unspecified'}` };
+    const group = `interview:${interview.id}`;
+    const uncertainty=turn.answerStartElapsedSeconds!==undefined||turn.answerEndElapsedSeconds!==undefined
+      ? 'high' as const
+      : assessment?.status==='assessed'&&assessment.confidence==='high'?'none' as const
+        : assessment?.status==='assessed'&&assessment.confidence==='medium'?'low' as const:'medium' as const;
+    const answerKey = createHash('sha256').update(JSON.stringify([turn.answer, evaluation, uncertainty])).digest('hex').slice(0, 48);
+    const attempt = appendLearnerAttempt(store, owner, { idempotencyKey: `interview-attempt:${interview.id}:${turn.id}:${answerKey}`, assessmentGroupId: group, identity, sourceKind: 'candidate-answer', sourceIds: [interview.id, turn.id], candidateResponse: turn.answer, candidateQuote: quote, assistance: interview.mode === 'exam' && interview.integrity.length === 0 ? 'none' : 'unknown', uncertainty, evaluation, ...(interview.learningTarget?{targetObservationId:interview.learningTarget.observationId,...(interview.mode==='exam'?{retestOfAttemptId:interview.learningTarget.attemptId,remediationType:'retest' as const}:{remediationType:'guided-practice' as const})}:{}), at: turn.at });
+    const old = store.list<any>(owner, 'learner-observations').filter(item => item.attemptId !== attempt.id && item.sourceIds.includes(turn.id) && item.identity.competencyId === identity.competencyId && item.identity.itemId === identity.itemId && item.identity.difficultyId === identity.difficultyId).map(item => item.id);
+    const observation = appendLearnerObservation(store, owner, { idempotencyKey: `interview-observation:${attempt.id}`, assessmentGroupId: group, identity, sourceKind: 'candidate-answer', sourceIds: [interview.id, turn.id], candidateResponse: turn.answer, candidateQuote: quote, assistance: attempt.assistance, uncertainty, evaluation, attemptId: attempt.id, ...(old.length ? { supersedesObservationIds: old } : {}), at: turn.at });
+    return { attempt, observation };
+  };
   const visibleTasks = (owner: string) => tasksFor(owner).filter(task => {
     const session = task.sessionId ? getInterview(owner, task.sessionId) : undefined;
     return !session || session.mode !== 'exam' || session.status === 'completed';
@@ -132,6 +167,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   });
   app.get('/api/health', async () => ({ ok: true, storage: 'AES-256-GCM / SQLite', host: isRemoteDeployment(env) ? 'remote' : 'loopback', deployment: isRemoteDeployment(env) ? 'remote' : 'local' }));
   app.get('/api/profile', async request => profileFor(request.ownerId));
+  app.get('/api/learner-evidence',async request=>({backup:exportLearnerEvidence(store,request.ownerId),state:rebuildLearnerState(store,request.ownerId)}));
   app.put('/api/profile', async request => {
     const profile=profileUpdateSchema.parse(request.body);
     store.transaction(()=>{store.put(request.ownerId,'profile','main',profile);if(profile.confirmed){const coach=coachFor(request.ownerId);store.put(request.ownerId,'coach','main',{...coach,profileSuggestions:{}});}});
@@ -152,8 +188,9 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     const controller=new AbortController();controllers.set(lock,controller);
     const timeout=setTimeout(()=>controller.abort(),120000);
     try {
-      const profile=profileFor(owner),state=coachFor(owner),taskSnapshot=JSON.stringify(visibleTasks(owner)),evidenceSnapshot=JSON.stringify({interviews:evidenceInterviews(owner),checks:exportDiagnosticState(store,owner).checks});
-      const raw=await(options.coach??generateCoaching)({...input,profile,messages:state.messages.slice(-24).map(({role,content})=>({role,content})),memory:memoryFor(owner),interviews:evidenceInterviews(owner).filter(session=>session.status==='completed').sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,6).map(session=>({round:session.round,assessment:session.assessment,answers:session.turns.filter(turn=>turn.answer!==undefined).slice(-6).map(turn=>({question:turn.question,answer:turn.answer!}))})),tasks:visibleTasks(owner).sort((a,b)=>Number(Boolean(b.answer))-Number(Boolean(a.answer))||(b.updatedAt??b.dueAt).localeCompare(a.updatedAt??a.dueAt)).slice(0,40),signal:controller.signal});
+      const profile=profileFor(owner),state=coachFor(owner),taskSnapshot=JSON.stringify(visibleTasks(owner)),evidenceSnapshot=JSON.stringify({interviews:evidenceInterviews(owner),checks:exportDiagnosticState(store,owner).checks}),practice=exportPracticeState(store,owner);
+      const artifacts=[...practice.artifacts].sort((a,b)=>Number(b.checks.some(check=>check.codeHash===b.contentHash&&check.results.some(result=>!result.passed)))-Number(a.checks.some(check=>check.codeHash===a.contentHash&&check.results.some(result=>!result.passed)))||b.createdAt.localeCompare(a.createdAt)).slice(0,6);
+      const raw=await(options.coach??generateCoaching)({...input,profile,messages:state.messages.slice(-24).map(({role,content})=>({role,content})),memory:memoryFor(owner),interviews:evidenceInterviews(owner).filter(session=>session.status==='completed').sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,6).map(session=>({round:session.round,assessment:session.assessment,answers:session.turns.filter(turn=>turn.answer!==undefined).slice(-6).map(turn=>({question:turn.question,answer:turn.answer!}))})),tasks:visibleTasks(owner).sort((a,b)=>Number(Boolean(b.answer))-Number(Boolean(a.answer))||(b.updatedAt??b.dueAt).localeCompare(a.updatedAt??a.dueAt)).slice(0,40),artifacts,stories:practice.stories.filter(story=>story.confirmed).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,8),signal:controller.signal});
       if(controller.signal.aborted)throw new ProviderError('CANCELLED','Your tutor request was cancelled. Try again.');
       if(JSON.stringify(profileFor(owner))!==JSON.stringify(profile))return reply.code(409).send({error:'Your profile changed while the tutor was responding. Send your message again to use the updated profile.'});
       if(JSON.stringify({interviews:evidenceInterviews(owner),checks:exportDiagnosticState(store,owner).checks})!==evidenceSnapshot)return reply.code(409).send({error:'Your evidence changed while the tutor was responding. Send your message again to use current evidence.'});
@@ -206,9 +243,19 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   app.post('/api/providers/:id/check', async request => (options.providerCheck ?? checkProvider)(providerSchema.parse((request.params as { id: string }).id)));
   app.get('/api/interviews', async request => store.list<Interview>(request.ownerId, 'interviews').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(session=>visibleInterview(projectInterview(request.ownerId,session))));
   app.post('/api/interviews', async (request,reply) => {
-    const input = z.object({ provider: providerSchema, model: text(200).optional(), round: roundSchema, mode: z.enum(['learn', 'exam']), durationMinutes: z.number().int().min(5).max(120),settings:interviewerSettingsSchema.optional() }).parse(request.body);
+    const input = z.object({ provider: providerSchema, model: text(200).optional(), round: roundSchema, mode: z.enum(['learn', 'exam']), durationMinutes: z.number().int().min(5).max(120),settings:interviewerSettingsSchema.optional(),artifactId:text(100).optional() }).parse(request.body);
     const profile = profileFor(request.ownerId);
     if (!profile.confirmed) throw Object.assign(new Error('Confirm your profile before starting an interview.'), { statusCode: 409 });
+    let workSample:Interview['workSample'];
+    if(input.artifactId){
+      if(input.settings?.stage!=='work_sample')return reply.code(400).send({error:'Choose the work-sample discussion stage before attaching saved work.'});
+      const saved=store.get(request.ownerId,'artifacts',input.artifactId);
+      if(!saved)return reply.code(404).send({error:'Saved work sample not found.'});
+      const parsed=artifactSchema.safeParse(saved);
+      if(!parsed.success)return reply.code(409).send({error:'Saved work sample failed integrity validation. Re-save the work before attaching it.'});
+      workSample=parsed.data;
+    }
+    const {artifactId:_artifactId,...interviewInput}=input;
     const lock=`${request.ownerId}:new-interview`;
     if(busy.has(lock))return reply.code(409).send({error:'An interview is already being prepared. Wait for it to finish.'});
     busy.add(lock);
@@ -216,13 +263,16 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     const timeout=setTimeout(()=>controller.abort(),120000);
     try {
       const recentHistory=store.list<Interview>(request.ownerId,'interviews').sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,8).map(session=>({round:session.round,questions:session.turns.slice(-6).map(turn=>turn.question),improvements:session.status==='completed'?session.assessment?.improvements??[]:[]}));
-      const raw=await(options.generate??generateTurn)({...input,interviewerSettings:input.settings,profile,turns:[],recentHistory,signal:controller.signal});
+      const learnerMemory=memoryFor(request.ownerId),learnerMemorySnapshot=JSON.stringify(learnerMemory),learningTarget=learningTargetFor(request.ownerId,learnerMemory);
+      const raw=await(options.generate??generateTurn)({...interviewInput,interviewerSettings:input.settings,profile,workSample,learnerMemory,assessmentContext:targetContext(profile,learningTarget,input.mode),turns:[],recentHistory,signal:controller.signal});
       if(controller.signal.aborted)throw new ProviderError('CANCELLED','Interview preparation was cancelled. Try again.');
-      const result=z.object({question:text(6000).trim().min(1),done:z.literal(false),assessment:assessmentSchema}).safeParse(raw);
+      const result=z.object({question:text(6000).trim().min(1),done:z.literal(false),interviewerAction:z.enum(['ask','clarify','repeat','wait','probe','constraint_change','candidate_question','finish']).optional(),assessment:assessmentSchema}).safeParse(raw);
       if(!result.success||result.data.assessment.status!=='not_assessed'||!result.data.assessment.reason?.trim()||result.data.assessment.confidence!==undefined||result.data.assessment.evidence.length||result.data.assessment.strengths.length||result.data.assessment.improvements.length)throw new ProviderError('INVALID_RESPONSE','The provider could not generate a valid opening question. No interview was created. Try again.');
+      if(result.data.interviewerAction==='finish')throw new ProviderError('INVALID_RESPONSE','An opening question cannot finish an interview.');
       if(JSON.stringify(profileFor(request.ownerId))!==JSON.stringify(profile))return reply.code(409).send({error:'Your profile changed while preparing the interview. Start again with your updated profile.'});
+      if(JSON.stringify(memoryFor(request.ownerId))!==learnerMemorySnapshot)return reply.code(409).send({error:'Your learner evidence changed while preparing the interview. Start again to use current evidence.'});
       const at=new Date().toISOString();
-      const interview:Interview={id:randomUUID(),...input,createdAt:at,updatedAt:at,status:'active',elapsedSeconds:0,draft:'',turns:[{id:randomUUID(),question:result.data.question,at}],integrity:[],profileSnapshot:profile};
+      const interview:Interview={id:randomUUID(),...interviewInput,workSample,learningTarget,createdAt:at,updatedAt:at,status:'active',elapsedSeconds:0,draft:'',turns:[{id:randomUUID(),question:result.data.question,interviewerAction:result.data.interviewerAction,at}],integrity:[],profileSnapshot:profile};
       return store.put(request.ownerId,'interviews',interview.id,interview);
     }finally{clearTimeout(timeout);busy.delete(lock);controllers.delete(lock);}
   });
@@ -231,18 +281,30 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     return interview ? visibleInterview(projectInterview(request.ownerId,interview)) : reply.code(404).send({ error: 'Interview not found.' });
   });
   app.post('/api/interviews/:id/turn', async (request, reply) => {
-    const { answer, elapsedSeconds } = z.object({ answer: z.string().trim().min(1).max(18000), elapsedSeconds: z.number().int().min(0).max(43200).optional() }).parse(request.body);
+    const { answer, elapsedSeconds, turnId, audioStartedElapsedSeconds, audioEndedElapsedSeconds } = z.object({ answer: z.string().trim().min(1).max(18000), elapsedSeconds: z.number().int().min(0).max(43200).optional(), turnId: text(100).min(1).optional(), audioStartedElapsedSeconds:z.number().int().min(0).max(43200).optional(),audioEndedElapsedSeconds:z.number().int().min(0).max(43200).optional() }).superRefine((value,context)=>{
+      if((value.audioStartedElapsedSeconds===undefined)!==(value.audioEndedElapsedSeconds===undefined))context.addIssue({code:'custom',message:'Both utterance span endpoints are required.'});
+      if(value.audioStartedElapsedSeconds!==undefined&&value.audioEndedElapsedSeconds!==undefined&&value.audioEndedElapsedSeconds<value.audioStartedElapsedSeconds)context.addIssue({code:'custom',path:['audioEndedElapsedSeconds'],message:'Utterance end time cannot precede its start time.'});
+      if(value.audioEndedElapsedSeconds!==undefined&&value.elapsedSeconds!==undefined&&value.audioEndedElapsedSeconds>value.elapsedSeconds)context.addIssue({code:'custom',path:['audioEndedElapsedSeconds'],message:'Utterance end time cannot follow the current interview clock.'});
+    }).parse(request.body);
     const { id } = request.params as { id: string };
     const lock = `${request.ownerId}:${id}`;
     if (busy.has(lock)) return reply.code(409).send({ error: 'This answer is already being assessed.' });
     const interview = getInterview(request.ownerId, id);
     if (!interview) return reply.code(404).send({ error: 'Interview not found.' });
+    const keyedIndex = turnId === undefined ? interview.turns.length - 1 : interview.turns.findIndex(item => item.id === turnId);
+    if (keyedIndex < 0) return reply.code(409).send({ error: 'This question is no longer in the saved interview. Refresh before retrying.' });
+    const turn = interview.turns[keyedIndex]!;
+    if (turnId !== undefined && keyedIndex !== interview.turns.length - 1) {
+      if (turn.answer === answer) return { interview: visibleInterview(projectInterview(request.ownerId, interview)) };
+      return reply.code(409).send({ error: 'This question has already advanced. Reuse its original answer or refresh the current question.' });
+    }
+    if (turn.answer !== undefined && turn.answer !== answer) return reply.code(409).send({ error: 'Retry the same saved answer, or complete this interview.' });
+    if (turn.answer === answer && (turn.assessment?.status === 'assessed' || interview.status === 'completed')) return { interview: visibleInterview(projectInterview(request.ownerId, interview)) };
     if (interview.status !== 'active') return reply.code(409).send({ error: 'This interview is complete.' });
-    const turn = interview.turns.at(-1)!;
-    if (turn.answer && (turn.assessment?.status !== 'not_assessed' || turn.answer !== answer)) return reply.code(409).send({ error: 'Retry the same saved answer, or complete this interview.' });
     if (!turn.answer && interview.turns.filter(t => t.answer !== undefined).length >= 20) return reply.code(409).send({ error: 'This interview reached the 20-answer limit. Complete it and begin another.' });
     if (JSON.stringify(interview.turns).length + answer.length > 100000) return reply.code(413).send({ error: 'This interview reached its context limit. Complete it and begin another.' });
     busy.add(lock);
+    if(turn.answer===undefined){turn.answeredAt=new Date().toISOString();if(elapsedSeconds!==undefined)turn.answerElapsedSeconds=elapsedSeconds;if(audioStartedElapsedSeconds!==undefined&&audioEndedElapsedSeconds!==undefined){turn.answerStartElapsedSeconds=audioStartedElapsedSeconds;turn.answerEndElapsedSeconds=audioEndedElapsedSeconds;}}
     turn.answer = answer;
     interview.draft = '';
     if (elapsedSeconds !== undefined) interview.elapsedSeconds = Math.max(interview.elapsedSeconds??0, elapsedSeconds);
@@ -253,20 +315,49 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     controllers.set(lock, controller);
     const timeout = setTimeout(() => controller.abort(), 120000);
     try {
-      const raw = await (options.generate ?? generateTurn)({ provider: interview.provider, model: interview.model, profile: interview.profileSnapshot, round: interview.round, mode: interview.mode,settings:interview.settings,interviewerSettings:interview.settings, turns: interview.turns, signal: controller.signal });
+      if(JSON.stringify(profileFor(request.ownerId))!==JSON.stringify(interview.profileSnapshot)){
+        turn.assessment=notAssessed('Target profile changed after this interview started. The answer is saved without an assessment.');
+        store.put(request.ownerId,'interviews',id,interview);
+        return reply.code(409).send({error:'Your target profile changed after this interview started. The answer is saved without an assessment; start a new interview with the updated profile.'});
+      }
+      const learnerMemory=memoryFor(request.ownerId),learnerMemorySnapshot=JSON.stringify(learnerMemory);
+      const raw = await (options.generate ?? generateTurn)({ provider: interview.provider, model: interview.model, profile: interview.profileSnapshot, round: interview.round, mode: interview.mode,settings:interview.settings,interviewerSettings:interview.settings,workSample:interview.workSample,learnerMemory,assessmentContext:targetContext(interview.profileSnapshot,interview.learningTarget,interview.mode),turns: interview.turns, signal: controller.signal });
       if (controller.signal.aborted) throw new ProviderError('CANCELLED', 'Assessment cancelled.');
-      const result = z.object({ question: text(6000), assessment: assessmentSchema, done: z.boolean() }).parse(raw);
+      if(JSON.stringify(profileFor(request.ownerId))!==JSON.stringify(interview.profileSnapshot)){
+        turn.assessment=notAssessed('Target profile changed while this answer was being assessed. The saved answer remains available; restart with the updated profile.');
+        interview.updatedAt=new Date().toISOString();
+        store.put(request.ownerId,'interviews',id,interview);
+        return reply.code(409).send({error:'Your target profile changed while this answer was being assessed. The answer is saved without an assessment; start a new interview with the updated profile.'});
+      }
+      if(JSON.stringify(memoryFor(request.ownerId))!==learnerMemorySnapshot){
+        turn.assessment=notAssessed('Learner evidence changed while this answer was being assessed. The saved answer remains available for retry with current evidence.');
+        interview.updatedAt=new Date().toISOString();
+        store.put(request.ownerId,'interviews',id,interview);
+        return reply.code(409).send({error:'Your learner evidence changed while this answer was being assessed. The answer is saved without an assessment; retry with current evidence.'});
+      }
+      const result = z.object({ question: text(6000), assessment: assessmentSchema, done: z.boolean(), interviewerAction: z.enum(['ask','clarify','repeat','wait','probe','constraint_change','candidate_question','finish']).optional() }).parse(raw);
       if((result.done&&result.question.trim())||(!result.done&&!result.question.trim()))throw new Error('The provider returned an inconsistent follow-up.');
+      if(result.interviewerAction==='finish'&&!result.done)throw new Error('A finish action must complete the interview.');
+      if(result.done&&result.interviewerAction&&result.interviewerAction!=='finish')throw new Error('A completed interview must use the finish action.');
+      if(result.interviewerAction&&['repeat','wait','clarify','candidate_question'].includes(result.interviewerAction)&& (result.assessment.status!=='not_assessed'||result.assessment.nextExercise.trim()))throw new Error('Clarification, candidate questions and thinking time cannot be scored or reveal a teaching exercise.');
       if (result.assessment.status==='assessed' && (!result.assessment.evidence.length||!result.assessment.confidence||result.assessment.confidence==='low'||result.assessment.evidence.some(item => item.quote.trim().length<3 || !answer.includes(item.quote)))) throw new Error('Assessment evidence did not match the saved answer.');
       if(result.assessment.status==='not_assessed'&&(result.assessment.confidence!==undefined||!result.assessment.reason?.trim()||result.assessment.evidence.length||result.assessment.strengths.length||result.assessment.improvements.length))throw new Error('An unassessed answer cannot contain unsupported feedback.');
       turn.assessment = result.assessment;
+      turn.interviewerAction = result.interviewerAction;
       interview.assessment = result.assessment;
       interview.integrity = getInterview(request.ownerId, id)?.integrity ?? interview.integrity;
       const answered = interview.turns.filter(t => t.answer !== undefined).length;
       if (result.done || answered >= 20 || !result.question.trim()) interview.status = 'completed';
-      else interview.turns.push({ id: randomUUID(), question: result.question, at: new Date().toISOString() });
+      else interview.turns.push({ id: randomUUID(), question: result.question, interviewerAction: result.interviewerAction, at: new Date().toISOString() });
       interview.updatedAt = new Date().toISOString();
-      if (interview.status === 'completed') interview.assessment = summarizeInterview(interview);
+      if (interview.status === 'completed') {
+        interview.assessment = summarizeInterview(interview);
+        for (const answeredTurn of interview.turns) persistInterviewEvidence(request.ownerId, interview, answeredTurn);
+        rebuildLearnerState(store, request.ownerId);
+      } else if (interview.mode !== 'exam') {
+        persistInterviewEvidence(request.ownerId, interview, turn);
+        rebuildLearnerState(store, request.ownerId);
+      }
       store.put(request.ownerId, 'interviews', id, interview);
       exerciseTasks(request.ownerId, interview);
       return { interview: visibleInterview(projectInterview(request.ownerId,interview)) };
@@ -311,6 +402,8 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     if(progress.elapsedSeconds!==undefined)interview.elapsedSeconds=Math.max(interview.elapsedSeconds??0,progress.elapsedSeconds);
     interview.status = 'completed'; interview.updatedAt = new Date().toISOString();
     interview.assessment = summarizeInterview(interview);
+    for(const turn of interview.turns)if(turn.answer!==undefined)persistInterviewEvidence(request.ownerId,interview,turn);
+    rebuildLearnerState(store,request.ownerId);
     store.put(request.ownerId, 'interviews', id, interview);
     exerciseTasks(request.ownerId, interview);
     return visibleInterview(projectInterview(request.ownerId,interview));
@@ -345,7 +438,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     const { passphrase } = z.object({ passphrase: passphraseSchema }).parse(request.body);
     if (store.list<Interview>(request.ownerId, 'interviews').some(interview => interview.mode === 'exam' && interview.status === 'active')) return reply.code(409).send({ error: 'Complete active exams before exporting feedback.' });
     reply.header('Content-Disposition', 'attachment; filename="interview-master-backup.encrypted.json"');
-    const archive = { version: 1 as const, exportedAt: new Date().toISOString(), profile: profileFor(request.ownerId), interviews: store.list<Interview>(request.ownerId, 'interviews'), tasks: tasksFor(request.ownerId),coach:coachFor(request.ownerId),practice:exportPracticeState(store,request.ownerId),diagnostics:exportDiagnosticState(store,request.ownerId),coachRequests:coachRequestsFor(request.ownerId) };
+    const archive = { version: 1 as const, exportedAt: new Date().toISOString(), profile: profileFor(request.ownerId), interviews: store.list<Interview>(request.ownerId, 'interviews'), tasks: tasksFor(request.ownerId),coach:coachFor(request.ownerId),practice:exportPracticeState(store,request.ownerId),diagnostics:exportDiagnosticState(store,request.ownerId),learnerEvidence:exportLearnerEvidence(store,request.ownerId),coachRequests:coachRequestsFor(request.ownerId) };
     archiveSchema.parse(archive);
     const backup = await encryptBackup(archive, passphrase);
     if (Buffer.byteLength(JSON.stringify({passphrase,backup}), 'utf8') > 8 * 1024 * 1024) return reply.code(413).send({error:'This vault exceeds the 8 MB portable backup limit. Back up the encrypted .data directory and its vault key separately.'});
@@ -362,7 +455,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       catch { return reply.code(400).send({ error: 'Backup could not be decrypted. Check the passphrase and file integrity.' }); }
       const archive = archiveSchema.parse(decrypted);
       tasksFor(request.ownerId);
-      store.transaction(() => { store.put(request.ownerId, 'profile', 'main', archive.profile); archive.interviews.forEach(item => store.put(request.ownerId, 'interviews', item.id, item)); archive.tasks.forEach(item => store.put(request.ownerId, 'tasks', item.id, item)); if(archive.coach)store.put(request.ownerId,'coach','main',archive.coach); if(archive.practice)importPracticeState(store,request.ownerId,archive.practice); if(archive.diagnostics)importDiagnosticState(store,request.ownerId,archive.diagnostics); if(archive.coachRequests){const keys=new Set(store.get<string[]>(request.ownerId,'meta','coachRequestKeys')??[]);for(const item of archive.coachRequests){store.put(request.ownerId,'coach-requests',item.id,{fingerprint:item.fingerprint,response:item.response});keys.add(item.id);}const kept=[...keys].slice(-200);for(const id of keys)if(!kept.includes(id))store.delete(request.ownerId,'coach-requests',id);store.put(request.ownerId,'meta','coachRequestKeys',kept);} store.put(request.ownerId, 'meta', 'tasksInitialized', true); });
+      store.transaction(() => { store.put(request.ownerId, 'profile', 'main', archive.profile); archive.interviews.forEach(item => store.put(request.ownerId, 'interviews', item.id, item)); archive.tasks.forEach(item => store.put(request.ownerId, 'tasks', item.id, item)); if(archive.coach)store.put(request.ownerId,'coach','main',archive.coach); if(archive.practice)importPracticeState(store,request.ownerId,archive.practice); if(archive.diagnostics)importDiagnosticState(store,request.ownerId,archive.diagnostics); if(archive.learnerEvidence)importLearnerEvidence(store,request.ownerId,archive.learnerEvidence,{transactional:false}); if(archive.coachRequests){const keys=new Set(store.get<string[]>(request.ownerId,'meta','coachRequestKeys')??[]);for(const item of archive.coachRequests){store.put(request.ownerId,'coach-requests',item.id,{fingerprint:item.fingerprint,response:item.response});keys.add(item.id);}const kept=[...keys].slice(-200);for(const id of keys)if(!kept.includes(id))store.delete(request.ownerId,'coach-requests',id);store.put(request.ownerId,'meta','coachRequestKeys',kept);} store.put(request.ownerId, 'meta', 'tasksInitialized', true); });
       return { ok: true, interviews: archive.interviews.length, tasks: archive.tasks.length };
     } finally { busy.delete(lock); }
   });

@@ -73,3 +73,90 @@ export function reduceMediaEvent(state: MediaState, event: MediaEvent): MediaSta
   return state;
 }
 
+/**
+ * Provider-neutral live media session contract. This describes an adapter API,
+ * not a claim that any configured provider currently supports live media.
+ */
+export type LiveMediaPhase = 'idle' | 'listening' | 'thinking' | 'speaking' | 'reconnecting' | 'closed';
+
+export interface LiveMediaSessionState {
+  phase: LiveMediaPhase;
+  /** The turn currently owned by the session, when a turn is active. */
+  turnId?: string;
+  connectionGeneration: number;
+  sequence: number;
+}
+
+interface LiveMediaEventIdentity {
+  sessionId: string;
+  /** Stable within a session; duplicates are ignored. */
+  eventId: string;
+  /** Monotonic order accepted by the session contract. */
+  sequence: number;
+  /** Monotonic generation used to reject events from superseded connections. */
+  connectionGeneration: number;
+  /** Timestamp supplied by the transport, in milliseconds. */
+  timestampMs: number;
+  /** Optional source order for detecting out-of-order transport events. */
+  sourceSequence?: number;
+}
+
+export type LiveMediaSessionEvent = LiveMediaEventIdentity & (
+  | { type: 'state'; phase: Exclude<LiveMediaPhase, 'idle' | 'closed'>; turnId?: string }
+  | { type: 'transcript'; turnId: string; speakerId: string; text: string; final: boolean; startMs: number; endMs: number }
+  | { type: 'interrupted'; turnId: string; reason?: string }
+  | { type: 'turn-cancelled'; turnId: string; reason?: string }
+  | { type: 'closed'; reason?: string }
+);
+
+/** Event fields a transport supplies; session identity and accepted sequence are stamped by the controller. */
+type TransportEventFields<T> = T extends unknown ? Omit<T, keyof LiveMediaEventIdentity | 'connectionGeneration'> : never;
+export type LiveMediaSessionEventInput = TransportEventFields<LiveMediaSessionEvent> & {
+  eventId: string;
+  timestampMs: number;
+  sourceSequence?: number;
+};
+
+export interface LiveMediaOpenOptions {
+  /** A caller-provided stable identifier, or a generated identifier when omitted. */
+  sessionId?: string;
+  signal?: AbortSignal;
+}
+
+export interface LiveMediaSession {
+  readonly id: string;
+  readonly state: Readonly<LiveMediaSessionState>;
+  readonly signal: AbortSignal;
+  subscribe(listener: (event: LiveMediaSessionEvent) => void): () => void;
+  interrupt(turnId?: string, reason?: string): Promise<boolean>;
+  cancelTurn(turnId: string, reason?: string): Promise<boolean>;
+  reconnect(): Promise<void>;
+  /** Safe to call repeatedly; all callers observe completion of the first close. */
+  close(reason?: string): Promise<void>;
+}
+
+export interface LiveMediaTransportContext {
+  readonly sessionId: string;
+  readonly connectionGeneration: number;
+  readonly signal: AbortSignal;
+  /** Returns false for duplicate, invalid, out-of-order, superseded, or closed events. */
+  emit(event: LiveMediaSessionEventInput): boolean;
+}
+
+export interface LiveMediaTransportConnection {
+  interrupt(turnId: string | undefined, reason: string | undefined): Promise<void>;
+  cancelTurn(turnId: string, reason: string | undefined): Promise<void>;
+  close(reason: string | undefined): Promise<void>;
+}
+
+/** Implementations bridge an actual provider transport into the session contract. */
+export interface LiveMediaSessionAdapter {
+  open(context: LiveMediaTransportContext): Promise<LiveMediaTransportConnection>;
+  /** Reconnect may be omitted when opening a fresh transport is the adapter's recovery path. */
+  reconnect?(context: LiveMediaTransportContext): Promise<LiveMediaTransportConnection>;
+}
+
+export interface LiveMediaSessionProvider {
+  open(options?: LiveMediaOpenOptions): Promise<LiveMediaSession>;
+}
+

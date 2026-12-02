@@ -13,20 +13,23 @@ export interface Assessment {
 }
 export interface InterviewerSettings { stage:'screen'|'technical'|'behavioral'|'work_sample'; persona:'supportive'|'neutral'|'probing'; pressure:'relaxed'|'standard'|'timeboxed' }
 export type InterviewerAction = 'ask'|'clarify'|'repeat'|'wait'|'probe'|'constraint_change'|'candidate_question'|'finish';
-export interface Turn { id: string; question: string; answer?: string; at: string; assessment?: Assessment; interviewerAction?:InterviewerAction; originalAnswer?:string;originalAssessment?:Assessment;correctionId?:string }
+export interface Turn { id: string; question: string; answer?: string; at: string; answeredAt?:string; answerElapsedSeconds?:number; answerStartElapsedSeconds?:number; answerEndElapsedSeconds?:number; assessment?: Assessment; interviewerAction?:InterviewerAction; originalAnswer?:string;originalAssessment?:Assessment;correctionId?:string }
 export interface IntegrityEvent { type: string; at: string; detail?: string }
 export interface Interview {
   id: string; provider: ProviderId; model?: string; round: RoundType; mode: 'learn' | 'exam';
   interviewerSettings?:InterviewerSettings;
   settings?:InterviewerSettings;
+  workSample?: { id:string;taskId:string;kind:'code'|'diagram'|'text';revision:number;contentHash:string;content:{code?:string;text?:string;nodes?:{id:number;label:string;x:number;y:number}[];edges?:{from:number;to:number}[];note?:string};checks:{codeHash:string;testVersion:string;environment:'browser-reported'|'restricted-container';results:{name:string;passed:boolean}[];error?:string}[] };
   durationMinutes: number; createdAt: string; updatedAt: string; status: 'active' | 'completed';
+  learningTarget?: { competencyId: string; title: string; observationId: string; sourceCheckId: string; attemptId: string; difficultyId: string };
   elapsedSeconds?: number; draft?: string; turns: Turn[]; integrity: IntegrityEvent[]; profileSnapshot: Profile; assessment?: Assessment;
 }
 export interface LearningTask {
   id: string; title: string; skill: string; instruction: string; sourceUrl?: string;
   durationMinutes: number; completed: boolean; dueAt: string; sessionId?: string; answer?: string;
-  source?: 'coach' | 'interview' | 'library';
+  source?: 'coach' | 'interview' | 'diagnostic' | 'library';
   updatedAt?: string; competencyId?: string; prerequisiteIds?: string[]; planState?: 'active'|'deferred'; planReason?: string;
+  targetObservationId?: string; targetAttemptId?: string; retestOfAttemptId?: string;
 }
 export interface CoachMessage { id: string; role: 'user' | 'assistant'; content: string; at: string }
 export interface ProviderStatus { id: ProviderId; name: string; installed: boolean; ready: boolean; message: string; models: string[] }
@@ -36,12 +39,13 @@ export interface ModelResult { interviewerAction?:InterviewerAction; question: s
 export type TeachingAction = 'clarify' | 'explain' | 'worked_example' | 'guided_attempt' | 'hint' | 'teach_back' | 'independent_check' | 'reflection';
 export type PlanDecision = 'keep' | 'append' | 'modify' | 'defer' | 'replace';
 export interface LearnerObservation {
-  id: string; source: { sessionId: string; turnId: string; checkId?: string }; competencyId: string;
+  id: string; source: { sessionId: string; turnId: string; checkId?: string; artifactId?: string; taskId?: string; observationId?: string; attemptId?: string }; competencyId: string;
   quote: string; observation: string; at: string; assisted: boolean;
   uncertainty: 'medium' | 'high'; rubricVersion: string; evaluator: string;
 }
 export interface LearnerMemory {
   version: 'learner-context-v1'; goalFingerprint: string;
   observations: LearnerObservation[]; unresolved: { id: string; sourceId: string; competencyId: string; text: string }[];
+  learnerState?: import('./evidence-contract.js').LearnerState;
   context: { maxObservations: number; omitted: number; estimatedCharacters: number };
 }
