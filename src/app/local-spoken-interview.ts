@@ -16,12 +16,15 @@ export interface SpokenSnapshot {
 export interface SpokenReply { question: string; turnId: string; complete: boolean; }
 export interface SpokenCaptureSpan { startedAt: number; endedAt: number; }
 interface SpokenCallbacks {
+  retentionToken?(): number;
+  clip?(clip: Blob, turnId: string, durationMs: number, token: number): void;
   transcribe(clip: Blob, signal: AbortSignal): Promise<string>;
   submit(answer: string, turnId: string, signal: AbortSignal, span?: SpokenCaptureSpan): Promise<SpokenReply>;
   draft(text: string): void;
   change(state: SpokenSnapshot): void;
 }
 interface Capture {
+  retentionToken: number;
   recorder: MediaRecorder;
   chunks: Blob[];
   startedAt: number;
@@ -229,7 +232,7 @@ export class LocalSpokenInterview {
     try {
       let resolve!: () => void;
       const recorder = new MediaRecorder(this.#stream);
-      const capture: Capture = { recorder, chunks: [], startedAt: performance.now(), lastVoiceAt: performance.now(), voicedMs: 0, bytes: 0, cancelled: false, ended: new Promise<void>(done => { resolve = done; }), resolve: () => resolve() };
+      const capture: Capture = { retentionToken: this.callbacks.retentionToken?.() ?? -1, recorder, chunks: [], startedAt: performance.now(), lastVoiceAt: performance.now(), voicedMs: 0, bytes: 0, cancelled: false, ended: new Promise<void>(done => { resolve = done; }), resolve: () => resolve() };
       this.#capture = capture;
       recorder.ondataavailable = event => { if (!capture.cancelled && event.data.size) { capture.chunks.push(event.data); capture.bytes += event.data.size; } };
       recorder.onstop = () => capture.resolve();
@@ -252,6 +255,7 @@ export class LocalSpokenInterview {
       const clip = new Blob(capture.chunks, { type: capture.recorder.mimeType || 'audio/webm' });
       capture.chunks = [];
       if (!clip.size) throw new Error('No audio was captured. Check the microphone and resume spoken mode.');
+      this.callbacks.clip?.(clip, this.#turnId, performance.now() - capture.startedAt, capture.retentionToken);
       await this.#processClip(clip, generation, hold);
     } catch (error) { if (this.#current(generation)) this.#fail(this.#message(error, 'The audio clip could not be completed. Your existing transcript is kept.')); }
   }

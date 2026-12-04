@@ -7,6 +7,8 @@ import { practiceStateSchema } from '../server/practice.js';
 import { defaultProfile } from '../shared/seed.js';
 import { curriculum } from '../shared/curriculum.js';
 import type { Interview } from '../shared/types.js';
+import type { RecallCheck } from '../server/diagnostics.js';
+import { goalFingerprint } from '../server/learner-identity.js';
 import { appendLearnerObservation } from '../server/learner-evidence.js';
 
 async function fixture(options: Partial<AppOptions> = {}) {
@@ -216,6 +218,7 @@ test('outcomes require explicit consent and enforce idempotent event keys', asyn
     assert.deepEqual((await f.call('POST', '/api/practice/outcomes', outcome)).json(), saved.json());
     assert.equal((await f.call('POST', '/api/practice/outcomes', { ...outcome, score: 99 })).statusCode, 409);
     assert.equal((await f.call('POST', '/api/practice/outcomes', { ...outcome, idempotencyKey: 'other', sessionId: 'other-owner-session' })).statusCode, 404);
+    assert.equal((await f.call('POST', '/api/practice/outcomes', { ...outcome, idempotencyKey: 'empty-reference', sessionId: ' ' })).statusCode, 404, 'An explicitly supplied blank reference is not an unlinked event.');
     await f.call('PUT', '/api/practice/consent', { enabled: false });
     assert.equal((await f.call('POST', '/api/practice/outcomes', { ...outcome, idempotencyKey: 'later' })).statusCode, 409);
     assert.equal((await f.call('GET', '/api/practice')).json().outcomes.length, 1);
@@ -224,6 +227,170 @@ test('outcomes require explicit consent and enforce idempotent event keys', asyn
     const removed = (await f.call('GET', '/api/practice')).json();
     assert.deepEqual(removed.outcomes, []);
     assert.equal(removed.consent, undefined);
+  } finally { await f.close(); }
+});
+
+test('referenced interview outcomes must match one current assessment without changing self-reported minutes or usefulness', async () => {
+  const f = await fixture();
+  try {
+    const saved = interview();
+    f.store.put(f.owner, 'profile', 'main', saved.profileSnapshot);
+    f.store.put(f.owner, 'interviews', saved.id, saved);
+    await f.call('PUT', '/api/practice/consent', { enabled: true });
+    const itemId = `interview-item-${createHash('sha256').update(saved.turns[0]!.question).digest('hex').slice(0,32)}`;
+    const linked = { ...outcome, sessionId: saved.id, competencyId: 'round:behavioral', itemId, assistance: 'unknown', score: 70, evaluator: 'codex:unresolved-default', rubricVersion: 'interview-v1', activeMinutes: 23, usefulness: 4 };
+    for (const patch of [{ competencyId: 'backend.idempotency.v1' }, { itemId: 'different-item' }, { score: 99 }, { rubricVersion: 'invented-rubric' }, { evaluator: 'invented-evaluator' }, { assistance: 'none' }]) {
+      const response = await f.call('POST', '/api/practice/outcomes', { ...linked, ...patch });
+      assert.equal(response.statusCode, 409, JSON.stringify(patch));
+    }
+    assert.equal((await f.call('GET', '/api/practice')).json().outcomes.length, 0);
+    const recorded = await f.call('POST', '/api/practice/outcomes', linked);
+    assert.equal(recorded.statusCode, 200, recorded.body);
+    assert.equal(recorded.json().activeMinutes, 23);
+    assert.equal(recorded.json().usefulness, 4);
+    assert.equal(recorded.json().source, 'candidate-reported');
+    assert.deepEqual((await f.call('POST', '/api/practice/outcomes', linked)).json(), recorded.json());
+    await f.call('PUT', '/api/practice/corrections', { interviewId: saved.id, turnId: 'saved-turn', text: 'I corrected my account of the event.' });
+    assert.equal((await f.call('POST', '/api/practice/outcomes', { ...linked, idempotencyKey: 'corrected-source' })).statusCode, 409);
+    assert.equal((await f.call('POST', '/api/practice/outcomes', linked)).statusCode, 409, 'Replay cannot bypass an invalidated assessment reference.');
+  } finally { await f.close(); }
+});
+
+test('recall outcome references preserve recorded assistance and reject corrected or stale assessments', async () => {
+  const f = await fixture({ generate: async input => {
+    const answer = input.turns[0]!.answer!;
+    const dimensions = (input.assessmentContext!.rubric as { dimensions: { id: string }[] }).dimensions;
+    const evidence = [{ quote: answer, observation: 'Candidate described a durable key.' }];
+    return { question: '', done: true, assessment: { status: 'assessed', score: 99, confidence: 'medium', evidence, dimensionScores: dimensions.map(dimension => ({ dimensionId: dimension.id, level: 2, evidence })), strengths: [], improvements: [], nextExercise: 'Test recovery.', rubricVersion: 'anchored-v1' } };
+  } });
+  try {
+    const profile = { ...defaultProfile, name: 'Outcome Candidate', role: 'Backend engineer', targetDate: '2027-06-01', weeklyHours: 5, confirmed: true };
+    assert.equal((await f.call('PUT', '/api/profile', profile)).statusCode, 200);
+    await f.call('PUT', '/api/practice/consent', { enabled: true });
+    const created = await f.call('POST', '/api/retrieval', { requestId: 'outcome-reference', competencyId: outcome.competencyId });
+    assert.equal(created.statusCode, 200, created.body);
+    const answer = 'I persist the stable key before dispatch.';
+    const assessed = await f.call('POST', `/api/retrieval/${created.json().id}/answer`, { provider: 'codex', model: 'local-fixture', answer, assistance: 'hint', transcriptionQuality: 'clear' });
+    assert.equal(assessed.json().status, 'assessed', assessed.body);
+    const check = assessed.json();
+    const linked = { ...outcome, sessionId: check.id, itemId: check.itemId, assistance: 'hint', score: check.assessment.score, rubricVersion: check.assessment.rubricVersion, evaluator: check.evaluator };
+    assert.equal((await f.call('POST', '/api/practice/outcomes', { ...linked, assistance: 'none' })).statusCode, 409);
+    const valid = await f.call('POST', '/api/practice/outcomes', linked);
+    assert.equal(valid.statusCode, 200, valid.body);
+    const { score, evaluator, rubricVersion, itemId, ...minimal } = linked;
+    assert.equal((await f.call('POST', '/api/practice/outcomes', { ...minimal, idempotencyKey: 'optional-metadata' })).statusCode, 200, 'Optional metadata need not be invented to reference a valid check.');
+    await f.call('PUT', `/api/retrieval/${check.id}/correction`, { answer: 'I corrected the retry boundary.' });
+    assert.equal((await f.call('POST', '/api/practice/outcomes', { ...linked, idempotencyKey: 'after-correction' })).statusCode, 409);
+    const reassessed = await f.call('POST', `/api/retrieval/${check.id}/answer`, { provider: 'codex', model: 'local-fixture', answer: 'I corrected the retry boundary.', assistance: 'hint', transcriptionQuality: 'corrected' });
+    assert.equal(reassessed.json().status, 'assessed');
+    await f.call('PUT', '/api/profile', { ...profile, goal: 'A newly confirmed goal' });
+    assert.equal((await f.call('POST', '/api/practice/outcomes', { ...linked, idempotencyKey: 'stale-goal' })).statusCode, 409);
+  } finally { await f.close(); }
+});
+
+test('source-derived measurements require consent and retain only current supported observed assessment evidence', async () => {
+  const f = await fixture();
+  try {
+    const profile = { ...defaultProfile, name: 'Measurement Candidate', role: 'Backend engineer', goal: 'Explain durable retry boundaries', confirmed: true, targetDate: '2027-06-01', weeklyHours: 5 };
+    f.store.put(f.owner, 'profile', 'main', profile);
+    const interviewWithTiming = interview();
+    interviewWithTiming.profileSnapshot = profile;
+    interviewWithTiming.turns = [
+      { ...interviewWithTiming.turns[0]!, answerElapsedSeconds: 30 },
+      { id: 'second-turn', question: 'What changes after an unknown outcome?', answer: 'I reconcile the same request key.', at: '2026-12-02T00:00:00.000Z', answerElapsedSeconds: 150, assessment: { status: 'assessed', score: 82, strengths: [], improvements: [], evidence: [{ quote: 'I reconcile the same request key.', observation: 'A direct answer quote supports this row.' }], nextExercise: '', rubricVersion: 'interview-v1' } },
+    ];
+    f.store.put(f.owner, 'interviews', interviewWithTiming.id, interviewWithTiming);
+    const assessment = { status: 'assessed' as const, score: 68, strengths: [], improvements: [], evidence: [{ quote: 'I persist one stable key.', observation: 'A direct answer quote supports this row.' }], nextExercise: '', rubricVersion: 'diagnostic-v1' };
+    const makeCheck = (id: string, patch: Partial<RecallCheck> = {}): RecallCheck => ({
+      id, requestId: id, goalFingerprint: goalFingerprint(profile), purpose: 'retrieval', competencyId: 'backend.idempotency.v1', itemId: `item-${id}`,
+      question: 'How would you make a retry safe?', createdAt: '2026-12-01T00:00:00.000Z', notBeforeAt: '2026-12-01T00:00:00.000Z',
+      assessmentGroupId: 'retrieval-day:2026-12-01', answer: 'I persist one stable key.', assistance: 'hint', transcriptionQuality: 'clear', status: 'assessed',
+      assessment, evaluator: 'codex:local-fixture', attemptedAt: '2026-12-03T00:00:00.000Z', nextReviewAt: '2026-12-10T00:00:00.000Z',
+      exposure: 'unseen-bank-item', delay: 'delayed', previousCheckId: 'previous-check', ...patch,
+    });
+    const previous = makeCheck('previous-check', { attemptedAt: '2026-12-01T00:00:00.000Z', status: 'not_assessed', assessment: undefined, learnerObservationId: undefined });
+    const current = makeCheck('current-check', { learnerObservationId: 'current-observation' });
+    f.store.put(f.owner, 'recall-checks', previous.id, previous);
+    f.store.put(f.owner, 'recall-checks', current.id, current);
+    f.store.put(f.owner, 'recall-checks', 'uncertain-check', makeCheck('uncertain-check', { transcriptionQuality: 'uncertain' }));
+    f.store.put(f.owner, 'recall-checks', 'stale-check', makeCheck('stale-check', { goalFingerprint: 'stale-goal-fingerprint' }));
+    f.store.put(f.owner, 'recall-checks', 'superseded-check', makeCheck('superseded-check', { learnerObservationId: 'superseded-observation' }));
+    f.store.put(f.owner, 'learner-observations', 'correction-observation', { supersedesObservationIds: ['superseded-observation'] });
+    f.store.put(f.owner, 'interviews', 'incomplete-exam', { ...interviewWithTiming, id: 'incomplete-exam', status: 'active', mode: 'exam' });
+
+    assert.equal((await f.call('GET', '/api/practice/measurements')).statusCode, 409, 'Measurement read requires explicit opt-in.');
+    await f.call('PUT', '/api/practice/consent', { enabled: false });
+    assert.equal((await f.call('GET', '/api/practice/measurements')).statusCode, 409, 'Disabled consent blocks measurement reads.');
+    await f.call('PUT', '/api/practice/consent', { enabled: true });
+    const response = await f.call('GET', '/api/practice/measurements');
+    assert.equal(response.statusCode, 200, response.body);
+    const result = response.json();
+    assert.equal(result.version, 'source-measurements-v1');
+    assert.equal(result.studyEvidence, false);
+    assert.match(result.note, /not validated learning outcomes or study evidence/);
+    assert.equal(result.rows.length, 3, 'Only the two directly evidenced interview answers and current clear retrieval check remain.');
+    const interviewRow = result.rows.find((row: { sourceKind: string; turnId?: string }) => row.sourceKind === 'interview' && row.turnId === 'second-turn');
+    assert.equal(interviewRow.score, 82);
+    assert.equal(interviewRow.exposure, 'unknown');
+    assert.equal(interviewRow.assistance, 'unknown');
+    assert.equal(interviewRow.actualDelaySeconds, 120);
+    assert.equal(interviewRow.delay, 'immediate');
+    const checkRow = result.rows.find((row: { sourceKind: string }) => row.sourceKind === 'recall-check');
+    assert.equal(checkRow.sessionId, 'current-check');
+    assert.equal(checkRow.assistance, 'hint', 'Assisted evidence stays identified as assisted.');
+    assert.equal(checkRow.exposure, 'unseen-bank-item');
+    assert.equal(checkRow.delay, 'delayed');
+    assert.equal(checkRow.actualDelaySeconds, 172800);
+    assert.ok(!('mastery' in checkRow) && !('independent' in checkRow), 'A score row does not make a mastery claim.');
+    assert.equal((await f.call('GET', '/api/practice')).json().outcomes.length, 0, 'Read-only derived rows do not create candidate-reported outcomes.');
+    f.store.put(f.owner, 'corrections', 'correction-source-row', { id: 'correction-source-row', interviewId: interviewWithTiming.id, turnId: 'saved-turn', text: 'I corrected this answer transcript.', updatedAt: '2026-12-04T00:00:00.000Z', invalidatesAssessment: true });
+    const afterCorrection = await f.call('GET', '/api/practice/measurements');
+    assert.ok(!afterCorrection.json().rows.some((row: { turnId?: string }) => row.turnId === 'saved-turn'), 'A corrected transcript removes the superseded score row.');
+    assert.equal(afterCorrection.json().rows.length, 2);
+    const changedGoal = await f.call('PUT', '/api/profile', { ...profile, goal: 'A different confirmed target' });
+    assert.equal(changedGoal.statusCode, 200, changedGoal.body);
+    assert.deepEqual((await f.call('GET', '/api/practice/measurements')).json().rows, [], 'A changed goal invalidates old interview and check rows.');
+  } finally { await f.close(); }
+});
+
+test('outcome references cannot combine fields from separate turns or expose an unfinished exam', async () => {
+  const f = await fixture();
+  try {
+    const saved = interview();
+    f.store.put(f.owner, 'profile', 'main', saved.profileSnapshot);
+    saved.mode = 'exam';
+    saved.turns.push({ ...structuredClone(saved.turns[0]!), id: 'second-turn', question: 'A separate question', assessment: { ...saved.turns[0]!.assessment!, score: 90, rubricVersion: 'second-rubric' } });
+    f.store.put(f.owner, 'interviews', saved.id, saved);
+    await f.call('PUT', '/api/practice/consent', { enabled: true });
+    const linked = { ...outcome, sessionId: saved.id, competencyId: 'round:behavioral', assistance: 'none', itemId: undefined, score: 70, rubricVersion: 'second-rubric' };
+    assert.equal((await f.call('POST', '/api/practice/outcomes', linked)).statusCode, 409);
+    saved.status = 'active';
+    f.store.put(f.owner, 'interviews', saved.id, saved);
+    assert.equal((await f.call('POST', '/api/practice/outcomes', { ...linked, rubricVersion: 'interview-v1' })).statusCode, 409);
+    f.store.put('foreign-owner', 'interviews', 'foreign-interview', interview());
+    assert.equal((await f.call('POST', '/api/practice/outcomes', { ...linked, sessionId: 'foreign-interview' })).statusCode, 404);
+  } finally { await f.close(); }
+});
+
+test('completed interview outcome references reject a changed goal while preserving historical events', async () => {
+  const f = await fixture();
+  try {
+    const profile = { ...defaultProfile, name: 'Outcome Candidate', role: 'Backend engineer', goal: 'Explain reliable recovery', targetDate: '2027-06-01', weeklyHours: 5, confirmed: true };
+    assert.equal((await f.call('PUT', '/api/profile', profile)).statusCode, 200);
+    const saved = { ...interview(), profileSnapshot: profile };
+    f.store.put(f.owner, 'interviews', saved.id, saved);
+    await f.call('PUT', '/api/practice/consent', { enabled: true });
+    const linked = { ...outcome, sessionId: saved.id, competencyId: 'round:behavioral', itemId: undefined, assistance: 'unknown', score: 70 };
+    const recorded = await f.call('POST', '/api/practice/outcomes', linked);
+    assert.equal(recorded.statusCode, 200, recorded.body);
+    assert.equal((await f.call('PUT', '/api/profile', { ...profile, name: 'Updated Candidate Name' })).statusCode, 200);
+    assert.equal((await f.call('POST', '/api/practice/outcomes', { ...linked, idempotencyKey: 'same-goal' })).statusCode, 200, 'Changing non-target profile data does not invalidate the assessment.');
+    assert.equal((await f.call('PUT', '/api/profile', { ...profile, goal: 'Design database transaction isolation' })).statusCode, 200);
+    assert.equal((await f.call('POST', '/api/practice/outcomes', { ...linked, idempotencyKey: 'changed-goal' })).statusCode, 409);
+    assert.equal((await f.call('POST', '/api/practice/outcomes', linked)).statusCode, 409, 'Replay cannot bypass a changed goal.');
+    assert.equal((await f.call('GET', '/api/practice')).json().outcomes.length, 2, 'Previously recorded events remain historical provenance.');
+    f.store.delete(f.owner, 'profile', 'main');
+    assert.equal((await f.call('POST', '/api/practice/outcomes', { ...linked, idempotencyKey: 'missing-profile' })).statusCode, 409);
   } finally { await f.close(); }
 });
 

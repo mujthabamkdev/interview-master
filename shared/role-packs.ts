@@ -10,8 +10,19 @@ export interface RolePack {
   provenance:{kind:'original';license:'Apache-2.0';references:{title:string;url:string;use:'design-reference-not-copied'}[]};
   competencies:Competency[];workSamples:{id:string;title:string;competencyIds:string[];mode:'discussion'|'browser-reported'|'restricted-container';exerciseId?:string;limitation:string}[];limitations:string[];
 }
-function competency(id:string,title:string,prerequisites:string[],anchors:[string,string,string,string],prompts:string[],lesson:Competency['lesson']):Competency {
- return {id,version:'competency-v1',title,prerequisites,rubric:{version:'anchored-v1',dimensions:[{id:`${id}.reasoning`,label:title,anchors:anchors.map((description,level)=>({level:level as 0|1|2|3,description}))}]},questionPrompts:prompts,lesson};
+const evidenceAnchors:[string,string,string,string]=[
+ 'Makes an unsupported claim or provides no specific evidence.',
+ 'Provides a relevant detail but does not explain how it supports the claim.',
+ 'Connects a specific example or observation to the claim and distinguishes what is known from what is uncertain.',
+ 'Uses evidence to verify or compare the claim and identifies a relevant limitation or counterexample.',
+];
+const rubricDimension=(id:string,label:string,anchors:[string,string,string,string])=>({id,label,anchors:anchors.map((description,level)=>({level:level as 0|1|2|3,description}))});
+function competency(id:string,title:string,prerequisites:string[],anchors:[string,string,string,string],prompts:string[],lesson:Competency['lesson'],dimensions?:{id:string;label:string;anchors:[string,string,string,string]}[]):Competency {
+ const rubricDimensions=dimensions?.map(dimension=>rubricDimension(dimension.id,dimension.label,dimension.anchors))??[
+  rubricDimension(`${id}.reasoning`,title,anchors),
+  rubricDimension(`${id}.evidence`,'Evidence and uncertainty',evidenceAnchors),
+ ];
+ return {id,version:'competency-v1',title,prerequisites,rubric:{version:'anchored-v1',dimensions:rubricDimensions},questionPrompts:prompts,lesson};
 }
 const limits=['Generated discussion is not external verification. Unreviewed model claims must be flagged and checked against the linked source.','No native runtime is available unless a work sample explicitly says restricted-container.'];
 function pack(id:string,title:string,rolePatterns:string[],competencies:Competency[],workSamples:RolePack['workSamples'],references:[string,string][]):RolePack {

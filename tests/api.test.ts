@@ -72,6 +72,32 @@ test('local sign out revokes the session and sign in reopens the same workspace'
   } finally { await f.close(); }
 });
 
+test('profile suggestion source citations persist in the learning plan and idempotent coach replay', async () => {
+  const store = new VaultStore(':memory:', Buffer.alloc(32, 4));
+  const statement = 'I am targeting a backend engineer role.';
+  const app = await buildApp({
+    store, env: { NODE_ENV: 'test' }, staticRoot: false,
+    coach: async () => ({ reply: 'I captured your current target for review.', profileSuggestions: { role: 'backend engineer role' }, profileSuggestionSources: { role: [statement] }, tasks: [], teachingAction: 'clarify', planDecision: 'keep', planReason: 'No queue change requested.' }),
+  });
+  try {
+    const login = await app.inject({ method: 'POST', url: '/api/auth/local', payload: {} });
+    const headers = { authorization: `Bearer ${login.json().accessToken}` };
+    const current = (await app.inject({ url: '/api/profile', headers })).json();
+    assert.equal((await app.inject({ method: 'PUT', url: '/api/profile', headers, payload: { ...current, name: 'Candidate', role: 'Backend Engineer', targetDate: '2027-04-01', weeklyHours: 5, confirmed: true } })).statusCode, 200);
+    const payload = { provider: 'codex', message: statement, requestId: 'profile-citation-replay' };
+    const first = await app.inject({ method: 'POST', url: '/api/coach', headers, payload });
+    assert.equal(first.statusCode, 200, first.body);
+    assert.deepEqual(first.json().profileSuggestionSources, { role: [statement] });
+    const replay = await app.inject({ method: 'POST', url: '/api/coach', headers, payload });
+    assert.deepEqual(replay.json().profileSuggestionSources, { role: [statement] });
+    assert.deepEqual((await app.inject({ url: '/api/learning-plan', headers })).json().profileSuggestionSources, { role: [statement] });
+    const confirmed = (await app.inject({ url: '/api/profile', headers })).json();
+    await app.inject({ method: 'PUT', url: '/api/profile', headers, payload: { ...confirmed, confirmed: true } });
+    assert.deepEqual((await app.inject({ url: '/api/learning-plan', headers })).json().profileSuggestionSources, {}, 'Confirming the profile clears stale review citations.');
+  } finally { await app.close(); store.close(); }
+});
+
+
 test('API requires auth and rejects arbitrary origins and DNS rebinding hosts', async () => {
   const f = await fixture();
   try {
@@ -440,7 +466,8 @@ test('later interviews receive bounded unresolved learner evidence from earlier 
 test('a saved workbench gap becomes an anchored later interview target and its answer links back', async () => {
   const f=await fixture(async input=>{
     const answer=input.turns.at(-1)?.answer??'The candidate has not provided an answer.';
-    return {question:'',done:true,assessment:{status:'assessed',score:45,confidence:'medium',strengths:[],improvements:['Explain the failure boundary.'],evidence:[{quote:answer.slice(0,80),observation:'The answer does not yet establish the failure boundary.'}],nextExercise:'Explain and test the failure boundary.',rubricVersion:'diagnostic-v1'}};
+    const dimensions=(input.assessmentContext?.rubric as {dimensions:{id:string}[]}).dimensions;
+    return {question:'',done:true,assessment:{status:'assessed',score:45,confidence:'medium',strengths:[],improvements:['Explain the failure boundary.'],evidence:[{quote:answer.slice(0,80),observation:'The answer does not yet establish the failure boundary.'}],dimensionScores:dimensions.map(dimension=>({dimensionId:dimension.id,level:1 as const,evidence:[{quote:answer.slice(0,80),observation:'The answer does not yet establish the failure boundary.'}]})),nextExercise:'Explain and test the failure boundary.',rubricVersion:'diagnostic-v1'}};
   });
   try {
     const diagnostic=await f.app.inject({method:'POST',url:'/api/diagnostics',headers:f.headers,payload:{requestId:'cross-surface-gap'}});
@@ -456,7 +483,7 @@ test('a saved workbench gap becomes an anchored later interview target and its a
     assert.equal(review.statusCode,200,review.body);
     const practice=await f.app.inject({method:'POST',url:`/api/retrieval/${review.json().id}/answer`,headers:f.headers,payload:{provider:'codex',answer:diagnosisAnswer,assistance:'none',transcriptionQuality:'clear'}});
     assert.equal(practice.statusCode,200,practice.body);
-    assert.equal(practice.json().assessment.score,45);
+    assert.equal(practice.json().assessment.score,33);
     const targetObservationId=practice.json().learnerObservationId,targetAttemptId=practice.json().learnerAttemptId;
     const created=await f.app.inject({method:'POST',url:'/api/interviews',headers:f.headers,payload:{...newInterview,mode:'exam'}});
     assert.equal(created.statusCode,200,created.body);

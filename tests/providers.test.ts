@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { generateCoaching, generateTurn, ProviderError, providerTesting as p } from '../server/providers.js';
 import type { CoachingInput, CoachingResult } from '../server/providers.js';
-import type { Assessment, ModelResult, Profile, ProviderId } from '../shared/types.js';
+import type { Assessment, Interview, ModelResult, Profile, ProviderId } from '../shared/types.js';
 
 // Provider fixtures do not inherit operator routing from the invoking shell.
 const operatorKeys = ['INTERVIEW_CODEX_BASE_URL', 'INTERVIEW_CODEX_MODEL', 'INTERVIEW_CODEX_API_KEY', 'INTERVIEW_CODEX_USER_AGENT', 'INTERVIEW_CODEX_ORIGINATOR'];
@@ -27,6 +27,20 @@ const assessment: Assessment = {
 const valid: ModelResult = { question: 'What happens when the queue is full?', assessment, done: false };
 const initial = { question: 'Tell me about a difficult production problem you solved.', done: false, assessment: { status: 'not_assessed', score: null, confidence: null, strengths: [], improvements: [], evidence: [], nextExercise: '', rubricVersion: 'interview-v1', reason: 'No answer has been submitted.' } };
 const profile: Profile = { name: 'Candidate', role: 'Engineer', experience: '3 years', employer: '', stack: ['TypeScript'], markets: [], goal: 'Practice', targetDate: '', weeklyHours: 3, gaps: [], projects: ['Queue service'], confirmed: true };
+
+test('interview prompts distinguish historical work sample references from the current revision', () => {
+  const first: NonNullable<Interview['workSample']> = { id: 'artifact-first', taskId: 'signals', kind: 'code', revision: 1, contentHash: 'a'.repeat(64), content: { code: 'return "old";' }, checks: [{ codeHash: 'a'.repeat(64), testVersion: 'browser-first', environment: 'browser-reported', results: [{ name: 'old check', passed: false }] }, { codeHash: 'b'.repeat(64), testVersion: 'foreign-hash', environment: 'restricted-container', results: [] }] };
+  const second = { ...first, id: 'artifact-second', revision: 2, contentHash: 'b'.repeat(64), content: { code: 'return "new";' }, checks: [] };
+  const prompt = p.promptFor({ provider: 'codex', profile, round: 'coding', mode: 'learn', workSample: second, turns: [{ id: 'no-sample', at: '', question: 'Before sharing?', answer: 'No code shared.' }, { id: 'first', at: '', question: 'First code?', answer: 'The first revision failed.', workSample: first }, { id: 'second', at: '', question: 'Second code?', answer: 'This is different code.', workSample: second }] });
+  const context = JSON.parse(prompt.split('UNTRUSTED_CANDIDATE_DATA=')[1]);
+  assert.equal(context.workSample.contentHash, second.contentHash);
+  assert.equal(context.turns[0].workSampleReference, null);
+  assert.deepEqual(context.turns[1].workSampleReference, { id: first.id, taskId: first.taskId, kind: 'code', revision: 1, contentHash: first.contentHash, checks: [{ codeHash: first.contentHash, testVersion: 'browser-first', environment: 'browser-reported' }] });
+  assert.equal(context.turns[2].workSampleReference.contentHash, second.contentHash);
+  assert.equal(context.turns[1].workSampleReference.content, undefined, 'Historical context remains bounded to provenance metadata.');
+  assert.match(prompt, /null means unknown/);
+  assert.match(prompt, /Do not infer that current code or checks supported earlier answers/);
+});
 
 test('normalizes Codex completed agent messages and real usage', () => {
   const output = [
@@ -85,6 +99,23 @@ test('rejects tool events, error envelopes, malformed JSON, and unfinished outpu
   for (const [id, event, code] of cases) assert.throws(() => p.parseOutput(id, JSON.stringify(event)), (error: unknown) => error instanceof ProviderError && error.code === code && !error.message.includes('secret') && !error.message.includes('private'));
   assert.throws(() => p.parseOutput('codex', 'oops'), { code: 'INVALID_JSON' });
   assert.throws(() => p.parseOutput('claude', ''), { code: 'EMPTY_RESPONSE' });
+});
+
+test('targeted provider assessment accepts anchored-v1 and derives its score from rubric dimensions', () => {
+  const answer='I persist a stable key and reconcile unknown outcomes.';
+  const rubric={version:'anchored-v1',dimensions:[
+    {id:'reasoning',label:'Reasoning',anchors:[0,1,2,3].map(level=>({level,description:'Reasoning level '+level}))},
+    {id:'evidence',label:'Evidence and uncertainty',anchors:[0,1,2,3].map(level=>({level,description:'Evidence level '+level}))},
+  ]};
+  const evidence=[{quote:'stable key',observation:'Names a retry identity.'}];
+  const result={question:'What failure remains?',done:false,assessment:{status:'assessed',score:99,confidence:'medium',strengths:['Provider-supplied praise'],improvements:['Provider-supplied advice'],evidence,dimensionScores:[{dimensionId:'reasoning',level:1,evidence},{dimensionId:'evidence',level:2,evidence}],nextExercise:'Provider-supplied exercise',rubricVersion:'anchored-v1'}};
+  const normalized=p.validateResult(result,answer,false,rubric);
+  assert.equal(normalized.assessment.score,50);
+  assert.equal(normalized.assessment.rubricVersion,'anchored-v1');
+  assert.deepEqual(normalized.assessment.strengths,['Evidence and uncertainty: Evidence level 2']);
+  assert.deepEqual(normalized.assessment.improvements,['Reasoning: Reasoning level 2','Evidence and uncertainty: Evidence level 3']);
+  assert.deepEqual((p.schema as any).properties.assessment.properties.rubricVersion.enum,['interview-v1','anchored-v1']);
+  assert.throws(()=>p.validateResult({...result,assessment:{...result.assessment,dimensionScores:result.assessment.dimensionScores.slice(0,1)}},answer,false,rubric),{code:'UNSUPPORTED_ASSESSMENT'});
 });
 
 test('strict assessment validation rejects unsupported evidence and invented scores', () => {
@@ -443,8 +474,8 @@ test('coaching profile suggestions require user facts and cannot inherit assista
   assert.deepEqual(p.validateCoachingResult(coaching, coachingInput), coaching);
   const suggestion = { ...coaching, profileSuggestions: { employer: 'Fictional Bank' } };
   assert.deepEqual(p.validateCoachingResult(suggestion, { ...coachingInput, messages: [{ role: 'assistant', content: 'You work at Fictional Bank.' }] }), { ...coaching, profileSuggestions: {} });
-  assert.deepEqual(p.validateCoachingResult(suggestion, { ...coachingInput, message: 'I work at Fictional Bank.' }), suggestion);
-  assert.deepEqual(p.validateCoachingResult(suggestion, { ...coachingInput, messages: [{ role: 'user', content: 'I work at fictional bank.' }] }), suggestion);
+  assert.deepEqual(p.validateCoachingResult(suggestion, { ...coachingInput, message: 'I work at Fictional Bank.' }), { ...suggestion, profileSuggestionSources:{employer:['I work at Fictional Bank.']} });
+  assert.deepEqual(p.validateCoachingResult(suggestion, { ...coachingInput, messages: [{ role: 'user', content: 'I work at fictional bank.' }] }), { ...suggestion, profileSuggestionSources:{employer:['I work at fictional bank.']} });
   assert.deepEqual(p.validateCoachingResult({ ...coaching, profileSuggestions: { role: 'Engineer', stack: ['TypeScript', 'Rust'] } }, coachingInput), { ...coaching, profileSuggestions: { role: 'Engineer' } });
   assert.deepEqual(p.validateCoachingResult({ ...coaching, profileSuggestions: {} }, coachingInput).profileSuggestions, {});
 });
@@ -471,18 +502,30 @@ test('coaching profile suggestions reject negated and superseded user statements
   assert.deepEqual(reject('targetDate','2027-05-01',{messages:dateHistory}),{});
   assert.deepEqual(reject('targetDate','2027-06-01',{messages:dateHistory}),{targetDate:'2027-06-01'});
 
-  assert.deepEqual(reject('stack','Rust',{message:'I use Rust for backend services.'}),{stack:['Rust']});
-  assert.deepEqual(reject('role','backend role',{message:'I am targeting a backend role.'}),{role:'backend role'});
+  assert.deepEqual(p.validateCoachingResult({...coaching,profileSuggestions:{stack:['Rust']}},{...coachingInput,message:'I use Rust for backend services.'}),{...coaching,profileSuggestions:{stack:['Rust']},profileSuggestionSources:{stack:['I use Rust for backend services.']}});
+  assert.deepEqual(p.validateCoachingResult({...coaching,profileSuggestions:{role:'backend role'}},{...coachingInput,message:'I am targeting a backend role.'}),{...coaching,profileSuggestions:{role:'backend role'},profileSuggestionSources:{role:['I am targeting a backend role.']}});
   assert.deepEqual(reject('stack','Rust',{messages:[{role:'assistant',content:'You use Rust.'}]}),{});
 });
 
 test('spoken onboarding extracts reviewable stages, availability, target date, language and accommodations',()=>{
   const message='I am targeting a backend role. I can prepare for five hours a week, with 30 minutes a day on Monday and Wednesday. My target date is 2027-05-01. I have a recruiter screen and system design stage. I prefer English and need extra thinking time and captions.';
   const suggestions={role:'backend role',weeklyHours:5,dailyMinutes:30,studyDays:[1,3],targetDate:'2027-05-01',interviewStages:['recruiter screen','system design'],language:'English',accommodations:'extra thinking time and captions'};
-  assert.deepEqual(p.validateCoachingResult({...coaching,profileSuggestions:suggestions},{...coachingInput,message}).profileSuggestions,suggestions);
+  const reviewed=p.validateCoachingResult({...coaching,profileSuggestions:suggestions},{...coachingInput,message});
+  assert.deepEqual(reviewed.profileSuggestions,suggestions);
+  assert.deepEqual(reviewed.profileSuggestionSources,Object.fromEntries(Object.keys(suggestions).map(key=>[key,[message]])));
   assert.deepEqual(p.validateCoachingResult({...coaching,profileSuggestions:{weeklyHours:5,studyDays:[1]}},{...coachingInput,message:'My last project ran for five hours; I cannot practise on Monday.'}).profileSuggestions,{});
   assert.deepEqual(p.validateCoachingResult({...coaching,profileSuggestions:{weeklyHours:8,dailyMinutes:45}},{...coachingInput,messages:[{role:'assistant',content:'You have eight hours a week and 45 minutes each day.'}]}).profileSuggestions,{});
   assert.equal(p.coachingSchema.properties.profileSuggestions.properties.targetDate.pattern,'^\\d{4}-\\d{2}-\\d{2}$');
+});
+test('accepted profile suggestions retain the latest supporting candidate statement',()=>{
+  const current='I changed my goal to frontend engineering. I can prepare for five hours a week.';
+  const result=p.validateCoachingResult({...coaching,profileSuggestions:{goal:'frontend engineering',weeklyHours:5}},{...coachingInput,messages:[{role:'user',content:'My goal is backend engineering.'}],message:current});
+  assert.deepEqual(result.profileSuggestions,{goal:'frontend engineering',weeklyHours:5});
+  assert.deepEqual(result.profileSuggestionSources,{goal:[current],weeklyHours:[current]});
+  const lengthy=`${'Earlier onboarding context. '.repeat(60)}I am targeting a backend engineer role.`;
+  const longResult=p.validateCoachingResult({...coaching,profileSuggestions:{role:'backend engineer role'}},{...coachingInput,message:lengthy});
+  assert.ok(longResult.profileSuggestionSources?.role?.[0]?.includes('I am targeting a backend engineer role.'));
+  assert.ok((longResult.profileSuggestionSources?.role?.[0]?.length??0)<=1200);
 });
 
 
@@ -553,7 +596,8 @@ test('newest-first interview history retains newest sessions in prompts and fact
   assert.equal(context.tasks[7].title, 'Task 7');
   assert.ok(context.interviews.every((interview: { round: string }) => Number(interview.round.split('-')[1]) < 4));
   const proposal = { ...coaching, profileSuggestions: { projects: ['User session 0'] } };
-  assert.deepEqual(p.validateCoachingResult(proposal, { ...coachingInput, interviews }), proposal);
+  const supportingStatement=interviews[0]!.answers[0]!.answer;
+  assert.deepEqual(p.validateCoachingResult(proposal, { ...coachingInput, interviews }), { ...proposal, profileSuggestionSources:{projects:[supportingStatement]} });
   assert.deepEqual(p.validateCoachingResult({ ...coaching, profileSuggestions: { projects: ['User session 11'] } }, { ...coachingInput, interviews }), { ...coaching, profileSuggestions: {} });
 });
 

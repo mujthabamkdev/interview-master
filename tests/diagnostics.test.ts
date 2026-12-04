@@ -9,8 +9,12 @@ import type { RecallCheck } from '../server/diagnostics.js';
 
 const backend = rolePacks.find(pack => pack.id === 'backend')!;
 const competency = backend.competencies[0]!;
-const supported = (answer: string, score = 80): ModelResult => ({ question: '', done: true, assessment: { status: 'assessed', score, confidence: 'medium', strengths: ['Names a concrete boundary.'], improvements: ['Verify the recovery path.'], evidence: [{ quote: answer, observation: 'Exact candidate evidence in this deterministic fixture.' }], nextExercise: 'Test the unknown outcome.', rubricVersion: 'diagnostic-v1' } });
-async function fixture(generate: AppOptions['generate'] = async input => supported(input.turns[0]!.answer!)) {
+const supported = (answer: string, score = 80, rawRubric?: unknown): ModelResult => {
+  const rubric=rawRubric as {dimensions:{id:string}[]}|undefined,level=score>=75?3:1;
+  const evidence=[{quote:answer,observation:'Exact candidate evidence in this deterministic fixture.'}];
+  return {question:'',done:true,assessment:{status:'assessed',score,confidence:'medium',strengths:['Names a concrete boundary.'],improvements:['Verify the recovery path.'],evidence,dimensionScores:rubric?.dimensions.map(dimension=>({dimensionId:dimension.id,level,evidence})),nextExercise:'Test the unknown outcome.',rubricVersion:'diagnostic-v1'}};
+};
+async function fixture(generate: AppOptions['generate'] = async input => supported(input.turns[0]!.answer!,80,input.assessmentContext?.rubric)) {
   const store = new VaultStore(':memory:', Buffer.alloc(32, 34));
   const app = await buildApp({ store, staticRoot: false, env: { NODE_ENV: 'test' }, generate });
   const login = await app.inject({ method: 'POST', url: '/api/auth/local', payload: {} });
@@ -116,7 +120,7 @@ test('recall requires an answer before revealing a grounded role-pack lesson', a
 });
 
 test('unsupported evaluator quotes retain candidate work without promoting an assessed score', async () => {
-  const f = await fixture(async () => supported('This was never in the candidate answer.'));
+  const f = await fixture(async input => supported('This was never in the candidate answer.',80,input.assessmentContext?.rubric));
   try {
     const check = await f.recall();
     const response = await f.answer(check.id);
@@ -129,9 +133,59 @@ test('unsupported evaluator quotes retain candidate work without promoting an as
   } finally { await f.close(); }
 });
 
+for (const malformed of ['missing', 'incomplete', 'duplicate', 'unknown', 'unsupported-quote', 'fractional-level'] as const) {
+  test(`${malformed} dimension results preserve the answer without assessment or gap tasks`, async () => {
+    const f = await fixture(async input => {
+      const result = supported(input.turns[0]!.answer!, 80, input.assessmentContext?.rubric);
+      const dimensions = result.assessment.dimensionScores!;
+      if (malformed === 'missing') delete result.assessment.dimensionScores;
+      if (malformed === 'incomplete') dimensions.pop();
+      if (malformed === 'duplicate') dimensions[1] = structuredClone(dimensions[0]!);
+      if (malformed === 'unknown') dimensions[0]!.dimensionId = 'not-in-the-rubric';
+      if (malformed === 'unsupported-quote') dimensions[0]!.evidence = [{ quote: 'An invented recovery step.', observation: 'This quote is not in the answer.' }];
+      if (malformed === 'fractional-level') Object.assign(dimensions[0]!, { level: 1.5 });
+      return result;
+    });
+    try {
+      const check = await f.recall();
+      const response = await f.answer(check.id);
+      assert.equal(response.statusCode, 200, response.body);
+      assert.equal(response.json().status, 'not_assessed');
+      assert.equal(response.json().assessment.score, undefined);
+      assert.equal(response.json().answer, 'I persist one stable key and reconcile unknown outcomes.');
+      assert.ok(response.json().recoverableError);
+      assert.equal(response.json().nextReviewAt, undefined);
+      assert.equal(f.store.list(f.owner, 'tasks').length, 0);
+    } finally { await f.close(); }
+  });
+}
+
+test('diagnostic scores and feedback come from authored anchors rather than evaluator percentages or labels', async () => {
+  const f = await fixture(async input => {
+    const result = supported(input.turns[0]!.answer!, 99, input.assessmentContext?.rubric);
+    for (const dimension of result.assessment.dimensionScores!) {
+      dimension.level = 1;
+      dimension.label = 'Evaluator-invented label';
+    }
+    return result;
+  });
+  try {
+    const check = await f.recall();
+    const response = await f.answer(check.id);
+    assert.equal(response.statusCode, 200, response.body);
+    const assessment = response.json().assessment;
+    assert.equal(assessment.status, 'assessed');
+    assert.equal(assessment.score, 33);
+    assert.equal(assessment.rubricVersion, competency.rubric.version);
+    assert.deepEqual(assessment.dimensionScores.map((item: { label: string }) => item.label), competency.rubric.dimensions.map(item => item.label));
+    assert.deepEqual(assessment.strengths, []);
+    assert.deepEqual(assessment.improvements, competency.rubric.dimensions.map(item => `${item.label}: ${item.anchors.find(anchor => anchor.level === 2)!.description}`));
+  } finally { await f.close(); }
+});
+
 test('failed evaluation preserves a retryable answer and successful duplicate retries do not evaluate twice', async () => {
   let calls = 0;
-  const f = await fixture(async input => { if (++calls === 1) throw new Error('Deterministic unavailable evaluator'); return supported(input.turns[0]!.answer!); });
+  const f = await fixture(async input => { if (++calls === 1) throw new Error('Deterministic unavailable evaluator'); return supported(input.turns[0]!.answer!,80,input.assessmentContext?.rubric); });
   try {
     const check = await f.recall();
     const failed = await f.answer(check.id);
@@ -150,7 +204,7 @@ test('failed evaluation preserves a retryable answer and successful duplicate re
 
 test('uncertain transcripts are not evaluated and corrections invalidate the prior evaluation', async () => {
   const calls: GenerateTurnInput[] = [];
-  const f = await fixture(async input => { calls.push(input); return supported(input.turns[0]!.answer!); });
+  const f = await fixture(async input => { calls.push(input); return supported(input.turns[0]!.answer!,80,input.assessmentContext?.rubric); });
   try {
     const check = await f.recall();
     const uncertain = await f.answer(check.id, 'The transcript may be wrong.', { transcriptionQuality: 'uncertain' });
@@ -210,10 +264,10 @@ test('retrieval delay reflects elapsed time rather than merely a future review d
 });
 
 test('goal changes reject stale check answers and in-flight evaluation without losing candidate work', async () => {
-  let entered!: () => void, finish!: (value: ModelResult) => void;
+  let entered!: () => void, finish!: (value: ModelResult) => void, rubric: unknown;
   const started = new Promise<void>(resolve => { entered = resolve; });
   const completion = new Promise<ModelResult>(resolve => { finish = resolve; });
-  const f = await fixture(async () => { entered(); return completion; });
+  const f = await fixture(async input => { rubric=input.assessmentContext?.rubric; entered(); return completion; });
   try {
     const session = await f.start();
     const check = session.checks[0];
@@ -221,7 +275,7 @@ test('goal changes reject stale check answers and in-flight evaluation without l
     const pending = f.answer(check.id, answer).then(response => response);
     await started;
     await f.call('PUT', '/api/profile', { ...f.profile, goal: 'A newly confirmed platform target' });
-    finish(supported(answer));
+    finish(supported(answer,80,rubric));
     const response = await pending;
     assert.equal(response.statusCode, 409, response.body);
     const saved = f.store.get<RecallCheck>(f.owner, 'recall-checks', check.id)!;
@@ -232,7 +286,7 @@ test('goal changes reject stale check answers and in-flight evaluation without l
     assert.equal((await f.call('PUT', `/api/retrieval/${check.id}/correction`, { answer: 'Stale correction.' })).statusCode, 409);
     assert.equal((await f.call('POST', `/api/retrieval/${check.id}/reveal`, {})).statusCode, 409);
     assert.equal((await f.call('GET', '/api/diagnostics')).json().sessions[0].status, 'invalidated');
-  } finally { finish(supported('Unused cleanup evidence')); await f.close(); }
+  } finally { finish(supported('Unused cleanup evidence',80,rubric)); await f.close(); }
 });
 
 test('diagnostic probes stop after three supported observations and encrypted backups retain checks', async () => {
@@ -304,7 +358,7 @@ test('a later completed retrieval check clears stale due reminders for the same 
 });
 
 test('candidate-selected workbench findings keep their exact retest target and reject stale or foreign evidence', async () => {
-  const f = await fixture(async input => supported(input.turns[0]!.answer!, 45));
+  const f = await fixture(async input => supported(input.turns[0]!.answer!,45,input.assessmentContext?.rubric));
   const other = await fixture();
   try {
     const session = await f.start();
@@ -349,7 +403,7 @@ test('candidate-selected workbench findings keep their exact retest target and r
 for (const correctedScore of [45, 85]) {
   test(`reassessing a corrected diagnostic at ${correctedScore} preserves its practice task and independent retest chain`, async () => {
     let evaluations = 0;
-    const f = await fixture(async input => supported(input.turns[0]!.answer!, ++evaluations === 1 ? 40 : correctedScore));
+    const f = await fixture(async input => supported(input.turns[0]!.answer!,++evaluations===1?40:correctedScore,input.assessmentContext?.rubric));
     const restored = await fixture();
     try {
       const session = await f.start();
@@ -414,7 +468,7 @@ for (const correctedScore of [45, 85]) {
 
 test('a supported diagnostic gap launches an unseen linked retrieval and persists its provenance in backup', async () => {
   let calls = 0;
-  const f = await fixture(async input => supported(input.turns[0]!.answer!, ++calls === 1 ? 45 : 85));
+  const f = await fixture(async input => supported(input.turns[0]!.answer!,++calls===1?45:85,input.assessmentContext?.rubric));
   const target = await fixture();
   try {
     const session = await f.start('targeted-gap');

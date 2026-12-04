@@ -220,7 +220,7 @@ try {
   const sourceCheck = { id: 'fixture-workbench-check', purpose: 'practice', competencyId: 'backend.idempotency.v1', goalFingerprint: 'fixture-goal', learnerObservationId: 'fixture-observation', learnerAttemptId: 'fixture-attempt', status: 'assessed', answer: 'I retry without reconciling the earlier request.', assessment: { status: 'assessed', score: 45 }, assistance: 'none' };
   const observation = { id: 'fixture-memory', source: { checkId: sourceCheck.id, observationId: sourceCheck.learnerObservationId, turnId: sourceCheck.id }, competencyId: sourceCheck.competencyId, quote: sourceCheck.answer, observation: 'The recovery boundary is not yet explained.', uncertainty: 'high', assisted: false, rubricVersion: 'fixture-v1', evaluator: 'local-fixture' };
   const learningRoute = `${base}/api/learning-plan`, diagnosticRoute = `${base}/api/diagnostics`, retrievalRoute = `${base}/api/retrieval`;
-  await page.route(learningRoute, async intercepted => { const response = await intercepted.fetch(); const data = await response.json(); await intercepted.fulfill({ response, json: { ...data, memory: { version: 'learner-context-v1', observations: [observation], unresolved: [{ id: 'fixture-gap', sourceId: observation.id, text: observation.observation }], context: { estimatedCharacters: 400, omitted: 0 } } } }); });
+  await page.route(learningRoute, async intercepted => { const response = await intercepted.fetch(); const data = await response.json(); await intercepted.fulfill({ response, json: { ...data, profileSuggestions: { role: 'backend role' }, profileSuggestionSources: { role: ['I am targeting a backend role.'] }, memory: { version: 'learner-context-v1', observations: [observation], unresolved: [{ id: 'fixture-gap', sourceId: observation.id, text: observation.observation }], context: { estimatedCharacters: 400, omitted: 0 } } } }); });
   await page.route(diagnosticRoute, intercepted => intercepted.fulfill({ json: { goalFingerprint: 'fixture-goal', checks: [sourceCheck], sessions: [], due: [] } }));
   let selectedTarget, tutorCalls = 0;
   const countTutorCalls = request => { if (request.url() === `${base}/api/coach` && request.method() === 'POST') tutorCalls++; };
@@ -229,6 +229,7 @@ try {
   await page.reload();
   await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Learning', exact: true }).click();
+  await page.getByText(/Your statement: “I am targeting a backend role\.”/).waitFor();
   await page.locator('.learner-memory > summary').click();
   await page.getByRole('button', { name: 'Draft a tutor question about this gap', exact: true }).click();
   assert.match(await page.locator('#coach-message').inputValue(), /fixture-observation/);
@@ -240,6 +241,46 @@ try {
   assert.equal(selectedTarget.competencyId, sourceCheck.competencyId);
   assert.equal(await page.locator('select[name=recallAssistance]').inputValue(), 'none');
   assert.equal(await page.locator('select[name=recallAssistance]').isDisabled(), true);
+  // An authoritative empty tutor result removes old suggestions and their citations.
+  await page.unroute(learningRoute);
+  let learningRevision = 0;
+  await page.route(learningRoute, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), profileSuggestions: {}, profileSuggestionSources: {}, planReason: `Refreshed evidence revision ${learningRevision}`, teachingAction: { action: 'diagnostic' } } });
+  });
+  const coachRoute = `${base}/api/coach`;
+  await page.route(coachRoute, route => route.fulfill({ json: { reply: 'Suggestions withdrawn.', profileSuggestions: {}, profileSuggestionSources: {} } }));
+  await page.locator('#coach-message').fill('Withdraw the earlier profile suggestion.');
+  await page.getByRole('button', { name: 'Send to tutor', exact: true }).click();
+  await page.getByText('Suggestions withdrawn.', { exact: true }).waitFor();
+  await wait(async () => assert.equal(await page.locator('.coach-suggestions').count(), 0));
+  await page.unroute(coachRoute);
+  // Check assessment and transcript correction refresh the plan and tasks without discarding tutor drafts.
+  const tasksRoute = `${base}/api/tasks`;
+  await page.route(tasksRoute, async route => {
+    const response = await route.fetch();
+    const tasks = await response.json();
+    await route.fulfill({ response, json: tasks.map((task, index) => index ? task : { ...task, title: `Evidence task revision ${learningRevision}` }) });
+  });
+  const answerRoute = `${base}/api/retrieval/fixture-independent-check/answer`;
+  await page.route(answerRoute, route => { learningRevision++; return route.fulfill({ json: { id: 'fixture-independent-check', purpose: 'retrieval', question: 'How would you reconcile an unknown retry outcome?', answer: route.request().postDataJSON().answer, status: 'assessed', assessment: { status: 'assessed', score: 70 } } }); });
+  await page.route(`${base}/api/retrieval/fixture-independent-check/correction`, route => route.fulfill({ json: {} }));
+  if (!await page.getByText('Evidence task revision 0', { exact: true }).count()) await page.locator('.backlog-toggle').click();
+  await page.locator('#coach-message').fill('Keep this unsent tutor draft.');
+  await page.locator('textarea[name=recallAnswer]').fill('Reconcile the stored operation before retrying.');
+  await page.locator('#recall-check button[type=submit]').click();
+  await page.getByText('Refreshed evidence revision 1', { exact: true }).waitFor();
+  await page.getByText('Evidence task revision 1', { exact: true }).waitFor();
+  assert.equal(await page.locator('#coach-message').inputValue(), 'Keep this unsent tutor draft.');
+  await page.getByRole('button', { name: 'Correct a misunderstanding', exact: true }).click();
+  await page.locator('textarea[name=recallAnswer]').fill('Reconcile the persisted operation before retrying.');
+  await page.locator('#recall-check button[type=submit]').click();
+  await page.getByText('Refreshed evidence revision 2', { exact: true }).waitFor();
+  await page.getByText('Evidence task revision 2', { exact: true }).waitFor();
+  assert.equal(await page.locator('#coach-message').inputValue(), 'Keep this unsent tutor draft.');
+  await page.unroute(tasksRoute);
+  await page.unroute(answerRoute);
+  await page.unroute(`${base}/api/retrieval/fixture-independent-check/correction`);
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'Source-linked gap support fits the mobile viewport.');
   await page.screenshot({ path: 'output/qa/evidence-support-mobile.png', fullPage: true });
@@ -296,6 +337,42 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
   await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  // Discovery suggestions require confirmation before the explicit diagnostic handoff.
+  await page.getByRole('button', { name: 'Learning', exact: true }).click();
+  await page.getByRole('button', { name: 'Discover missing profile details', exact: true }).click();
+  assert.match(await page.locator('#coach-message').inputValue(), /Known profile facts/);
+  const discoveredRole = 'Backend engineer';
+  const discoveryPlanRoute = `${base}/api/learning-plan`;
+  await page.route(discoveryPlanRoute, async route => { const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), profileSuggestions: { role: discoveredRole }, profileSuggestionSources: { role: ['I am targeting a backend engineer role.'] } } }); });
+  await page.route(`${base}/api/coach`, route => route.fulfill({ json: { reply: 'Review your discovered role.', profileSuggestions: { role: discoveredRole }, profileSuggestionSources: { role: ['I am targeting a backend engineer role.'] } } }));
+  await page.locator('#coach-message').fill('I am targeting a backend engineer role.');
+  await page.getByRole('button', { name: 'Send to tutor', exact: true }).click();
+  await page.getByRole('button', { name: 'Apply suggestions to profile draft', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Apply suggestions to profile draft', exact: true }).click();
+  await page.unroute(discoveryPlanRoute);
+  await page.unroute(`${base}/api/coach`);
+  const confirmedDiscovery = page.waitForResponse(response => response.url() === `${base}/api/profile` && response.request().method() === 'PUT');
+  await page.getByRole('button', { name: 'Save profile', exact: true }).click();
+  const confirmedProfile = await (await confirmedDiscovery).json();
+  assert.equal(confirmedProfile.role, discoveredRole);
+  assert.equal(confirmedProfile.confirmed, true);
+  await page.getByRole('button', { name: 'Learning', exact: true }).click();
+  let diagnosticStarts = 0;
+  const discoveryCheck = { id: 'discovery-check', purpose: 'diagnostic', competencyId: 'backend.idempotency.v1', question: 'Explain safe backend retry recovery.', status: 'awaiting_answer' };
+  await page.route(`${base}/api/diagnostics`, route => {
+    if (route.request().method() === 'POST') { diagnosticStarts++; return route.fulfill({ json: { id: 'discovery-session', status: 'active', checks: [discoveryCheck] } }); }
+    return route.fulfill({ json: { checks: [discoveryCheck], sessions: [], due: [] } });
+  });
+  assert.equal(diagnosticStarts, 0, 'Discovery and confirmation do not automatically invoke a diagnostic.');
+  await page.getByRole('button', { name: 'Check where to start', exact: true }).click();
+  await page.getByRole('heading', { name: discoveryCheck.question, exact: true }).waitFor();
+  assert.equal(diagnosticStarts, 1, 'The handoff starts the real diagnostic endpoint.');
+  const discoveryRefresh = page.waitForResponse(response => response.url() === discoveryPlanRoute);
+  await page.route(`${base}/api/retrieval/discovery-check/answer`, route => route.fulfill({ json: { ...discoveryCheck, answer: route.request().postDataJSON().answer, status: 'assessed', assessment: { status: 'assessed', score: 65 } } }));
+  await page.locator('textarea[name=recallAnswer]').fill('Persist an operation identity and reconcile the earlier result.');
+  await page.locator('#recall-check button[type=submit]').click();
+  assert.equal((await discoveryRefresh).status(), 200, 'Diagnostic assessment reloads the existing learning plan.');
   await page.getByRole('button', { name: 'Connections', exact: true }).click();
   const resetDialog = page.waitForEvent('dialog').then(async dialog => { assert.match(dialog.message(), /Permanently delete all personal data/); await dialog.accept(); });
   await page.getByRole('button', { name: 'Delete my data and sign out', exact: true }).click();

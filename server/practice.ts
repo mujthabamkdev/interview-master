@@ -3,7 +3,9 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { VaultStore } from './store.js';
 import { curriculum } from '../shared/curriculum.js';
-import type { Interview, LearningTask } from '../shared/types.js';
+import type { Interview, LearningTask, Profile } from '../shared/types.js';
+import type { RecallCheck } from './diagnostics.js';
+import { goalFingerprint } from './learner-identity.js';
 import { rolePacks, selectRolePacks } from '../shared/role-packs.js';
 import { appendLearnerObservation, rebuildLearnerState } from './learner-evidence.js';
 
@@ -49,11 +51,84 @@ const storySchema = storyInput.extend({ id: bounded(100).min(1), updatedAt: boun
 const deliverySchema = z.object({ id: bounded(100), interviewId: bounded(100), createdAt: bounded(80), methodVersion: z.literal('observable-delivery-v1'), suggestions: z.array(z.object({ turnId: bounded(100), quote: bounded(1000), observation: bounded(1000), drill: bounded(1000) })).max(8), note: bounded(2000) });
 const outcomeInput = z.object({ idempotencyKey: bounded(100).min(1), competencyId: bounded(100).min(1), sessionId: bounded(100).optional(), phase: z.enum(['baseline','practice','novel-check','delayed-check','usefulness','withdrawal']), activeMinutes: z.number().finite().min(0).max(480), assistance: z.enum(['none','hint','worked-example','unknown']), itemId: bounded(100).optional(), score: z.number().finite().min(0).max(100).optional(), usefulness: z.number().int().min(1).max(5).optional(), rubricVersion: bounded(100).optional(), evaluator: bounded(200).optional(), note: bounded(1000).optional() }).strict();
 const outcomeSchema = outcomeInput.extend({ id: bounded(100), recordedAt: bounded(80), source: z.literal('candidate-reported') });
+function validateOutcomeReference(store: VaultStore, owner: string, input: z.infer<typeof outcomeInput>): void {
+  if (input.sessionId === undefined) return;
+  const interview = store.get<Interview>(owner, 'interviews', input.sessionId);
+  const check = store.get<RecallCheck>(owner, 'recall-checks', input.sessionId);
+  if (!interview && !check) throw Object.assign(new Error('Referenced assessment not found.'), { statusCode: 404 });
+  const profile = store.get<Profile>(owner, 'profile', 'main');
+  const candidates: { competencyId: string; itemId: string; score?: number; rubricVersion: string; evaluator?: string; assistance: string }[] = [];
+  if (interview?.status === 'completed' && profile && goalFingerprint(interview.profileSnapshot) === goalFingerprint(profile)) {
+    const corrections = store.list<z.infer<typeof correctionSchema>>(owner, 'corrections');
+    for (const turn of interview.turns) {
+      if (turn.assessment?.status !== 'assessed' || typeof turn.assessment.score !== 'number' || corrections.some(item => item.interviewId === interview.id && item.turnId === turn.id)) continue;
+      candidates.push({ competencyId: interview.learningTarget?.competencyId ?? `round:${interview.round}`, itemId: `interview-item-${createHash('sha256').update(turn.question).digest('hex').slice(0,32)}`, score: turn.assessment.score, rubricVersion: turn.assessment.rubricVersion, evaluator: `${interview.provider}:${interview.model ?? 'unresolved-default'}`, assistance: interview.mode === 'exam' && interview.integrity.length === 0 ? 'none' : 'unknown' });
+    }
+  }
+  if (check?.status === 'assessed' && check.assessment?.status === 'assessed' && typeof check.assessment.score === 'number' && profile && check.goalFingerprint === goalFingerprint(profile) && check.transcriptionQuality !== 'uncertain') {
+    const superseded = store.list<{ supersedesObservationIds?: string[] }>(owner, 'learner-observations').some(item => check.learnerObservationId && item.supersedesObservationIds?.includes(check.learnerObservationId));
+    if (!superseded) candidates.push({ competencyId: check.competencyId, itemId: check.itemId, score: check.assessment.score, rubricVersion: check.assessment.rubricVersion, evaluator: check.evaluator, assistance: check.assistance });
+  }
+  const matches = candidates.some(candidate => (['competencyId','itemId','score','rubricVersion','evaluator','assistance'] as const).every(field => input[field] === undefined || input[field] === candidate[field]));
+  if (!matches) throw Object.assign(new Error('Outcome metadata must match one current supported assessment in the referenced session.'), { statusCode: 409 });
+}
 const consentSchema = z.object({ enabled: z.boolean(), updatedAt: bounded(80), purpose: z.literal('learning-outcomes-v1') });
 const correctionSchema = z.object({ id: bounded(100), interviewId: bounded(100), turnId: bounded(100), text: bounded(18000), updatedAt: bounded(80), invalidatesAssessment: z.literal(true) });
 export const practiceStateSchema = z.object({ artifacts: z.array(artifactSchema).max(2000), stories: z.array(storySchema).max(200), delivery: z.array(deliverySchema).max(1000), outcomes: z.array(outcomeSchema).max(10000), corrections: z.array(correctionSchema).max(2000), consent: consentSchema.optional() }).strict();
 export type PracticeState = z.infer<typeof practiceStateSchema>;
 const collections = { artifacts:'artifacts', stories:'stories', delivery:'delivery', outcomes:'outcomes', corrections:'corrections' } as const;
+type SourceMeasurement = {
+  id: string; sessionId: string; turnId?: string; sourceKind: 'interview'|'recall-check';
+  purpose: 'interview'|'diagnostic'|'retrieval'|'practice'; at: string; competencyId: string; itemId: string;
+  score: number; rubricVersion: string; evaluator?: string; assistance: 'none'|'hint'|'worked-example'|'unknown';
+  exposure: 'unseen-bank-item'|'repeated-item'|'unknown'; delay: 'immediate'|'delayed'|'unknown'; actualDelaySeconds?: number;
+};
+function supportedCompetencies(profile: Profile): Set<string> {
+  return new Set(selectRolePacks(profile).flatMap(pack=>pack.competencies.map(competency=>competency.id)));
+}
+function actualDelaySeconds(previousAt: string|undefined, currentAt: string|undefined): number|undefined {
+  if(!previousAt||!currentAt)return undefined;
+  const previous=Date.parse(previousAt),current=Date.parse(currentAt);
+  if(!Number.isFinite(previous)||!Number.isFinite(current)||current<previous)return undefined;
+  return Math.floor((current-previous)/1000);
+}
+function sourceMeasurements(store: VaultStore, owner: string): SourceMeasurement[] {
+  const profile=store.get<Profile>(owner,'profile','main');
+  if(!profile)return [];
+  const supported=supportedCompetencies(profile), rows:SourceMeasurement[]=[];
+  const corrections=store.list<z.infer<typeof correctionSchema>>(owner,'corrections');
+  for(const interview of store.list<Interview>(owner,'interviews')){
+    if(interview.status!=='completed'||goalFingerprint(interview.profileSnapshot)!==goalFingerprint(profile))continue;
+    const competencyId=interview.learningTarget?.competencyId??`round:${interview.round}`;
+    if(interview.learningTarget&&!supported.has(competencyId))continue;
+    let previousElapsed:number|undefined;
+    for(const turn of interview.turns){
+      const assessment=turn.assessment;
+      if(!turn.answer?.trim()||assessment?.status!=='assessed'||typeof assessment.score!=='number'||
+        !assessment.evidence.some(item=>item.quote.length>=3&&turn.answer!.includes(item.quote))||
+        corrections.some(item=>item.interviewId===interview.id&&item.turnId===turn.id)||
+        turn.answerStartElapsedSeconds!==undefined||turn.answerEndElapsedSeconds!==undefined) {
+        if(typeof turn.answerElapsedSeconds==='number')previousElapsed=turn.answerElapsedSeconds;
+        continue;
+      }
+      const elapsed=typeof turn.answerElapsedSeconds==='number'?turn.answerElapsedSeconds:undefined;
+      const interval=elapsed!==undefined&&previousElapsed!==undefined&&elapsed>=previousElapsed?Math.floor(elapsed-previousElapsed):undefined;
+      rows.push({id:`interview:${interview.id}:${turn.id}`,sessionId:interview.id,turnId:turn.id,sourceKind:'interview',purpose:'interview',at:turn.answeredAt??turn.at,competencyId,itemId:`interview-item-${createHash('sha256').update(turn.question).digest('hex').slice(0,32)}`,score:assessment.score,rubricVersion:assessment.rubricVersion,evaluator:`${interview.provider}:${interview.model??'unresolved-default'}`,assistance:interview.mode==='exam'&&interview.integrity.length===0?'none':'unknown',exposure:'unknown',delay:interval===undefined?'unknown':interval>=86400?'delayed':'immediate',...(interval===undefined?{}:{actualDelaySeconds:interval})});
+      if(elapsed!==undefined)previousElapsed=elapsed;
+    }
+  }
+  const checks=store.list<RecallCheck>(owner,'recall-checks');
+  for(const check of checks){
+    if(check.status!=='assessed'||check.assessment?.status!=='assessed'||typeof check.assessment.score!=='number'||
+      !supported.has(check.competencyId)||check.goalFingerprint!==goalFingerprint(profile)||check.transcriptionQuality==='uncertain')continue;
+    const superseded=store.list<{supersedesObservationIds?:string[]}>(owner,'learner-observations').some(item=>Boolean(check.learnerObservationId&&item.supersedesObservationIds?.includes(check.learnerObservationId)));
+    if(superseded)continue;
+    const previous=check.previousCheckId?checks.find(item=>item.id===check.previousCheckId&&item.competencyId===check.competencyId&&item.goalFingerprint===check.goalFingerprint):undefined;
+    const delaySeconds=actualDelaySeconds(previous?.attemptedAt,check.attemptedAt);
+    rows.push({id:`recall-check:${check.id}`,sessionId:check.id,sourceKind:'recall-check',purpose:check.purpose,at:check.attemptedAt??check.createdAt,competencyId:check.competencyId,itemId:check.itemId,score:check.assessment.score,rubricVersion:check.assessment.rubricVersion,evaluator:check.evaluator,assistance:check.assistance,exposure:check.exposure,delay:delaySeconds===undefined?check.delay==='delayed'?'delayed':check.delay==='immediate'?'immediate':'unknown':delaySeconds>=86400?'delayed':'immediate',...(delaySeconds===undefined?{}:{actualDelaySeconds:delaySeconds})});
+  }
+  return rows.sort((a,b)=>a.at.localeCompare(b.at)||a.id.localeCompare(b.id));
+}
 export function exportPracticeState(store: VaultStore, owner: string): PracticeState {
   return practiceStateSchema.parse({ ...Object.fromEntries(Object.entries(collections).map(([field,kind]) => [field, store.list(owner,kind)])), consent: store.get(owner,'outcome-consent','main') });
 }
@@ -107,6 +182,10 @@ function deliveryFor(interview: Interview, corrections: z.infer<typeof correctio
 export async function registerPracticeRoutes(app: FastifyInstance, store: VaultStore) {
   app.get('/api/role-packs', async request => ({ packs:rolePacks, selected:selectRolePacks(store.get(request.ownerId,'profile','main')), note:'Original discussion prompts and rubrics. Only the explicitly listed JavaScript browser and Angular/RxJS container exercises have executable environments.' }));
   app.get('/api/practice',async request=>exportPracticeState(store,request.ownerId));
+  app.get('/api/practice/measurements',async request=>{
+    if(!store.get<z.infer<typeof consentSchema>>(request.ownerId,'outcome-consent','main')?.enabled)throw Object.assign(new Error('Choose learning-outcome collection before viewing source-linked measurements.'),{statusCode:409});
+    return {version:'source-measurements-v1',source:'owner-scoped-saved-assessments',studyEvidence:false,note:'These rows are source-linked assessment records, not validated learning outcomes or study evidence. Assistance remains visible; assisted or unassessed work does not establish independent ability.',rows:sourceMeasurements(store,request.ownerId)};
+  });
   app.post('/api/practice/artifacts',async request=>{
     const input=artifactInput.parse(request.body);
     if(!store.get<LearningTask>(request.ownerId,'tasks',input.taskId)&&!curriculum.some(item=>item.id===input.taskId))throw Object.assign(new Error('Save or choose a known task before attaching a revision.'),{statusCode:404});
@@ -155,9 +234,9 @@ export async function registerPracticeRoutes(app: FastifyInstance, store: VaultS
   app.post('/api/practice/outcomes',async request=>{
     const input=outcomeInput.parse(request.body);
     if(!store.get<z.infer<typeof consentSchema>>(request.ownerId,'outcome-consent','main')?.enabled)throw Object.assign(new Error('Choose learning-outcome collection before recording an event.'),{statusCode:409});
+    validateOutcomeReference(store,request.ownerId,input);
     const id=`outcome-${hash(input.idempotencyKey).slice(0,48)}`,existing=store.get<z.infer<typeof outcomeSchema>>(request.ownerId,'outcomes',id);
     if(existing){const {id:_id,recordedAt:_at,source:_source,...saved}=existing;if(JSON.stringify(saved)!==JSON.stringify(input))throw Object.assign(new Error('This event key was already used for different data.'),{statusCode:409});return existing;}
-    if(input.sessionId&&!store.get(request.ownerId,'interviews',input.sessionId))throw Object.assign(new Error('Interview not found.'),{statusCode:404});
     if(store.list(request.ownerId,'outcomes').length>=10000)throw Object.assign(new Error('Outcome event limit reached.'),{statusCode:409});
     return store.put(request.ownerId,'outcomes',id,{...input,id,recordedAt:new Date().toISOString(),source:'candidate-reported'});
   });

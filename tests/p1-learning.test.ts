@@ -173,6 +173,33 @@ test('P1 memory bounds context and excludes ungrounded, uncertain, superseded, a
   assert.ok(bounded.observations.every(item => item.observation.length <= 600 && item.quote.length <= 1000));
 });
 
+test('P1 memory retrieves an older prerequisite gap before its newer dependent gap', () => {
+  const basics=savedCheck('older-basics',{assessment:groundedAssessment('Candidate evidence for older-basics.',['Explain durable retry identity.'])});
+  const advanced=savedCheck('newer-transaction',{competencyId:'backend.transactions.v1',attemptedAt:'2026-12-03T00:00:00.000Z',assessment:groundedAssessment('Candidate evidence for newer-transaction.',['Explain transaction reconciliation.'])});
+  const memory=buildLearnerMemory(memoryProfile,[],1,[advanced,basics]);
+  assert.equal(memory.observations[0]!.source.checkId,basics.id);
+  assert.equal(memory.unresolved[0]!.sourceId,memory.observations[0]!.id);
+  assert.equal(memory.observations[0]!.quote,basics.answer);
+  assert.equal(memory.observations[0]!.uncertainty,'high');
+  // Once the source no longer reports a prerequisite gap, don't invent one.
+  const resolved={...basics,assessment:groundedAssessment(basics.answer!)};
+  assert.equal(buildLearnerMemory(memoryProfile,[],1,[advanced,resolved]).observations[0]!.source.checkId,advanced.id);
+});
+
+test('P1 memory enforces its serialized UTF-8 budget while preserving source links', () => {
+  const checks=Array.from({length:30},(_,index)=>{
+    const answer=`Candidate ${index}: ${'界'.repeat(1000)}`;
+    return savedCheck(`unicode-${index}`,{answer,assessment:{...groundedAssessment(answer,['界'.repeat(600)]),evidence:[{quote:answer,observation:'界'.repeat(600)}]}});
+  });
+  const memory=buildLearnerMemory(memoryProfile,[],24,checks);
+  assert.ok(memory.observations.length>0);
+  assert.ok(memory.context.omitted>0);
+  const serialized=JSON.stringify(memory);
+  assert.ok(Buffer.byteLength(serialized,'utf8')<=32_000);
+  assert.equal(memory.context.estimatedCharacters,serialized.length);
+  assert.ok(memory.unresolved.every(gap=>memory.observations.some(item=>item.id===gap.sourceId)));
+});
+
 test('P1 coach request keys replay once and reject another message without duplicate state', async () => {
   let calls = 0;
   const f = await fixture(async () => { calls++; return { ...explanation, planDecision: 'append', tasks: [{ title: 'Stable request task', skill: 'Retry safety', instruction: 'Test one durable request key.', durationMinutes: 15 }] }; });

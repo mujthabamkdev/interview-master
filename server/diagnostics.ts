@@ -7,6 +7,7 @@ import { curriculum } from '../shared/curriculum.js';
 import { artifactSchema, type ArtifactRevision } from './practice.js';
 import type { GenerateTurnInput } from './providers.js';
 import { rolePacks, selectRolePacks, type Competency } from '../shared/role-packs.js';
+import { assessmentDimensionScoresSchema, normalizeAnchoredAssessment } from '../shared/assessment.js';
 import { goalFingerprint } from './learner-identity.js';
 import { buildLearnerMemory } from './learning.js';
 import {
@@ -20,7 +21,7 @@ export { goalFingerprint } from './learner-identity.js';
 
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const text=(max:number)=>z.string().max(max);
-const assessment=z.object({status:z.enum(['assessed','not_assessed']),score:z.number().finite().min(0).max(100).optional(),confidence:z.enum(['low','medium','high']).optional(),strengths:z.array(text(1500)).max(10),improvements:z.array(text(1500)).max(10),evidence:z.array(z.object({quote:text(2000),observation:text(1500)})).max(12),nextExercise:text(4000),rubricVersion:text(100),reason:text(3000).optional()});
+const assessment=z.object({status:z.enum(['assessed','not_assessed']),score:z.number().finite().min(0).max(100).optional(),confidence:z.enum(['low','medium','high']).optional(),strengths:z.array(text(1500)).max(10),improvements:z.array(text(1500)).max(10),evidence:z.array(z.object({quote:text(2000),observation:text(1500)})).max(12),dimensionScores:assessmentDimensionScoresSchema.optional(),nextExercise:text(4000),rubricVersion:text(100),reason:text(3000).optional()});
 const checkSchema=z.object({id:text(100),requestId:text(100),goalFingerprint:text(64),purpose:z.enum(['diagnostic','retrieval','practice']),artifactId:text(100).optional(),artifactContentHash:text(64).optional(),artifactTaskId:text(120).optional(),artifactRevision:z.number().int().positive().optional(),artifactKind:z.enum(['code','diagram','text']).optional(),competencyId:text(100),itemId:text(100),question:text(6000),createdAt:text(80),notBeforeAt:text(80),assessmentGroupId:text(200).optional(),answer:text(18000).optional(),assistance:z.enum(['none','hint','worked-example','unknown']),transcriptionQuality:z.enum(['clear','uncertain','corrected']),status:z.enum(['awaiting_answer','pending','assessed','not_assessed']),assessment:assessment.optional(),evaluator:text(200).optional(),attemptedAt:text(80).optional(),nextReviewAt:text(80).optional(),previousCheckId:text(100).optional(),learnerAttemptId:text(200).optional(),learnerObservationId:text(200).optional(),targetObservationId:text(200).optional(),retestOfAttemptId:text(200).optional(),requiresIndependent:z.boolean().optional(),exposure:z.enum(['unseen-bank-item','repeated-item']),delay:z.enum(['immediate','delayed']),revealedAt:text(80).optional(),supersedes:text(100).optional(),revisions:z.array(z.object({answer:text(18000),assessment:assessment.optional(),correctedAt:text(80),evaluator:text(200).optional(),assistance:text(30)})).max(20).optional()}).strict();
 export type RecallCheck=z.infer<typeof checkSchema>;
 const diagnosticSchema=z.object({id:text(100),requestId:text(100),goalFingerprint:text(64),competencyIds:z.array(text(100)).max(6),checkIds:z.array(text(100)).max(12),status:z.enum(['active','completed','invalidated']),createdAt:text(80),updatedAt:text(80),stopReason:text(1000).optional()}).strict();
@@ -54,11 +55,13 @@ function makeCheck(store:VaultStore,owner:string,profile:Profile,competency:Comp
  const actuallyDelayed=Boolean(purpose==='retrieval'&&previous?.attemptedAt&&now.getTime()-Date.parse(previous.attemptedAt)>=86400000);
  return {id,requestId,goalFingerprint:fingerprint,purpose,competencyId:competency.id,itemId:itemId(competency,selected),question:competency.questionPrompts[selected]!,createdAt:now.toISOString(),notBeforeAt,assessmentGroupId:assessmentGroupId??`${purpose}-day:${now.toISOString().slice(0,10)}`,assistance:'unknown',transcriptionQuality:'clear',status:'awaiting_answer',previousCheckId:previous?.id,...targetTask?.targetObservationId?{targetObservationId:targetTask.targetObservationId}:targetedGap&&previous?.learnerObservationId?{targetObservationId:previous.learnerObservationId}:{},...targetTask?.targetAttemptId?{retestOfAttemptId:targetTask.targetAttemptId}:targetedGap&&previous?.learnerAttemptId?{retestOfAttemptId:previous.learnerAttemptId}:{},...(purpose==='retrieval'&&targetedGap?{requiresIndependent:true}:{}),exposure:unseen.length?'unseen-bank-item':'repeated-item',delay:actuallyDelayed?'delayed':'immediate'};
 }
-function validAssessment(value:unknown,answer:string):Assessment {
+function validAssessment(value:unknown,answer:string,rubric?:Competency['rubric']):Assessment {
  const parsed=assessment.parse(value);
  if(parsed.status==='assessed'){
+  if(rubric){const anchored=normalizeAnchoredAssessment(parsed,rubric,answer);if(!anchored)throw new Error('Unsupported anchored assessment');return anchored;}
   if(parsed.score===undefined||!parsed.confidence||parsed.confidence==='low'||!parsed.evidence.length||parsed.evidence.some(item=>item.quote.trim().length<3||!answer.includes(item.quote)))throw new Error('Unsupported assessment');
- }else if(parsed.score!==undefined||parsed.confidence!==undefined||parsed.evidence.length||parsed.strengths.length||parsed.improvements.length||!parsed.reason?.trim())throw new Error('Unsupported unassessed feedback');
+  if(parsed.dimensionScores?.length)throw new Error('Dimension scores require a matching competency rubric');
+ }else if(parsed.score!==undefined||parsed.confidence!==undefined||parsed.evidence.length||parsed.strengths.length||parsed.improvements.length||parsed.dimensionScores?.length||!parsed.reason?.trim())throw new Error('Unsupported unassessed feedback');
  return parsed;
 }
 function difficultyFor(profile:Profile):string {
@@ -244,7 +247,7 @@ export async function registerDiagnosticRoutes(app:FastifyInstance,store:VaultSt
   try{
    const competency=competencyFor(check.competencyId)!;
    const generationInput={provider:input.provider,model:input.model,profile,round:'technical' as const,mode:'exam' as const,turns:[{id:check.id,question:check.question,answer:check.answer,at}],signal:controller.signal,assessmentContext:{purpose:check.purpose,competencyId:competency.id,rubric:competency.rubric,assistance:check.assistance}};
-   const result=await options.generate(generationInput),evaluated=validAssessment(result.assessment,input.answer);
+   const result=await options.generate(generationInput),evaluated=validAssessment(result.assessment,input.answer,competency.rubric);
    if(controller.signal.aborted)throw new Error('cancelled');
    if(goalFingerprint(requireProfile(owner))!==check.goalFingerprint)return reply.code(409).send({error:'Your target changed during evaluation. Your answer remains saved and no assessment was applied.'});
    const current=store.get<RecallCheck>(owner,'recall-checks',id);

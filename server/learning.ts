@@ -93,8 +93,20 @@ export function buildLearnerMemory(profile: Profile, interviews: Interview[], li
   }
  }
  const useful=new Set(unresolved.map(item=>item.sourceId));
- observations.sort((a,b)=>Number(useful.has(b.id))-Number(useful.has(a.id))||b.at.localeCompare(a.at));
+ const competencies=selectRolePacks(profile).flatMap(pack=>pack.competencies);
+ const unresolvedCompetencies=new Set(unresolved.map(item=>item.competencyId));
+ // Prioritize an evidenced prerequisite gap over the harder gap it blocks.
+ // The graph supplies relevance, never new observations or mastery claims.
+ const prerequisitePriority=new Map<string,number>();
+ for(const target of unresolvedCompetencies){
+  const visited=new Set<string>([target]);
+  const visit=(id:string)=>{for(const prerequisite of competencies.find(item=>item.id===id)?.prerequisites??[]){if(visited.has(prerequisite))continue;visited.add(prerequisite);if(unresolvedCompetencies.has(prerequisite))prerequisitePriority.set(prerequisite,(prerequisitePriority.get(prerequisite)??0)+1);visit(prerequisite);}};
+  visit(target);
+ }
+ observations.sort((a,b)=>Number(useful.has(b.id))-Number(useful.has(a.id))||(prerequisitePriority.get(b.competencyId)??0)-(prerequisitePriority.get(a.competencyId)??0)||b.at.localeCompare(a.at));
  const chosen=observations.slice(0,Math.max(0,Math.min(limit,24))),ids=new Set(chosen.map(item=>item.id));
  const memory: LearnerMemory={version:'learner-context-v1',goalFingerprint,observations:chosen,unresolved:unresolved.filter(item=>ids.has(item.sourceId)).slice(0,24),context:{maxObservations:24,omitted:Math.max(0,observations.length-chosen.length),estimatedCharacters:0}};
- memory.context.estimatedCharacters=JSON.stringify(memory).length; return memory;
+ const measure=()=>{let serialized=JSON.stringify(memory);while(memory.context.estimatedCharacters!==serialized.length){memory.context.estimatedCharacters=serialized.length;serialized=JSON.stringify(memory);}return Buffer.byteLength(serialized,'utf8');};
+ while(measure()>32_000&&memory.observations.length){memory.observations.pop();const retained=new Set(memory.observations.map(item=>item.id));memory.unresolved=memory.unresolved.filter(item=>retained.has(item.sourceId));memory.context.omitted=observations.length-memory.observations.length;}
+ return memory;
 }

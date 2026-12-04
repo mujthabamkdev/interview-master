@@ -120,11 +120,13 @@ try {
   assert.equal(submitted.length, 2);
   assert.notEqual(submitted[0].turnId, submitted[1].turnId, 'Each automatic answer targets its server question.');
   assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true, 'Completion releases every track.');
+  assert.equal(await page.getByLabel('Keep my next candidate microphone clips in this tab for playback').isChecked(), false, 'Playback retention requires explicit opt-in.');
+  assert.equal(await page.locator('.local-answer-playback audio').count(), 0, 'Default participation retains no playable microphone clips.');
   await page.locator('.answer-feedback summary').first().click();
   await page.getByText(/Answer received at .* on the interview clock/).first().waitFor();
   await page.getByText(/Approximate detected speech span .* on the interview clock/).first().waitFor();
-  await page.getByText(/These findings are linked to the approximate detected speech span .* no replayable media is stored/i).first().waitFor();
-  await page.getByText(/Transcript only\. Raw audio\/video was not retained/).first().waitFor();
+  await page.getByText(/This score relies on a locally transcribed answer\. Transcript accuracy is not measured\./i).first().waitFor();
+  await page.getByText(/Saved reports contain transcripts only\. Any opted-in audio clips are available only in this round’s tab playback panel until cleared; video is never retained/).first().waitFor();
   await closeFinished();
 
   // A pause after a clearly unfinished clause continues listening rather than sending too early.

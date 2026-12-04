@@ -151,7 +151,8 @@ try {
   await page.locator('#answer').fill(secondAnswer);
   await page.getByRole('button', { name: 'Send answer', exact: false }).click();
   await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
-  await page.getByText('Assessment received · 82/100', { exact: true }).waitFor();
+  await page.getByText('Not assessed', { exact: true }).waitFor();
+  assert.match(await page.locator('.debrief-assessment').innerText(), /do not share one anchored competency rubric/, 'Unrelated answers receive no aggregate score.');
   assert.equal(await page.locator('.answer-feedback').count(), 2);
   await page.locator('.answer-feedback').first().locator(':scope > summary').click();
   assert.equal(await page.locator('.answer-feedback').first().locator('.feedback-answer').innerText(), firstAnswer);
@@ -161,6 +162,15 @@ try {
   await page.locator('.transcript-card').waitFor();
   assert.ok((await page.locator('.transcript-card').innerText()).includes('report'));
   assert.equal(await page.locator('.history-row').count(), 1);
+  const messagesBeforeRedo = (await privateGet('/api/learning-plan')).coachMessages.length;
+  await page.getByRole('button', { name: 'Prepare a spoken redo with your tutor', exact: true }).click();
+  await page.getByRole('heading', { name: 'Your learning plan', exact: true }).waitFor();
+  const redoDraft = await page.locator('#coach-message').inputValue();
+  assert.match(redoDraft, /one spoken correction exercise/i);
+  assert.match(redoDraft, /retry the answer aloud in my own words/i);
+  assert.match(redoDraft, /one different no-help follow-up question/i);
+  assert.ok(redoDraft.includes(firstAnswer), 'Redo draft includes the saved answer evidence.');
+  assert.equal((await privateGet('/api/learning-plan')).coachMessages.length, messagesBeforeRedo, 'Preparing the redo does not send tutor dialogue automatically.');
 
   await nav('Learning');
   assert.equal((await sendTutor('Use my completed interview to choose the next challenge.')).status(), 200);

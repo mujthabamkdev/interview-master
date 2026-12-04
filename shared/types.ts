@@ -6,14 +6,18 @@ export interface Profile {
   language?: string; accommodations?: string; interviewStages?: string[]; dailyMinutes?: number; studyDays?: number[];
   confirmed: boolean; company?: string; companyType?: 'mnc'|'startup'|'product'|'bank'; jobDescription?: string; resumeText?: string; resumeName?: string;
 }
+export interface AssessmentDimensionScore {
+  dimensionId: string; level: 0|1|2|3; evidence: { quote: string; observation: string }[]; label?: string;
+}
 export interface Assessment {
   status: 'assessed' | 'not_assessed'; score?: number; confidence?: 'low' | 'medium' | 'high';
   strengths: string[]; improvements: string[]; evidence: { quote: string; observation: string }[];
+  dimensionScores?: AssessmentDimensionScore[];
   nextExercise: string; rubricVersion: string; reason?: string;
 }
 export interface InterviewerSettings { stage:'screen'|'technical'|'behavioral'|'work_sample'; persona:'supportive'|'neutral'|'probing'; pressure:'relaxed'|'standard'|'timeboxed' }
 export type InterviewerAction = 'ask'|'clarify'|'repeat'|'wait'|'probe'|'constraint_change'|'candidate_question'|'finish';
-export interface Turn { id: string; question: string; answer?: string; at: string; answeredAt?:string; answerElapsedSeconds?:number; answerStartElapsedSeconds?:number; answerEndElapsedSeconds?:number; assessment?: Assessment; interviewerAction?:InterviewerAction; originalAnswer?:string;originalAssessment?:Assessment;correctionId?:string }
+export interface Turn { id: string; question: string; answer?: string; at: string; answeredAt?:string; answerElapsedSeconds?:number; answerStartElapsedSeconds?:number; answerEndElapsedSeconds?:number; assessment?: Assessment; interviewerAction?:InterviewerAction; originalAnswer?:string;originalAssessment?:Assessment;correctionId?:string; workSample?: Interview['workSample'] }
 export interface IntegrityEvent { type: string; at: string; detail?: string }
 export interface Interview {
   id: string; provider: ProviderId; model?: string; round: RoundType; mode: 'learn' | 'exam';

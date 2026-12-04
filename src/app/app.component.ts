@@ -18,6 +18,17 @@ export class AppComponent implements OnInit, OnDestroy {
   accessToken = sessionStorage.getItem('im-access-token') || '';
   workspaceReady = false;
   authBusy = false;
+  connectionBusy = false;
+  authPhase: 'checking' | 'restoring' | 'loading' | 'redirecting' | undefined = 'checking';
+  get pendingAuth(): { title: string; message: string } | undefined {
+    switch (this.authPhase) {
+      case 'checking': return { title: 'Connecting to your workspace', message: 'Checking the interview service…' };
+      case 'restoring': return { title: 'Checking your sign-in', message: 'Verifying your session. Please keep this page open.' };
+      case 'loading': return { title: 'Opening your workspace', message: 'Loading your profile and saved practice. This may take a moment.' };
+      case 'redirecting': return { title: 'Opening GitHub sign-in', message: 'Please wait while we connect you to GitHub…' };
+      default: return undefined;
+    }
+  }
   authLabel = sessionStorage.getItem('im-auth-label') || '';
   authError = '';
   authConfig: any;
@@ -29,6 +40,12 @@ export class AppComponent implements OnInit, OnDestroy {
   curriculum: any[] = [];
   learningPlan: any;
   practice: any;
+  sourceMeasurements:any[]=[];
+  sourceMeasurementsNote='';
+  sourceMeasurementsStudyEvidence=false;
+  sourceMeasurementsBusy=false;
+  sourceMeasurementsError='';
+  private sourceMeasurementsGeneration=0;
   rolePacks: any[] = [];
   activeLesson: any;
   diagnosticState: any;
@@ -44,6 +61,7 @@ export class AppComponent implements OnInit, OnDestroy {
   checkCorrection = false;
 
   get exerciseArtifacts():any[]{return (this.practice?.artifacts||[]).filter((item:any)=>item.taskId===this.exercise?.id).sort((a:any,b:any)=>b.revision-a.revision);}
+  artifactCompetencyId(artifact:any):string|undefined{return this.tasks.find(task=>task.id===artifact.taskId)?.competencyId;}
   get interviewWorkSamples():any[]{return (this.practice?.artifacts||[]).filter((item:any)=>['code','diagram','text'].includes(item.kind)).sort((a:any,b:any)=>b.createdAt.localeCompare(a.createdAt));}
   practiceBusy = false;
   practiceError = '';
@@ -54,6 +72,13 @@ export class AppComponent implements OnInit, OnDestroy {
   storyDraft = {title:'', situation:'', action:'', ownership:'', tradeoffs:'', outcome:'', competencies:[] as string[], sourceQuote:'', confirmed:false};
   storyCompetencies = '';
   outcomeDraft = {competencyId:'',phase:'practice',activeMinutes:0,assistance:'unknown',itemId:'',note:''};
+  foregroundTimingSeconds=0;
+  outcomeMinutesEdited=false;
+  onOutcomeMinutesEdited(value:number):void{this.outcomeDraft.activeMinutes=Number(value)||0;this.outcomeMinutesEdited=true;}
+  private foregroundTimingAllowed=true;
+  private foregroundLastTick?:number;
+  private foregroundTimer?:ReturnType<typeof setInterval>;
+  private readonly onWindowFocus=()=>this.updateForegroundTimer();
   coachDictating = false;
   coachSpeechStarting = false;
   coachTranscribing = false;
@@ -111,7 +136,7 @@ export class AppComponent implements OnInit, OnDestroy {
   };
   onMessage = (event: MessageEvent) => this.receiveLabResult(event);
   onDocumentClick = (event: MouseEvent) => { if (!(event.target instanceof Element) || !event.target.closest('.account-menu')) this.accountMenuOpen = false; };
-  onVisibility = () => { if (document.hidden && this.sessionStage === 'live' && this.strictMode) this.recordIntegrity('tab_hidden', 'Candidate moved away from the interview tab.'); };
+  onVisibility = () => { this.updateForegroundTimer(); if (document.hidden && this.sessionStage === 'live' && this.strictMode) this.recordIntegrity('tab_hidden', 'Candidate moved away from the interview tab.'); };
   readonly nav: { name: View; icon: string }[] = [
     { name: 'Today', icon: 'M3 10l9-7 9 7v10H3z M9 20v-7h6v7' },
     { name: 'Interviews', icon: 'M4 4h16v12H9l-5 4z M8 8h8 M8 12h5' },
@@ -137,7 +162,7 @@ export class AppComponent implements OnInit, OnDestroy {
     {id:'hr',title:'Recruiter & HR screen',category:'Career',duration:20,description:'Practise a focused introduction for your target role and markets.'}
   ];
   get allRounds():Round[]{return [...this.rounds,...this.extraRounds];}
-  tasks: {id:string;title:string;category:string;minutes:number;detail:string;done:boolean}[] = [];
+  tasks: {id:string;title:string;category:string;minutes:number;detail:string;done:boolean;competencyId?:string}[] = [];
   private readonly initialTasks = this.tasks.map(task=>({...task}));
   expandedTask = '';
   sessions: Session[] = [];
@@ -160,6 +185,44 @@ export class AppComponent implements OnInit, OnDestroy {
   sessionId = '';
   selectedWorkSampleId = '';
   activeWorkSample: any;
+  workSampleDraft = '';
+  workSampleEditing = false;
+  workSampleBusy = false;
+  workSampleStatus = '';
+  retainAnswerAudio = false;
+  answerClips: {url:string;turnId:string;bytes:number;durationMs:number}[] = [];
+  private audioRetentionEpoch = 0;
+  private audioRetentionTimer?: ReturnType<typeof setTimeout>;
+  setAudioRetention(enabled:boolean):void {
+    document.querySelectorAll<HTMLAudioElement>('.local-answer-playback audio').forEach(audio=>{audio.pause();audio.removeAttribute('src');audio.load();});
+    this.audioRetentionEpoch++;
+    this.retainAnswerAudio=enabled;
+    if(this.audioRetentionTimer)clearTimeout(this.audioRetentionTimer);
+    this.answerClips.forEach(clip=>URL.revokeObjectURL(clip.url));this.answerClips=[];
+    if(enabled)this.audioRetentionTimer=setTimeout(()=>this.speechZone.run(()=>this.setAudioRetention(false)),2*60*60*1000);
+  }
+  retainClip(clip:Blob,turnId:string,durationMs:number,epoch:number):void {
+    if(!this.retainAnswerAudio||epoch!==this.audioRetentionEpoch||this.sessionStage!=='live'||!turnId||!clip.size)return;
+    if(this.answerClips.length>=120||this.answerClips.reduce((sum,item)=>sum+item.bytes,0)+clip.size>32*1024*1024||this.answerClips.reduce((sum,item)=>sum+item.durationMs,0)+durationMs>30*60*1000){this.notify('Local playback limit reached. New clips were not retained.');return;}
+    this.answerClips=[...this.answerClips,{url:URL.createObjectURL(clip),turnId,bytes:clip.size,durationMs}];
+  }
+  editWorkSample():void {this.workSampleDraft=this.activeWorkSample.kind==='diagram'?JSON.stringify(this.activeWorkSample.content,null,2):this.activeWorkSample.content[this.activeWorkSample.kind==='code'?'code':'text'];this.workSampleEditing=true;this.workSampleStatus='';}
+  async shareWorkSample():Promise<void> {
+    if(this.workSampleBusy||this.sessionBusy||this.finishing||this.spokenState.active||!this.activeWorkSample)return;
+    const id=this.sessionId,token=this.accessToken,old=this.activeWorkSample,draft=this.workSampleDraft;
+    this.workSampleBusy=true;this.workSampleStatus='Saving and sharing revision…';
+    try {
+      if(!draft.trim()||draft.length>(old.kind==='code'?30000:18000))throw new Error('Enter a nonempty revision within the editor limit.');
+      const content=old.kind==='diagram'?JSON.parse(draft):{[old.kind==='code'?'code':'text']:draft};
+      const artifact=await this.request('/api/practice/artifacts',{method:'POST',body:JSON.stringify({taskId:old.taskId,kind:old.kind,content})});
+      if(id!==this.sessionId||token!==this.accessToken||this.sessionStage!=='live')return;
+      const result=await this.request(`/api/interviews/${encodeURIComponent(id)}/work-sample`,{method:'POST',body:JSON.stringify({artifactId:artifact.id,expectedContentHash:old.contentHash})});
+      if(id!==this.sessionId||token!==this.accessToken||this.sessionStage!=='live')return;
+      this.activeWorkSample=result.interview.workSample;this.updateActive(result.interview);this.workSampleEditing=false;this.workSampleStatus='Revision shared. New checks must be run separately for this revision.';
+    }catch(error){if(id===this.sessionId&&token===this.accessToken)this.workSampleStatus=this.errorText(error);}
+    finally{this.workSampleBusy=false;}
+  }
+
   sessionSource: 'server' = 'server';
   transcript: Turn[] = [];
   answer = '';
@@ -209,13 +272,15 @@ export class AppComponent implements OnInit, OnDestroy {
   currentInterviewTurnId = '';
   private retryTurnId = '';
   private readonly spokenLoop = new LocalSpokenInterview({
+    retentionToken: () => this.retainAnswerAudio ? this.audioRetentionEpoch : -1,
+    clip: (clip,turnId,duration,epoch) => this.speechZone.run(()=>this.retainClip(clip,turnId,duration,epoch)),
     transcribe: (clip, signal) => this.transcribeSpokenClip(clip, signal),
     submit: (answer, turnId, signal, span) => this.submitSpokenAnswer(answer, turnId, signal, span),
     draft: text => this.speechZone.run(() => { this.answer = text; this.onAnswerChanged(); }),
     change: state => this.speechZone.run(() => { this.spokenState = state; this.questionSpeaking = state.phase === 'speaking'; }),
   });
   private readonly speechZone = inject(NgZone);
-  private readonly stopMediaOnPageHide = () => { this.stopMedia(); this.stopCoachDictation(true); };
+  private readonly stopMediaOnPageHide = () => { this.pauseForegroundTimer(); this.setAudioRetention(false); this.stopMedia(); this.stopCoachDictation(true); };
   speechSupported = typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
   profileSaving = false;
   pasteWarning = '';
@@ -226,17 +291,19 @@ export class AppComponent implements OnInit, OnDestroy {
     window.addEventListener('message', this.onMessage);
     window.addEventListener('pagehide', this.stopMediaOnPageHide);
     document.addEventListener('visibilitychange', this.onVisibility);
+    window.addEventListener('focus',this.onWindowFocus);window.addEventListener('blur',this.onWindowFocus);
+    this.foregroundTimer=setInterval(()=>this.updateForegroundTimer(),1000);
     document.addEventListener('keydown', this.onKeydown);
     document.addEventListener('click', this.onDocumentClick);
     void this.checkConnection();
   }
-  ngOnDestroy(): void { window.removeEventListener('message', this.onMessage); window.removeEventListener('pagehide', this.stopMediaOnPageHide); document.removeEventListener('visibilitychange', this.onVisibility); document.removeEventListener('keydown', this.onKeydown); document.removeEventListener('click', this.onDocumentClick); this.sandboxFrame?.remove(); if (this.labTimeout) clearTimeout(this.labTimeout); this.stopMedia(); this.stopCoachDictation(true); if (this.timer) clearInterval(this.timer); if (this.toastTimer) clearTimeout(this.toastTimer); if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer); }
+  ngOnDestroy(): void {this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus=''; window.removeEventListener('message', this.onMessage); window.removeEventListener('pagehide', this.stopMediaOnPageHide); document.removeEventListener('visibilitychange', this.onVisibility);window.removeEventListener('focus',this.onWindowFocus);window.removeEventListener('blur',this.onWindowFocus);if(this.foregroundTimer)clearInterval(this.foregroundTimer);this.pauseForegroundTimer(); document.removeEventListener('keydown', this.onKeydown); document.removeEventListener('click', this.onDocumentClick); this.sandboxFrame?.remove(); if (this.labTimeout) clearTimeout(this.labTimeout); this.stopMedia(); this.stopCoachDictation(true); if (this.timer) clearInterval(this.timer); if (this.toastTimer) clearTimeout(this.toastTimer); if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer); }
   removeLegacyBrowserContent():void {try{const keys=Object.keys(localStorage).filter(key=>['im-profile','im-sessions','im-learning','im-task-dates'].includes(key)||['im-answer-','im-code-','im-native-','im-diagram-'].some(prefix=>key.startsWith(prefix)));for(const key of keys)localStorage.removeItem(key);}catch{}}
   readLocal<T>(key: string, fallback: T): T { return this.temporaryWork[key]??fallback; }
   saveLocal(key: string, value: unknown): void { if(!['im-profile','im-sessions','im-learning'].includes(key))this.temporaryWork[key]=value; }
-  resetPrivateState():void {this.stopMedia();this.stopCoachDictation(true);this.coachSpeaking=false;this.interviewSettings={stage:'technical',persona:'neutral',pressure:'standard'};this.practice=undefined;this.deliveryReview=undefined;this.transcriptCorrection={};this.outcomeDraft={competencyId:'',phase:'practice',activeMinutes:0,assistance:'unknown',itemId:'',note:''};this.rolePacks=[];this.activeLesson=undefined;this.diagnosticState=undefined;this.diagnosticSession=undefined;this.activeCheck=undefined;this.checkAnswer='';this.checkAssistance='unknown';this.checkTranscription='clear';this.checkBusy=false;this.checkError='';this.checkHelp=undefined;this.checkScaffolding='';this.checkCorrection=false;this.practiceError='';this.artifactStatus='';this.showBacklog=false;this.storyDraft={title:'',situation:'',action:'',ownership:'',tradeoffs:'',outcome:'',competencies:[],sourceQuote:'',confirmed:false};this.storyCompetencies='';if(this.timer)clearInterval(this.timer);this.sandboxFrame?.remove();if(this.labTimeout)clearTimeout(this.labTimeout);this.profile={...this.initialProfile};this.backendProfile=undefined;this.coachMessages=[];this.coachInput='';this.coachError='';this.coachRetryMessage='';this.coachRequestId='';this.coachRequestMessage='';this.coachRequestProvider='';this.coachBusy=false;this.profileSuggestions=undefined;this.profileError='';this.finishDraftWarning=false;this.sessions=[];this.activeInterviews=[];if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);this.progressSaving=false;this.progressStatus='';this.pausing=false;this.tasks=this.initialTasks.map(task=>({...task}));this.providers=[];this.curriculum=[];this.learningPlan=undefined;this.nativeLab=undefined;this.exercise=undefined;this.exerciseAnswer='';this.labCode='';this.nativeCode='';this.labResults=[];this.nativeResults=[];this.labBusy=false;this.nativeBusy=false;this.nativeError='';this.labError='';this.temporaryWork={};this.protectedTaskAnswers={};this.diagramNodes=[];this.diagramEdges=[];this.diagramNote='';this.nodeLabel='';this.selectedNode=0;this.selectedHistory=undefined;this.lastSession=undefined;this.transcript=[];this.answer='';this.retryAnswer='';this.sessionAssessment=undefined;this.sessionStage='closed';this.sessionError='';this.sessionId='';this.selectedWorkSampleId='';this.activeWorkSample=undefined;this.sessionBusy=false;this.finishing=false;this.resumeBusy=false;this.profileSaving=false;this.backupBusy=false;this.cvError='';this.backupPassphrase='';this.backupError='';this.configured=false;this.expandedTask='';this.taskCompletionDates={};try{localStorage.removeItem('im-task-dates');}catch{}}
+  resetPrivateState():void {this.resetForegroundTimer();this.foregroundTimingAllowed=true;this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus='';this.stopMedia();this.stopCoachDictation(true);this.coachSpeaking=false;this.interviewSettings={stage:'technical',persona:'neutral',pressure:'standard'};this.practice=undefined;this.clearSourceMeasurements();this.deliveryReview=undefined;this.transcriptCorrection={};this.outcomeDraft={competencyId:'',phase:'practice',activeMinutes:0,assistance:'unknown',itemId:'',note:''};this.outcomeMinutesEdited=false;this.rolePacks=[];this.activeLesson=undefined;this.diagnosticState=undefined;this.diagnosticSession=undefined;this.activeCheck=undefined;this.checkAnswer='';this.checkAssistance='unknown';this.checkTranscription='clear';this.checkBusy=false;this.checkError='';this.checkHelp=undefined;this.checkScaffolding='';this.checkCorrection=false;this.practiceError='';this.artifactStatus='';this.showBacklog=false;this.storyDraft={title:'',situation:'',action:'',ownership:'',tradeoffs:'',outcome:'',competencies:[],sourceQuote:'',confirmed:false};this.storyCompetencies='';if(this.timer)clearInterval(this.timer);this.sandboxFrame?.remove();if(this.labTimeout)clearTimeout(this.labTimeout);this.profile={...this.initialProfile};this.backendProfile=undefined;this.coachMessages=[];this.coachInput='';this.coachError='';this.coachRetryMessage='';this.coachRequestId='';this.coachRequestMessage='';this.coachRequestProvider='';this.coachBusy=false;this.profileSuggestions=undefined;this.profileSuggestionSources=undefined;this.profileError='';this.finishDraftWarning=false;this.sessions=[];this.activeInterviews=[];if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);this.progressSaving=false;this.progressStatus='';this.pausing=false;this.tasks=this.initialTasks.map(task=>({...task}));this.providers=[];this.curriculum=[];this.learningPlan=undefined;this.nativeLab=undefined;this.exercise=undefined;this.exerciseAnswer='';this.labCode='';this.nativeCode='';this.labResults=[];this.nativeResults=[];this.labBusy=false;this.nativeBusy=false;this.nativeError='';this.labError='';this.temporaryWork={};this.protectedTaskAnswers={};this.diagramNodes=[];this.diagramEdges=[];this.diagramNote='';this.nodeLabel='';this.selectedNode=0;this.selectedHistory=undefined;this.lastSession=undefined;this.transcript=[];this.answer='';this.retryAnswer='';this.sessionAssessment=undefined;this.sessionStage='closed';this.sessionError='';this.sessionId='';this.selectedWorkSampleId='';this.activeWorkSample=undefined;this.sessionBusy=false;this.finishing=false;this.resumeBusy=false;this.profileSaving=false;this.backupBusy=false;this.cvError='';this.backupPassphrase='';this.backupError='';this.configured=false;this.expandedTask='';this.taskCompletionDates={};try{localStorage.removeItem('im-task-dates');}catch{}}
   notify(message: string): void { this.toast = message; if (this.toastTimer) clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => this.toast = '', 4500); }
-  go(view: View): void { if(view!=='Learning'){this.stopCoachDictation(true);if(this.coachSpeaking){window.speechSynthesis?.cancel();this.coachSpeaking=false;}}const viewChanged = this.view !== view; const fromMobile = this.mobileNavOpen; this.accountMenuOpen = false; this.view = view; this.mobileNavOpen = false; this.selectedHistory = undefined; window.scrollTo(0, 0); if (viewChanged || fromMobile) setTimeout(() => { const heading = document.querySelector<HTMLElement>('.page h1'); heading?.setAttribute('tabindex', '-1'); heading?.focus({preventScroll: true}); }); }
+  go(view: View): void { if(view!=='Learning'){this.stopCoachDictation(true);if(this.coachSpeaking){window.speechSynthesis?.cancel();this.coachSpeaking=false;}}const viewChanged = this.view !== view; const fromMobile = this.mobileNavOpen; this.accountMenuOpen = false; this.view = view; this.updateForegroundTimer(); this.mobileNavOpen = false; this.selectedHistory = undefined; window.scrollTo(0, 0); if (viewChanged || fromMobile) setTimeout(() => { const heading = document.querySelector<HTMLElement>('.page h1'); heading?.setAttribute('tabindex', '-1'); heading?.focus({preventScroll: true}); }); }
   toggleNavigation(): void { this.accountMenuOpen = false; this.mobileNavOpen = !this.mobileNavOpen; setTimeout(() => document.querySelector<HTMLElement>(this.mobileNavOpen ? '.sidebar nav button' : '.mobile-menu')?.focus()); }
   onAccountFocusOut(event: FocusEvent): void { if (!(event.relatedTarget instanceof Node) || !(event.currentTarget as HTMLElement).contains(event.relatedTarget)) this.accountMenuOpen = false; }
   openLearningTask(id: string): void { this.go('Learning'); const exercise = this.curriculum.find(item => item.id === id); const task = this.tasks.find(item => item.id === id) || (id === 'project-story' ? this.tasks.find(item => item.id === 'story') : undefined); if (exercise) this.openExercise(exercise); else if (task) this.openTask(task); }
@@ -290,7 +357,11 @@ export class AppComponent implements OnInit, OnDestroy {
   get latestAssessment(): any { return this.assessedSessions[0]?.assessment; }
   get selectedProviderReady(): boolean { return !!this.providers.find(provider => provider.id === this.harness)?.ready; }
   async checkConnection(): Promise<void> {
+    if (this.connectionBusy || this.authBusy) return;
     const tokenAtCheck=this.accessToken;
+    this.connectionBusy = true;
+    this.authPhase = 'checking';
+    this.authError = '';
     this.backend = 'checking';
     try {
       const health = await this.request('/api/health');
@@ -298,19 +369,68 @@ export class AppComponent implements OnInit, OnDestroy {
       this.backend = 'online';
       this.authConfig = await this.request('/api/config');
       this.backendMessage = 'Interview service connected. Sign in to open your private workspace.';
-      if (this.accessToken) await this.loadRemote();
+      if (this.accessToken) {
+        this.authPhase = 'loading';
+        await this.loadRemote();
+      }
       else if (this.authConfig.supabase) {
+        this.authPhase = 'restoring';
         const client = createClient(this.authConfig.supabase.url, this.authConfig.supabase.anonKey, {auth:{storage:sessionStorage,persistSession:true}});
-        const {data} = await client.auth.getSession();
-        if (data.session) { const auth = await this.request('/api/auth/github', { method:'POST', body:JSON.stringify({accessToken:data.session.access_token}) }); this.setAuth(auth.accessToken, 'GitHub account'); await this.loadRemote(); history.replaceState(null, '', location.pathname); }
+        const {data,error} = await client.auth.getSession();
+        if (error) throw error;
+        if (data.session) {
+          const auth = await this.request('/api/auth/github', { method:'POST', body:JSON.stringify({accessToken:data.session.access_token}) });
+          this.setAuth(auth.accessToken, 'GitHub account');
+          this.authPhase = 'loading';
+          await this.loadRemote();
+          history.replaceState(null, '', location.pathname);
+        }
       }
     } catch (error) { if(this.backend==='online'){if(!tokenAtCheck&&this.accessToken){this.clearAuthState();this.backendMessage='Local service connected, but sign-in could not load private data. Try unlocking again.';}else if(this.isAuthRejection(error)){this.clearAuthState();this.backendMessage='Your session expired. Sign in again to open your workspace.';}else{this.backendMessage='The interview service is available, but your private workspace could not be refreshed. Try again.';}}else{this.backend='offline';this.backendMessage='The interview service is unavailable. Try again when it is online.';} }
+    finally {
+      this.connectionBusy = false;
+      this.authPhase = undefined;
+    }
   }
   private isAuthRejection(error: unknown): boolean { const status=(error as {status?:number})?.status; return status===401||status===403||/Service returned (401|403)\b/.test(this.errorText(error)); }
   private clearAuthState(): void { this.accessToken='';this.authLabel='';this.workspaceReady=false;sessionStorage.removeItem('im-access-token');sessionStorage.removeItem('im-auth-label');this.resetPrivateState(); }
   setAuth(token: string, label: string): void { this.accessToken = token; this.authLabel = label; sessionStorage.setItem('im-access-token', token); sessionStorage.setItem('im-auth-label', label); }
-  async signInLocal(): Promise<void> { const tokenBefore=this.accessToken; this.authBusy = true; this.authError = ''; let signedInHere=false; try { const auth = await this.request('/api/auth/local', {method:'POST',body:'{}'}); this.setAuth(auth.accessToken, 'Local owner'); signedInHere=true; await this.loadRemote(); this.notify('Local workspace unlocked on this computer.'); } catch(error) { if(signedInHere && this.accessToken!==tokenBefore)this.clearAuthState(); this.authError = this.errorText(error); } finally { this.authBusy = false; } }
-  async signInGithub(): Promise<void> { if (!this.authConfig?.supabase) return; this.authBusy = true; try { const client = createClient(this.authConfig.supabase.url, this.authConfig.supabase.anonKey, {auth:{storage:sessionStorage,persistSession:true}}); const {error} = await client.auth.signInWithOAuth({provider:'github', options:{redirectTo:location.origin}}); if(error) throw error; } catch(error) { this.authError=this.errorText(error); this.authBusy=false; } }
+  async signInLocal(): Promise<void> {
+    if (this.authBusy || this.connectionBusy) return;
+    const tokenBefore = this.accessToken;
+    this.authBusy = true;
+    this.authPhase = 'loading';
+    this.authError = '';
+    let signedInHere = false;
+    try {
+      const auth = await this.request('/api/auth/local', {method:'POST',body:'{}'});
+      this.setAuth(auth.accessToken, 'Local owner');
+      signedInHere = true;
+      await this.loadRemote();
+      this.notify('Local workspace unlocked on this computer.');
+    } catch (error) {
+      if (signedInHere && this.accessToken !== tokenBefore) this.clearAuthState();
+      this.authError = this.errorText(error);
+    } finally {
+      this.authBusy = false;
+      this.authPhase = undefined;
+    }
+  }
+  async signInGithub(): Promise<void> {
+    if (!this.authConfig?.supabase || this.authBusy || this.connectionBusy) return;
+    this.authBusy = true;
+    this.authPhase = 'redirecting';
+    this.authError = '';
+    try {
+      const client = createClient(this.authConfig.supabase.url, this.authConfig.supabase.anonKey, {auth:{storage:sessionStorage,persistSession:true}});
+      const {error} = await client.auth.signInWithOAuth({provider:'github', options:{redirectTo:location.origin}});
+      if (error) throw error;
+    } catch (error) {
+      this.authError = this.errorText(error);
+      this.authBusy = false;
+      this.authPhase = undefined;
+    }
+  }
   async signOut(): Promise<void> {const logout=this.request('/api/auth/logout',{method:'POST',body:'{}'}).catch(()=>{});this.clearAuthState();if(this.authConfig?.supabase){const client=createClient(this.authConfig.supabase.url,this.authConfig.supabase.anonKey,{auth:{storage:sessionStorage,persistSession:true}});void client.auth.signOut({scope:'local'});}this.view='Today';this.backendMessage='Workspace locked. Sign in to load your private data.';this.notify('Workspace locked. Your private data remains in its encrypted vault.');await logout;}
   async resetWorkspace(): Promise<void> {
     if (!this.accessToken || this.authBusy) return;
@@ -335,15 +455,19 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
   async loadRemote(): Promise<void> {
+    const tokenAtLoad = this.accessToken;
     const [profile, providers, interviews, tasks, curriculum] = await Promise.all([this.request('/api/profile'),this.request('/api/providers'),this.request('/api/interviews'),this.request('/api/tasks'),this.request('/api/curriculum')]);
+    if (tokenAtLoad !== this.accessToken) return;
     this.backendProfile = profile; this.profile = {...this.profile, name:profile.name,role:profile.role,experience:profile.experience || '',location:profile.location || '',targetMarket:profile.markets.join(' & '),targetDate:profile.targetDate,weeklyHours:profile.weeklyHours || '',focus:profile.goal,cvName:profile.resumeName||this.profile.cvName};
     this.providers=providers; this.configured=providers.some((provider:any)=>provider.ready); this.curriculum=curriculum;
     this.protectedTaskAnswers=Object.fromEntries(tasks.filter((task:any)=>task.answer).map((task:any)=>[task.id,task.answer]));
-    this.tasks=tasks.map((task:any)=>({id:task.id,title:task.title,category:task.skill,minutes:task.durationMinutes,detail:task.instruction,done:task.completed}));
+    this.tasks=tasks.map((task:any)=>({id:task.id,title:task.title,category:task.skill,minutes:task.durationMinutes,detail:task.instruction,done:task.completed,competencyId:task.competencyId}));
     this.activeInterviews=interviews.filter((item:any)=>item.status==='active');
     this.sessions=interviews.filter((item:any)=>item.status==='completed').map((item:any)=>this.mapInterview(item)).sort((a:Session,b:Session)=>b.date.localeCompare(a.date));
 
-    const extras=await Promise.allSettled([this.request('/api/learning-plan'),this.request('/api/native-labs'),this.request('/api/speech'),this.request('/api/practice'),this.request('/api/role-packs'),this.request('/api/diagnostics')]);if(extras[0].status==='fulfilled'){this.learningPlan=extras[0].value;this.coachMessages=this.learningPlan.coachMessages||[];this.profileSuggestions=Object.keys(this.learningPlan.profileSuggestions||{}).length?this.learningPlan.profileSuggestions:undefined;}if(extras[1].status==='fulfilled')this.nativeLab=extras[1].value;if(extras[2].status==='fulfilled'){this.localSpeechReady=extras[2].value.ready;this.localSpeechMessage=extras[2].value.message;this.localSpeechDestination=extras[2].value.destination||'companion';}if(extras[3]?.status==='fulfilled')this.practice=extras[3].value;if(extras[4]?.status==='fulfilled')this.rolePacks=Array.isArray(extras[4].value)?extras[4].value:extras[4].value.selected||[];if(extras[5]?.status==='fulfilled')this.restoreDiagnostic(extras[5].value);
+    const extras=await Promise.allSettled([this.request('/api/learning-plan'),this.request('/api/native-labs'),this.request('/api/speech'),this.request('/api/practice'),this.request('/api/role-packs'),this.request('/api/diagnostics')]);
+    if (tokenAtLoad !== this.accessToken) return;
+    if(extras[0].status==='fulfilled'){this.learningPlan=extras[0].value;this.coachMessages=this.learningPlan.coachMessages||[];this.profileSuggestions=Object.keys(this.learningPlan.profileSuggestions||{}).length?this.learningPlan.profileSuggestions:undefined;this.syncProfileSuggestions(this.learningPlan);}if(extras[1].status==='fulfilled')this.nativeLab=extras[1].value;if(extras[2].status==='fulfilled'){this.localSpeechReady=extras[2].value.ready;this.localSpeechMessage=extras[2].value.message;this.localSpeechDestination=extras[2].value.destination||'companion';}if(extras[3]?.status==='fulfilled'){this.practice=extras[3].value;if(this.practice?.consent?.enabled)void this.refreshSourceMeasurements();}if(extras[4]?.status==='fulfilled')this.rolePacks=Array.isArray(extras[4].value)?extras[4].value:extras[4].value.selected||[];if(extras[5]?.status==='fulfilled')this.restoreDiagnostic(extras[5].value);
     this.backendMessage=this.configured ? 'Workspace unlocked. A CLI harness is ready for interviews.' : 'Workspace unlocked. Connect a CLI harness to enable AI follow-ups.';
     if (!this.workspaceReady && !profile.confirmed) this.view = 'Profile';
     this.workspaceReady = true;
@@ -356,7 +480,7 @@ export class AppComponent implements OnInit, OnDestroy {
   get interviewLoop():{round:Round;active:any;latest?:Session}[]{return ['project','technical','coding','writing','design','behavioral','hr'].map(type=>({round:this.roundForType(type),active:this.activeInterviews.find(interview=>interview.round===type),latest:this.sessions.find(session=>session.source==='server'&&session.round===type)}));}
   updateActive(interview:any):void{if(!interview?.id)return;this.activeInterviews=interview.status==='completed'?this.activeInterviews.filter(item=>item.id!==interview.id):[interview,...this.activeInterviews.filter(item=>item.id!==interview.id)];}
   startSessionTimer():void{if(this.timer)clearInterval(this.timer);this.timer=setInterval(()=>{this.sessionElapsed++;if(this.sessionElapsed%10===0&&!this.sessionBusy)void this.saveSessionProgress();},1000);}
-  resumeInterview(raw:any):void{this.stopSpokenInterview();this.modalReturnFocus=document.activeElement as HTMLElement;this.selectedRound=this.roundForType(raw.round);this.harness=raw.provider;this.strictMode=raw.mode==='exam';this.interviewSettings=raw.settings||this.interviewSettings;this.activeWorkSample=raw.workSample;this.sessionId=raw.id;this.currentInterviewTurnId=raw.turns.at(-1)?.id||'';this.retryTurnId=raw.turns.at(-1)?.id||'';this.sessionSource='server';this.transcript=this.mapTranscript(raw);this.answer=raw.draft||'';this.sessionElapsed=raw.elapsedSeconds||0;this.questionIndex=Math.max(0,raw.turns.length-1);this.sessionAssessment=raw.assessment;const last=raw.turns.at(-1);this.retryAnswer=last?.answer&&last.assessment?.status!=='assessed'?last.answer:'';this.sessionComplete=false;this.sessionBusy=false;this.sessionError=this.retryAnswer?'Your last answer is saved. Retry its assessment or finish this round.':'';this.progressStatus='Resumed from your encrypted vault.';this.interviewAnnouncement='Interview resumed. The current question is ready.';this.cameraError='';this.sessionStage='live';this.startSessionTimer();setTimeout(()=>document.querySelector<HTMLElement>('.interview-modal .close-button')?.focus());}
+  resumeInterview(raw:any):void{this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus='';this.stopSpokenInterview();this.modalReturnFocus=document.activeElement as HTMLElement;this.selectedRound=this.roundForType(raw.round);this.harness=raw.provider;this.strictMode=raw.mode==='exam';this.interviewSettings=raw.settings||this.interviewSettings;this.activeWorkSample=raw.workSample;this.sessionId=raw.id;this.currentInterviewTurnId=raw.turns.at(-1)?.id||'';this.retryTurnId=raw.turns.at(-1)?.id||'';this.sessionSource='server';this.transcript=this.mapTranscript(raw);this.answer=raw.draft||'';this.sessionElapsed=raw.elapsedSeconds||0;this.questionIndex=Math.max(0,raw.turns.length-1);this.sessionAssessment=raw.assessment;const last=raw.turns.at(-1);this.retryAnswer=last?.answer&&last.assessment?.status!=='assessed'?last.answer:'';this.sessionComplete=false;this.sessionBusy=false;this.sessionError=this.retryAnswer?'Your last answer is saved. Retry its assessment or finish this round.':'';this.progressStatus='Resumed from your encrypted vault.';this.interviewAnnouncement='Interview resumed. The current question is ready.';this.cameraError='';this.sessionStage='live';this.updateForegroundTimer();this.startSessionTimer();setTimeout(()=>document.querySelector<HTMLElement>('.interview-modal .close-button')?.focus());}
   onAnswerChanged():void{if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);if(this.sessionSource==='server')this.progressSaveTimer=setTimeout(()=>void this.saveSessionProgress(),900);}
   get interviewerPhase():string { return this.spokenState.active ? this.spokenState.phase : this.questionSpeaking ? 'speaking' : this.sessionBusy ? 'thinking' : 'off'; }
   get interviewerStateLabel():string { return ({off:'Ready · microphone off',preparing:'Preparing local audio',listening:'Listening to you',thinking:'Waiting for the follow-up',speaking:'Speaking',paused:'Thinking time · microphone off',error:'Recovery needed · microphone off'} as Record<string,string>)[this.interviewerPhase] || 'Microphone off'; }
@@ -364,8 +488,25 @@ export class AppComponent implements OnInit, OnDestroy {
   get captionBefore():string { return this.interviewerCaption.slice(0,this.spokenState.wordStart); }
   get captionWord():string { return this.interviewerCaption.slice(this.spokenState.wordStart,this.spokenState.wordStart+this.spokenState.wordLength); }
   get captionAfter():string { return this.interviewerCaption.slice(this.spokenState.wordStart+this.spokenState.wordLength); }
+  controlBusy=false;
+  async interviewControl(action:'wait'|'repeat'):Promise<void>{
+    if(this.controlBusy||this.sessionBusy||this.finishing||this.workSampleBusy||this.retryAnswer||this.sessionComplete||this.sessionStage!=='live')return;
+    const id=this.sessionId,token=this.accessToken,turn=this.currentInterviewTurnId;
+    this.controlBusy=true;
+    try{
+      if(this.spokenState.active)await this.spokenLoop.takeThinkingTime();
+      if(this.audioRecorder?.state==='recording'){this.audioRecorder.stop();await new Promise(resolve=>setTimeout(resolve,0));}
+      await this.settlePendingAudio(false);
+      if(id!==this.sessionId||token!==this.accessToken||turn!==this.currentInterviewTurnId||this.sessionStage!=='live')return;
+      const result=await this.request(`/api/interviews/${encodeURIComponent(id)}/control`,{method:'POST',body:JSON.stringify({action})});
+      if(id!==this.sessionId||token!==this.accessToken||turn!==this.currentInterviewTurnId||this.sessionStage!=='live')return;
+      this.interviewAnnouncement=action==='wait'?'Thinking time requested. Your draft is kept; no answer was scored.':result.control.question;
+      if(action==='repeat'){this.stopSpokenInterview();this.questionVoice=true;this.speakQuestion();}
+    }catch(error){if(id===this.sessionId&&token===this.accessToken)this.sessionError=this.errorText(error);}
+    finally{this.controlBusy=false;}
+  }
   async startSpokenInterview():Promise<void>{
-    if(this.spokenStarting||this.spokenState.active||this.sessionBusy||this.retryAnswer||this.sessionComplete||this.sessionStage!=='live')return;
+    if(this.workSampleBusy||this.controlBusy||this.spokenStarting||this.spokenState.active||this.sessionBusy||this.retryAnswer||this.sessionComplete||this.sessionStage!=='live')return;
     const token=this.accessToken,id=this.sessionId,generation=++this.spokenStartGeneration;
     this.spokenStarting=true;this.speechError='';
     try{
@@ -476,7 +617,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.pausing=false;
     if(saved){this.closeSession();this.notify('Round paused. Continue it from Interviews on another day.');}
   }
-  openSession(round: Round = this.rounds[0]): void { this.stopSpokenInterview();this.cameraCheckGeneration++;this.cameraCheckBusy=false;this.cameraCheckStatus='';this.stopCoachDictation(true);this.modalReturnFocus=document.activeElement as HTMLElement;setTimeout(()=>document.querySelector<HTMLElement>('.interview-modal .close-button')?.focus());this.selectedRound = round;this.selectedWorkSampleId='';this.activeWorkSample=undefined;this.interviewSettings={stage:this.typeForRound(round)==='behavioral'?'behavioral':this.typeForRound(round)==='hr'?'screen':['coding','writing','design'].includes(this.typeForRound(round))?'work_sample':'technical',persona:'neutral',pressure:'standard'};this.sessionStage = 'prepare'; this.sessionError = ''; this.cameraError = '';this.microphoneCheckGeneration++;this.microphoneCheckStatus='';this.microphoneCheckBusy=false;this.speakerToneStatus='';this.speakerTonePlayed=false;this.interviewAnnouncement=''; }
+  openSession(round: Round = this.rounds[0]): void {this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus=''; this.stopSpokenInterview();this.cameraCheckGeneration++;this.cameraCheckBusy=false;this.cameraCheckStatus='';this.stopCoachDictation(true);this.modalReturnFocus=document.activeElement as HTMLElement;setTimeout(()=>document.querySelector<HTMLElement>('.interview-modal .close-button')?.focus());this.selectedRound = round;this.selectedWorkSampleId='';this.activeWorkSample=undefined;this.interviewSettings={stage:this.typeForRound(round)==='behavioral'?'behavioral':this.typeForRound(round)==='hr'?'screen':['coding','writing','design'].includes(this.typeForRound(round))?'work_sample':'technical',persona:'neutral',pressure:'standard'};this.sessionStage = 'prepare';this.updateForegroundTimer(); this.sessionError = ''; this.cameraError = '';this.microphoneCheckGeneration++;this.microphoneCheckStatus='';this.microphoneCheckBusy=false;this.speakerToneStatus='';this.speakerTonePlayed=false;this.interviewAnnouncement=''; }
   async startSession(): Promise<void> {
     if(this.sessionBusy)return;
     if(!this.accessToken || !this.backendProfile?.confirmed || !this.selectedProviderReady) {this.sessionError='Sign in, save your profile, and select a ready AI provider to begin an adaptive interview.';return;}
@@ -490,7 +631,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
   async sendAnswer(retry=false,spoken?:{turnId:string;signal:AbortSignal;spoken:true;audioStartedElapsedSeconds?:number;audioEndedElapsedSeconds?:number}): Promise<boolean> {
     const tokenAtStart=this.accessToken,id=this.sessionId;
-    const content=(retry?this.retryAnswer:this.answer).trim();if(!content||this.sessionBusy||this.sessionComplete)return false;
+    const content=(retry?this.retryAnswer:this.answer).trim();if(!content||this.workSampleBusy||this.controlBusy||this.sessionBusy||this.sessionComplete)return false;
     if(this.spokenState.active&&!spoken)this.stopSpokenInterview();
     const turnId=spoken?.turnId||(retry?this.retryTurnId:this.currentInterviewTurnId);
     this.finishDraftWarning=false;if(!retry){this.transcript.push({role:'candidate',content});this.answer='';}this.sessionBusy=true;this.sessionError='';
@@ -511,7 +652,7 @@ export class AppComponent implements OnInit, OnDestroy {
   makeSession(): Session { return { id: this.sessionId, title: this.selectedRound.title, date: new Date().toISOString(), minutes: Math.max(1, Math.ceil(this.sessionElapsed / 60)), answers: this.candidateAnswers, strict: this.strictMode, transcript: [...this.transcript], source: this.sessionSource, assessment: this.sessionAssessment, round:this.roundType() }; }
   async finishSession(discardDraft = false): Promise<void> {
     const tokenAtStart=this.accessToken;
-    if(this.finishing||this.sessionBusy)return;
+    if(this.workSampleBusy||this.controlBusy||this.finishing||this.sessionBusy)return;
     if(!discardDraft){
       this.finishing=true;
       try{
@@ -538,11 +679,11 @@ export class AppComponent implements OnInit, OnDestroy {
     if(this.sessionSource==='server')try{const saved=await this.request(`/api/interviews/${this.sessionId}/complete`,{method:'POST',body:JSON.stringify({elapsedSeconds:this.sessionElapsed})});session={...this.mapInterview(saved),minutes:session.minutes};this.updateActive(saved);}catch{if(tokenAtStart!==this.accessToken)return;try{const current=await this.request(`/api/interviews/${this.sessionId}`);if(current.status!=='completed')throw new Error('Interview is still active.');session={...this.mapInterview(current),minutes:session.minutes};this.updateActive(current);}catch{this.finishing=false;this.sessionError='The service could not finish this round. Your answers are retained. Try finishing again when the service is available.';this.startSessionTimer();return;}}
     if(tokenAtStart!==this.accessToken)return;
     this.answer='';
-    this.sessions=[session,...this.sessions.filter(item=>item.id!==session.id)];this.lastSession=session;this.sessionStage='debrief';this.finishing=false;
+    this.sessions=[session,...this.sessions.filter(item=>item.id!==session.id)];this.lastSession=session;this.sessionStage='debrief';this.updateForegroundTimer();this.finishing=false;
     if(session.source==='server')void this.loadRemote().catch(()=>this.notify('Interview saved. Recheck the connection to refresh your learning plan.'));
   }
   continueInterviewAfterFinishWarning():void{this.finishDraftWarning=false;this.finishDraftWarningText='';this.sessionError='';}
-  closeSession(): void { this.sessionStartGeneration++;this.microphoneCheckGeneration++;this.microphoneCheckBusy=false;this.sessionBusy=false;if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);this.sessionStage = 'closed';setTimeout(()=>this.modalReturnFocus?.focus()); void this.settlePendingAudio(true); this.stopMedia(); this.stopCoachDictation(true); if (this.timer) clearInterval(this.timer); }
+  closeSession(): void {this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus=''; this.sessionStartGeneration++;this.microphoneCheckGeneration++;this.microphoneCheckBusy=false;this.sessionBusy=false;if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);this.sessionStage = 'closed';this.updateForegroundTimer();setTimeout(()=>this.modalReturnFocus?.focus()); void this.settlePendingAudio(true); this.stopMedia(); this.stopCoachDictation(true); if (this.timer) clearInterval(this.timer); }
   async toggleCamera(): Promise<void> {
     if (this.cameraOn) { this.cameraGeneration++; this.cameraStream?.getTracks().forEach(track => track.stop()); this.cameraStream = undefined; this.cameraOn = false; return; }
     this.cameraError = '';
@@ -604,6 +745,7 @@ export class AppComponent implements OnInit, OnDestroy {
   async toggleLocalSpeech(): Promise<void> {
     if (this.speechTranscribing) return;
     if (this.audioRecorder?.state === 'recording') { this.audioRecorder.stop(); return; }
+    const retentionEpoch=this.retainAnswerAudio?this.audioRetentionEpoch:-1, captureTurnId=this.currentInterviewTurnId, captureStarted=performance.now();
     const generation = this.speechGeneration, token = this.accessToken, sessionId = this.sessionId;
     const active = () => generation === this.speechGeneration && token === this.accessToken && sessionId === this.sessionId && this.sessionStage === 'live';
     let stream: MediaStream | undefined;
@@ -636,6 +778,7 @@ export class AppComponent implements OnInit, OnDestroy {
           try {
             const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
             if (!blob.size) { this.speechError = 'No audio was recorded. Check your microphone input and try again.'; return; }
+            this.retainClip(blob,captureTurnId,performance.now()-captureStarted,retentionEpoch);
             const base64 = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = () => reject(new Error('Audio could not be read.')); reader.readAsDataURL(blob); });
             if (!active()) return;
             this.speechTranscribeController = new AbortController();
@@ -688,7 +831,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if(!this.accessToken){this.profileError='Sign in to save and confirm your profile.';return;}
     if(!this.profile.name.trim()||!this.profile.role.trim()||!this.profile.targetDate||!Number.isFinite(Number(this.profile.weeklyHours))||Number(this.profile.weeklyHours)<1||Number(this.profile.weeklyHours)>40){this.profileError='Enter your name, target role, target date, and 1–40 hours per week.';return;}
     this.profileSaving=true;
-    try {const payload={...(this.backendProfile||{employer:'',stack:[],gaps:[],projects:[]}),name:this.profile.name.trim(),role:this.profile.role.trim(),experience:String(this.profile.experience),location:this.profile.location,markets:this.profile.targetMarket.split(/[&,]/).map(s=>s.trim()).filter(Boolean),goal:this.profile.focus,targetDate:this.profile.targetDate,weeklyHours:Number(this.profile.weeklyHours),dailyMinutes:this.backendProfile?.dailyMinutes??undefined,studyDays:this.backendProfile?.studyDays?.length?this.backendProfile.studyDays:undefined,confirmed:true};const saved=await this.request('/api/profile',{method:'PUT',body:JSON.stringify(payload)});this.backendProfile=saved?.name!==undefined?saved:payload;const plan=await this.request('/api/learning-plan');this.learningPlan=plan;this.coachMessages=plan.coachMessages||[];this.profileSuggestions=Object.keys(plan.profileSuggestions||{}).length?plan.profileSuggestions:undefined;this.view='Today';this.notify('Profile confirmed and saved to your encrypted vault.');}
+    try {const payload={...(this.backendProfile||{employer:'',stack:[],gaps:[],projects:[]}),name:this.profile.name.trim(),role:this.profile.role.trim(),experience:String(this.profile.experience),location:this.profile.location,markets:this.profile.targetMarket.split(/[&,]/).map(s=>s.trim()).filter(Boolean),goal:this.profile.focus,targetDate:this.profile.targetDate,weeklyHours:Number(this.profile.weeklyHours),dailyMinutes:this.backendProfile?.dailyMinutes??undefined,studyDays:this.backendProfile?.studyDays?.length?this.backendProfile.studyDays:undefined,confirmed:true};const saved=await this.request('/api/profile',{method:'PUT',body:JSON.stringify(payload)});this.backendProfile=saved?.name!==undefined?saved:payload;const plan=await this.request('/api/learning-plan');this.learningPlan=plan;this.coachMessages=plan.coachMessages||[];this.profileSuggestions=Object.keys(plan.profileSuggestions||{}).length?plan.profileSuggestions:undefined;this.syncProfileSuggestions(plan);this.view='Today';this.notify('Profile confirmed and saved to your encrypted vault.');}
     catch(error){this.profileError=this.errorText(error);}
     finally{this.profileSaving=false;}
   }
@@ -705,20 +848,39 @@ export class AppComponent implements OnInit, OnDestroy {
 
   coachMessages: {id:string;role:'user'|'assistant';content:string;at:string}[] = [];
   profileSuggestions: Record<string, any> | undefined;
+  profileSuggestionSources: Record<string, string[]> | undefined;
   profileError = '';
   finishDraftWarning = false;
   finishDraftWarningText = '';
   profileList(field:string):string{return (this.backendProfile?.[field]||[]).join('\n');}
   setProfileList(field:string,value:string):void{this.backendProfile={...(this.backendProfile||{}),[field]:value.split(/\n|,/).map(item=>item.trim()).filter(Boolean),confirmed:false};}
-  get suggestionEntries():{label:string;value:string}[]{return Object.entries(this.profileSuggestions||{}).map(([label,value])=>({label,value:Array.isArray(value)?value.join(', '):String(value)}));}
-  startProfileChat():void{this.go('Learning');if(!this.coachInput)this.coachInput='Help me prepare a short discovery session. Reuse my confirmed profile and ask only the most useful missing question about my role and level, actual projects, interview stages/date, weekly time, language or accommodations. Separate my experience from goals and uncertainty. Propose any profile changes for my review; do not invent facts or assign a full syllabus before diagnosis.';setTimeout(()=>document.getElementById('coach-message')?.focus());}
-  applyProfileSuggestions():void{const suggestions=this.profileSuggestions;if(!suggestions)return;for(const key of ['role','experience','location'] as const)if(suggestions[key]!==undefined)this.profile[key]=suggestions[key];if(suggestions.targetDate!==undefined)this.profile.targetDate=suggestions.targetDate;if(suggestions.weeklyHours!==undefined)this.profile.weeklyHours=String(suggestions.weeklyHours);if(suggestions['goal']!==undefined)this.profile.focus=suggestions['goal'];if(suggestions['markets'])this.profile.targetMarket=suggestions['markets'].join(' & ');this.backendProfile={...(this.backendProfile||{}),...suggestions,confirmed:false};this.profileSuggestions=undefined;this.go('Profile');this.notify('Suggestions applied to your draft. Review every field and Save profile to confirm.');}
+  get suggestionEntries():{label:string;value:string}[]{return Object.entries(this.profileSuggestions||{}).map(([label,value])=>{const citation=this.profileSuggestionSources?.[label]?.length?` — Your statement: “${this.profileSuggestionSources[label]!.join('” · “')}”`:'';return {label,value:`${Array.isArray(value)?value.join(', '):String(value)}${citation}`};});}
+  startProfileChat():void{
+    this.go('Learning');
+    const profile=this.backendProfile||{};
+    const questions:[boolean,string][]=[
+      [!profile.role,'What role are you targeting?'],
+      [!profile.experience,'What is your current experience level?'],
+      [!profile.projects?.length,'Which actual project best represents your own work?'],
+      [!profile.targetDate,'When is your next interview or target preparation date?'],
+      [!Number(profile.weeklyHours),'How many hours per week can you realistically practise?']
+    ];
+    const question=questions.find(([missing])=>missing)?.[1]||'Which interview stage or competency feels most uncertain?';
+    if(!this.coachInput)this.coachInput=`Help me prepare a short discovery session. Known profile facts (reuse these; do not ask again): ${JSON.stringify({role:profile.role,experience:profile.experience,projects:profile.projects,targetDate:profile.targetDate,weeklyHours:profile.weeklyHours,confirmed:profile.confirmed})}. Ask this one missing question first: ${question} Separate experience from goals and uncertainty. Propose profile changes for my review; do not invent facts or assign a full syllabus. After I confirm and save my profile, direct me to Check where to start for the short diagnostic.`;
+    setTimeout(()=>document.getElementById('coach-message')?.focus());
+  }
+  async checkWhereToStart():Promise<void>{
+    if(!this.backendProfile?.confirmed){this.startProfileChat();this.notify('Review and save your profile, then start the short diagnostic.');return;}
+    await this.startDiagnostic();
+  }
+
+  applyProfileSuggestions():void{const suggestions=this.profileSuggestions;if(!suggestions)return;for(const key of ['role','experience','location'] as const)if(suggestions[key]!==undefined)this.profile[key]=suggestions[key];if(suggestions.targetDate!==undefined)this.profile.targetDate=suggestions.targetDate;if(suggestions.weeklyHours!==undefined)this.profile.weeklyHours=String(suggestions.weeklyHours);if(suggestions['goal']!==undefined)this.profile.focus=suggestions['goal'];if(suggestions['markets'])this.profile.targetMarket=suggestions['markets'].join(' & ');this.backendProfile={...(this.backendProfile||{}),...suggestions,confirmed:false};this.profileSuggestions=undefined;this.profileSuggestionSources=undefined;this.go('Profile');this.notify('Suggestions applied to your draft. Review every field and Save profile to confirm.');}
   async sendCoach(retry=false):Promise<void>{
     const message=(retry?this.coachRetryMessage:this.coachInput).trim();if(!message||this.coachBusy||this.coachDictating||this.coachSpeechStarting||this.coachTranscribing)return;
     if(!this.accessToken||!this.selectedProviderReady){this.coachError='Sign in and select a ready AI provider in Connections to talk to your tutor.';return;}
     if(!this.coachRequestId||this.coachRequestMessage!==message||this.coachRequestProvider!==this.harness){this.coachRequestId=crypto.randomUUID();this.coachRequestMessage=message;this.coachRequestProvider=this.harness;}const requestId=this.coachRequestId;
     this.coachBusy=true;this.coachError='';const token=this.accessToken;
-    try{const result=await this.request('/api/coach',{method:'POST',body:JSON.stringify({provider:this.harness,message,requestId})});if(token!==this.accessToken)return;this.coachInput='';this.coachRetryMessage='';this.coachRequestId='';this.coachRequestMessage='';this.coachRequestProvider='';this.coachMessages=result.messages||[...this.coachMessages,{id:crypto.randomUUID(),role:'user',content:message,at:new Date().toISOString()},{id:crypto.randomUUID(),role:'assistant',content:result.reply,at:new Date().toISOString()}];this.profileSuggestions=result.profileSuggestions&&Object.keys(result.profileSuggestions).length?result.profileSuggestions:this.profileSuggestions;const refreshed=await Promise.allSettled([this.request('/api/tasks'),this.request('/api/learning-plan')]);if(token!==this.accessToken)return;if(refreshed[0].status==='fulfilled'){const tasks=refreshed[0].value;this.protectedTaskAnswers=Object.fromEntries(tasks.filter((task:any)=>task.answer).map((task:any)=>[task.id,task.answer]));this.tasks=tasks.map((task:any)=>({id:task.id,title:task.title,category:task.skill,minutes:task.durationMinutes,detail:task.instruction,done:task.completed}));}if(refreshed[1].status==='fulfilled')this.learningPlan=refreshed[1].value;if(refreshed.some(item=>item.status==='rejected'))this.notify('Tutor reply saved. Refresh the connection to reload all learning tasks.');}
+    try{const result=await this.request('/api/coach',{method:'POST',body:JSON.stringify({provider:this.harness,message,requestId})});if(token!==this.accessToken)return;this.coachInput='';this.coachRetryMessage='';this.coachRequestId='';this.coachRequestMessage='';this.coachRequestProvider='';this.coachMessages=result.messages||[...this.coachMessages,{id:crypto.randomUUID(),role:'user',content:message,at:new Date().toISOString()},{id:crypto.randomUUID(),role:'assistant',content:result.reply,at:new Date().toISOString()}];const hasSuggestions=Boolean(result.profileSuggestions&&Object.keys(result.profileSuggestions).length);this.profileSuggestions=hasSuggestions?result.profileSuggestions:undefined;this.profileSuggestionSources=hasSuggestions?result.profileSuggestionSources||undefined:undefined;const refreshed=await Promise.allSettled([this.request('/api/tasks'),this.request('/api/learning-plan')]);if(token!==this.accessToken)return;if(refreshed[0].status==='fulfilled'){const tasks=refreshed[0].value;this.protectedTaskAnswers=Object.fromEntries(tasks.filter((task:any)=>task.answer).map((task:any)=>[task.id,task.answer]));this.tasks=tasks.map((task:any)=>({id:task.id,title:task.title,category:task.skill,minutes:task.durationMinutes,detail:task.instruction,done:task.completed,competencyId:task.competencyId}));}if(refreshed[1].status==='fulfilled'){this.learningPlan=refreshed[1].value;this.syncProfileSuggestions(this.learningPlan);}if(refreshed.some(item=>item.status==='rejected'))this.notify('Tutor reply saved. Refresh the connection to reload all learning tasks.');}
     catch(error){if(token===this.accessToken){this.coachError=this.errorText(error);this.coachRetryMessage=message;}}
     finally{if(token===this.accessToken)this.coachBusy=false;}
   }
@@ -766,7 +928,21 @@ export class AppComponent implements OnInit, OnDestroy {
   }
   prepareStorySource():void{this.storyDraft.sourceQuote=[this.storyDraft.situation,this.storyDraft.action,this.storyDraft.ownership,this.storyDraft.tradeoffs,this.storyDraft.outcome].filter(Boolean).join('\n');this.storyDraft.confirmed=false;}
   async saveStory():Promise<void>{if(this.practiceBusy||!this.accessToken)return;this.practiceBusy=true;this.practiceError='';try{await this.request('/api/practice/stories',{method:'PUT',body:JSON.stringify({...this.storyDraft,sourceQuote:this.storyDraft.sourceQuote,competencies:this.storyCompetencies.split(',').map(item=>item.trim()).filter(Boolean)})});this.practice=await this.request('/api/practice');this.notify('Story saved. Missing outcomes remain questions, not invented achievements.');}catch(error){this.practiceError=this.errorText(error);}finally{this.practiceBusy=false;}}
-  async setOutcomeConsent(enabled:boolean):Promise<void>{this.practiceBusy=true;this.practiceError='';try{await this.request('/api/practice/consent',{method:'PUT',body:JSON.stringify({enabled})});this.practice=await this.request('/api/practice');}catch(error){this.practiceError=this.errorText(error);}finally{this.practiceBusy=false;}}
+  private foregroundPracticeActive():boolean{return this.sessionStage==='live'||(this.view==='Learning'&&Boolean(this.exercise||this.activeCheck));}
+  private canMeasureForegroundTime():boolean{return this.foregroundTimingAllowed&&Boolean(this.practice?.consent?.enabled)&&!document.hidden&&document.hasFocus()&&this.foregroundPracticeActive()&&!this.checkBusy&&!this.sessionBusy&&!this.finishing&&!this.coachBusy;}
+  updateForegroundTimer():void{const now=performance.now();if(this.canMeasureForegroundTime()){if(this.foregroundLastTick!==undefined)this.foregroundTimingSeconds=Math.min(480*60,this.foregroundTimingSeconds+Math.min(2000,Math.max(0,now-this.foregroundLastTick))/1000);this.foregroundLastTick=now;}else this.foregroundLastTick=undefined;}
+  pauseForegroundTimer():void{this.foregroundLastTick=undefined;}
+  resetForegroundTimer():void{this.foregroundTimingSeconds=0;this.foregroundLastTick=undefined;}
+  get estimatedOutcomeMinutes():number{return Math.min(480,Math.round(this.foregroundTimingSeconds/60));}
+  private clearSourceMeasurements():void{this.sourceMeasurementsGeneration++;this.sourceMeasurements=[];this.sourceMeasurementsNote='';this.sourceMeasurementsStudyEvidence=false;this.sourceMeasurementsError='';this.sourceMeasurementsBusy=false;}
+  async refreshSourceMeasurements():Promise<void>{
+    if(!this.accessToken||!this.practice?.consent?.enabled){this.clearSourceMeasurements();return;}
+    const generation=++this.sourceMeasurementsGeneration,token=this.accessToken;this.sourceMeasurementsBusy=true;this.sourceMeasurementsError='';
+    try{const result=await this.request('/api/practice/measurements');if(generation!==this.sourceMeasurementsGeneration||token!==this.accessToken||!this.practice?.consent?.enabled)return;this.sourceMeasurements=Array.isArray(result.rows)?result.rows:[];this.sourceMeasurementsNote=result.note||'';this.sourceMeasurementsStudyEvidence=result.studyEvidence===true;}
+    catch(error){if(generation===this.sourceMeasurementsGeneration&&token===this.accessToken)this.sourceMeasurementsError=this.errorText(error);}
+    finally{if(generation===this.sourceMeasurementsGeneration)this.sourceMeasurementsBusy=false;}
+  }
+  async setOutcomeConsent(enabled:boolean):Promise<void>{if(!enabled){this.foregroundTimingAllowed=false;this.resetForegroundTimer();this.clearSourceMeasurements();}this.practiceBusy=true;this.practiceError='';try{await this.request('/api/practice/consent',{method:'PUT',body:JSON.stringify({enabled})});this.practice=await this.request('/api/practice');this.foregroundTimingAllowed=enabled;this.updateForegroundTimer();if(enabled)await this.refreshSourceMeasurements();else this.clearSourceMeasurements();}catch(error){this.practiceError=this.errorText(error);}finally{this.practiceBusy=false;}}
   restoreDiagnostic(state:any):void{
     this.diagnosticState=state;
     if(!this.diagnosticSession)this.diagnosticSession=[...(state.sessions||[])].reverse().find((item:any)=>item.status==='active');
@@ -777,8 +953,26 @@ export class AppComponent implements OnInit, OnDestroy {
     const check=standalone&&(!diagnosticCheck||standalone.createdAt>diagnosticCheck.createdAt)?standalone:diagnosticCheck;
     if(check){if(check.purpose==='retrieval')this.diagnosticSession=undefined;this.openRecallCheck(check);}
   }
-  openRecallCheck(check:any):void{this.activeCheck=check;this.checkAnswer=check.answer||'';this.checkAssistance=check.requiresIndependent?'none':check.assistance||'unknown';this.checkTranscription=check.transcriptionQuality||'clear';this.checkHelp=undefined;this.checkScaffolding='';this.checkCorrection=false;this.checkError='';}
-  async startDiagnostic():Promise<void>{if(this.checkBusy)return;this.checkBusy=true;this.checkError='';try{const session=await this.request('/api/diagnostics',{method:'POST',body:JSON.stringify({requestId:crypto.randomUUID()})});this.diagnosticSession=session;this.openRecallCheck(session.checks.at(-1));this.diagnosticState=await this.request('/api/diagnostics');}catch(error){this.checkError=this.errorText(error);}finally{this.checkBusy=false;}}
+  openRecallCheck(check:any):void{this.activeCheck=check;this.updateForegroundTimer();this.checkAnswer=check.answer||'';this.checkAssistance=check.requiresIndependent?'none':check.assistance||'unknown';this.checkTranscription=check.transcriptionQuality||'clear';this.checkHelp=undefined;this.checkScaffolding='';this.checkCorrection=false;this.checkError='';}
+  async assessArtifactRevision(artifact:any):Promise<void>{
+    if(this.checkBusy)return;
+    const token=this.accessToken,competencyId=this.artifactCompetencyId(artifact);
+    if(!token)return;
+    if(!competencyId){this.practiceError='This saved task has no competency identity for a supported assessment.';return;}
+    if(!this.selectedProviderReady){this.practiceError='Connect a ready provider before assessing this saved revision.';return;}
+    this.checkBusy=true;this.practiceError='';this.checkError='';
+    try{
+      const check=await this.request(`/api/practice/artifacts/${artifact.id}/review`,{method:'POST',body:JSON.stringify({requestId:crypto.randomUUID(),competencyId,assistance:'unknown'})});
+      if(token!==this.accessToken)return;
+      const result=await this.request(`/api/retrieval/${check.id}/answer`,{method:'POST',body:JSON.stringify({provider:this.harness,answer:check.answer,assistance:check.assistance,transcriptionQuality:'clear'})});
+      if(token!==this.accessToken)return;
+      this.openRecallCheck(result);this.checkError=result.recoverableError||'';await this.refreshLearningAfterCheck(token);
+      if(token!==this.accessToken)return;
+      document.getElementById('recall-check')?.scrollIntoView({block:'center'});
+    }catch(error){if(token===this.accessToken)this.practiceError=this.errorText(error);}
+    finally{if(token===this.accessToken)this.checkBusy=false;}
+  }
+  async startDiagnostic():Promise<void>{if(this.checkBusy)return;this.checkBusy=true;this.checkError='';try{const session=await this.request('/api/diagnostics',{method:'POST',body:JSON.stringify({requestId:crypto.randomUUID()})});this.diagnosticSession=session;const check=session.checks?.at(-1);if(check)this.openRecallCheck(check);await this.refreshLearningAfterCheck();document.getElementById('recall-check')?.scrollIntoView({block:'center'});}catch(error){this.checkError=this.errorText(error);}finally{this.checkBusy=false;}}
   get learningSupportAllowed():boolean{return !this.activeInterviews.some(interview=>interview.mode==='exam');}
   gapSupportEligible(observation:any):boolean{
     const check=this.diagnosticState?.checks?.find((item:any)=>item.id===observation.source?.checkId);
@@ -797,12 +991,40 @@ export class AppComponent implements OnInit, OnDestroy {
     const token=this.accessToken;
     this.checkBusy=true;this.checkError='';try{const check=await this.request('/api/retrieval',{method:'POST',body:JSON.stringify({requestId:crypto.randomUUID(),competencyId,...(targetObservationId?{targetObservationId}:{})})});if(token!==this.accessToken)return;this.openRecallCheck(check);this.diagnosticSession=undefined;const state=await this.request('/api/diagnostics');if(token!==this.accessToken)return;this.diagnosticState=state;document.getElementById('recall-check')?.scrollIntoView({block:'center'});}catch(error){if(token===this.accessToken)this.checkError=this.errorText(error);}finally{this.checkBusy=false;}
   }
-  async submitRecall():Promise<void>{if(!this.activeCheck||!this.checkAnswer.trim()||this.checkBusy)return;const id=this.activeCheck.id;this.checkBusy=true;this.checkError='';try{if(this.checkCorrection)await this.request(`/api/retrieval/${id}/correction`,{method:'PUT',body:JSON.stringify({answer:this.checkAnswer})});const result=await this.request(`/api/retrieval/${id}/answer`,{method:'POST',body:JSON.stringify({provider:this.harness,answer:this.checkAnswer,assistance:this.checkAssistance,transcriptionQuality:this.checkCorrection?'corrected':this.checkTranscription})});this.activeCheck=result;this.checkCorrection=false;this.checkError=result.recoverableError||'';this.diagnosticState=await this.request('/api/diagnostics');}catch(error){this.checkError=this.errorText(error);}finally{this.checkBusy=false;}}
-  async nextDiagnostic():Promise<void>{if(!this.diagnosticSession||this.checkBusy)return;this.checkBusy=true;this.checkError='';try{const session=await this.request(`/api/diagnostics/${this.diagnosticSession.id}/next`,{method:'POST',body:'{}'});this.diagnosticSession=session;if(session.status==='active')this.openRecallCheck(session.checks.at(-1));this.diagnosticState=await this.request('/api/diagnostics');}catch(error){this.checkError=this.errorText(error);}finally{this.checkBusy=false;}}
+  private syncProfileSuggestions(plan:any):void{
+    this.profileSuggestions=Object.keys(plan.profileSuggestions||{}).length?plan.profileSuggestions:undefined;
+    this.profileSuggestionSources=this.profileSuggestions?plan.profileSuggestionSources||undefined:undefined;
+  }
+  private async refreshLearningAfterCheck(token=this.accessToken):Promise<void>{
+    const results=await Promise.allSettled([this.request('/api/tasks'),this.request('/api/learning-plan'),this.request('/api/diagnostics')]);
+    if(token!==this.accessToken)return;
+    if(results[0].status==='fulfilled'){
+      const tasks=results[0].value;
+      this.protectedTaskAnswers=Object.fromEntries(tasks.filter((task:any)=>task.answer).map((task:any)=>[task.id,task.answer]));
+      this.tasks=tasks.map((task:any)=>({id:task.id,title:task.title,category:task.skill,minutes:task.durationMinutes,detail:task.instruction,done:task.completed,competencyId:task.competencyId}));
+    }
+    if(results[1].status==='fulfilled'){this.learningPlan=results[1].value;this.syncProfileSuggestions(this.learningPlan);}
+    if(results[2].status==='fulfilled')this.diagnosticState=results[2].value;
+    if(results.some(item=>item.status==='rejected'))this.notify('Assessment saved. Refresh the connection to reload all learning data.');
+  }
+  async submitRecall():Promise<void>{if(!this.activeCheck||!this.checkAnswer.trim()||this.checkBusy)return;const id=this.activeCheck.id;this.checkBusy=true;this.checkError='';try{if(this.checkCorrection){await this.request(`/api/retrieval/${id}/correction`,{method:'PUT',body:JSON.stringify({answer:this.checkAnswer})});await this.refreshLearningAfterCheck();}const result=await this.request(`/api/retrieval/${id}/answer`,{method:'POST',body:JSON.stringify({provider:this.harness,answer:this.checkAnswer,assistance:this.checkAssistance,transcriptionQuality:this.checkCorrection?'corrected':this.checkTranscription})});this.activeCheck=result;this.updateForegroundTimer();this.checkCorrection=false;this.checkError=result.recoverableError||'';await this.refreshLearningAfterCheck();}catch(error){this.checkError=this.errorText(error);}finally{this.checkBusy=false;}}
+  async nextDiagnostic():Promise<void>{if(!this.diagnosticSession||this.checkBusy)return;this.checkBusy=true;this.checkError='';try{const session=await this.request(`/api/diagnostics/${this.diagnosticSession.id}/next`,{method:'POST',body:'{}'});this.diagnosticSession=session;if(session.status==='active')this.openRecallCheck(session.checks.at(-1));await this.refreshLearningAfterCheck();}catch(error){this.checkError=this.errorText(error);}finally{this.checkBusy=false;}}
   async revealRecall():Promise<void>{if(!this.activeCheck?.answer||this.checkBusy)return;this.checkBusy=true;this.checkError='';try{const result=await this.request(`/api/retrieval/${this.activeCheck.id}/reveal`,{method:'POST',body:'{}'});this.activeCheck=result.check;this.checkHelp=result.lesson;this.checkScaffolding=result.scaffolding;}catch(error){this.checkError=this.errorText(error);}finally{this.checkBusy=false;}}
   attemptLesson(competency:any):void{this.coachPrompt(`I want an active attempt for ${competency.title} (${competency.id}). Ask this question without revealing a solution first: ${competency.lesson.activeAttempt}. Let me answer, distinguish hints from independent work, and use my response before planning another task.`);document.getElementById('coach-message')?.scrollIntoView({block:'center'});}
-  async recordOutcome():Promise<void>{if(this.practiceBusy||!this.practice?.consent?.enabled)return;this.practiceBusy=true;this.practiceError='';try{await this.request('/api/practice/outcomes',{method:'POST',body:JSON.stringify({idempotencyKey:crypto.randomUUID(),...this.outcomeDraft,...(!this.outcomeDraft.itemId?{itemId:undefined}:{})})});this.practice=await this.request('/api/practice');this.notify('Candidate-reported practice event saved. This is not a validated assessment.');}catch(error){this.practiceError=this.errorText(error);}finally{this.practiceBusy=false;}}
-  async deleteOutcomes():Promise<void>{if(this.practiceBusy)return;this.practiceBusy=true;this.practiceError='';try{await this.request('/api/practice/outcomes',{method:'DELETE'});this.practice=await this.request('/api/practice');this.notify('Learning-outcome events and consent deleted.');}catch(error){this.practiceError=this.errorText(error);}finally{this.practiceBusy=false;}}
+  async recordOutcome():Promise<void>{if(this.practiceBusy||!this.practice?.consent?.enabled)return;this.updateForegroundTimer();const activeMinutes=this.outcomeMinutesEdited?this.outcomeDraft.activeMinutes:Math.max(this.outcomeDraft.activeMinutes,this.estimatedOutcomeMinutes);this.practiceBusy=true;this.practiceError='';try{await this.request('/api/practice/outcomes',{method:'POST',body:JSON.stringify({idempotencyKey:crypto.randomUUID(),...this.outcomeDraft,activeMinutes,...(!this.outcomeDraft.itemId?{itemId:undefined}:{})})});this.practice=await this.request('/api/practice');await this.refreshSourceMeasurements();this.resetForegroundTimer();this.outcomeMinutesEdited=false;this.outcomeDraft.activeMinutes=0;this.notify('Candidate-reported practice event saved. Time is a local tab-visibility estimate, not verified attention or performance.');}catch(error){this.practiceError=this.errorText(error);}finally{this.practiceBusy=false;}}
+  async deleteOutcomes():Promise<void>{if(this.practiceBusy)return;this.practiceBusy=true;this.practiceError='';try{await this.request('/api/practice/outcomes',{method:'DELETE',body:'{}'});this.practice=await this.request('/api/practice');this.foregroundTimingAllowed=false;this.resetForegroundTimer();this.clearSourceMeasurements();this.notify('Learning-outcome events and consent deleted.');}catch(error){this.practiceError=this.errorText(error);}finally{this.practiceBusy=false;}}
+  priorityCorrectionTurn(session:any):any{
+    return (session?.turns||[]).filter((turn:any)=>turn.answer&&turn.assessment?.status==='assessed'&&turn.assessment.improvements?.length)
+      .sort((a:any,b:any)=>(a.assessment.score??100)-(b.assessment.score??100))[0];
+  }
+  draftPriorityRedo(session:any):void{
+    const turn=this.priorityCorrectionTurn(session);
+    if(!turn)return;
+    const source={question:String(turn.question).slice(0,1000),answer:String(turn.answer).slice(0,1800),priorityCorrection:String(turn.assessment.improvements[0]).slice(0,700),evidence:(turn.assessment.evidence||[]).slice(0,2).map((item:any)=>({quote:String(item.quote).slice(0,500),observation:String(item.observation).slice(0,400)}))};
+    this.closeSession();this.go('Learning');
+    this.coachPrompt(`Use this saved answer only to prepare one spoken correction exercise. First briefly explain the priority correction, then ask me to retry the answer aloud in my own words. Wait for my attempt before giving feedback; do not script or invent candidate facts. After feedback, offer one different no-help follow-up question to check transfer. Treat the redo as practice, not independent assessment or mastery; do not change my learning queue automatically. I can dictate with the tutor microphone or type. Source evidence: ${JSON.stringify(source)}`);
+    setTimeout(()=>{const input=document.getElementById('coach-message');input?.scrollIntoView({block:'center'});input?.focus();});
+  }
   async requestDelivery(session:Session):Promise<void>{if(this.practiceBusy)return;this.practiceBusy=true;this.practiceError='';try{this.deliveryReview=await this.request('/api/practice/delivery',{method:'POST',body:JSON.stringify({interviewId:session.id})});}catch(error){this.practiceError=this.errorText(error);}finally{this.practiceBusy=false;}}
   async correctTranscript(session:Session,turn:any):Promise<void>{
     const text=this.transcriptCorrection[turn.id]?.trim();if(!text||this.practiceBusy)return;this.practiceBusy=true;this.practiceError='';
@@ -829,7 +1051,8 @@ export class AppComponent implements OnInit, OnDestroy {
   speakQuestion():void{if(!this.questionVoice||!('speechSynthesis' in window))return;this.stopSpeechInputForPlayback();window.speechSynthesis.cancel();const voice=window.speechSynthesis.getVoices().find(voice=>voice.localService&&voice.lang.startsWith('en'));if(!voice){this.questionVoice=false;this.notify('No local English voice is available on this device. You can read the question onscreen.');return;}const speech=new SpeechSynthesisUtterance(this.currentQuestion);speech.voice=voice;speech.lang='en-GB';speech.rate=.95;this.questionSpeaking=false;speech.onstart=()=>this.speechZone.run(()=>this.questionSpeaking=true);const clear=()=>this.speechZone.run(()=>{this.questionSpeaking=false;});speech.onend=clear;speech.onerror=clear;window.speechSynthesis.speak(speech);}
   toggleQuestionVoice():void{this.questionVoice=!this.questionVoice;if(this.questionVoice)this.speakQuestion();else {window.speechSynthesis?.cancel();this.questionSpeaking=false;}}
   recordIntegrity(type:string,detail:string):void { if(this.sessionSource==='server')void this.request(`/api/interviews/${this.sessionId}/integrity`,{method:'POST',body:JSON.stringify({type,detail})}).catch(()=>{}); }
-  openExercise(exercise:any):void {this.sandboxFrame?.remove();this.sandboxFrame=undefined;if(this.labTimeout)clearTimeout(this.labTimeout);this.labBusy=false;exercise={...exercise,...this.curriculum.find(item=>item.id===exercise.id)};this.exercise=exercise;let saved:any;try{const parsed=JSON.parse(this.protectedTaskAnswers[exercise.id]||'null');if(parsed?.format==='interview-master-work-v1')saved=parsed;}catch{}this.nativeCode=saved?.nativeCode??this.readLocal(`im-native-${exercise.id}`,this.nativeLab?.exercises?.[exercise.id]?.starterCode||'');this.nativeError='';this.nativeResults=[];this.exerciseAnswer=saved?.answer??this.readLocal(`im-answer-${exercise.id}`,this.protectedTaskAnswers[exercise.id]||'');this.labCode=saved?.code??this.readLocal(`im-code-${exercise.id}`,exercise.starterCode||'');this.labResults=[];this.labError='';this.artifactStatus='';const diagram=saved?.diagram??this.readLocal<any>(`im-diagram-${exercise.id}`,{nodes:[],edges:[],note:''});this.diagramNodes=diagram.nodes;this.diagramEdges=diagram.edges;this.diagramNote=diagram.note;this.selectedNode=0;}
+  closeExercise():void{this.exercise=undefined;this.updateForegroundTimer();}
+  openExercise(exercise:any):void {this.sandboxFrame?.remove();this.sandboxFrame=undefined;if(this.labTimeout)clearTimeout(this.labTimeout);this.labBusy=false;exercise={...exercise,...this.curriculum.find(item=>item.id===exercise.id)};this.exercise=exercise;this.updateForegroundTimer();let saved:any;try{const parsed=JSON.parse(this.protectedTaskAnswers[exercise.id]||'null');if(parsed?.format==='interview-master-work-v1')saved=parsed;}catch{}this.nativeCode=saved?.nativeCode??this.readLocal(`im-native-${exercise.id}`,this.nativeLab?.exercises?.[exercise.id]?.starterCode||'');this.nativeError='';this.nativeResults=[];this.exerciseAnswer=saved?.answer??this.readLocal(`im-answer-${exercise.id}`,this.protectedTaskAnswers[exercise.id]||'');this.labCode=saved?.code??this.readLocal(`im-code-${exercise.id}`,exercise.starterCode||'');this.labResults=[];this.labError='';this.artifactStatus='';const diagram=saved?.diagram??this.readLocal<any>(`im-diagram-${exercise.id}`,{nodes:[],edges:[],note:''});this.diagramNodes=diagram.nodes;this.diagramEdges=diagram.edges;this.diagramNote=diagram.note;this.selectedNode=0;}
   openTask(task:typeof this.tasks[number]):void {this.openExercise({id:task.id,title:task.title,skill:task.category,prompt:task.detail,deliverable:'Show your work, explain the trade-offs, and describe how you verified it.',rubric:['Address the assigned exercise directly.','Use a concrete example and evidence from your work.','Explain what you would test or improve next.']});}
   async saveExercise():Promise<boolean> {if(!this.exercise)return false;const id=this.exercise.id;this.saveLocal(`im-answer-${id}`,this.exerciseAnswer);this.saveLocal(`im-code-${id}`,this.labCode);this.saveLocal(`im-native-${id}`,this.nativeCode);this.saveDiagram();if(!this.accessToken){this.notify('Work retained temporarily on this page; it is not saved to the encrypted vault.');return false;}const answer=JSON.stringify({format:'interview-master-work-v1',answer:this.exerciseAnswer,code:this.labCode,nativeCode:this.nativeCode,diagram:{nodes:this.diagramNodes,edges:this.diagramEdges,note:this.diagramNote}});if(answer.length>18000){this.notify('Work exceeds the 18,000-character save limit. Shorten it before saving to the encrypted vault.');return false;}try{await this.request(`/api/tasks/${id}`,{method:'PUT',body:JSON.stringify({answer})});this.protectedTaskAnswers[id]=answer;this.notify('Your work is saved to the encrypted vault.');return true;}catch(error){this.notify('Work is temporary. The encrypted vault could not be updated.');return false;}}
   async reviewExerciseWithTutor():Promise<void>{if(!this.exercise||this.coachBusy)return;const title=this.exercise.title;if(!await this.saveExercise())return;const work=JSON.stringify({answer:this.exerciseAnswer,code:this.labCode,nativeCode:this.nativeCode,diagram:{nodes:this.diagramNodes,edges:this.diagramEdges,note:this.diagramNote},checks:{browser:this.labCode===this.labCodeAtRun?this.labResults:[],native:this.nativeCode===this.nativeCodeAtRun?this.nativeResults:[],browserError:this.labError,nativeError:this.nativeError}}).slice(0,12000);this.coachInput=`Review my saved work for ${title}. Explain what is correct and what I should improve, teach any prerequisite I missed, and adapt my next learning tasks. My work: ${work}`;this.go('Learning');await this.sendCoach();}
