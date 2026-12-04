@@ -2,10 +2,13 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
 const directory = fileURLToPath(new URL('./', import.meta.url));
+const workspaceStyles = await Promise.all(['../app.component.css', '../workspace-theme.css', '../spoken-interview.css', '../redesign.css'].map(path => readFile(new URL(path, import.meta.url), 'utf8')));
+const globalStyles = await readFile(new URL('../../styles.css', import.meta.url), 'utf8');
 const harness = `import '@angular/compiler';
 import 'zone.js';
 import { CommonModule } from '@angular/common';
@@ -15,9 +18,10 @@ import { FormsModule } from '@angular/forms';
 import { ModernSelectDirective, ModernDateDirective } from './index';
 import { formatDateOnly, moveDateOnly, moveMonthOnly, parseDateOnly } from './date-only';
 @Component({ selector: 'controls-proof', standalone: true, changeDetection: ChangeDetectionStrategy.Eager,
+  styles: ${JSON.stringify(workspaceStyles)},
   imports: [CommonModule, FormsModule, ModernSelectDirective, ModernDateDirective], template: \`
   <form ngNativeValidate>
-    <label>Interview stage<select name="stage" [(ngModel)]="stage">
+    <label class="coach-provider">Interview stage<select name="stage" [(ngModel)]="stage">
       <option value="screen">Screen</option><option value="disabled" disabled>Unavailable</option>
       <optgroup label="Practice"><option value="technical">Technical</option><option value="behavioral">Behavioral</option></optgroup>
       <option *ngFor="let item of extra" [value]="item">{{item}}</option>
@@ -57,7 +61,7 @@ bootstrapApplication(ControlsProof, { providers: [provideZoneChangeDetection()] 
 `;
 const result = await build({ stdin: { contents: harness, loader: 'ts', resolveDir: directory }, bundle: true, write: false, format: 'iife', platform: 'browser', target: 'es2022', tsconfigRaw: { compilerOptions: { experimentalDecorators: true, useDefineForClassFields: false } }, logLevel: 'silent' });
 const script = result.outputFiles[0].text;
-const html = '<!doctype html><html lang="en-US"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Control proof</title><style>body{margin:24px;font:16px/1.5 system-ui;color:#25382f}controls-proof{display:block;max-width:650px}form{display:grid;gap:12px}label{display:block}select,input{display:block;box-sizing:border-box;width:100%;font:inherit;padding:12px;border:1px solid #d6e0d5;border-radius:8px}button{font:inherit}fieldset{min-width:0;margin:0}output{overflow-wrap:anywhere}</style><controls-proof></controls-proof><script src="/controls.js"></script></html>';
+const html = '<!doctype html><html lang="en-US"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Control proof</title><style>' + globalStyles + 'body{margin:24px;font:16px/1.5 system-ui;color:#25382f}controls-proof{display:block;max-width:650px}form{display:grid;gap:12px}label{display:block}select,input{display:block;box-sizing:border-box;width:100%;font:inherit;padding:12px;border:1px solid #d6e0d5;border-radius:8px}button{font:inherit}fieldset{min-width:0;margin:0}output{overflow-wrap:anywhere}</style><controls-proof></controls-proof><script src="/controls.js"></script></html>';
 const server = createServer((request, response) => {
   response.writeHead(200, { 'Content-Type': request.url === '/controls.js' ? 'application/javascript' : 'text/html' });
   response.end(request.url === '/controls.js' ? script : html);
@@ -79,6 +83,40 @@ try {
     await page.waitForFunction(() => !!window.controlsProof).catch(async error => { console.error('Harness state:', await page.evaluate(() => ({ title: document.title, content: document.body?.textContent?.slice(0, 500), scripts: Array.from(document.scripts).map(script => script.src), dateOnly: !!window.dateOnly, Angular: typeof window.ng, errors: window.bootstrapError }))); throw error; });
     const toggle = name => page.getByLabel(name, { exact: true }).locator('..').getByRole('button', { name: 'Open calendar', exact: true });
     const stage = page.getByRole('combobox', { name: 'Interview stage', exact: true });
+    for (const location of ['coach-provider', 'recall-check', 'interviewer-settings', 'spoken-actions', 'form-fields', 'harness-select', 'round-select']) {
+      await stage.evaluate((element, location) => { element.parentElement.className = location; }, location);
+      const arrow = await stage.evaluate(element => {
+        const style = getComputedStyle(element);
+        return { image: style.backgroundImage, position: style.backgroundPosition, size: style.backgroundSize, repeat: style.backgroundRepeat, padding: style.paddingInlineEnd };
+      });
+      assert.notEqual(arrow.image, 'none', `${location}: page background must not erase the arrow`);
+      assert.equal(arrow.position, 'calc(100% - 12px) 50%', `${location}: arrow stays vertically centered with a consistent inset`);
+      assert.equal(arrow.size, '20px');
+      assert.equal(arrow.repeat, 'no-repeat');
+      assert.equal(arrow.padding, '44px', `${location}: text reserves space for the arrow`);
+    }
+    await stage.evaluate(element => { element.parentElement.className = 'coach-provider'; });
+    await stage.click();
+    const themedMenu = page.locator('.im-select-popover');
+    assert.equal(await themedMenu.evaluate(element => getComputedStyle(element).backgroundColor), await stage.evaluate(element => getComputedStyle(element).backgroundColor));
+    await page.keyboard.press('Escape');
+    // A scoped theme must survive portaling to body, for both popup mechanisms.
+    await page.locator('controls-proof').evaluate(element => {
+      element.style.setProperty('--surface', '#17251d');
+      element.style.setProperty('--ink', '#edf5ef');
+      element.style.setProperty('--accent-soft', '#304d3b');
+      element.style.setProperty('--surface-soft', '#243d2e');
+      element.style.fontFamily = 'monospace';
+    });
+    await stage.click();
+    assert.equal(await themedMenu.evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(23, 37, 29)');
+    assert.equal(await themedMenu.evaluate(element => getComputedStyle(element).color), 'rgb(237, 245, 239)');
+    assert.equal(await themedMenu.evaluate(element => getComputedStyle(element).fontFamily), 'monospace');
+    assert.equal(await themedMenu.locator('[aria-selected="true"]').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(48, 77, 59)');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await themedMenu.locator('.is-active').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(36, 61, 46)');
+    await page.keyboard.press('Escape');
+    await page.locator('controls-proof').evaluate(element => element.removeAttribute('style'));
     await page.getByLabel('Interview stage').selectOption('technical');
     await page.waitForFunction(() => window.controlsProof.stage === 'technical');
     await stage.click();

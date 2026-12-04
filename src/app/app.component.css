@@ -91,7 +91,7 @@ nav svg {
 .goal-icon {
   position: absolute;
   color: var(--secondary);
-  font-size: 24px;
+  font-size: 27px;
   top: 14px;
 }
 
@@ -282,7 +282,7 @@ h1 {
 }
 
 .tiny-spark {
-  font-size: 20px;
+  font-size: 23px;
 }
 
 .subtle-pill {
@@ -416,7 +416,7 @@ h1 {
   display: grid;
   place-items: center;
   color: var(--secondary);
-  font-size: 20px;
+  font-size: 23px;
 }
 
 .weekly-item strong {
@@ -527,7 +527,7 @@ h1 {
 }
 
 .plan-card-footer>span:last-child {
-  font-size: 18px;
+  font-size: 21px;
 }
 
 .connection-strip {
@@ -716,7 +716,7 @@ h1 {
 }
 
 .transcript-card>h3 {
-  font-size: 20px;
+  font-size: 23px;
   margin-bottom: 8px;
 }
 
@@ -758,7 +758,7 @@ h1 {
 }
 
 .learning-graphic {
-  font-size: 70px;
+  font-size: 73px;
   color: var(--muted);
   padding: 0 20px;
   font-weight: 400;
@@ -806,7 +806,7 @@ h1 {
 
 .expand-button {
   background: none;
-  font-size: 24px;
+  font-size: 27px;
   padding: 0 2px;
   color: var(--muted);
 }
@@ -835,7 +835,7 @@ h1 {
 }
 
 .learning-note>span {
-  font-size: 28px;
+  font-size: 31px;
   color: var(--muted);
 }
 
@@ -876,7 +876,7 @@ h1 {
 }
 
 .metric-grid em {
-  font-size: 20px;
+  font-size: 23px;
   font-style: normal;
   color: var(--muted);
   font-weight: 400;
@@ -1041,7 +1041,7 @@ h1 {
 }
 
 .upload-zone .upload-symbol {
-  font-size: 28px;
+  font-size: 31px;
   color: var(--muted);
   margin-bottom: 8px;
 }
@@ -1084,13 +1084,13 @@ h1 {
   border-radius: 10px;
   width: 43px;
   height: 43px;
-  font-size: 28px;
+  font-size: 31px;
   color: var(--muted);
 }
 
 .connection-panel h2 {
   font-family: 'Avenir Next',sans-serif;
-  font-size: 20px;
+  font-size: 23px;
   font-weight: 600;
 }
 
@@ -1164,7 +1164,7 @@ h1 {
 .provider-logo {
   display: inline-grid;
   place-items: center;
-  font-size: 28px;
+  font-size: 31px;
   width: 33px;
   height: 33px;
   background: var(--surface-soft);
@@ -1206,7 +1206,7 @@ h1 {
 
 .setup-note>span {
   color: var(--muted);
-  font-size: 20px;
+  font-size: 23px;
 }
 
 .setup-note h3 {
@@ -1228,7 +1228,7 @@ h1 {
 }
 
 .local-practice-note h2 {
-  font-size: 20px;
+  font-size: 23px;
   font-weight: 500;
 }
 
@@ -1267,7 +1267,7 @@ h1 {
 }
 
 .close-button {
-  font-size: 28px;
+  font-size: 31px;
   line-height: 1;
   padding: 0 3px;
   background: none;
@@ -1288,7 +1288,7 @@ h1 {
 
 .prepare-content h2 {
   font-family: 'Avenir Next',sans-serif;
-  font-size: 28px;
+  font-size: 31px;
   letter-spacing: 0;
   font-weight: 600;
   line-height: 1.4;
@@ -1479,7 +1479,7 @@ h1 {
   border: 1px solid var(--border);
   border-radius: 50%;
   color: var(--muted);
-  font-size: 20px;
+  font-size: 23px;
 }
 
 .camera-box>span:not(.camera-avatar):not(.camera-you) {
@@ -1588,7 +1588,7 @@ h1 {
 
 .interview-reminder>span {
   color: var(--muted);
-  font-size: 28px;
+  font-size: 31px;
 }
 
 .interview-reminder h3 {
@@ -1651,14 +1651,14 @@ h1 {
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  font-size: 28px;
+  font-size: 31px;
   margin: 0 auto 20px;
 }
 
 .debrief-content>h2 {
   text-align: center;
   font-family: 'Avenir Next',sans-serif;
-  font-size: 28px;
+  font-size: 31px;
   line-height: 1.45;
   letter-spacing: 0;
   font-weight: 600;
@@ -1756,7 +1756,7 @@ h1 {
 .toast button {
   background: none;
   color: var(--muted);
-  font-size: 24px;
+  font-size: 27px;
   margin-left: 12px;
   padding: 0;
 }
@@ -1772,7 +1772,7 @@ h1 {
     margin-top: 4px;
   }
   .page-heading h1 {
-    font-size: 36px;
+    font-size: 39px;
   }
   .section-heading {
     margin-top: 36px;
@@ -1785,7 +1785,7 @@ h1 {
     padding-right: 16px;
   }
   .page-heading h1 {
-    font-size: 28px;
+    font-size: 31px;
   }
   .connection-strip .button {
     font-size: var(--type-caption);
@@ -1825,7 +1825,7 @@ h1 {
     gap: 12px;
   }
   .page-heading h1 {
-    font-size: 24px;
+    font-size: 27px;
   }
   .date-label {
     font-size: var(--type-body);
@@ -1873,7 +1873,7 @@ h1 {
   .provider-logo {
     width: 28px;
     height: 28px;
-    font-size: 24px;
+    font-size: 27px;
   }
   .radio-indicator {
     right: 12px;
@@ -1922,7 +1922,7 @@ h1 {
     gap: 16px;
   }
   .page-heading h1 {
-    font-size: 28px;
+    font-size: 31px;
   }
   .connection-strip .button {
     font-size: var(--type-caption);
@@ -1941,7 +1941,7 @@ h1 {
     font-size: var(--type-caption);
   }
   .learning-graphic {
-    font-size: 50px;
+    font-size: 53px;
     padding: 0;
   }
   .learning-task .task-row {
@@ -2003,7 +2003,7 @@ h1 {
     margin-bottom: 12px;
   }
   .page-heading h1 {
-    font-size: 28px;
+    font-size: 31px;
     max-width: 350px;
     line-height: 1.4;
     letter-spacing: 0;
@@ -2177,7 +2177,7 @@ h1 {
     font-size: var(--type-body);
   }
   .expand-button {
-    font-size: 20px;
+    font-size: 23px;
   }
   .task-detail {
     font-size: var(--type-body);
@@ -2211,7 +2211,7 @@ h1 {
     margin-top: 8px;
   }
   .metric-grid em {
-    font-size: 18px;
+    font-size: 21px;
   }
   .page-heading>.button {
     display: none;
@@ -2278,13 +2278,13 @@ h1 {
   .connection-logo {
     height: 35px;
     width: 35px;
-    font-size: 24px;
+    font-size: 27px;
   }
   .connection-panel-header {
     gap: 12px;
   }
   .connection-panel h2 {
-    font-size: 18px;
+    font-size: 21px;
   }
   .connection-panel-header p {
     font-size: var(--type-caption);
@@ -2337,7 +2337,7 @@ h1 {
     font-size: var(--type-body);
   }
   .local-practice-note h2 {
-    font-size: 18px;
+    font-size: 21px;
   }
   .local-practice-note p {
     font-size: var(--type-body);
@@ -2351,7 +2351,7 @@ h1 {
     align-items: center;
   }
   .prepare-content h2 {
-    font-size: 28px;
+    font-size: 31px;
   }
   .prepare-content>p {
     font-size: var(--type-body);
@@ -2447,7 +2447,7 @@ h1 {
     font-size: var(--type-caption);
   }
   .debrief-content>h2 {
-    font-size: 28px;
+    font-size: 31px;
   }
   .debrief-content>p {
     font-size: var(--type-body);
@@ -2472,7 +2472,7 @@ h1 {
 
 @media (max-width:390px) {
   .page-heading h1 {
-    font-size: 28px;
+    font-size: 31px;
   }
   .plan-card-top>.small {
     left: 238px;
@@ -2517,7 +2517,7 @@ h1 {
 }
 
 .auth-panel h2 {
-  font-size: 20px;
+  font-size: 23px;
   font-weight: 500;
 }
 
@@ -2554,7 +2554,7 @@ h1 {
 }
 
 .backup-panel h2 {
-  font-size: 20px;
+  font-size: 23px;
   font-weight: 500;
 }
 
@@ -2943,7 +2943,7 @@ h1 {
 
 @media (max-width:990px) {
   .auth-panel h2 {
-    font-size: 18px;
+    font-size: 21px;
   }
   .auth-panel p {
     font-size: var(--type-body);
@@ -2965,7 +2965,7 @@ h1 {
     gap: 16px;
   }
   .auth-panel h2 {
-    font-size: 18px;
+    font-size: 21px;
   }
   .auth-panel p {
     font-size: var(--type-body);
@@ -3516,7 +3516,7 @@ h1 {
 }
 
 .brand {
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 600;
   gap: 10px;
 }
@@ -3582,7 +3582,7 @@ nav button:hover:not(.active) {
 }
 
 .goal-mini p {
-  font-size: 18px;
+  font-size: 21px;
   color: var(--ink);
   margin: 8px 0;
 }
@@ -3678,7 +3678,7 @@ h1, .page-heading h1 {
 }
 
 .next-session h2 {
-  font-size: 36px;
+  font-size: 39px;
   line-height: 1.15;
   letter-spacing: -.02em;
   margin: 24px 0 16px;
@@ -3792,7 +3792,7 @@ h1, .page-heading h1 {
 }
 
 .weekly-panel h2 {
-  font-size: 20px;
+  font-size: 23px;
 }
 
 .weekly-panel .panel-top {
@@ -3810,14 +3810,14 @@ h1, .page-heading h1 {
 }
 
 .weekly-time strong {
-  font-size: 40px;
+  font-size: 43px;
   font-weight: 600;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .weekly-time strong span {
-  font-size: 20px;
+  font-size: 23px;
   color: var(--muted);
 }
 
@@ -3853,7 +3853,7 @@ h1, .page-heading h1 {
 }
 
 .section-heading h2 {
-  font-size: 24px;
+  font-size: 27px;
   font-weight: 600;
   line-height: 1.3;
 }
@@ -3892,7 +3892,7 @@ h1, .page-heading h1 {
 }
 
 .plan-card h3 {
-  font-size: 20px;
+  font-size: 23px;
   margin: 10px 0;
   font-weight: 600;
   line-height: 1.35;
@@ -3917,7 +3917,7 @@ h1, .page-heading h1 {
 }
 
 .connection-strip strong {
-  font-size: 18px;
+  font-size: 21px;
 }
 
 .connection-strip p {
@@ -3957,7 +3957,7 @@ h1, .page-heading h1 {
 }
 
 .round-card h2 {
-  font-size: 24px;
+  font-size: 27px;
   font-weight: 600;
   line-height: 1.3;
   margin: 16px 0;
@@ -3988,7 +3988,7 @@ h1, .page-heading h1 {
 }
 
 .loop-grid h3 {
-  font-size: 18px;
+  font-size: 21px;
   line-height: 1.4;
   min-height: 50px;
   font-weight: 500;
@@ -4000,7 +4000,7 @@ h1, .page-heading h1 {
 }
 
 .continue-round h3 {
-  font-size: 20px;
+  font-size: 23px;
 }
 
 .continue-round p, .continue-round > .button {
@@ -4025,7 +4025,7 @@ h1, .page-heading h1 {
 }
 
 .empty-state h3 {
-  font-size: 22px;
+  font-size: 25px;
 }
 
 .empty-state p {
@@ -4040,7 +4040,7 @@ h1, .page-heading h1 {
 }
 
 .learning-banner h2 {
-  font-size: 24px;
+  font-size: 27px;
   line-height: 1.3;
 }
 
@@ -4064,7 +4064,7 @@ h1, .page-heading h1 {
 }
 
 .task-open h3 {
-  font-size: 18px;
+  font-size: 21px;
   line-height: 1.4;
 }
 
@@ -4104,7 +4104,7 @@ h1, .page-heading h1 {
 }
 
 .curriculum-card h3 {
-  font-size: 18px;
+  font-size: 21px;
   line-height: 1.45;
   margin: 12px 0 16px;
   font-weight: 500;
@@ -4115,7 +4115,7 @@ h1, .page-heading h1 {
 }
 
 .exercise-workbench h2 {
-  font-size: 28px;
+  font-size: 31px;
   line-height: 1.3;
   font-weight: 600;
 }
@@ -4137,7 +4137,7 @@ h1, .page-heading h1 {
 }
 
 .code-input {
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.65;
   color: var(--ink);
   background: #f8faf9;
@@ -4170,7 +4170,7 @@ h1, .page-heading h1 {
 }
 
 .diagram-editor h3 {
-  font-size: 20px;
+  font-size: 23px;
 }
 
 .diagram-editor > p, .diagram-controls input, .diagram-empty {
@@ -4187,7 +4187,7 @@ h1, .page-heading h1 {
 }
 
 .adaptive-plan-heading h2 {
-  font-size: 24px;
+  font-size: 27px;
   line-height: 1.3;
 }
 
@@ -4231,7 +4231,7 @@ h1, .page-heading h1 {
 }
 
 .metric-grid strong {
-  font-size: 40px;
+  font-size: 43px;
   font-weight: 600;
 }
 
@@ -4245,7 +4245,7 @@ h1, .page-heading h1 {
 }
 
 .progress-panel h2 {
-  font-size: 24px;
+  font-size: 27px;
 }
 
 .progress-panel .panel-top p, .skill-signals article > p {
@@ -4255,7 +4255,7 @@ h1, .page-heading h1 {
 }
 
 .latest-assessment > strong {
-  font-size: 36px;
+  font-size: 39px;
   color: var(--ink);
   font-weight: 600;
 }
@@ -4279,7 +4279,7 @@ h1, .page-heading h1 {
 }
 
 .assessment-detail h3, .skill-signals h3 {
-  font-size: 18px;
+  font-size: 21px;
   font-weight: 500;
 }
 
@@ -4305,7 +4305,7 @@ h1, .page-heading h1 {
 }
 
 .form-section-title h2 {
-  font-size: 20px;
+  font-size: 23px;
   font-weight: 500;
 }
 
@@ -4338,7 +4338,7 @@ h1, .page-heading h1 {
 }
 
 .upload-zone strong {
-  font-size: 18px;
+  font-size: 21px;
 }
 
 .auth-panel {
@@ -4347,7 +4347,7 @@ h1, .page-heading h1 {
 }
 
 .auth-panel h2, .connection-panel h2, .backup-panel h2 {
-  font-size: 22px;
+  font-size: 25px;
   line-height: 1.35;
   font-weight: 500;
 }
@@ -4391,7 +4391,7 @@ h1, .page-heading h1 {
 }
 
 .provider-card strong {
-  font-size: 18px;
+  font-size: 21px;
 }
 
 .provider-card small {
@@ -4402,7 +4402,7 @@ h1, .page-heading h1 {
 }
 
 .setup-note h3, .local-practice-note h2 {
-  font-size: 20px;
+  font-size: 23px;
 }
 
 .modal-backdrop {
@@ -4423,7 +4423,7 @@ h1, .page-heading h1 {
 .close-button, .expand-button {
   min-width: 44px;
   min-height: 44px;
-  font-size: 24px;
+  font-size: 27px;
 }
 
 .prepare-content {
@@ -4460,7 +4460,7 @@ h1, .page-heading h1 {
 }
 
 .live-heading h2 {
-  font-size: 26px;
+  font-size: 29px;
   line-height: 1.3;
 }
 
@@ -4470,7 +4470,7 @@ h1, .page-heading h1 {
 }
 
 .session-timer {
-  font-size: 24px;
+  font-size: 27px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -4507,7 +4507,7 @@ h1, .page-heading h1 {
 }
 
 .question-block h3 {
-  font-size: 22px;
+  font-size: 25px;
   line-height: 1.55;
   font-weight: 500;
 }
@@ -4551,7 +4551,7 @@ h1, .page-heading h1 {
 }
 
 .interview-reminder h3 {
-  font-size: 18px;
+  font-size: 21px;
 }
 
 .interview-reminder p, .finish-button, .cancel-assessment {
@@ -4574,7 +4574,7 @@ h1, .page-heading h1 {
 }
 
 .debrief-assessment strong {
-  font-size: 20px;
+  font-size: 23px;
 }
 
 .debrief-stats, .debrief-actions .button {
@@ -4586,7 +4586,7 @@ h1, .page-heading h1 {
 }
 
 .reflection-prompt h3 {
-  font-size: 18px;
+  font-size: 21px;
 }
 
 .toast {
@@ -4617,7 +4617,7 @@ h1, .page-heading h1 {
     margin-left: 232px;
   }
   .brand {
-    font-size: 19px;
+    font-size: 22px;
   }
   .page {
     padding: 32px 28px 0;
@@ -4673,7 +4673,7 @@ h1, .page-heading h1 {
   }
   .sidebar.mobile-open .brand {
     padding-right: 36px;
-    font-size: 20px;
+    font-size: 23px;
   }
   .sidebar.mobile-open .workspace-label {
     margin-bottom: 28px;
@@ -4728,7 +4728,7 @@ h1, .page-heading h1 {
     top: 18px;
     width: 44px;
     height: 44px;
-    font-size: 28px;
+    font-size: 31px;
     background: var(--surface);
   }
   .navigation-backdrop {
@@ -4805,7 +4805,7 @@ h1, .page-heading h1 {
     gap: 8px;
   }
   .section-heading h2 {
-    font-size: 22px;
+    font-size: 25px;
   }
   .section-heading .text-link {
     margin: 0;
@@ -4826,7 +4826,7 @@ h1, .page-heading h1 {
     max-width: none;
   }
   .connection-strip strong {
-    font-size: 18px;
+    font-size: 21px;
   }
   .metric-grid {
     grid-template-columns: 1fr;
@@ -4839,7 +4839,7 @@ h1, .page-heading h1 {
   .metric-grid strong {
     grid-column: 2;
     grid-row: 1/3;
-    font-size: 36px;
+    font-size: 39px;
   }
   .metric-grid section > span {
     font-size: var(--type-body);
@@ -4857,7 +4857,7 @@ h1, .page-heading h1 {
     align-items: flex-start;
   }
   .progress-panel h2 {
-    font-size: 22px;
+    font-size: 25px;
   }
   .progress-panel .panel-top p {
     font-size: var(--type-body);
@@ -4920,7 +4920,7 @@ h1, .page-heading h1 {
     min-height: 0;
   }
   .curriculum-card h3 {
-    font-size: 18px;
+    font-size: 21px;
   }
   .curriculum-card > span, .curriculum-card small, .curriculum-card b {
     font-size: var(--type-caption);
@@ -4946,7 +4946,7 @@ h1, .page-heading h1 {
     font-size: var(--type-caption);
   }
   .code-input {
-    font-size: 15px;
+    font-size: 18px;
     padding: 16px;
   }
   .editor-toolbar {
@@ -4954,7 +4954,7 @@ h1, .page-heading h1 {
     flex-wrap: wrap;
   }
   .exercise-workbench h2 {
-    font-size: 24px;
+    font-size: 27px;
   }
   .diagram-controls input {
     width: 100%;
@@ -4978,7 +4978,7 @@ h1, .page-heading h1 {
     font-size: var(--type-body);
   }
   .form-section-title h2 {
-    font-size: 20px;
+    font-size: 23px;
   }
   .form-section-title p {
     font-size: var(--type-body);
@@ -4996,7 +4996,7 @@ h1, .page-heading h1 {
     padding: 24px;
   }
   .auth-panel h2, .connection-panel h2 {
-    font-size: 20px;
+    font-size: 23px;
   }
   .provider-card {
     display: block;
@@ -5005,7 +5005,7 @@ h1, .page-heading h1 {
   }
   .provider-card strong {
     display: block;
-    font-size: 18px;
+    font-size: 21px;
     margin: 12px 0;
   }
   .provider-card small {
@@ -5041,7 +5041,7 @@ h1, .page-heading h1 {
     padding: 24px;
   }
   .prepare-content h2, .debrief-content > h2 {
-    font-size: 28px;
+    font-size: 31px;
   }
   .prep-meta {
     font-size: var(--type-caption);
@@ -5051,7 +5051,7 @@ h1, .page-heading h1 {
     flex-wrap: wrap;
   }
   .live-heading h2 {
-    font-size: 24px;
+    font-size: 27px;
     max-width: none;
   }
   .live-heading p {
@@ -5067,7 +5067,7 @@ h1, .page-heading h1 {
     padding: 20px;
   }
   .question-block h3 {
-    font-size: 20px;
+    font-size: 23px;
     line-height: 1.55;
   }
   .question-label, .voice-toggle, .answer-label span {
@@ -5132,7 +5132,7 @@ h1, .page-heading h1 {
     padding: 24px;
   }
   .next-session h2 {
-    font-size: 30px;
+    font-size: 33px;
   }
   .loop-grid {
     grid-template-columns: 1fr;
@@ -5269,7 +5269,7 @@ nav svg {
 .onboarding-callout h2, .coach-panel h2 { margin:0 0 8px; }
 .onboarding-callout p, .coach-panel p { line-height:1.65; }
 .coach-panel { padding:28px; margin-bottom:30px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
-.coach-provider { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:20px 0; font-size:14px; }
+.coach-provider { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:20px 0; font-size:17px; }
 .coach-provider select { width:auto; max-width:100%; padding:10px; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:inherit; }
 .coach-conversation { max-height:520px; overflow:auto; padding:6px 0; }
 .coach-message { margin:12px 8% 16px 0; padding:18px; background:var(--surface-soft); border:1px solid var(--border); border-radius:10px; }
@@ -5285,7 +5285,7 @@ nav svg {
 .coach-suggestions dd { margin:4px 0 0; overflow-wrap:anywhere; }
 .coach-suggestions .button { margin:10px 12px 0 0; }
 .browser-practice-choice { border-top:1px solid var(--border); margin-top:24px; padding-top:12px; }
-.browser-practice-choice p { font-size:14px; line-height:1.6; }
+.browser-practice-choice p { font-size:17px; line-height:1.6; }
 .report-details { text-align:left; margin:24px 0; }
 .report-details section { padding:16px; border:1px solid var(--border); border-radius:8px; }
 .priority-correction { margin:18px 0; padding:18px; border:1px solid var(--border); border-left:4px solid var(--secondary); border-radius:8px; background:var(--surface-soft); }
@@ -5296,7 +5296,7 @@ nav svg {
 .answer-feedback summary { cursor:pointer; font-weight:600; padding:8px 0; }
 .answer-feedback h4 { margin:18px 0 8px; }
 .dimension-scores { margin:12px 0 18px; padding:14px; border-radius:8px; background:var(--surface-soft); }
-.dimension-scores h5 { margin:0 0 10px; font-size:14px; }
+.dimension-scores h5 { margin:0 0 10px; font-size:17px; }
 .dimension-scores article { border-top:1px solid var(--border); padding-top:10px; margin-top:10px; }
 .dimension-scores blockquote { margin:8px 0 0; padding-left:12px; border-left:2px solid var(--secondary); }
 .dimension-scores blockquote p { margin:4px 0 0; color:var(--muted); }
@@ -5314,7 +5314,7 @@ nav svg {
 .story-bank h2 { margin-top:0; }
 .story-bank article h3 { margin:0 0 12px; }
 .story-form { display:grid; gap:14px; margin:14px 0 22px; }
-.story-form label { display:grid; gap:7px; font-size:14px; font-weight:600; }
+.story-form label { display:grid; gap:7px; font-size:17px; font-weight:600; }
 .story-form input:not([type=checkbox]), .story-form textarea { box-sizing:border-box; width:100%; padding:12px; font:inherit; color:inherit; background:var(--surface); border:1px solid var(--border); border-radius:6px; }
 .story-form textarea { resize:vertical; }
 .story-form .story-confirm { display:flex; flex-direction:row; align-items:center; gap:10px; }
@@ -5333,7 +5333,7 @@ nav svg {
 .artifact-revisions { margin:18px 0; padding:16px; border:1px solid var(--border); border-radius:8px; }
 .artifact-revisions summary { cursor:pointer; font-weight:600; }
 .artifact-revisions article { border-top:1px solid var(--border); margin-top:16px; }
-.artifact-revisions pre { overflow:auto; max-height:280px; padding:12px; font-size:14px; line-height:1.6; background:var(--surface-soft); border-radius:6px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.artifact-revisions pre { overflow:auto; max-height:280px; padding:12px; font-size:17px; line-height:1.6; background:var(--surface-soft); border-radius:6px; white-space:pre-wrap; overflow-wrap:anywhere; }
 
 .diagnostic-panel { padding:24px; margin:28px 0; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
 .diagnostic-panel p { line-height:1.65; }
@@ -5359,29 +5359,29 @@ nav svg {
 
 .schedule-calendar { margin:20px 0; }
 .schedule-calendar article { display:flex; flex-wrap:wrap; align-items:baseline; gap:10px 18px; padding:14px 0; border-top:1px solid var(--border); }
-.schedule-calendar time { flex:0 0 120px; color:var(--muted); font-size:14px; }
+.schedule-calendar time { flex:0 0 120px; color:var(--muted); font-size:17px; }
 .schedule-calendar strong { flex:1 1 220px; }
-.schedule-calendar article > span { color:var(--muted); font-size:14px; }
+.schedule-calendar article > span { color:var(--muted); font-size:17px; }
 .original-transcript { margin:14px 0; padding:12px; background:var(--surface-soft); border:1px solid var(--border); border-radius:8px; }
 .original-transcript summary { cursor:pointer; font-weight:600; }
 
 .interviewer-settings { display:grid; gap:14px; margin:18px 0; text-align:left; }
-.interviewer-settings label { display:grid; gap:7px; font-weight:600; font-size:14px; }
+.interviewer-settings label { display:grid; gap:7px; font-weight:600; font-size:17px; }
 .interviewer-settings select { width:100%; padding:11px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:inherit; font:inherit; }
 
 .login-screen { min-height:100vh; display:grid; place-items:center; padding:24px; background:var(--page-bg,var(--background,#f5f7fb)); }
 .login-card { width:min(100%,440px); padding:clamp(28px,6vw,48px); background:var(--surface,#fff); border:1px solid var(--border,#e4e8ef); border-radius:20px; box-shadow:0 24px 70px rgba(19,34,68,.12); }
-.login-brand { margin-bottom:42px; color:var(--text,#17233a); font-size:20px; font-weight:700; }
-.login-card .section-label { margin-bottom:10px; color:var(--accent,#4f6bed); font-size:11px; font-weight:700; letter-spacing:.12em; }
+.login-brand { margin-bottom:42px; color:var(--text,#17233a); font-size:23px; font-weight:700; }
+.login-card .section-label { margin-bottom:10px; color:var(--accent,#4f6bed); font-size:14px; font-weight:700; letter-spacing:.12em; }
 .login-card h1 { margin:0; font-size:clamp(30px,6vw,38px); line-height:1.1; letter-spacing:-.035em; }
 .login-description { margin:14px 0 24px; color:var(--muted,#62708a); line-height:1.6; }
-.login-status { display:flex; align-items:flex-start; gap:10px; margin:0 0 20px; color:var(--muted,#62708a); font-size:14px; line-height:1.45; }
+.login-status { display:flex; align-items:flex-start; gap:10px; margin:0 0 20px; color:var(--muted,#62708a); font-size:17px; line-height:1.45; }
 .login-status .status-dot { flex:0 0 9px; margin-top:5px; }
 .auth-spinner { display:inline-block; width:20px; height:20px; flex:0 0 20px; margin-top:1px; border:3px solid var(--border,#e4e8ef); border-top-color:var(--accent,#4f6bed); border-radius:50%; animation:auth-spin .85s linear infinite; }
 @keyframes auth-spin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce) { .auth-spinner { animation:none; } }
 .login-actions { display:grid; gap:10px; }
-.login-note { margin:20px 0 0; color:var(--muted,#62708a); font-size:13px; line-height:1.5; }
+.login-note { margin:20px 0 0; color:var(--muted,#62708a); font-size:16px; line-height:1.5; }
 .reset-panel { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px 24px; margin:24px 0; padding:22px; border:1px solid #f0c8c4; border-radius:12px; background:#fffafa; }
 .reset-panel h2 { margin:0 0 6px; }
 .reset-panel p { margin:0; color:var(--muted,#62708a); }

@@ -85,3 +85,64 @@ test('reproposing an accepted reflection reuses its task while an edited goal pe
  const second=(await accept()).json();assert.notEqual(second.task.id,first.task.id);assert.equal(second.task.instruction,'Practice a different goal.');assert.equal(f.store.list('a','tasks').length,2);
  }finally{await f.close();}
 });
+
+async function selectedPacket(f:Awaited<ReturnType<typeof fixture>>,id='review-source'){
+ f.store.put('a','interviews',id,{id,status:'completed',profileSnapshot:{resumeText:'PRIVATE'},turns:[{id:'selected',question:'Selected?',answer:'Selected answer'},{id:'hidden',question:'PRIVATE',answer:'PRIVATE'}]});
+ return (await f.call('POST','/api/feedback/packets',{consent:true,kind:'report',sourceId:id,turnIds:['selected']})).json();
+}
+async function grantTo(f:Awaited<ReturnType<typeof fixture>>,packetId:string,owner='b'){
+ const {code}= (await f.call('GET','/api/feedback/reviewer-code',undefined,owner)).json();
+ const response=await f.call('POST',`/api/feedback/packets/${packetId}/grants`,{consent:true,reviewerCode:code,expiresInHours:1});assert.equal(response.statusCode,200);return response.json();
+}
+const reviewPath=(g:{packetId:string;id:string})=>`/api/feedback/review/a/${g.packetId}/${g.id}`;
+const reviewComment={consent:true,requestId:'e3090d32-e85b-4d55-bbb8-76cf10677c86',dimension:'communication',comment:'Explain the decision more clearly.',displayName:'A peer'};
+
+test('reviewer grants bind authenticated recipients and expose only selected snapshot and their comments',async()=>{
+ const f=await fixture();try{
+ const p=await selectedPacket(f),g=await grantTo(f,p.id),other=await grantTo(f,p.id,'c'),url=reviewPath(g);
+ const {code}= (await f.call('GET','/api/feedback/reviewer-code',undefined,'b')).json();assert.match(code,/^[a-f0-9]{64}$/);
+ assert.deepEqual(JSON.parse(Buffer.from(g.reference,'base64url').toString()),{v:1,issuer:'a',packet:p.id,grant:g.id});
+ assert.equal((await f.call('GET',url,undefined,'a')).statusCode,404);assert.equal((await f.call('GET',url,undefined,'c')).statusCode,404);
+ assert.equal((await f.call('GET',`/api/feedback/packets/${p.id}/grants`,undefined,'b')).statusCode,404);
+ await f.call('POST',`/api/feedback/packets/${p.id}/comments`,{consent:true,source:'Private imported peer',disclosure:'Private disclosure',dimension:'reasoning',comment:'PRIVATE imported comment'});
+ assert.equal((await f.call('POST',reviewPath(other)+'/comments',{...reviewComment,comment:'PRIVATE other reviewer'},'c')).statusCode,200);
+ const posted=await f.call('POST',url+'/comments',reviewComment,'b');assert.equal(posted.statusCode,200);
+ const view=posted.json();assert.deepEqual(Object.keys(view).sort(),['comments','expiresAt','snapshot']);assert.equal(view.comments.length,1);assert.deepEqual(Object.keys(view.comments[0]).sort(),['comment','createdAt','dimension','disclosure','id','reported','source']);assert.deepEqual(view.snapshot.items,[{question:'Selected?',answer:'Selected answer'}]);assert.match(view.comments[0].source,/A peer/);assert.match(view.comments[0].disclosure,/self-reported/);assert.doesNotMatch(posted.body,/PRIVATE|sourceId|reviewerCode|reference|audit|requestId|reviewerGrantId|reportReason/);
+ assert.equal((await f.call('POST',url+'/comments',reviewComment,'b')).json().comments.length,1);
+ assert.equal((await f.call('POST',url+'/comments',{...reviewComment,comment:'Changed retry'},'b')).statusCode,409);
+ assert.equal((await f.call('POST',url+'/comments',{...reviewComment,source:'Forged provenance'},'b')).statusCode>=400,true);
+ assert.equal((await f.call('POST',url+'/comments',{...reviewComment,consent:false},'b')).statusCode>=400,true);
+ assert.equal(exportFeedbackState(f.store,'a').packets[0]!.comments.length,3);
+ assert.deepEqual((await f.call('GET','/api/feedback',undefined,'b')).json(),{packets:[],reflections:[]});
+ }finally{await f.close();}
+});
+
+test('grants expire, revoke on reports, and disappear with deleted or revoked packets and restore',async()=>{
+ const f=await fixture();try{
+ const p=await selectedPacket(f),g=await grantTo(f,p.id),url=reviewPath(g);
+ f.store.put('a','feedback-grants',g.id,{...g,expiresAt:new Date(Date.now()-1).toISOString()});assert.equal((await f.call('GET',url,undefined,'b')).statusCode,404);
+ f.store.put('a','feedback-grants',g.id,g);const posted=(await f.call('POST',url+'/comments',reviewComment,'b')).json();
+ await f.call('POST',`/api/feedback/packets/${p.id}/comments/${posted.comments[0].id}/report`,{reason:'Abusive feedback'});
+ assert.ok(f.store.get<any>('a','feedback-grants',g.id).revokedAt);assert.equal((await f.call('GET',url,undefined,'b')).statusCode,404);assert.equal((await f.call('POST',url+'/comments',reviewComment,'b')).statusCode,404);
+ const second=await grantTo(f,p.id);assert.equal((await f.call('DELETE',`/api/feedback/packets/${p.id}/grants/${second.id}`,undefined,'b')).statusCode,404);
+ assert.equal((await f.call('DELETE',`/api/feedback/packets/${p.id}/grants/${second.id}`)).statusCode,200);assert.equal((await f.call('GET',reviewPath(second),undefined,'b')).statusCode,404);
+ const backup=exportFeedbackState(f.store,'a');assert.doesNotMatch(JSON.stringify(backup),/reviewerCode|reference|expiresAt/);importFeedbackState(f.store,'restored',backup);assert.deepEqual(f.store.list('restored','feedback-grants'),[]);assert.equal((await f.call('GET',`/api/feedback/review/restored/${p.id}/${g.id}`,undefined,'b')).statusCode,404);
+ await f.call('POST',`/api/feedback/packets/${p.id}/revoke`,{});assert.deepEqual(f.store.list('a','feedback-grants'),[]);assert.equal((await f.call('GET',url,undefined,'b')).statusCode,404);
+ const next=await selectedPacket(f,'next'),nextGrant=await grantTo(f,next.id);await f.call('DELETE',`/api/feedback/packets/${next.id}`);assert.deepEqual(f.store.list('a','feedback-grants'),[]);assert.equal((await f.call('GET',reviewPath(nextGrant),undefined,'b')).statusCode,404);
+ }finally{await f.close();}
+});
+
+test('grant consent, lifetime, self-review, and bounded active and total counts are enforced',async()=>{
+ const f=await fixture();try{
+ const p=await selectedPacket(f),url=`/api/feedback/packets/${p.id}/grants`,self=(await f.call('GET','/api/feedback/reviewer-code')).json().code,peer=(await f.call('GET','/api/feedback/reviewer-code',undefined,'b')).json().code;
+ assert.equal((await f.call('POST',url,{consent:true,reviewerCode:self,expiresInHours:1})).statusCode,400);
+ for(const payload of [{consent:false,reviewerCode:peer,expiresInHours:1},{consent:true,reviewerCode:peer,expiresInHours:169},{consent:true,reviewerCode:peer,expiresInHours:1.5},{consent:true,reviewerCode:'bearer-secret',expiresInHours:1}])assert.ok((await f.call('POST',url,payload)).statusCode>=400);
+ const grants=[];for(let i=0;i<5;i++)grants.push(await grantTo(f,p.id));assert.equal((await f.call('POST',url,{consent:true,reviewerCode:peer,expiresInHours:1})).statusCode,409);
+ assert.equal((await f.call('GET',url)).json().grants.length,5);
+ const template=grants[0];for(let i=5;i<20;i++)f.store.put('a','feedback-grants',`extra-${i}`,{...template,id:`extra-${i}`,packetId:'another'});
+ const next=await selectedPacket(f,'count-next');assert.equal((await f.call('POST',`/api/feedback/packets/${next.id}/grants`,{consent:true,reviewerCode:peer,expiresInHours:1})).statusCode,409);
+ for(let i=0;i<200;i++)f.store.put('a','feedback-grants',`total-${i}`,{...template,id:`total-${i}`,revokedAt:new Date().toISOString()});
+ for(const g of f.store.list<any>('a','feedback-grants'))if(!g.revokedAt)f.store.put('a','feedback-grants',g.id,{...g,revokedAt:new Date().toISOString()});
+ assert.equal((await f.call('POST',`/api/feedback/packets/${next.id}/grants`,{consent:true,reviewerCode:peer,expiresInHours:1})).statusCode,409);
+ }finally{await f.close();}
+});

@@ -195,7 +195,7 @@ try {
   assert.equal(submitted.length, 2);
   assert.notEqual(submitted[0].turnId, submitted[1].turnId, 'Each automatic answer targets its server question.');
   assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true, 'Completion releases every track.');
-  await page.locator('.answer-feedback summary').first().click();
+  await page.locator('.answer-feedback > h3').first().waitFor();
   await page.getByText(/Answer received at .* on the interview clock/).first().waitFor();
   await page.getByText(/Approximate detected speech span .* on the interview clock/).first().waitFor();
   await page.getByText(/This score relies on a locally transcribed answer. Transcript accuracy is not measured/i).first().waitFor();

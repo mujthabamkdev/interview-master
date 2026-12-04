@@ -1,23 +1,67 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { panelRecordSchema, panelStagesSchema, panelStateSchema, type PanelRecord, type PanelLoop, type PanelEvidence, type PanelStage } from '../shared/panel-contract.js';
-import type { Interview } from '../shared/types.js';
+import { panelContextSchema, panelRecordSchema, panelStagesSchema, panelStateSchema, type PanelRecord, type PanelLoop, type PanelEvidence, type PanelStage } from '../shared/panel-contract.js';
+import type { Interview, Profile } from '../shared/types.js';
 import type { VaultStore } from './store.js';
 export { panelStateSchema } from '../shared/panel-contract.js';
+const fail=(message:string,statusCode=409):never=>{throw Object.assign(new Error(message),{statusCode});};
+const contextFor=(profile:Profile)=>panelContextSchema.parse({role:profile.role,goal:profile.goal,company:profile.company??null});
+const sameContext=(left:NonNullable<PanelRecord['context']>,right:NonNullable<PanelRecord['context']>)=>left.role===right.role&&left.goal===right.goal&&left.company===right.company;
+const requiredPanel=(store:VaultStore,owner:string,id:string):PanelRecord=>{
+  const panel=store.get<PanelRecord>(owner,'panels',id);
+  return panel?panelRecordSchema.parse(panel):fail('Panel not found.',404);
+};
 
 function stageFor(session: Interview): PanelStage | undefined {
   return session.settings?.stage ?? session.interviewerSettings?.stage ?? (session.round === 'hr' ? 'screen' : session.round === 'behavioral' ? 'behavioral' : session.round === 'technical' ? 'technical' : ['coding','writing','design'].includes(session.round) ? 'work_sample' : undefined);
 }
 function sources(store: VaultStore, owner: string, panel: PanelRecord): Interview[] {
-  let context: string | undefined;
+  let context = panel.context;
   return panel.completedStages.map((item, index) => {
     const session = store.get<Interview>(owner, 'interviews', item.sessionId);
     if (!session || session.status !== 'completed' || stageFor(session) !== panel.stages[index]) throw Object.assign(new Error('Panel stages must reference your completed interviews in the selected order.'), { statusCode: 400 });
-    const currentContext = JSON.stringify([session.profileSnapshot.role, session.profileSnapshot.goal, session.profileSnapshot.company ?? null]);
-    if (context !== undefined && context !== currentContext) throw Object.assign(new Error('Panel interviews must share the same role, goal and company context.'), { statusCode: 400 });
+    const currentContext = contextFor(session.profileSnapshot);
+    if (context !== undefined && !sameContext(context,currentContext)) throw Object.assign(new Error('Panel interviews must share the same role, goal and company context.'), { statusCode: 400 });
     context = currentContext;
     return session;
+  });
+}
+
+function boundSession(store:VaultStore,owner:string,panel:PanelRecord):Interview|undefined{
+  if(!panel.activeSessionId)return undefined;
+  const interview=store.get<Interview & {panelId?:string}>(owner,'interviews',panel.activeSessionId);
+  if(!interview || interview.panelId!==panel.id || stageFor(interview)!==panel.stages[panel.completedStages.length] || !panel.context || !sameContext(panel.context,contextFor(interview.profileSnapshot)))fail('The bound panel interview is unavailable. Restore its matching interview before continuing.');
+  return interview;
+}
+
+/** The caller derives round/settings from stage and reuses existingSession before generating. */
+export function preparePanelInterview(store:VaultStore,owner:string,panelId:string,profile:Profile):{stage:PanelStage;existingSession?:Interview;handoffContext:string}{
+  const panel=requiredPanel(store,owner,panelId),sessions=sources(store,owner,panel);
+  const stage=panel.stages[panel.completedStages.length];
+  if(!stage)fail('This panel is already completed.');
+  const context=panel.context??(sessions[0]?contextFor(sessions[0].profileSnapshot):undefined);
+  if(context&&!sameContext(context,contextFor(profile)))fail('Your role, goal or company changed. Restore the panel context or start a new panel.');
+  const view=panelView(store,owner,panel);
+  // Do not pass prior answers, questions, free-text reflections or evaluator prose into an exam.
+  // Dimension names are included only when backed by current, uncorrected answer evidence.
+  const previousStages=view.handoffs.map((handoff,index)=>({stage:handoff.stage,supportedDimensions:[...new Set(handoff.evidence.flatMap(item=>item.dimensionId&&/^[a-zA-Z0-9_-]{1,60}$/.test(item.dimensionId)?[item.dimensionId]:[]))].slice(0,12),candidateReportedFatigue:handoff.fatigue,timeManagementReflectionRecorded:true,plannedMinutes:sessions[index]!.durationMinutes,elapsedSeconds:sessions[index]!.elapsedSeconds??null}));
+  return {stage:stage!,existingSession:boundSession(store,owner,panel),handoffContext:JSON.stringify({purpose:'Panel continuity only. Prior-stage topics and candidate self-reports are not evidence for the next answer, hiring probability or independent mastery. Do not reveal previous solutions or infer traits.',nextStage:stage,previousStages}).slice(0,6000)};
+}
+
+/** Atomically persist a validated opening and its panel binding; never overwrite a resumed draft. */
+export function bindPanelInterview(store:VaultStore,owner:string,panelId:string,interview:Interview & {panelId?:string}):void{
+  store.transaction(()=>{
+    const panel=requiredPanel(store,owner,panelId);
+    const prepared=preparePanelInterview(store,owner,panelId,interview.profileSnapshot);
+    if(interview.panelId!==undefined&&interview.panelId!==panelId)fail('The interview belongs to a different panel.');
+    if(prepared.existingSession){if(prepared.existingSession.id===interview.id)return;fail('This panel stage already has an interview. Resume it before continuing.');}
+    if(interview.status!=='active'||stageFor(interview)!==prepared.stage||interview.settings?.pressure!=='timeboxed')fail('The opening no longer matches the expected timeboxed panel stage.');
+    if(store.get(owner,'interviews',interview.id)||store.list<PanelRecord>(owner,'panels').some(item=>item.activeSessionId===interview.id||item.completedStages.some(stage=>stage.sessionId===interview.id)))fail('This interview is already linked or saved.');
+    const context=panel.context??contextFor(interview.profileSnapshot);
+    const updated=panelRecordSchema.parse({...panel,context,activeSessionId:interview.id});
+    store.put(owner,'interviews',interview.id,{...interview,panelId});
+    store.put(owner,'panels',panelId,updated);
   });
 }
 function evidenceFor(session: Interview): PanelEvidence[] {
@@ -50,9 +94,16 @@ export function panelView(store: VaultStore, owner: string, panel: PanelRecord):
 export function exportPanelState(store: VaultStore, owner: string) { return panelStateSchema.parse({ loops: store.list(owner, 'panels') }); }
 export function importPanelState(store: VaultStore, owner: string, raw: unknown): void {
   const incoming = panelStateSchema.parse(raw);
-  const merged = panelStateSchema.parse({ loops: [...new Map([...exportPanelState(store, owner).loops, ...incoming.loops].map(item => [item.id, item])).values()] });
+  // Existing progress/bindings win over an older backup. New bindings survive only with a
+  // matching owner interview already restored by the archive importer.
+  const current=exportPanelState(store,owner);
+  const additions=incoming.loops.filter(panel=>!current.loops.some(item=>item.id===panel.id)).map(panel=>{
+    if(!panel.activeSessionId)return panel;
+    try{boundSession(store,owner,panel);return panel;}catch{const {activeSessionId:_active,...rest}=panel;return rest;}
+  });
+  const merged = panelStateSchema.parse({ loops: [...current.loops,...additions] });
   for (const panel of merged.loops) sources(store, owner, panel);
-  for (const panel of incoming.loops) store.put(owner, 'panels', panel.id, panel);
+  for (const panel of additions) store.put(owner, 'panels', panel.id, panel);
 }
 export async function registerPanelRoutes(app: FastifyInstance, store: VaultStore) {
   app.get('/api/panels', async request => ({ loops: exportPanelState(store, request.ownerId).loops.map(panel => panelView(store, request.ownerId, panel)) }));
@@ -74,7 +125,10 @@ export async function registerPanelRoutes(app: FastifyInstance, store: VaultStor
     const panel = store.get<PanelRecord>(request.ownerId, 'panels', id);
     if (!panel) return reply.code(404).send({ error: 'Panel not found.' });
     if (panel.completedStages.length === panel.stages.length || panel.completedStages.some(item => item.sessionId === input.sessionId)) return reply.code(409).send({ error: 'This panel stage is already completed.' });
-    const updated = panelRecordSchema.parse({ ...panel, completedStages: [...panel.completedStages, { ...input, linkedAt: new Date().toISOString() }] });
+    if((panel.activeSessionId&&panel.activeSessionId!==input.sessionId)||(panel.context&&!panel.activeSessionId))return reply.code(409).send({error:'Complete the interview bound to this panel stage before advancing.'});
+    if(panel.activeSessionId){try{boundSession(store,request.ownerId,panel);}catch{return reply.code(409).send({error:'The bound panel interview is unavailable.'});}}
+    const {activeSessionId:_active,...record}=panel;
+    const updated = panelRecordSchema.parse({ ...record, completedStages: [...panel.completedStages, { ...input, linkedAt: new Date().toISOString() }] });
     try { sources(store, request.ownerId, updated); } catch { return reply.code(409).send({ error: 'Complete an interview for the expected stage before advancing.' }); }
     store.put(request.ownerId, 'panels', id, updated);
     return panelView(store, request.ownerId, updated);

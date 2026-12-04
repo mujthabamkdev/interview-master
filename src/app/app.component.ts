@@ -12,7 +12,7 @@ interface Round { id: string; title: string; category: string; duration: number;
 interface Turn { role: 'interviewer' | 'candidate'; content: string; }
 interface Session { id: string; title: string; date: string; minutes: number; answers: number; strict: boolean; transcript: Turn[]; assessment?: any; source: 'server'; round?: string; turns?: any[]; learningTarget?: {competencyId:string;observationId:string;sourceCheckId:string}; }
 
-@Component({ selector: 'app-root', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, imports: [CommonModule, FormsModule, ExpansionComponent, ModernSelectDirective, ModernDateDirective], templateUrl: './app.component.html', styleUrls: ['./app.component.css', './workspace-theme.css', './spoken-interview.css', './redesign.css'] })
+@Component({ selector: 'app-root', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, imports: [CommonModule, FormsModule, ExpansionComponent, ModernSelectDirective, ModernDateDirective], templateUrl: './app.component.html', styleUrls: ['./app.component.css', './workspace-theme.css', './spoken-interview.css', './redesign.css', './voice-first.css', './interviewer-app.css', './reference-theme.css', './studio-theme.css'] })
 export class AppComponent implements OnInit, OnDestroy {
   @ViewChild('cameraPreview') cameraPreview?: ElementRef<HTMLVideoElement>;
   readonly api = typeof window !== 'undefined' ? String((window as any).__INTERVIEW_API_BASE__ || '').replace(/\/$/, '') : '';
@@ -140,7 +140,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (this.mobileNavOpen && event.key === 'Escape') { event.preventDefault(); this.toggleNavigation(); return; }
     if (this.mobileNavOpen && event.key === 'Tab') { const elements = Array.from(document.querySelectorAll<HTMLElement>('.sidebar a[href],.sidebar button')).filter(element => element.offsetParent !== null); const first = elements[0], last = elements.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); } return; }
     if(this.sessionStage==='closed')return;
-    if(event.key==='Escape'){event.preventDefault();if(this.sessionStage!=='live')this.closeSession();else this.notify('Use Pause & save or End round to keep your work.');return;}
+    if(event.key==='Escape'){event.preventDefault();if(this.sessionStage!=='live')this.closeSession();else this.notify('Use Pause interview or End interview to keep your work.');return;}
     if(event.key==='Tab'&&this.sessionStage==='prepare'){const modal=document.querySelector('.interview-modal');if(!modal)return;const elements=Array.from(modal.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),a[href],summary,[tabindex="0"]')).filter(element=>element.offsetParent!==null);const first=elements[0],last=elements[elements.length-1];if(!first)return;if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
   };
   onMessage = (event: MessageEvent) => this.receiveLabResult(event);
@@ -154,9 +154,58 @@ export class AppComponent implements OnInit, OnDestroy {
   ];
   view: View = 'Today';
   settingsSection: 'profile' | 'connections' | 'privacy' | 'diagnostics' = 'profile';
-  learningTab: 'practice' | 'tutor' | 'library' = 'practice';
+  learningTab: 'practice' | 'tutor' | 'library' | 'toolkit' = 'tutor';
+  interviewTool: 'overview' | 'stories' | 'communication' | 'reflection' | 'shared' = 'overview';
+  toolkitToolsOpen = false;
+  interviewTab: 'sessions' | 'rounds' | 'panels' = 'sessions';
   profileDetailsOpen = false;
   profileDirty = false;
+  introductionTurns: {role: 'user' | 'assistant'; content: string}[] = [];
+  introductionReview = false;
+  introductionError = '';
+  introductionInput = '';
+  get homeInput(): string { return this.backendProfile?.confirmed ? this.coachInput : this.introductionInput; }
+  set homeInput(value: string) { if (this.backendProfile?.confirmed) this.coachInput = value; else this.introductionInput = value; }
+  get introductionQuestion(): string {
+    if (!this.profile.name.trim()) return 'Before we practise, what should I call you?';
+    if (!this.profile.role.trim()) return `Nice to meet you, ${this.profile.name}. What role are you interviewing for?`;
+    if (!this.profile.targetDate) return 'When would you like to be interview-ready? Give me a date in YYYY-MM-DD format.';
+    if (!Number.isInteger(Number(this.profile.weeklyHours)) || Number(this.profile.weeklyHours) < 1 || Number(this.profile.weeklyHours) > 40) return 'How many hours a week can you spend practising? Pick a realistic number from 1 to 40.';
+    return 'That gives us a starting point. Review these details, then we can begin your interview.';
+  }
+  get introductionComplete(): boolean { return !!this.profile.name.trim() && !!this.profile.role.trim() && !!this.profile.targetDate && Number.isInteger(Number(this.profile.weeklyHours)) && Number(this.profile.weeklyHours) >= 1 && Number(this.profile.weeklyHours) <= 40; }
+  async sendHomeMessage(): Promise<void> {
+    if (this.backendProfile?.confirmed) { await this.sendCoach(); return; }
+    const value = this.introductionInput.trim();
+    if (!value || this.coachDictating || this.coachTranscribing || this.coachSpeechStarting || this.profileSaving) return;
+    this.introductionError = '';
+    const field = !this.profile.name.trim() ? 'name' : !this.profile.role.trim() ? 'role' : !this.profile.targetDate ? 'targetDate' : !this.introductionComplete ? 'weeklyHours' : '';
+    if (!field) { this.introductionReview = true; return; }
+    if ((field === 'name' && value.length > 80) || (field === 'role' && value.length > 120)) { this.introductionError = 'Keep this answer a little shorter so it fits your saved profile.'; return; }
+    if (field === 'targetDate' && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value)) { this.introductionError = 'Use a real calendar date in YYYY-MM-DD format, such as 2027-03-15.'; return; }
+    if (field === 'weeklyHours' && (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 40)) { this.introductionError = 'Choose a whole number from 1 to 40 hours a week.'; return; }
+    if (!this.introductionTurns.length) this.introductionTurns.push({role: 'assistant', content: this.introductionQuestion});
+    this.profile[field] = value;
+    this.profileDirty = true;
+    this.introductionTurns.push({role: 'user', content: value}, {role: 'assistant', content: this.introductionQuestion});
+    this.introductionInput = '';
+    this.introductionReview = this.introductionComplete;
+    setTimeout(() => { document.querySelector('.interviewer-message:last-child')?.scrollIntoView({block: 'nearest', behavior: 'smooth'}); document.getElementById('home-message')?.focus({preventScroll: true}); });
+  }
+  reviseIntroduction(): void {
+    this.profile = {...this.profile, name: '', role: '', targetDate: '', weeklyHours: ''};
+    this.introductionTurns = []; this.introductionReview = false; this.introductionError = ''; this.introductionInput = ''; this.profileDirty = true;
+  }
+  async confirmIntroduction(): Promise<void> {
+    if (!this.introductionComplete || this.profileSaving) return;
+    const token = this.accessToken;
+    await this.saveProfile();
+    if (token === this.accessToken && !this.profileError && this.backendProfile?.confirmed) { this.introductionTurns = []; this.introductionReview = false; this.openSession(); }
+  }
+  prepareFromHome(roundId?: string): void {
+    if (!this.backendProfile?.confirmed) { this.go('Today'); this.notify('Let’s finish your introduction first.'); setTimeout(() => document.getElementById('home-message')?.focus()); return; }
+    this.openSession(this.allRounds.find(round => round.id === roundId) || this.rounds[0]);
+  }
   setupStep: 'choose' | 'check' = 'choose';
   answerMode: 'type' | 'speak' = 'type';
   setupPending = false;
@@ -165,31 +214,39 @@ export class AppComponent implements OnInit, OnDestroy {
   private routeHydrated = false;
   private changingRoute = false;
   private readonly onRouteChange = () => { void this.navigateHistory(); };
-  readonly learningTabs = [{id:'practice' as const,label:'My practice'}, {id:'tutor' as const,label:'Ask tutor'}, {id:'library' as const,label:'Library'}];
-  readonly settingsSections = [{id:'profile' as const,label:'Profile & goals'}, {id:'connections' as const,label:'Connections'}, {id:'privacy' as const,label:'Data & privacy'}, {id:'diagnostics' as const,label:'Advanced diagnostics'}];
+  readonly learningTabs = [{id:'practice' as const,label:'My practice'}, {id:'tutor' as const,label:'Ask tutor'}, {id:'library' as const,label:'Library'}, {id:'toolkit' as const,label:'Interview toolkit'}];
+  readonly interviewTools = [{id:'overview' as const,label:'Progress overview',description:'See what your practice shows.'}, {id:'stories' as const,label:'Stories',description:'Review examples saved from your experience.'}, {id:'communication' as const,label:'Communication',description:'Review how your answers came across.'}, {id:'reflection' as const,label:'Reflections',description:'Review notes from real interviews.'}, {id:'shared' as const,label:'Review requests',description:'Give feedback on material shared with you.'}];
+  readonly interviewTabs = [{id:'sessions' as const,label:'Sessions'}, {id:'rounds' as const,label:'Practice rounds'}, {id:'panels' as const,label:'Panel interviews'}];
+  readonly settingsSections = [{id:'profile' as const,label:'Your profile'}, {id:'connections' as const,label:'AI & voice'}, {id:'privacy' as const,label:'Privacy & backups'}, {id:'diagnostics' as const,label:'Troubleshooting'}];
   private focusPage(): void { window.scrollTo(0,0); document.title = (this.view === 'Settings' ? this.settingsSections.find(item=>item.id===this.settingsSection)?.label : this.view) + ' · Interview Master'; setTimeout(()=>{ const heading=document.querySelector<HTMLElement>('.page h1'); heading?.setAttribute('tabindex','-1'); heading?.focus({preventScroll:true}); }); }
   private writeHash(hash: string, replace = false): void { if (location.hash === hash) return; history[replace ? 'replaceState' : 'pushState'](null,'',location.pathname+location.search+hash); }
   private writeRoute(replace = false): void {
     let hash = '#/' + this.view.toLowerCase();
     if (this.view === 'Settings') hash += '/' + this.settingsSection;
-    if (this.view === 'Learning') { const params=new URLSearchParams(); if(this.exercise && this.learningTab==='practice')params.set('task',this.exercise.id); if(this.practiceSourceSession)params.set('from',this.practiceSourceSession.id); hash += '/' + this.learningTab + (params.size ? '?' + params.toString() : ''); }
-    if (this.view === 'Interviews' && this.selectedHistory) hash += '/report/' + encodeURIComponent(this.selectedHistory.id);
+    if (this.view === 'Learning') { const params=new URLSearchParams(); if(this.exercise && this.learningTab==='practice')params.set('task',this.exercise.id); if(this.learningTab==='toolkit')params.set('tool',this.interviewTool);if(this.practiceSourceSession)params.set('from',this.practiceSourceSession.id); hash += '/' + this.learningTab + (params.size ? '?' + params.toString() : ''); }
+    if (this.view === 'Interviews') {
+      if (this.selectedHistory) hash += '/report/' + encodeURIComponent(this.selectedHistory.id);
+      else if (this.interviewTab !== 'sessions') hash += '/' + this.interviewTab;
+    }
     this.writeHash(hash,replace);
   }
   private restoreRoute(): void {
     const [path,query] = location.hash.replace(/^#\/?/,'').split('?'); const parts=(path||'today').split('/'); const params=new URLSearchParams(query);
-    if(parts[0]!=='learning'||parts[1]!=='tutor')this.stopTutorMedia();
+    const homeDestination = !parts[0] || parts[0] === 'today';
+    if ((!this.backendProfile?.confirmed && homeDestination !== (this.view === 'Today')) || (parts[0] && parts[0]!=='today' && (parts[0]!=='learning'||(parts[1] && parts[1]!=='tutor')))) this.stopTutorMedia();
     if(parts[0]==='interview') { const saved=this.activeInterviews.find(item=>item.id===parts[1]); if(saved){this.resumeInterview(saved);return;} }
     this.view=({today:'Today',interviews:'Interviews',learning:'Learning',progress:'Progress',settings:'Settings',profile:'Settings',connections:'Settings'} as Record<string,View>)[parts[0]]||'Today';
     if(this.view==='Settings')this.settingsSection=this.settingsSections.some(item=>item.id===parts[1])?parts[1] as typeof this.settingsSection:parts[0]==='connections'?'connections':'profile';
     if(this.view==='Learning') {
-      this.learningTab=this.learningTabs.some(item=>item.id===parts[1])?parts[1] as typeof this.learningTab:'practice';
+      this.learningTab=this.learningTabs.some(item=>item.id===parts[1])?parts[1] as typeof this.learningTab:'tutor';
+      if(this.learningTab==='toolkit'){this.interviewTool=this.interviewTools.some(item=>item.id===params.get('tool'))?params.get('tool') as typeof this.interviewTool:'overview';this.toolkitToolsOpen=this.interviewTool!=='overview';}
       this.practiceSourceSession=this.sessions.find(item=>item.id===params.get('from'));
       const taskId=params.get('task');
       if(this.learningTab==='practice'&&!taskId&&this.exercise){this.rememberExerciseDraft();this.exercise=undefined;this.updateForegroundTimer();}
       if(taskId&&this.exercise?.id!==taskId){const task=this.tasks.find(item=>item.id===taskId);const exercise=this.curriculum.find(item=>item.id===taskId);if(task)this.openTask(task);else if(exercise)this.openExercise(exercise);else{this.rememberExerciseDraft();this.exercise=undefined;}}
     }
     this.selectedHistory=this.view==='Interviews'&&parts[1]==='report'?this.sessions.find(item=>item.id===parts[2]):undefined;
+    if(this.view==='Interviews')this.interviewTab=this.interviewTabs.some(item=>item.id===parts[1])?parts[1] as typeof this.interviewTab:'sessions';
     if(this.view==='Interviews'&&parts[1]==='new'){this.openSession();return;}
     this.writeRoute(true); this.focusPage();
   }
@@ -205,7 +262,9 @@ export class AppComponent implements OnInit, OnDestroy {
   openSettings(section: typeof this.settingsSection): void { this.settingsSection=section;this.go('Settings'); }
   private stopTutorMedia():void { this.stopCoachDictation(true);if(this.coachSpeaking){window.speechSynthesis?.cancel();this.coachSpeaking=false;} }
   setLearningTab(tab: typeof this.learningTab): void { if(tab!=='tutor')this.stopTutorMedia();this.learningTab=tab;this.go('Learning'); }
-  openReport(session: Session): void { this.stopTutorMedia();this.view='Interviews'; this.selectedHistory=session; this.writeRoute(); this.focusPage(); setTimeout(()=>document.querySelector<HTMLElement>('.transcript-card')?.scrollIntoView({block:'start'})); }
+  setInterviewTool(tool: typeof this.interviewTool): void { this.interviewTool=tool;this.toolkitToolsOpen=tool!=='overview';this.writeRoute(); }
+  setInterviewTab(tab: typeof this.interviewTab): void { this.interviewTab=tab;this.selectedHistory=undefined;this.writeRoute(); }
+  openReport(session: Session): void { this.stopTutorMedia();this.view='Interviews';this.interviewTab='sessions'; this.selectedHistory=session; this.writeRoute(); this.focusPage(); setTimeout(()=>document.querySelector<HTMLElement>('.transcript-card')?.scrollIntoView({block:'start'})); }
   returnToSourceReport(): void { if(this.practiceSourceSession)this.openReport(this.sessions.find(item=>item.id===this.practiceSourceSession!.id)||this.practiceSourceSession); }
   get todayDueCheck(): any { return this.learningSupportAllowed ? this.diagnosticState?.due?.[0] : undefined; }
   get recentCorrectionSession(): Session | undefined { return this.sessions.find(item=>this.priorityCorrectionTurn(item)); }
@@ -215,13 +274,16 @@ export class AppComponent implements OnInit, OnDestroy {
   async continueToday(): Promise<void> { if(this.activeInterviews.length){this.resumeInterview(this.activeInterviews[0]);return;} if(this.todayDueCheck){await this.startRetrieval(this.todayDueCheck.competencyId);return;} if(this.recentCorrectionSession&&this.learningSupportAllowed){this.draftPriorityRedo(this.recentCorrectionSession);return;} this.setLearningTab('practice');if(this.queuedTasks.length)this.openTask(this.queuedTasks[0]);else await this.checkWhereToStart(); }
   competencyLabel(id:string):string { for(const pack of this.rolePacks){const item=pack.competencies?.find((item:any)=>item.id===id);if(item)return item.title;}return String(id||'Competency').replace(/[-_]/g,' '); }
   get automaticSpeechReady(): boolean { return this.localSpeechReady && this.localSpeechDestination==='companion' && this.authConfig?.deployment!=='remote'; }
-  get beginBlocker(): string { return !this.accessToken?'Sign in to save this round.':!this.backendProfile?.confirmed?'Confirm your profile before starting.':!this.selectedProviderReady?'Select a ready AI provider.':this.answerMode==='speak'&&!this.automaticSpeechReady?'Automatic Speak needs a ready companion on this computer. Choose Type for reviewed dictation or typed answers.':''; }
-  repairSetup(): void { this.setupPending=true;this.closeSession();this.go(!this.accessToken||!this.selectedProviderReady||this.answerMode==='speak'&&!this.automaticSpeechReady?'Connections':'Profile'); }
+  get beginBlocker(): string { return !this.accessToken?'Sign in to save this round.':!this.backendProfile?.confirmed?'Confirm your profile before starting.':!this.selectedProviderReady?'Select a ready AI provider.':''; }
+  repairSetup(): void { this.setupPending=true;this.closeSession();this.go(!this.accessToken||!this.selectedProviderReady?'Connections':'Profile'); }
   returnToSetup(): void { this.stopTutorMedia();this.sessionStage='prepare';this.setupStep='check';this.setupPending=false;this.writeHash('#/interviews/new');this.focusSession(); }
   private focusSession(): void { document.title=(this.sessionStage==='live'?'Interview':this.sessionStage==='debrief'?'Round report':'Interview setup')+' · Interview Master';window.scrollTo(0,0);setTimeout(()=>{const heading=document.getElementById('session-heading');heading?.setAttribute('tabindex','-1');heading?.focus();}); }
   onRoundChanged(round:Round):void { this.selectedRound=round;this.interviewSettings={...this.interviewSettings,stage:this.typeForRound(round)==='behavioral'?'behavioral':this.typeForRound(round)==='hr'?'screen':['coding','writing','design'].includes(this.typeForRound(round))?'work_sample':'technical'}; }
   answerModeSwitching = false;
   answerModeDiscardWarning = false;
+  sessionPaused = false;
+  endChoiceOpen = false;
+  retrySkipped = false;
   async setAnswerMode(mode:'type'|'speak'): Promise<void> {
     if(this.sessionStage!=='live'){this.answerMode=mode;return;}
     if(mode===this.answerMode||this.answerModeSwitching||this.sessionBusy||this.finishing||this.controlBusy||this.workSampleBusy||this.spokenStarting||this.speechStarting||this.listening||this.speechTranscribing)return;
@@ -244,22 +306,27 @@ export class AppComponent implements OnInit, OnDestroy {
   async openIndependentFromReport(session:Session):Promise<void> { const candidate=this.independentReportObservation(session);if(!candidate||!this.learningSupportAllowed)return;this.practiceSourceSession=session;this.closeSession();await this.startRetrieval(candidate.competencyId,candidate.source.observationId); }
   async openReportDiagnostic(session:Session):Promise<void> { if(!this.learningSupportAllowed)return;this.practiceSourceSession=session;this.closeSession();await this.checkWhereToStart(); }
   hasIndependentFromReport(session:Session): boolean { return this.learningSupportAllowed&&!!this.independentReportObservation(session); }
-  reviewTranscript(): void { const section=document.querySelector<HTMLElement>('.report-details');const answer=section?.querySelector<HTMLDetailsElement>('.answer-feedback');if(answer){answer.open=true;answer.scrollIntoView({block:'start'});answer.querySelector<HTMLElement>('summary')?.focus();} }
+  reviewTranscript(): void {
+    const report=document.querySelector<HTMLElement>('.report-details');
+    const correction=report?.querySelector<HTMLDetailsElement>('.transcript-correction');
+    if(correction){correction.open=true;correction.scrollIntoView({block:'center'});correction.querySelector<HTMLElement>('textarea')?.focus({preventScroll:true});}
+    else {const heading=report?.querySelector<HTMLElement>('.answer-feedback > h3');heading?.setAttribute('tabindex','-1');heading?.focus();}
+  }
 
   mobileNavOpen = false;
   accountMenuOpen = false;
   profile: Profile = { name: '', role: '', experience: '', location: '', targetMarket: '', targetDate: '', weeklyHours: '', focus: '', cvName: '', cvSize: 0 };
   private readonly initialProfile: Profile = {...this.profile};
   readonly rounds: Round[] = [
-    { id: 'angular-architecture', title: 'Technical interview', category: 'Technical', duration: 45, description: 'Explore technical decisions relevant to your saved experience and target role.' },
-    { id: 'system-design', title: 'Full-stack system design', category: 'System design', duration: 50, description: 'Design a reliable system, from the browser to the database.' },
-    { id: 'leadership', title: 'Leading an engineering team', category: 'Behavioural', duration: 30, description: 'Tell clear stories about decisions, influence, and team growth.' },
-    { id: 'javascript', title: 'JavaScript & browser fundamentals', category: 'Technical', duration: 35, description: 'Reason through async behaviour, performance, and browser internals.' }
+    { id: 'angular-architecture', title: 'Technical interview', category: 'Technical', duration: 45, description: 'Explain how your systems work, compare trade-offs, and connect decisions to your experience.' },
+    { id: 'system-design', title: 'Full-stack system design', category: 'System design', duration: 50, description: 'Shape a full-stack service from requirements through data flow, reliability, and scale.' },
+    { id: 'leadership', title: 'Leading an engineering team', category: 'Behavioural', duration: 30, description: 'Build concise stories about a decision, your contribution, and the outcome.' },
+    { id: 'javascript', title: 'JavaScript & browser fundamentals', category: 'Technical', duration: 35, description: 'Work through JavaScript problems and talk through your approach as you solve them.' }
   ];
   extraRounds: Round[] = [
-    {id:'project',title:'Project deep dive',category:'Experience',duration:30,description:'Explain your contribution, hardest decisions, and defensible outcomes.'},
-    {id:'writing',title:'Technical writing',category:'Communication',duration:25,description:'Turn a complex technical choice into a clear design note.'},
-    {id:'hr',title:'Recruiter & HR screen',category:'Career',duration:20,description:'Practise a focused introduction for your target role and markets.'}
+    {id:'project',title:'Project deep dive',category:'Experience',duration:30,description:'Walk through a project you know well: your role, key decisions, and results you can explain.'},
+    {id:'writing',title:'Technical writing',category:'Communication',duration:25,description:'Turn a technical decision into a clear design note for a specific audience.'},
+    {id:'hr',title:'Recruiter & HR screen',category:'Career',duration:20,description:'Practise your introduction, career goals, and common recruiter questions.'}
   ];
   get allRounds():Round[]{return [...this.rounds,...this.extraRounds];}
   tasks: {id:string;title:string;category:string;minutes:number;detail:string;done:boolean;competencyId?:string;source?:string}[] = [];
@@ -267,6 +334,10 @@ export class AppComponent implements OnInit, OnDestroy {
   expandedTask = '';
   sessions: Session[] = [];
   activeInterviews: any[] = [];
+  pendingActiveInterviewDiscard: any;
+  discardingActiveInterviewId = '';
+  activeInterviewDiscardError = '';
+  private activeInterviewDiscardReturnFocus?: HTMLElement;
   progressSaveTimer?: ReturnType<typeof setTimeout>;
   progressSaving = false;
   progressStatus = '';
@@ -279,6 +350,7 @@ export class AppComponent implements OnInit, OnDestroy {
   selectedRound = this.rounds[0];
   harness = 'codex';
   strictMode = false;
+  panelId = '';
   interviewSettings = {stage:'technical',persona:'neutral',pressure:'standard'};
   coachSpeaking = false;
   sessionStage: 'closed' | 'prepare' | 'live' | 'debrief' = 'closed';
@@ -388,7 +460,6 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly stopMediaOnPageHide = () => { this.pauseForegroundTimer(); this.setAudioRetention(false); this.stopMedia(); this.stopCoachDictation(true); };
   speechSupported = typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
   profileSaving = false;
-  pasteWarning = '';
   cvError = '';
 
   ngOnInit(): void {
@@ -408,12 +479,12 @@ export class AppComponent implements OnInit, OnDestroy {
   removeLegacyBrowserContent():void {try{const keys=Object.keys(localStorage).filter(key=>['im-profile','im-sessions','im-learning','im-task-dates'].includes(key)||['im-answer-','im-code-','im-native-','im-diagram-'].some(prefix=>key.startsWith(prefix)));for(const key of keys)localStorage.removeItem(key);}catch{}}
   readLocal<T>(key: string, fallback: T): T { return this.temporaryWork[key]??fallback; }
   saveLocal(key: string, value: unknown): void { if(!['im-profile','im-sessions','im-learning'].includes(key))this.temporaryWork[key]=value; }
-  resetPrivateState():void {this.routeHydrated=false;this.profileDirty=false;this.setupPending=false;this.profileDetailsOpen=false;this.learningTab='practice';this.practiceSourceSession=undefined;this.strictMode=false;this.resetForegroundTimer();this.foregroundTimingAllowed=true;this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus='';this.stopMedia();this.stopCoachDictation(true);this.coachSpeaking=false;this.interviewSettings={stage:'technical',persona:'neutral',pressure:'standard'};this.practice=undefined;this.clearSourceMeasurements();this.deliveryReview=undefined;this.transcriptCorrection={};this.outcomeDraft={competencyId:'',phase:'practice',activeMinutes:0,assistance:'unknown',itemId:'',note:''};this.outcomeMinutesEdited=false;this.rolePacks=[];this.activeLesson=undefined;this.diagnosticState=undefined;this.diagnosticSession=undefined;this.activeCheck=undefined;this.checkAnswer='';this.checkAssistance='unknown';this.checkTranscription='clear';this.checkBusy=false;this.checkError='';this.checkHelp=undefined;this.checkScaffolding='';this.checkCorrection=false;this.practiceError='';this.artifactStatus='';this.showBacklog=false;this.storyDraft={title:'',situation:'',action:'',ownership:'',tradeoffs:'',outcome:'',competencies:[],sourceQuote:'',confirmed:false};this.storyCompetencies='';if(this.timer)clearInterval(this.timer);this.sandboxFrame?.remove();if(this.labTimeout)clearTimeout(this.labTimeout);this.profile={...this.initialProfile};this.backendProfile=undefined;this.coachMessages=[];this.coachInput='';this.coachError='';this.coachRetryMessage='';this.coachRequestId='';this.coachRequestMessage='';this.coachRequestProvider='';this.coachBusy=false;this.profileSuggestions=undefined;this.profileSuggestionSources=undefined;this.profileError='';this.finishDraftWarning=false;this.sessions=[];this.activeInterviews=[];if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);this.progressSaving=false;this.progressStatus='';this.pausing=false;this.tasks=this.initialTasks.map(task=>({...task}));this.providers=[];this.curriculum=[];this.learningPlan=undefined;this.nativeLab=undefined;this.exercise=undefined;this.exerciseAnswer='';this.labCode='';this.nativeCode='';this.labResults=[];this.nativeResults=[];this.labBusy=false;this.nativeBusy=false;this.nativeError='';this.labError='';this.temporaryWork={};this.protectedTaskAnswers={};this.diagramNodes=[];this.diagramEdges=[];this.diagramNote='';this.nodeLabel='';this.selectedNode=0;this.selectedHistory=undefined;this.lastSession=undefined;this.transcript=[];this.answer='';this.retryAnswer='';this.sessionAssessment=undefined;this.sessionStage='closed';this.sessionError='';this.sessionId='';this.selectedWorkSampleId='';this.activeWorkSample=undefined;this.sessionBusy=false;this.finishing=false;this.resumeBusy=false;this.profileSaving=false;this.backupBusy=false;this.cvError='';this.backupPassphrase='';this.backupError='';this.configured=false;this.expandedTask='';this.taskCompletionDates={};try{localStorage.removeItem('im-task-dates');}catch{}}
+  resetPrivateState():void {this.introductionInput='';this.introductionTurns=[];this.introductionReview=false;this.introductionError='';this.routeHydrated=false;this.profileDirty=false;this.setupPending=false;this.profileDetailsOpen=false;this.learningTab='tutor';this.interviewTab='sessions';this.interviewTool='overview';this.toolkitToolsOpen=false;this.practiceSourceSession=undefined;this.strictMode=false;this.resetForegroundTimer();this.foregroundTimingAllowed=true;this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus='';this.stopMedia();this.stopCoachDictation(true);this.coachSpeaking=false;this.interviewSettings={stage:'technical',persona:'neutral',pressure:'standard'};this.practice=undefined;this.clearSourceMeasurements();this.deliveryReview=undefined;this.transcriptCorrection={};this.outcomeDraft={competencyId:'',phase:'practice',activeMinutes:0,assistance:'unknown',itemId:'',note:''};this.outcomeMinutesEdited=false;this.rolePacks=[];this.activeLesson=undefined;this.diagnosticState=undefined;this.diagnosticSession=undefined;this.activeCheck=undefined;this.checkAnswer='';this.checkAssistance='unknown';this.checkTranscription='clear';this.checkBusy=false;this.checkError='';this.checkHelp=undefined;this.checkScaffolding='';this.checkCorrection=false;this.practiceError='';this.artifactStatus='';this.showBacklog=false;this.storyDraft={title:'',situation:'',action:'',ownership:'',tradeoffs:'',outcome:'',competencies:[],sourceQuote:'',confirmed:false};this.storyCompetencies='';if(this.timer)clearInterval(this.timer);this.sandboxFrame?.remove();if(this.labTimeout)clearTimeout(this.labTimeout);this.profile={...this.initialProfile};this.backendProfile=undefined;this.coachMessages=[];this.coachInput='';this.coachError='';this.coachRetryMessage='';this.coachRequestId='';this.coachRequestMessage='';this.coachRequestProvider='';this.coachBusy=false;this.profileSuggestions=undefined;this.profileSuggestionSources=undefined;this.profileError='';this.finishDraftWarning=false;this.sessions=[];this.activeInterviews=[];this.pendingActiveInterviewDiscard=undefined;this.discardingActiveInterviewId='';this.activeInterviewDiscardError='';this.activeInterviewDiscardReturnFocus=undefined;if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);this.progressSaving=false;this.progressStatus='';this.pausing=false;this.tasks=this.initialTasks.map(task=>({...task}));this.providers=[];this.curriculum=[];this.learningPlan=undefined;this.nativeLab=undefined;this.exercise=undefined;this.exerciseAnswer='';this.labCode='';this.nativeCode='';this.labResults=[];this.nativeResults=[];this.labBusy=false;this.nativeBusy=false;this.nativeError='';this.labError='';this.temporaryWork={};this.protectedTaskAnswers={};this.diagramNodes=[];this.diagramEdges=[];this.diagramNote='';this.nodeLabel='';this.selectedNode=0;this.selectedHistory=undefined;this.lastSession=undefined;this.transcript=[];this.answer='';this.retryAnswer='';this.sessionAssessment=undefined;this.sessionStage='closed';this.sessionError='';this.sessionId='';this.selectedWorkSampleId='';this.activeWorkSample=undefined;this.sessionBusy=false;this.finishing=false;this.resumeBusy=false;this.profileSaving=false;this.backupBusy=false;this.cvError='';this.backupPassphrase='';this.backupError='';this.configured=false;this.expandedTask='';this.taskCompletionDates={};try{localStorage.removeItem('im-task-dates');}catch{}}
   notify(message: string): void { this.toast = message; if (this.toastTimer) clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => this.toast = '', 4500); }
   go(view: View): void {
     if (view === 'Profile') { this.settingsSection = 'profile'; view = 'Settings'; }
     if (view === 'Connections') { this.settingsSection = 'connections'; view = 'Settings'; }
-    if (view !== 'Learning') this.stopTutorMedia();
+    if ((!this.backendProfile?.confirmed && (view === 'Today') !== (this.view === 'Today')) || (view !== 'Today' && !(view === 'Learning' && this.learningTab === 'tutor'))) this.stopTutorMedia();
     this.accountMenuOpen = false; this.mobileNavOpen = false; this.view = view;
     if (view !== 'Interviews') this.selectedHistory = undefined;
     this.updateForegroundTimer(); this.writeRoute(); this.focusPage();
@@ -424,6 +495,38 @@ export class AppComponent implements OnInit, OnDestroy {
   get initials(): string { return this.accessToken ? this.profile.name.split(' ').map(part => part[0]).join('').slice(0, 2) || 'ME' : 'G'; }
   get totalMinutes(): number { return this.sessions.reduce((total, session) => total + session.minutes, 0); }
   get weekMinutes(): number { const cutoff = Date.now() - 7 * 86400000; return this.sessions.filter(s => new Date(s.date).getTime() > cutoff).reduce((total, session) => total + session.minutes, 0) + this.tasks.filter(t => t.done && new Date(this.taskCompletionDates[t.id] || 0).getTime() > cutoff).reduce((total, task) => total + task.minutes, 0); }
+  get weeklyPracticeActivity(): { day: string; date: string; minutes: number; interviews: number; tasks: number; isToday: boolean }[] {
+    const today = new Date();
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(start);
+      date.setDate(start.getDate() - (6 - index));
+      const sameLocalDay = (value: string): boolean => {
+        const at = new Date(value);
+        return Number.isFinite(at.getTime()) && at.getFullYear() === date.getFullYear() && at.getMonth() === date.getMonth() && at.getDate() === date.getDate();
+      };
+      const interviews = this.sessions.filter(session => sameLocalDay(session.date));
+      const tasks = this.tasks.filter(task => task.done && sameLocalDay(this.taskCompletionDates[task.id] || ''));
+      return {
+        day: date.toLocaleDateString(undefined, { weekday: 'short' }),
+        date: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+        minutes: interviews.reduce((sum, session) => sum + session.minutes, 0) + tasks.reduce((sum, task) => sum + task.minutes, 0),
+        interviews: interviews.length,
+        tasks: tasks.length,
+        isToday: index === 6
+      };
+    });
+  }
+  get weeklyPracticePeak(): number { return Math.max(0, ...this.weeklyPracticeActivity.map(day => day.minutes)); }
+  activityBarHeight(minutes: number): number { return minutes > 0 && this.weeklyPracticePeak > 0 ? Math.max(8, Math.round(minutes / this.weeklyPracticePeak * 100)) : 0; }
+  get assessmentHistory(): { title: string; date: string; score: number }[] {
+    return this.assessedSessions.slice().sort((a, b) => a.date.localeCompare(b.date)).slice(-6).map(session => ({
+      title: session.title,
+      date: new Date(session.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+      score: Math.max(0, Math.min(100, Number(session.assessment?.score) || 0))
+    }));
+  }
+  get independentCompetencyCount(): number { return this.diagnosticState?.learnerState?.competencies?.length || 0; }
   get weekPercent(): number { const goal = Number(this.profile.weeklyHours); return goal > 0 ? Math.min(100, Math.round(this.weekMinutes / (goal * 60) * 100)) : 0; }
   get hasWeeklyGoal(): boolean { return Number(this.profile.weeklyHours) > 0; }
   get queuedTasks():typeof this.tasks{if(this.showBacklog)return [...this.tasks.filter(task=>!task.done),...this.tasks.filter(task=>task.done)];const decisions=this.learningPlan?.decisions;if(Array.isArray(decisions))return this.tasks.filter(task=>!task.done&&decisions.some((item:any)=>item.taskId===task.id&&item.action==='keep')).slice(0,5);return [...this.tasks.filter(task=>!task.done),...this.tasks.filter(task=>task.done)].slice(0,5);}
@@ -459,7 +562,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if(options.signal?.aborted)abortFromCaller();else options.signal?.addEventListener('abort',abortFromCaller,{once:true});
     const timeout = setTimeout(() => controller.abort(), (path.includes('/turn') || path === '/api/interviews' || path === '/api/coach' || (path.includes('/api/retrieval/') && path.endsWith('/answer'))) ? 130000 : path.includes('/native-labs/run') ? 30000 : path.includes('/speech/transcribe') ? 110000 : 20000);
     try {
-      const response = await fetch(this.api + path, { ...options, signal: controller.signal, headers: { 'Content-Type': 'application/json', ...(this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : {}), ...options.headers } });
+      const response = await fetch(this.api + path, { ...options, signal: controller.signal, headers: { ...(options.body != null ? { 'Content-Type': 'application/json' } : {}), ...(this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : {}), ...options.headers } });
       const body = await response.json().catch(() => { throw new Error('The interview API is unavailable at this address. Use the local app for connected interviews.'); });
       if(requestToken && requestToken!==this.accessToken)throw new Error('The workspace was locked. This response was discarded.');
       if (!response.ok) { const error = new Error(body.error || body.message || `Service returned ${response.status}.`); (error as Error & {status?:number}).status = response.status; throw error; }
@@ -602,21 +705,33 @@ export class AppComponent implements OnInit, OnDestroy {
     this.backendMessage=this.configured ? 'Workspace unlocked. A CLI harness is ready for interviews.' : 'Workspace unlocked. Connect a CLI harness to enable AI follow-ups.';
 
     this.workspaceReady = true;
-    if(!this.routeHydrated){this.routeHydrated=true;if(!profile.confirmed){this.openSettings('profile');}else this.restoreRoute();}
+    if(!this.routeHydrated){this.routeHydrated=true;this.restoreRoute();}
   }
   mapTranscript(interview:any): Turn[] { return interview.turns.flatMap((turn:any)=>[{role:'interviewer' as const,content:turn.question},...(turn.answer?[{role:'candidate' as const,content:turn.answer}]:[])]); }
   mapInterview(interview:any): Session { return {id:interview.id,title:({'project':'Project deep dive','technical':'Technical interview','coding':'Live coding & debugging','writing':'Technical writing','design':'Full-stack system design','behavioral':'Leading an engineering team','hr':'Recruiter & HR screen'} as Record<string,string>)[interview.round] || interview.round,date:interview.createdAt,minutes:Math.max(1,Math.ceil((interview.elapsedSeconds??0)/60)),answers:interview.turns.filter((turn:any)=>turn.answer).length,strict:interview.mode==='exam',transcript:this.mapTranscript(interview),assessment:interview.assessment,turns:interview.turns,learningTarget:interview.learningTarget,source:'server',round:interview.round}; }
-  preparePanelStage(stage:string):void{const type=({screen:'hr',behavioral:'behavioral',technical:'technical',work_sample:'coding'} as Record<string,string>)[stage]||'technical';this.openSession(this.roundForType(type));this.interviewSettings={stage,persona:'neutral',pressure:'timeboxed'};}
+  async preparePanelStage(selection:{panelId:string;stage:string;sessionId?:string}):Promise<void>{
+    const token=this.accessToken,generation=++this.sessionStartGeneration,route=location.hash;
+    if(selection.sessionId){
+      try{const raw=await this.request('/api/interviews/'+encodeURIComponent(selection.sessionId));if(token!==this.accessToken||generation!==this.sessionStartGeneration||route!==location.hash)return;if(raw.status==='completed')this.openReport(this.mapInterview(raw));else this.resumeInterview(raw);}
+      catch(error){if(token===this.accessToken)this.notify(this.errorText(error));}
+      return;
+    }
+    const type=({screen:'hr',behavioral:'behavioral',technical:'technical',work_sample:'coding'} as Record<string,string>)[selection.stage]||'technical';
+    this.openSession(this.roundForType(type));this.panelId=selection.panelId;this.interviewSettings={stage:selection.stage,persona:'neutral',pressure:'timeboxed'};
+  }
   roundType(): string { return ({'angular-architecture':'technical','system-design':'design','leadership':'behavioral','javascript':'coding','project':'project','writing':'writing','hr':'hr'} as Record<string,string>)[this.selectedRound.id]||'technical'; }
   typeForRound(round:Round):string{return ({'angular-architecture':'technical','system-design':'design','leadership':'behavioral','javascript':'coding','project':'project','writing':'writing','hr':'hr'} as Record<string,string>)[round.id]||'technical';}
   roundForType(type:string):Round{return this.allRounds.find(round=>this.typeForRound(round)===type)||this.rounds[0];}
   get interviewLoop():{round:Round;active:any;latest?:Session}[]{return ['project','technical','coding','writing','design','behavioral','hr'].map(type=>({round:this.roundForType(type),active:this.activeInterviews.find(interview=>interview.round===type),latest:this.sessions.find(session=>session.source==='server'&&session.round===type)}));}
   updateActive(interview:any):void{if(!interview?.id)return;this.activeInterviews=interview.status==='completed'?this.activeInterviews.filter(item=>item.id!==interview.id):[interview,...this.activeInterviews.filter(item=>item.id!==interview.id)];}
+  requestActiveInterviewDiscard(interview:any,event:Event):void{if(!interview?.id||this.discardingActiveInterviewId)return;this.pendingActiveInterviewDiscard=interview;this.activeInterviewDiscardError='';this.activeInterviewDiscardReturnFocus=event.currentTarget as HTMLElement;setTimeout(()=>document.getElementById('active-interview-discard-confirm')?.querySelector<HTMLElement>('button:not([disabled])')?.focus());}
+  cancelActiveInterviewDiscard():void{if(this.discardingActiveInterviewId)return;this.pendingActiveInterviewDiscard=undefined;this.activeInterviewDiscardError='';setTimeout(()=>this.activeInterviewDiscardReturnFocus?.isConnected&&this.activeInterviewDiscardReturnFocus.focus());}
+  async confirmActiveInterviewDiscard():Promise<void>{const interview=this.pendingActiveInterviewDiscard;if(!interview?.id||this.discardingActiveInterviewId)return;const id=String(interview.id);this.discardingActiveInterviewId=id;this.activeInterviewDiscardError='';try{await this.request(`/api/interviews/${encodeURIComponent(id)}`,{method:'DELETE'});this.activeInterviews=this.activeInterviews.filter(item=>item.id!==id);this.pendingActiveInterviewDiscard=undefined;this.updateForegroundTimer();let refreshed=true;try{await this.loadRemote();}catch{refreshed=false;this.learningPlan=undefined;this.diagnosticState=undefined;}this.notify(refreshed?'Round discarded. Its saved answers and linked progress evidence were removed.':'Round discarded. Reconnect to refresh the remaining progress details.');setTimeout(()=>document.getElementById('previous-sessions-heading')?.focus());}catch(error){this.activeInterviewDiscardError=this.errorText(error);}finally{this.discardingActiveInterviewId='';}}
   startSessionTimer():void{if(this.timer)clearInterval(this.timer);this.timer=setInterval(()=>{this.sessionElapsed++;if(this.sessionElapsed%10===0&&!this.sessionBusy)void this.saveSessionProgress();},1000);}
-  resumeInterview(raw:any):void{this.answerMode='type';this.answerModeSwitching=false;this.answerModeDiscardWarning=false;this.stopTutorMedia();this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus='';this.stopSpokenInterview();this.modalReturnFocus=document.activeElement as HTMLElement;this.selectedRound={...this.roundForType(raw.round),duration:raw.durationMinutes};this.harness=raw.provider;this.strictMode=raw.mode==='exam';this.interviewSettings=raw.settings||{stage:raw.round==='behavioral'?'behavioral':raw.round==='hr'?'screen':['coding','writing','design'].includes(raw.round)?'work_sample':'technical',persona:'neutral',pressure:'standard'};this.activeWorkSample=raw.workSample;this.sessionId=raw.id;this.currentInterviewTurnId=raw.turns.at(-1)?.id||'';this.retryTurnId=raw.turns.at(-1)?.id||'';this.sessionSource='server';this.transcript=this.mapTranscript(raw);this.answer=raw.draft||'';this.sessionElapsed=raw.elapsedSeconds||0;this.questionIndex=Math.max(0,raw.turns.length-1);this.sessionAssessment=raw.assessment;const last=raw.turns.at(-1);this.retryAnswer=last?.answer&&last.assessment?.status!=='assessed'?last.answer:'';this.sessionComplete=false;this.sessionBusy=false;this.sessionError=this.retryAnswer?'Your last answer is saved. Retry its assessment or finish this round.':'';this.progressStatus='Resumed from your encrypted vault.';this.interviewAnnouncement='Interview resumed. The current question is ready.';this.cameraError='';this.sessionReturnHash=location.hash.startsWith('#/interview/')?'#/today':location.hash;this.sessionStage='live';this.writeHash('#/interview/'+this.sessionId);this.focusSession();this.updateForegroundTimer();this.startSessionTimer();setTimeout(()=>document.querySelector<HTMLElement>('.interview-modal .close-button')?.focus());}
+  resumeInterview(raw:any):void{this.panelId=raw.panelId||'';this.answerMode='type';this.questionVoice=false;this.answerModeSwitching=false;this.answerModeDiscardWarning=false;this.sessionPaused=false;this.endChoiceOpen=false;this.stopTutorMedia();this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus='';this.stopSpokenInterview();this.modalReturnFocus=document.activeElement as HTMLElement;this.selectedRound={...this.roundForType(raw.round),duration:raw.durationMinutes};this.harness=raw.provider;this.strictMode=raw.mode==='exam';this.interviewSettings=raw.settings||{stage:raw.round==='behavioral'?'behavioral':raw.round==='hr'?'screen':['coding','writing','design'].includes(raw.round)?'work_sample':'technical',persona:'neutral',pressure:'standard'};this.activeWorkSample=raw.workSample;this.sessionId=raw.id;this.currentInterviewTurnId=raw.turns.at(-1)?.id||'';this.retryTurnId=raw.turns.at(-1)?.id||'';this.sessionSource='server';this.transcript=this.mapTranscript(raw);this.answer=raw.draft||'';this.sessionElapsed=raw.elapsedSeconds||0;this.questionIndex=Math.max(0,raw.turns.length-1);this.sessionAssessment=raw.assessment;const last=raw.turns.at(-1);this.retryAnswer=last?.answer&&last.assessment?.status!=='assessed'?last.answer:'';this.retrySkipped=Boolean(last?.skipped);this.sessionComplete=false;this.sessionBusy=false;this.sessionError=this.retryAnswer?'Your last answer is saved. Retry it or continue the interview.':'';this.progressStatus='Resumed from your encrypted vault.';this.interviewAnnouncement='Interview resumed. The current question is ready.';this.cameraError='';this.sessionReturnHash=location.hash.startsWith('#/interview/')?'#/today':location.hash;this.sessionStage='live';this.writeHash('#/interview/'+this.sessionId);this.focusSession();this.updateForegroundTimer();this.startSessionTimer();setTimeout(()=>document.querySelector<HTMLElement>('.interview-modal .close-button')?.focus());}
   onAnswerChanged():void{if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);if(this.sessionSource==='server')this.progressSaveTimer=setTimeout(()=>void this.saveSessionProgress(),900);}
-  get interviewerPhase():string { return this.spokenState.active ? this.spokenState.phase : this.questionSpeaking ? 'speaking' : this.sessionBusy ? 'thinking' : 'off'; }
-  get interviewerStateLabel():string { if(this.spokenState.active&&this.spokenState.phase==='thinking'&&this.spokenState.detail.startsWith('Transcribing'))return 'Transcribing stopped clip';if(this.speechTranscribing)return 'Transcribing stopped clip';if(this.listening)return 'Capturing audio';if(this.sessionBusy)return 'Preparing follow-up';return ({off:'Waiting for your answer · microphone off',preparing:'Preparing local audio',listening:'Capturing audio',thinking:'Waiting for the follow-up',speaking:'Playing question',paused:'Thinking time · microphone off',error:'Recovery needed · microphone off'} as Record<string,string>)[this.interviewerPhase] || 'Microphone off'; }
+  get interviewerPhase():string { return this.spokenState.active ? this.spokenState.phase : this.questionSpeaking ? 'speaking' : this.sessionBusy || this.speechTranscribing ? 'thinking' : this.listening ? 'listening' : this.speechStarting ? 'preparing' : 'off'; }
+  get interviewerStateLabel():string { if(this.spokenState.active&&this.spokenState.phase==='thinking'&&this.spokenState.detail.startsWith('Transcribing'))return 'Transcribing stopped clip';if(this.speechTranscribing)return 'Transcribing stopped clip';if(this.listening)return 'Capturing audio';if(this.sessionBusy)return 'Preparing follow-up';return ({off:'Waiting for your answer · microphone off',preparing:'Preparing local audio',listening:'Capturing audio',thinking:'Waiting for the follow-up',speaking:'Playing question',paused:'Microphone paused',error:'Microphone needs attention'} as Record<string,string>)[this.interviewerPhase] || 'Microphone off'; }
   get interviewerCaption():string { return this.spokenState.active ? this.spokenState.caption : this.currentQuestion; }
   get captionBefore():string { return this.interviewerCaption.slice(0,this.spokenState.wordStart); }
   get captionWord():string { return this.interviewerCaption.slice(this.spokenState.wordStart,this.spokenState.wordStart+this.spokenState.wordLength); }
@@ -634,26 +749,36 @@ export class AppComponent implements OnInit, OnDestroy {
       const result=await this.request(`/api/interviews/${encodeURIComponent(id)}/control`,{method:'POST',body:JSON.stringify({action})});
       if(id!==this.sessionId||token!==this.accessToken||turn!==this.currentInterviewTurnId||this.sessionStage!=='live')return;
       this.interviewAnnouncement=action==='wait'?'Thinking time requested. Your draft is kept; no answer was scored.':result.control.question;
-      if(action==='repeat'){this.stopSpokenInterview();this.questionVoice=true;this.speakQuestion();}
+      if(action==='repeat')this.interviewAnnouncement='The current question remains in the transcript above.';
     }catch(error){if(id===this.sessionId&&token===this.accessToken)this.sessionError=this.errorText(error);}
     finally{this.controlBusy=false;}
   }
-  async startSpokenInterview():Promise<void>{
-    if(this.workSampleBusy||this.controlBusy||this.spokenStarting||this.spokenState.active||this.sessionBusy||this.retryAnswer||this.sessionComplete||this.sessionStage!=='live')return;
+  async startSpokenInterview(initialStream?:MediaStream):Promise<void>{
+    if(this.workSampleBusy||this.controlBusy||this.spokenStarting||this.spokenState.active||this.sessionBusy||this.retryAnswer||this.sessionComplete||this.sessionStage!=='live'){initialStream?.getTracks().forEach(track=>track.stop());return;}
     const token=this.accessToken,id=this.sessionId,generation=++this.spokenStartGeneration;
-    this.spokenStarting=true;this.speechError='';
+    this.spokenStarting=true;this.speechError='';let adopted=false;
     try{
       const status=await this.request('/api/speech');
       if(token!==this.accessToken||id!==this.sessionId||generation!==this.spokenStartGeneration||this.sessionStage!=='live')return;
       this.localSpeechReady=status.ready===true;this.localSpeechDestination=status.destination||'unknown';this.localSpeechMessage=status.message||'';
       if(!status.ready||status.destination!=='companion'||this.authConfig?.deployment==='remote')throw new Error('Spoken mode requires a ready companion on this computer. No hosted or browser speech service was started. Use typed answers or configure local speech.');
-      this.stopSpeechInputForPlayback();this.questionVoice=false;
+      this.stopSpeechInputForPlayback();this.questionVoice=true;
       await this.dictationPreviewPending;
       await this.spokenLoop.settle();
       if(token!==this.accessToken||id!==this.sessionId||generation!==this.spokenStartGeneration||this.sessionStage!=='live')return;
-      await this.spokenLoop.start(this.currentQuestion,this.currentInterviewTurnId,this.answer,Number(this.spokenSilenceMs));
+      if(!initialStream)initialStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+      if(token!==this.accessToken||id!==this.sessionId||generation!==this.spokenStartGeneration||this.sessionStage!=='live')return;
+      await this.spokenLoop.start(this.currentQuestion,this.currentInterviewTurnId,this.answer,Number(this.spokenSilenceMs),initialStream);adopted=true;
     }catch(error){if(token===this.accessToken&&generation===this.spokenStartGeneration)this.speechError=this.errorText(error);}
-    finally{if(generation===this.spokenStartGeneration)this.spokenStarting=false;}
+    finally{if(generation===this.spokenStartGeneration)this.spokenStarting=false;if(initialStream&&!adopted)initialStream.getTracks().forEach(track=>track.stop());}
+  }
+  async toggleInterviewMicrophone():Promise<void>{
+    if(this.spokenState.active){if(['paused','error'].includes(this.spokenState.phase))await this.resumeSpokenInterview();else await this.takeThinkingTime();return;}
+    await this.startSpokenInterview();
+  }
+  async skipQuestion():Promise<void>{
+    if(this.sessionBusy||this.finishing||this.controlBusy||this.retryAnswer||this.sessionComplete||this.sessionStage!=='live')return;
+    this.stopSpokenInterview();this.answer='';this.finishDraftWarning=false;await this.sendAnswer(false,undefined,true);
   }
   stopSpokenInterview():void{this.spokenStartGeneration++;this.spokenStarting=false;this.spokenLoop.stop();}
   interruptInterviewer():void{this.spokenLoop.interrupt();}
@@ -737,7 +862,7 @@ export class AppComponent implements OnInit, OnDestroy {
   confirmSpeakerTone(heard:boolean):void{this.speakerToneStatus=heard?'You confirmed hearing the tone on this device. Output hardware is not independently verified.':'You did not hear the tone. Check your volume and selected output, or continue with typed answers.';this.speakerTonePlayed=false;}
   async saveSessionProgress():Promise<boolean>{if(!this.accessToken||this.sessionSource!=='server'||this.sessionStage!=='live'||this.sessionBusy||this.sessionComplete||this.progressSaving)return false;const id=this.sessionId,token=this.accessToken;this.progressSaving=true;this.progressStatus='Saving draft and time…';try{const result=await this.request(`/api/interviews/${id}/save-progress`,{method:'POST',body:JSON.stringify({elapsedSeconds:this.sessionElapsed,draft:this.answer})});if(token!==this.accessToken||id!==this.sessionId||this.sessionBusy)return false;this.updateActive(result.interview);this.progressStatus='Draft and time saved to the encrypted vault.';return true;}catch(error){if(token===this.accessToken)this.progressStatus='Draft save unavailable. Keep this page open and try Save & pause again.';return false;}finally{if(token===this.accessToken)this.progressSaving=false;}}
   async pauseSession():Promise<void>{
-    if(this.sessionBusy||this.pausing)return;
+    if(this.sessionBusy||this.pausing||this.sessionPaused)return;
     this.pausing=true;
     if(this.spokenState.active&&this.spokenState.phase!=='error'){
       await this.takeThinkingTime();
@@ -745,72 +870,66 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     if(this.spokenLoop.hasUnsubmittedAudio){
       this.pausing=false;
-      this.sessionError='A speech clip is still held in this tab because it could not be transcribed. Resume to retry it, or stop spoken mode to explicitly discard it before pausing.';
+      this.sessionError='A speech clip is still held in this tab because it could not be transcribed. Resume to retry it before pausing.';
       return;
     }
     await this.settlePendingAudio(true);
     const saved=await this.saveSessionProgress();
     this.pausing=false;
-    if(saved){this.closeSession();this.notify('Round paused. Continue it from Today or Interviews.');}
+    if(saved){this.sessionPaused=true;if(this.timer)clearInterval(this.timer);this.interviewAnnouncement='Interview paused. Resume when you are ready.';this.progressStatus='Interview paused. Your draft and time are saved.';}
   }
-  openSession(round: Round = this.rounds[0]): void {this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus=''; this.stopSpokenInterview();this.cameraCheckGeneration++;this.cameraCheckBusy=false;this.cameraCheckStatus='';this.stopTutorMedia();this.modalReturnFocus=document.activeElement as HTMLElement;setTimeout(()=>document.querySelector<HTMLElement>('.interview-modal .close-button')?.focus());this.selectedRound = round;this.selectedWorkSampleId='';this.activeWorkSample=undefined;this.interviewSettings={stage:this.typeForRound(round)==='behavioral'?'behavioral':this.typeForRound(round)==='hr'?'screen':['coding','writing','design'].includes(this.typeForRound(round))?'work_sample':'technical',persona:'neutral',pressure:'standard'};this.sessionReturnHash=location.hash==='#/interviews/new'?'#/interviews':location.hash;this.setupStep='choose';this.answerMode='type';this.answerModeSwitching=false;this.answerModeDiscardWarning=false;this.strictMode=false;this.setupPending=false;this.sessionStage = 'prepare';this.writeHash('#/interviews/new');this.focusSession();this.updateForegroundTimer(); this.sessionError = ''; this.cameraError = '';this.microphoneCheckGeneration++;this.microphoneCheckStatus='';this.microphoneCheckBusy=false;this.speakerToneStatus='';this.speakerTonePlayed=false;this.interviewAnnouncement=''; }
+  async resumeSession():Promise<void>{if(!this.sessionPaused||this.sessionBusy)return;this.sessionPaused=false;this.startSessionTimer();this.interviewAnnouncement='Interview resumed. Continue with your typed answer or transcript.';}
+  openSession(round: Round = this.rounds[0]): void {this.sessionStartGeneration++;this.panelId='';this.sessionPaused=false;this.endChoiceOpen=false;this.questionVoice=false;this.answerMode='type';this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus=''; this.stopSpokenInterview();this.cameraCheckGeneration++;this.cameraCheckBusy=false;this.cameraCheckStatus='';this.stopTutorMedia();this.modalReturnFocus=document.activeElement as HTMLElement;setTimeout(()=>document.querySelector<HTMLElement>('.interview-modal .close-button')?.focus());this.selectedRound = round;this.selectedWorkSampleId='';this.activeWorkSample=undefined;this.interviewSettings={stage:this.typeForRound(round)==='behavioral'?'behavioral':this.typeForRound(round)==='hr'?'screen':['coding','writing','design'].includes(this.typeForRound(round))?'work_sample':'technical',persona:'neutral',pressure:'standard'};this.sessionReturnHash=location.hash==='#/interviews/new'?'#/interviews':location.hash;this.setupStep='check';this.answerModeSwitching=false;this.answerModeDiscardWarning=false;this.strictMode=false;this.setupPending=false;this.sessionStage = 'prepare';this.writeHash('#/interviews/new');this.focusSession();this.updateForegroundTimer(); this.sessionError = ''; this.cameraError = '';this.microphoneCheckGeneration++;this.microphoneCheckStatus='';this.microphoneCheckBusy=false;this.speakerToneStatus='';this.speakerTonePlayed=false;this.interviewAnnouncement=''; }
   async startSession(): Promise<void> {
     if(this.sessionBusy)return;
     if(this.beginBlocker) {this.sessionError='Sign in, save your profile, and select a ready AI provider to begin an adaptive interview.';return;}
     const tokenAtStart=this.accessToken, startGeneration=++this.sessionStartGeneration;
     this.sessionComplete=false;this.sessionBusy=true;this.sessionError='';this.finishDraftWarning=false;this.transcript=[];this.answer='';this.retryAnswer='';this.sessionAssessment=undefined;this.questionIndex=0;this.sessionElapsed=0;
+    if(tokenAtStart!==this.accessToken||startGeneration!==this.sessionStartGeneration){this.sessionBusy=false;return;}
+    let startedLive=false;
     try {
-      const interview=await this.request('/api/interviews',{method:'POST',body:JSON.stringify({provider:this.harness,round:this.roundType(),mode:this.strictMode?'exam':'learn',durationMinutes:this.selectedRound.duration,settings:this.interviewSettings,...(this.selectedWorkSampleId&&this.interviewSettings.stage==='work_sample'?{artifactId:this.selectedWorkSampleId}:{})})});if(tokenAtStart!==this.accessToken||startGeneration!==this.sessionStartGeneration)return;this.sessionId=interview.id;this.currentInterviewTurnId=interview.turns.at(-1)?.id||'';this.retryTurnId='';this.sessionSource='server';this.activeWorkSample=interview.workSample;this.transcript=this.mapTranscript(interview);this.updateActive(interview);
-      this.sessionStage='live';this.writeHash('#/interview/'+this.sessionId,true);this.focusSession();this.progressStatus=this.sessionSource==='server'?'Drafts and time save to your encrypted vault.':'';this.interviewAnnouncement='Interview started. The opening question is ready.';this.speakQuestion();this.startSessionTimer();
+      const interview=await this.request('/api/interviews',{method:'POST',body:JSON.stringify({provider:this.harness,round:this.roundType(),mode:this.strictMode?'exam':'learn',durationMinutes:this.selectedRound.duration,settings:this.interviewSettings,...(this.panelId?{panelId:this.panelId}:{}),...(this.selectedWorkSampleId&&this.interviewSettings.stage==='work_sample'?{artifactId:this.selectedWorkSampleId}:{})})});if(tokenAtStart!==this.accessToken||startGeneration!==this.sessionStartGeneration)return;if(this.panelId){if(interview.status==='completed'){this.openReport(this.mapInterview(interview));this.sessionStage='closed';return;}const returnHash=this.sessionReturnHash;this.resumeInterview(interview);this.sessionReturnHash=returnHash;startedLive=true;}else{this.sessionId=interview.id;this.currentInterviewTurnId=interview.turns.at(-1)?.id||'';this.retryTurnId='';this.sessionSource='server';this.activeWorkSample=interview.workSample;this.transcript=this.mapTranscript(interview);this.updateActive(interview);this.sessionStage='live';this.writeHash('#/interview/'+this.sessionId,true);this.focusSession();this.progressStatus=this.sessionSource==='server'?'Drafts and time save to your encrypted vault.':'';this.interviewAnnouncement='Interview started. The opening question is ready.';this.startSessionTimer();startedLive=true;}
     } catch(error){if(tokenAtStart===this.accessToken&&startGeneration===this.sessionStartGeneration)this.sessionError=`AI interview could not start: ${this.errorText(error)} Check your provider in Connections, then retry.`;}
     finally{if(tokenAtStart===this.accessToken&&startGeneration===this.sessionStartGeneration)this.sessionBusy=false;}
+    if(startedLive&&tokenAtStart===this.accessToken&&startGeneration===this.sessionStartGeneration)this.interviewAnnouncement='Interview started. Read the question, then send your answer or transcript when ready.';
   }
-  async sendAnswer(retry=false,spoken?:{turnId:string;signal:AbortSignal;spoken:true;audioStartedElapsedSeconds?:number;audioEndedElapsedSeconds?:number}): Promise<boolean> {
+  async sendAnswer(retry=false,spoken?:{turnId:string;signal:AbortSignal;spoken:true;audioStartedElapsedSeconds?:number;audioEndedElapsedSeconds?:number},skip=false): Promise<boolean> {
     const tokenAtStart=this.accessToken,id=this.sessionId;
-    const content=(retry?this.retryAnswer:this.answer).trim();if(!content||this.workSampleBusy||this.controlBusy||this.sessionBusy||this.sessionComplete)return false;
+    const content=(skip?'I don\'t know the answer.':(retry?this.retryAnswer:this.answer)).trim();if(!content||this.workSampleBusy||this.controlBusy||this.sessionBusy||this.sessionComplete)return false;
     if(this.spokenState.active&&!spoken)this.stopSpokenInterview();
     const turnId=spoken?.turnId||(retry?this.retryTurnId:this.currentInterviewTurnId);
     this.finishDraftWarning=false;if(!retry){this.transcript.push({role:'candidate',content});this.answer='';}this.sessionBusy=true;this.sessionError='';
     this.interviewAnnouncement='Your answer was sent. Waiting for the next question.';
     try {
-      const result=await this.request(`/api/interviews/${encodeURIComponent(id)}/turn`,{method:'POST',body:JSON.stringify({answer:content,elapsedSeconds:this.sessionElapsed,...(turnId?{turnId}:{}),...(spoken?.audioStartedElapsedSeconds!==undefined?{audioStartedElapsedSeconds:spoken.audioStartedElapsedSeconds,audioEndedElapsedSeconds:spoken.audioEndedElapsedSeconds}:{})}),...(spoken?{signal:spoken.signal}:{})});
+      const result=await this.request(`/api/interviews/${encodeURIComponent(id)}/turn`,{method:'POST',body:JSON.stringify({answer:content,...(skip||retry&&this.retrySkipped?{skip:true}:{}),elapsedSeconds:this.sessionElapsed,...(turnId?{turnId}:{}),...(spoken?.audioStartedElapsedSeconds!==undefined?{audioStartedElapsedSeconds:spoken.audioStartedElapsedSeconds,audioEndedElapsedSeconds:spoken.audioEndedElapsedSeconds}:{})}),...(spoken?{signal:spoken.signal}:{})});
       if(tokenAtStart!==this.accessToken||id!==this.sessionId||this.sessionStage!=='live')return false;
-      this.updateActive(result.interview);this.transcript=this.mapTranscript(result.interview);this.currentInterviewTurnId=result.interview.turns.at(-1)?.id||'';this.questionIndex=Math.max(0,result.interview.turns.length-1);this.sessionAssessment=result.interview.assessment;this.retryAnswer=result.recoverableError?content:'';this.retryTurnId=result.recoverableError?turnId:'';this.sessionError=result.recoverableError||'';
+      this.updateActive(result.interview);this.transcript=this.mapTranscript(result.interview);this.currentInterviewTurnId=result.interview.turns.at(-1)?.id||'';this.questionIndex=Math.max(0,result.interview.turns.length-1);this.sessionAssessment=result.interview.assessment;this.retryAnswer=result.recoverableError?content:'';this.retryTurnId=result.recoverableError?turnId:'';this.retrySkipped=result.recoverableError?Boolean(skip||retry&&this.retrySkipped):false;this.sessionError=result.recoverableError||'';
       if(result.interview.status==='completed'){this.sessionComplete=true;this.sessionError='The interview is complete. Opening your report…';this.interviewAnnouncement='Your answer was submitted. The interview round is complete.';}else this.interviewAnnouncement=`Your answer was submitted. Question ${this.questionIndex+1} is ready.`;
     }catch(error){
       if(tokenAtStart!==this.accessToken||id!==this.sessionId||this.sessionStage!=='live')return false;
-      this.retryAnswer=content;this.retryTurnId=turnId;this.sessionError=`Follow-up unavailable: ${this.errorText(error)} Your answer is retained. Retry the same answer or finish.`;this.interviewAnnouncement='Your answer could not be submitted. It is retained and available to retry.';
+      this.retryAnswer=content;this.retryTurnId=turnId;this.retrySkipped=skip;this.sessionError=`Follow-up unavailable: ${this.errorText(error)} Your answer is retained. Retry the same answer or continue.`;this.interviewAnnouncement='Your answer could not be submitted. It is retained and available to retry.';
     }finally{if(tokenAtStart===this.accessToken&&id===this.sessionId)this.sessionBusy=false;}
-    if(!spoken&&!this.retryAnswer)this.speakQuestion();
     if(this.sessionComplete&&this.sessionSource==='server'){if(spoken)setTimeout(()=>void this.finishSession(),0);else await this.finishSession();}
     return !this.retryAnswer;
   }
   makeSession(): Session { return { id: this.sessionId, title: this.selectedRound.title, date: new Date().toISOString(), minutes: Math.max(1, Math.ceil(this.sessionElapsed / 60)), answers: this.candidateAnswers, strict: this.strictMode, transcript: [...this.transcript], source: this.sessionSource, assessment: this.sessionAssessment, round:this.roundType() }; }
-  async finishSession(discardDraft = false): Promise<void> {
+  async finishSession(_discardUnsaved = false): Promise<void> {
     const tokenAtStart=this.accessToken;
     if(this.workSampleBusy||this.controlBusy||this.finishing||this.sessionBusy)return;
-    if(!discardDraft){
-      this.finishing=true;
-      try{
-        if(this.spokenState.active&&this.spokenState.phase!=='error')await this.takeThinkingTime();
-        await this.spokenLoop.settle();
-      }finally{this.finishing=false;}
-      if(this.sessionBusy)return;
-      if(this.answer.trim()||this.spokenLoop.hasUnsubmittedAudio){
-        this.finishDraftWarning=true;
-        this.finishDraftWarningText=this.spokenLoop.hasUnsubmittedAudio&&!this.answer.trim()
-          ?'A speech clip could not be transcribed and is still held in this tab. Finish only if you want to discard it without submitting an answer.'
-          :'Your draft has not been submitted for assessment. Finish only if you want to discard it without submitting an answer.';
-        this.sessionError=this.finishDraftWarningText;
-        return;
-      }
-    }
+    this.finishing=true;
+    try{
+      if(this.spokenState.active&&this.spokenState.phase!=='error')await this.takeThinkingTime();
+      await this.spokenLoop.settle();
+    }finally{this.finishing=false;}
+    if(this.sessionBusy)return;
+    if(this.spokenLoop.hasUnsubmittedAudio){this.sessionError='A speech clip is still held in this tab because it could not be transcribed. Resume and retry it before ending.';return;}
     this.finishDraftWarning=false;
     this.finishDraftWarningText='';
     this.finishing=true;
     if(this.timer)clearInterval(this.timer);
     await this.settlePendingAudio(true);
     this.stopMedia();
+    if(this.answer.trim()&&this.sessionSource==='server')try{const saved=await this.request(`/api/interviews/${encodeURIComponent(this.sessionId)}/save-progress`,{method:'POST',body:JSON.stringify({elapsedSeconds:this.sessionElapsed,draft:this.answer})});this.updateActive(saved.interview);}catch(error){this.finishing=false;this.sessionError=`Your draft could not be saved: ${this.errorText(error)}`;this.startSessionTimer();return;}
     let session=this.makeSession();
     if(this.sessionSource==='server')try{const saved=await this.request(`/api/interviews/${this.sessionId}/complete`,{method:'POST',body:JSON.stringify({elapsedSeconds:this.sessionElapsed})});session={...this.mapInterview(saved),minutes:session.minutes};this.updateActive(saved);}catch{if(tokenAtStart!==this.accessToken)return;try{const current=await this.request(`/api/interviews/${this.sessionId}`);if(current.status!=='completed')throw new Error('Interview is still active.');session={...this.mapInterview(current),minutes:session.minutes};this.updateActive(current);}catch{this.finishing=false;this.sessionError='The service could not finish this round. Your answers are retained. Try finishing again when the service is available.';this.startSessionTimer();return;}}
     if(tokenAtStart!==this.accessToken)return;
@@ -818,8 +937,11 @@ export class AppComponent implements OnInit, OnDestroy {
     this.sessions=[session,...this.sessions.filter(item=>item.id!==session.id)];this.lastSession=session;this.sessionStage='debrief';this.writeHash('#/interviews/report/'+session.id,true);this.focusSession();this.updateForegroundTimer();this.finishing=false;
     if(session.source==='server')void this.loadRemote().catch(()=>this.notify('Interview saved. Recheck the connection to refresh your learning plan.'));
   }
+  requestEndSession():void{if(!this.sessionBusy&&!this.finishing&&!this.pausing)this.endChoiceOpen=true;}
+  async confirmEndSession(save:boolean):Promise<void>{this.endChoiceOpen=false;if(save)await this.finishSession();else await this.discardSession();}
+  async discardSession():Promise<void>{if(this.sessionBusy||this.finishing)return;this.finishing=true;try{if(this.sessionSource==='server')await this.request(`/api/interviews/${encodeURIComponent(this.sessionId)}`,{method:'DELETE'});this.activeInterviews=this.activeInterviews.filter(item=>item.id!==this.sessionId);this.answer='';this.stopSpokenInterview();this.closeSession();this.notify('Interview session discarded.');}catch(error){this.sessionError=`The session could not be discarded: ${this.errorText(error)}`;}finally{this.finishing=false;}}
   continueInterviewAfterFinishWarning():void{this.finishDraftWarning=false;this.finishDraftWarningText='';this.sessionError='';}
-  closeSession(): void {const previous=this.sessionStage;this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus=''; this.sessionStartGeneration++;this.microphoneCheckGeneration++;this.microphoneCheckBusy=false;this.sessionBusy=false;if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);this.sessionStage = 'closed';if(previous==='debrief'&&this.lastSession){this.view='Interviews';this.selectedHistory=this.lastSession;this.writeRoute(true);}else if(previous!=='closed'){this.writeHash(this.sessionReturnHash||'#/today',true);this.restoreRoute();}this.updateForegroundTimer();setTimeout(()=>{if(this.modalReturnFocus?.isConnected)this.modalReturnFocus.focus();else this.focusPage();}); void this.settlePendingAudio(true); this.stopMedia(); this.stopCoachDictation(true); if (this.timer) clearInterval(this.timer); }
+  closeSession(): void {const previous=this.sessionStage;this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus=''; this.sessionStartGeneration++;this.microphoneCheckGeneration++;this.microphoneCheckBusy=false;this.sessionBusy=false;if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);this.sessionStage = 'closed';if(previous==='debrief'&&this.lastSession){this.view='Interviews';this.interviewTab='sessions';this.selectedHistory=this.lastSession;this.writeRoute(true);}else if(previous!=='closed'){this.writeHash(this.sessionReturnHash||'#/today',true);this.restoreRoute();}this.updateForegroundTimer();setTimeout(()=>{if(this.modalReturnFocus?.isConnected)this.modalReturnFocus.focus();else this.focusPage();}); void this.settlePendingAudio(true); this.stopMedia(); this.stopCoachDictation(true); if (this.timer) clearInterval(this.timer); }
   async toggleCamera(): Promise<void> {
     if (this.cameraOn) { this.cameraGeneration++; this.cameraStream?.getTracks().forEach(track => track.stop()); this.cameraStream = undefined; this.cameraOn = false; return; }
     this.cameraError = '';
@@ -993,16 +1115,16 @@ export class AppComponent implements OnInit, OnDestroy {
     this.audioChunks = [];
     window.speechSynthesis?.cancel(); this.questionSpeaking=false; this.cameraStream?.getTracks().forEach(track => track.stop()); this.cameraStream = undefined; this.cameraOn = false; this.listening = false;
   }
-  preventPaste(event: ClipboardEvent): void { if (this.strictMode) { event.preventDefault(); this.pasteWarning = 'Paste is disabled in strict mode. Use your own words.'; this.recordIntegrity('paste_blocked','A paste attempt was blocked.'); setTimeout(() => this.pasteWarning = '', 4000); } }
   toggleTask(task: typeof this.tasks[number]): void { task.done = !task.done; if(task.done)this.taskCompletionDates[task.id]=new Date().toISOString();else delete this.taskCompletionDates[task.id];this.saveLocal('im-task-dates',this.taskCompletionDates); if(this.accessToken)void this.request(`/api/tasks/${task.id}`,{method:'PUT',body:JSON.stringify({completed:task.done})}).catch(()=>this.notify('Task change is temporary. The encrypted vault could not be updated.')); }
   async saveProfile(): Promise<void> {
     this.profileError='';
     if(!this.accessToken){this.profileError='Sign in to save and confirm your profile.';return;}
     if(!this.profile.name.trim()||!this.profile.role.trim()||!this.profile.targetDate||!Number.isFinite(Number(this.profile.weeklyHours))||Number(this.profile.weeklyHours)<1||Number(this.profile.weeklyHours)>40){this.profileError='Enter your name, target role, target date, and 1–40 hours per week.';return;}
+    const token = this.accessToken;
     this.profileSaving=true;
-    try {const payload={...(this.backendProfile||{employer:'',stack:[],gaps:[],projects:[]}),name:this.profile.name.trim(),role:this.profile.role.trim(),experience:String(this.profile.experience),location:this.profile.location,markets:this.profile.targetMarket.split(/[&,]/).map(s=>s.trim()).filter(Boolean),goal:this.profile.focus,targetDate:this.profile.targetDate,weeklyHours:Number(this.profile.weeklyHours),dailyMinutes:this.backendProfile?.dailyMinutes??undefined,studyDays:this.backendProfile?.studyDays?.length?this.backendProfile.studyDays:undefined,confirmed:true};const saved=await this.request('/api/profile',{method:'PUT',body:JSON.stringify(payload)});this.backendProfile=saved?.name!==undefined?saved:payload;this.profileDirty=false;const plan=await this.request('/api/learning-plan');this.learningPlan=plan;this.coachMessages=plan.coachMessages||[];this.profileSuggestions=Object.keys(plan.profileSuggestions||{}).length?plan.profileSuggestions:undefined;this.syncProfileSuggestions(plan);this.go('Today');this.notify('Profile confirmed and saved to your encrypted vault.');}
-    catch(error){this.profileError=this.errorText(error);}
-    finally{this.profileSaving=false;}
+    try {const payload={...(this.backendProfile||{employer:'',stack:[],gaps:[],projects:[]}),name:this.profile.name.trim(),role:this.profile.role.trim(),experience:String(this.profile.experience),location:this.profile.location,markets:this.profile.targetMarket.split(/[&,]/).map(s=>s.trim()).filter(Boolean),goal:this.profile.focus,targetDate:this.profile.targetDate,weeklyHours:Number(this.profile.weeklyHours),dailyMinutes:this.backendProfile?.dailyMinutes??undefined,studyDays:this.backendProfile?.studyDays?.length?this.backendProfile.studyDays:undefined,confirmed:true};const saved=await this.request('/api/profile',{method:'PUT',body:JSON.stringify(payload)});if(token!==this.accessToken)return;this.backendProfile=saved?.name!==undefined?saved:payload;this.profileDirty=false;const plan=await this.request('/api/learning-plan');if(token!==this.accessToken)return;this.learningPlan=plan;this.coachMessages=plan.coachMessages||[];this.profileSuggestions=Object.keys(plan.profileSuggestions||{}).length?plan.profileSuggestions:undefined;this.syncProfileSuggestions(plan);this.go('Today');this.notify('Profile confirmed and saved to your encrypted vault.');}
+    catch(error){if(token===this.accessToken)this.profileError=this.errorText(error);}
+    finally{if(token===this.accessToken)this.profileSaving=false;}
   }
   coachInput = '';
   coachBusy = false;
@@ -1025,18 +1147,9 @@ export class AppComponent implements OnInit, OnDestroy {
   setProfileList(field:string,value:string):void{this.backendProfile={...(this.backendProfile||{}),[field]:value.split(/\n|,/).map(item=>item.trim()).filter(Boolean),confirmed:false};}
   get suggestionEntries():{label:string;value:string}[]{return Object.entries(this.profileSuggestions||{}).map(([label,value])=>{const citation=this.profileSuggestionSources?.[label]?.length?` — Your statement: “${this.profileSuggestionSources[label]!.join('” · “')}”`:'';return {label,value:`${Array.isArray(value)?value.join(', '):String(value)}${citation}`};});}
   startProfileChat():void{
-    this.setLearningTab('tutor');
-    const profile=this.backendProfile||{};
-    const questions:[boolean,string][]=[
-      [!profile.role,'What role are you targeting?'],
-      [!profile.experience,'What is your current experience level?'],
-      [!profile.projects?.length,'Which actual project best represents your own work?'],
-      [!profile.targetDate,'When is your next interview or target preparation date?'],
-      [!Number(profile.weeklyHours),'How many hours per week can you realistically practise?']
-    ];
-    const question=questions.find(([missing])=>missing)?.[1]||'Which interview stage or competency feels most uncertain?';
-    if(!this.coachInput)this.coachInput=`Help me prepare a short discovery session. Known profile facts (reuse these; do not ask again): ${JSON.stringify({role:profile.role,experience:profile.experience,projects:profile.projects,targetDate:profile.targetDate,weeklyHours:profile.weeklyHours,confirmed:profile.confirmed})}. Ask this one missing question first: ${question} Separate experience from goals and uncertainty. Propose profile changes for my review; do not invent facts or assign a full syllabus. After I confirm and save my profile, direct me to Check where to start for the short diagnostic.`;
-    setTimeout(()=>document.getElementById('coach-message')?.focus());
+    this.go('Today');
+    if (this.backendProfile?.confirmed && !this.coachInput) this.coachInput = 'Help me talk through my experience and what I want to improve before my next interview. Ask me one question at a time.';
+    setTimeout(() => document.getElementById('home-message')?.focus());
   }
   async checkWhereToStart():Promise<void>{
     if(!this.backendProfile?.confirmed){this.startProfileChat();this.notify('Review and save your profile, then start the short diagnostic.');return;}
@@ -1049,7 +1162,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if(!this.accessToken||!this.selectedProviderReady){this.coachError='Sign in and select a ready AI provider in Connections to talk to your tutor.';return;}
     if(!this.coachRequestId||this.coachRequestMessage!==message||this.coachRequestProvider!==this.harness){this.coachRequestId=crypto.randomUUID();this.coachRequestMessage=message;this.coachRequestProvider=this.harness;}const requestId=this.coachRequestId;
     this.coachBusy=true;this.coachError='';const token=this.accessToken;
-    try{const result=await this.request('/api/coach',{method:'POST',body:JSON.stringify({provider:this.harness,message,requestId})});if(token!==this.accessToken)return;this.coachInput='';this.coachRetryMessage='';this.coachRequestId='';this.coachRequestMessage='';this.coachRequestProvider='';this.coachMessages=result.messages||[...this.coachMessages,{id:crypto.randomUUID(),role:'user',content:message,at:new Date().toISOString()},{id:crypto.randomUUID(),role:'assistant',content:result.reply,at:new Date().toISOString()}];const hasSuggestions=Boolean(result.profileSuggestions&&Object.keys(result.profileSuggestions).length);this.profileSuggestions=hasSuggestions?result.profileSuggestions:undefined;this.profileSuggestionSources=hasSuggestions?result.profileSuggestionSources||undefined:undefined;const refreshed=await Promise.allSettled([this.request('/api/tasks'),this.request('/api/learning-plan')]);if(token!==this.accessToken)return;if(refreshed[0].status==='fulfilled'){const tasks=refreshed[0].value;this.protectedTaskAnswers=Object.fromEntries(tasks.filter((task:any)=>task.answer).map((task:any)=>[task.id,task.answer]));this.tasks=tasks.map((task:any)=>({id:task.id,title:task.title,category:task.skill,minutes:task.durationMinutes,detail:task.instruction,done:task.completed,competencyId:task.competencyId,source:task.source}));}if(refreshed[1].status==='fulfilled'){this.learningPlan=refreshed[1].value;this.syncProfileSuggestions(this.learningPlan);}if(refreshed.some(item=>item.status==='rejected'))this.notify('Tutor reply saved. Refresh the connection to reload all learning tasks.');}
+    try{const result=await this.request('/api/coach',{method:'POST',body:JSON.stringify({provider:this.harness,message,requestId})});if(token!==this.accessToken)return;this.coachInput='';this.coachRetryMessage='';this.coachRequestId='';this.coachRequestMessage='';this.coachRequestProvider='';this.coachMessages=result.messages||[...this.coachMessages,{id:crypto.randomUUID(),role:'user',content:message,at:new Date().toISOString()},{id:crypto.randomUUID(),role:'assistant',content:result.reply,at:new Date().toISOString()}];if(result.updatedProfile){const updated=result.updatedProfile;this.backendProfile=updated;this.profile={...this.profile,name:updated.name,role:updated.role,experience:updated.experience,location:updated.location||'',targetMarket:(updated.markets||[]).join(' & '),targetDate:updated.targetDate,weeklyHours:updated.weeklyHours,focus:updated.goal};this.profileDirty=false;this.notify('Your confirmed goal was updated, and the tutor has adapted your practice.');}const hasSuggestions=Boolean(result.profileSuggestions&&Object.keys(result.profileSuggestions).length);this.profileSuggestions=hasSuggestions?result.profileSuggestions:undefined;this.profileSuggestionSources=hasSuggestions?result.profileSuggestionSources||undefined:undefined;const refreshed=await Promise.allSettled([this.request('/api/tasks'),this.request('/api/learning-plan')]);if(token!==this.accessToken)return;if(refreshed[0].status==='fulfilled'){const tasks=refreshed[0].value;this.protectedTaskAnswers=Object.fromEntries(tasks.filter((task:any)=>task.answer).map((task:any)=>[task.id,task.answer]));this.tasks=tasks.map((task:any)=>({id:task.id,title:task.title,category:task.skill,minutes:task.durationMinutes,detail:task.instruction,done:task.completed,competencyId:task.competencyId,source:task.source}));}if(refreshed[1].status==='fulfilled'){this.learningPlan=refreshed[1].value;this.syncProfileSuggestions(this.learningPlan);}if(refreshed.some(item=>item.status==='rejected'))this.notify('Tutor reply saved. Refresh the connection to reload all learning tasks.');}
     catch(error){if(token===this.accessToken){this.coachError=this.errorText(error);this.coachRetryMessage=message;}}
     finally{if(token===this.accessToken)this.coachBusy=false;}
   }
@@ -1068,7 +1181,8 @@ export class AppComponent implements OnInit, OnDestroy {
     this.coachSpeechError='';window.speechSynthesis?.cancel();this.coachSpeaking=false;
     if(!this.localSpeechReady){this.coachSpeechError='Speech is not ready. Check Connections or type your message. No browser speech service was started.';return;}
     if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){this.coachSpeechError='Microphone recording is unavailable in this browser. You can type instead.';return;}
-    this.coachSpeechStarting=true;const generation=++this.coachSpeechGeneration,token=this.accessToken;
+    this.coachSpeechStarting=true;const introduction = this.view === 'Today' && !this.backendProfile?.confirmed;
+    const generation=++this.coachSpeechGeneration,token=this.accessToken;
     const active=()=>generation===this.coachSpeechGeneration&&token===this.accessToken;
     try{
       await this.dictationPreviewPending;
@@ -1089,7 +1203,7 @@ export class AppComponent implements OnInit, OnDestroy {
           if(blob.size>5*1024*1024)throw new Error('Audio clip exceeded the 5 MB limit. Record a shorter clip.');
           const controller=new AbortController();this.coachTranscribeController=controller;
           const text=await this.transcribeSpokenClip(blob,controller.signal);
-          if(active()){if(text.trim())this.coachInput+=(this.coachInput?' ':'')+text.trim();else this.coachSpeechError='No speech was detected. Type or record your message again.';}
+          if(active()){if(text.trim()){if(introduction)this.introductionInput+=(this.introductionInput?' ':'')+text.trim();else this.coachInput+=(this.coachInput?' ':'')+text.trim();}else this.coachSpeechError='No speech was detected. Type or record your message again.';}
         }catch(error){if(active())this.coachSpeechError=this.errorText(error);}finally{if(active()){this.coachTranscribing=false;this.coachTranscribeController=undefined;this.coachDictationPreview='';this.coachDictationPreviewStatus='';}}})();
       });
       recorder.start(5000);this.coachDictating=true;this.coachSpeechTimeout=setTimeout(()=>this.stopCoachDictation(),60000);
@@ -1231,7 +1345,7 @@ export class AppComponent implements OnInit, OnDestroy {
     catch(error){if(this.exercise?.id===exerciseId)this.nativeError=this.errorText(error);}finally{this.nativeBusy=false;}
   }
   async checkProvider(id:string):Promise<void>{this.checkingProvider=id;try{const status=await this.request(`/api/providers/${id}/check`,{method:'POST',body:'{}'});this.providers=this.providers.map(provider=>provider.id===id?status:provider);this.configured=this.providers.some(provider=>provider.ready);this.notify(status.message);}catch(error){this.notify(this.errorText(error));}finally{this.checkingProvider='';}}
-  speakQuestion():void{if(!this.questionVoice||!('speechSynthesis' in window))return;this.stopSpeechInputForPlayback();window.speechSynthesis.cancel();const voice=window.speechSynthesis.getVoices().find(voice=>voice.localService&&voice.lang.startsWith('en'));if(!voice){this.questionVoice=false;this.notify('No local English voice is available on this device. You can read the question onscreen.');return;}const speech=new SpeechSynthesisUtterance(this.currentQuestion);speech.voice=voice;speech.lang='en-GB';speech.rate=.95;this.questionSpeaking=false;speech.onstart=()=>this.speechZone.run(()=>this.questionSpeaking=true);const clear=()=>this.speechZone.run(()=>{this.questionSpeaking=false;});speech.onend=clear;speech.onerror=clear;window.speechSynthesis.speak(speech);}
+  speakQuestion():void{if(!this.questionVoice||!('speechSynthesis' in window))return;this.stopSpeechInputForPlayback();window.speechSynthesis.cancel();const voices=window.speechSynthesis.getVoices().filter(voice=>voice.localService&&voice.lang.toLowerCase().startsWith('en'));voices.sort((a,b)=>{const score=(voice:SpeechSynthesisVoice)=>{const name=voice.name.toLowerCase();return (/natural|enhanced|premium|neural|aria|jenny|samantha|ava|daniel|serena|moira|tessa|karen|zoe/.test(name)?8:0)+(/en-us/i.test(voice.lang)?2:/en-gb/i.test(voice.lang)?1:0)-(/compact|basic|robot|espeak|eloquence/.test(name)?5:0);};return score(b)-score(a);});const voice=voices[0];if(!voice){this.notify('No local English voice is available on this device. You can read the question onscreen.');return;}const speech=new SpeechSynthesisUtterance(this.currentQuestion);speech.voice=voice;speech.lang=voice.lang;speech.rate=.9;speech.pitch=1.04;this.questionSpeaking=false;speech.onstart=()=>this.speechZone.run(()=>this.questionSpeaking=true);const clear=()=>this.speechZone.run(()=>{this.questionSpeaking=false;});speech.onend=clear;speech.onerror=clear;window.speechSynthesis.speak(speech);}
   toggleQuestionVoice():void{this.questionVoice=!this.questionVoice;if(this.questionVoice)this.speakQuestion();else {window.speechSynthesis?.cancel();this.questionSpeaking=false;}}
   recordIntegrity(type:string,detail:string):void { if(this.sessionSource==='server')void this.request(`/api/interviews/${this.sessionId}/integrity`,{method:'POST',body:JSON.stringify({type,detail})}).catch(()=>{}); }
   private rememberExerciseDraft():void { if(!this.exercise)return;this.saveLocal(`im-answer-${this.exercise.id}`,this.exerciseAnswer);this.saveLocal(`im-code-${this.exercise.id}`,this.labCode);this.saveLocal(`im-native-${this.exercise.id}`,this.nativeCode);this.saveLocal(`im-format-${this.exercise.id}`,this.workSampleFormat);this.saveDiagram(); }

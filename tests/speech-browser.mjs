@@ -9,7 +9,7 @@ const port = Number(process.env.SPEECH_TEST_PORT || 4323), base = `http://127.0.
 const server = spawn(process.execPath, ['--import', 'tsx', 'tests/browser-server.ts'], {
   env: { ...process.env, SMOKE_PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'],
 });
-let logs = '', browser;
+let logs = '', browser, page;
 server.stdout.on('data', data => logs += data);
 server.stderr.on('data', data => logs += data);
 try {
@@ -18,10 +18,11 @@ try {
     catch (error) { if (i === 100) throw error; await new Promise(resolve => setTimeout(resolve, 100)); }
   }
   browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage();
+  page = await browser.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   let localReady = false, speechChecks = 0, transcriptions = 0, transcriptionFails = false;
+  const interviewTurns = [];
   const transcriptionReplies = [], heldTranscriptions = [], transcriptionPayloads = [];
   await page.route('**/api/speech', route => {
     speechChecks++;
@@ -35,6 +36,7 @@ try {
     try {return transcriptionFails||response?.fail ? await route.fulfill({ status: 503, json: { error: 'Transient test transcription failure.' } }) : await route.fulfill({ json: { text: response?.text??'Locally dictated answer.' } });}
     catch(error){if(!response?.hold)throw error;} // Deliberately released after abort/navigation.
   });
+  await page.route('**/api/interviews/*/turn', async route => { interviewTurns.push(route.request().postDataJSON()); await route.continue(); });
   await page.addInitScript(() => {
     window.testSpeech = { instances: [], tracksStopped: 0, recorders: [], throwStart: false, micError: '', holdMic: false, releaseMic: null, activeTranscriptions:0,maxTranscriptions:0 };
     const nativeFetch=window.fetch.bind(window);
@@ -71,48 +73,51 @@ try {
   await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.equal(await page.locator('.sidebar').count(), 0);
   await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
-  await page.getByRole('heading', { name: 'Profile & goals', exact: true }).waitFor();
+  await page.locator('.sidebar .settings-link').click();
+  await page.getByRole('heading', { name: 'Your profile', exact: true }).waitFor();
   await page.locator('input[name=name]').fill('QA Candidate');
   await page.locator('input[name=role]').fill('Backend Engineer');
   await page.locator('input[name=target]').fill('2027-04-01');
   await page.locator('input[name=hours]').fill('5');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
   await page.locator('.toast').filter({ hasText: 'Profile confirmed and saved to your encrypted vault.' }).waitFor();
-  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Ready for your next interview?', exact: true }).waitFor();
   await page.locator('.sidebar .settings-link').click();
-  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Connections', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'AI & voice', exact: true }).click();
+  await page.getByText('Voice setup details', { exact: true }).click();
   await page.getByText('Test local speech status.', { exact: true }).waitFor();
   const checksBefore = speechChecks;
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
   assert.equal(await page.getByRole('button', { name: 'Begin browser practice', exact: false }).count(), 0);
-  await page.getByRole('radio', { name: 'Type & review', exact: false }).check();
-  await page.getByRole('button', { name: 'Check my setup', exact: true }).click();
-  await page.getByRole('button', { name: 'Begin AI interview', exact: false }).click();
+  await page.getByRole('button', { name: 'Start interview', exact: true }).click();
   await page.locator('#answer').waitFor();
-  const mic = page.locator('.answer-actions button').first();
-  const speechError = page.locator('.answer-actions + .error-text');
+  const mic = page.getByRole('button', { name: 'Dictate transcript', exact: true });
+  const speechError = page.locator('.conversation-pane .speech-error');
   const browserStartsWhenLocalUnavailable = await page.evaluate(() => window.testSpeech.instances.length);
   await mic.click();
   await speechError.filter({ hasText: 'Browser speech was not started' }).waitFor();
   assert.equal(await page.evaluate(() => window.testSpeech.instances.length), browserStartsWhenLocalUnavailable, 'A failed authenticated local readiness check must not silently activate browser recognition.');
-  await page.getByRole('button', { name: 'End round', exact: true }).click();
-  await page.getByRole('button', { name: 'Back to interviews', exact: true }).click();
+  await page.getByRole('button', { name: 'End interview', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard session', exact: true }).click();
+  await page.getByRole('heading', { name: 'Ready for your next interview?', exact: true }).waitFor();
   localReady = true; // Simulate setup finishing after the workspace was loaded.
-  await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
-  await page.getByRole('radio', { name: 'Type & review', exact: false }).check();
-  await page.getByRole('button', { name: 'Check my setup', exact: true }).click();
-  await page.getByRole('button', { name: 'Begin AI interview', exact: false }).click();
+  await page.getByRole('button', { name: 'Start interview', exact: true }).click();
   await page.locator('#answer').waitFor();
   const browserStarts = await page.evaluate(() => window.testSpeech.instances.length);
   await mic.click();
-  await mic.filter({ hasText: /Stop.*dictation/ }).waitFor();
+  await page.getByRole('button', { name: 'Stop and transcribe', exact: true }).waitFor();
   assert.ok(speechChecks > checksBefore, 'Mic must refresh local readiness after setup.');
   assert.equal(await page.evaluate(() => window.testSpeech.instances.length), browserStarts, 'Ready local speech must bypass the browser speech service.');
   await mic.click();
   await page.waitForFunction(() => document.querySelector('#answer')?.value === 'Locally dictated answer.');
   assert.equal(transcriptions, 1);
+  assert.equal(interviewTurns.length, 0, 'A finalized transcript remains a draft until Send answer is pressed.');
+  await page.getByRole('button', { name: 'Send answer', exact: true }).click();
+  await page.getByRole('heading', { name: 'What failure case would you test first?', exact: true }).waitFor();
+  assert.equal(interviewTurns.length, 1);
+  assert.equal(interviewTurns[0].answer, 'Locally dictated answer.');
   assert.ok(await page.evaluate(() => window.testSpeech.tracksStopped > 0));
   for (const [code, message] of [['NotAllowedError', 'access was blocked'], ['NotReadableError', 'input device'], ['NotFoundError', 'input device']]) {
     await page.evaluate(code => window.testSpeech.micError = code, code);
@@ -125,7 +130,7 @@ try {
   await page.evaluate(() => window.testSpeech.micError = '');
   transcriptionFails = true;
   await mic.click();
-  await mic.filter({ hasText: /Stop.*dictation/ }).waitFor();
+  await page.getByRole('button', { name: 'Stop and transcribe', exact: true }).waitFor();
   await mic.click();
   await speechError.filter({ hasText: 'Transient test transcription failure.' }).waitFor();
   assert.equal(await page.locator('#answer').inputValue(), 'Locally dictated answer.', 'Transcription failure keeps the existing draft.');
@@ -142,7 +147,7 @@ try {
   await page.locator('#answer').fill('Typed starting answer.');
   transcriptionReplies.push({text:'Interim local preview.',hold:true},{text:'Final local transcription.'});
   const previewStart=transcriptions;
-  await mic.click();await mic.filter({hasText:/Stop.*dictation/}).waitFor();
+  await mic.click();await page.getByRole('button',{name:'Stop and transcribe',exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.testSpeech.recorders.at(-1).timeslice),5000,'Preview requests use periodic chunks from one continuous recording.');
   await emitChunk('first audio chunk');await waitForTranscriptions(previewStart+1);
   await emitChunk('second audio chunk');await emitChunk('third audio chunk');
@@ -162,7 +167,7 @@ try {
   const draftBeforePreviewFailure=await page.locator('#answer').inputValue();
   const failureStart=transcriptions;
   transcriptionReplies.push({fail:true},{text:'Recovered preview.'},{text:'Recovered final.'});
-  await mic.click();await mic.filter({hasText:/Stop.*dictation/}).waitFor();await emitChunk('preview failure audio');
+  await mic.click();await page.getByRole('button',{name:'Stop and transcribe',exact:true}).waitFor();await emitChunk('preview failure audio');
   await waitForTranscriptions(failureStart+1);await page.waitForFunction(()=>window.testSpeech.activeTranscriptions===0);
   assert.equal(await page.locator('#answer').inputValue(),draftBeforePreviewFailure);
   assert.equal(await mic.isEnabled(),true,'A preview failure does not disable stopping or retrying dictation.');
@@ -172,7 +177,7 @@ try {
   // Stop waits for the outstanding preview before starting the final request.
   const serializationStart=transcriptions,draftBeforeSerialization=await page.locator('#answer').inputValue();
   transcriptionReplies.push({text:'Pending at stop.',hold:true},{text:'Serialized final.'});
-  await mic.click();await mic.filter({hasText:/Stop.*dictation/}).waitFor();await emitChunk('serialized audio');await waitForTranscriptions(serializationStart+1);
+  await mic.click();await page.getByRole('button',{name:'Stop and transcribe',exact:true}).waitFor();await emitChunk('serialized audio');await waitForTranscriptions(serializationStart+1);
   await mic.click();await page.waitForTimeout(100);
   assert.equal(transcriptions,serializationStart+1,'Final transcription waits until the preview request settles.');
   releasePreview();
@@ -183,14 +188,12 @@ try {
   await page.evaluate(() => { window.testSpeech.micError = ''; window.testSpeech.holdMic = true; });
   await mic.click();
   await page.waitForFunction(() => !!window.testSpeech.releaseMic);
-  await page.getByRole('button', { name: 'End round', exact: true }).click();
-  await page.getByRole('button',{name:'Finish & discard unsent answer',exact:true}).click();
-  await page.getByRole('button', { name: 'Back to interviews', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'End interview', exact: true }).click();
+  await page.getByRole('button',{name:'Discard session',exact:true}).click();
   const stoppedBefore = await page.evaluate(() => window.testSpeech.tracksStopped);
   await page.evaluate(() => window.testSpeech.releaseMic());
   await page.waitForFunction(count => window.testSpeech.tracksStopped > count, stoppedBefore);
   assert.equal(transcriptions, beforeDelayedPermission, 'A permission request resolved after close must not transcribe.');
-  await page.getByRole('button',{name:'Back to interviews',exact:true}).click();
   await page.evaluate(()=>window.testSpeech.holdMic=false);
 
   // Tutor previews follow the same separate-draft and serialization rules.
@@ -227,7 +230,7 @@ try {
   await page.getByRole('button',{name:'Dictate message',exact:true}).click();
   await page.getByRole('button',{name:'Stop and review dictation',exact:true}).waitFor();
   await emitChunk('pending drain audio');await waitForTranscriptions(beforeDrain+1);
-  await page.getByRole('button',{name:'Today',exact:true}).click();
+  await page.getByRole('button',{name:'Interviews',exact:true}).click();
   await page.waitForFunction(()=>!!window.testSpeech.releaseTranscriptionSettlement);
   const recordersBeforeDrain=await page.evaluate(()=>window.testSpeech.recorders.length);
   await page.getByRole('button',{name:'Learning',exact:true}).click();
@@ -241,7 +244,7 @@ try {
   await page.getByRole('button',{name:'Stop and review dictation',exact:true}).waitFor();
   assert.equal(await coachDraft.inputValue(),'Typed tutor question. Tutor final.');
   assert.equal(await page.getByText('STALE-DRAIN-PREVIEW',{exact:true}).count(),0,'The cancelled preview cannot update the new recording.');
-  await page.getByRole('button',{name:'Today',exact:true}).click();
+  await page.getByRole('button',{name:'Interviews',exact:true}).click();
   await page.getByRole('button',{name:'Learning',exact:true}).click();
   await page.getByRole('button',{name:'Ask tutor',exact:true}).click();
   assert.equal(transcriptions,beforeDrain+1,'Discarding the new recording does not transcribe it.');
@@ -252,7 +255,7 @@ try {
   await page.getByRole('button',{name:'Dictate message',exact:true}).click();
   await page.getByRole('button',{name:'Stop and review dictation',exact:true}).waitFor();
   await emitChunk('navigation audio');await waitForTranscriptions(beforeNavigation+1);
-  await page.getByRole('button',{name:'Today',exact:true}).click();
+  await page.getByRole('button',{name:'Interviews',exact:true}).click();
   await page.waitForFunction(()=>window.testSpeech.activeTranscriptions===0);
   releasePreview();
   await page.getByRole('button',{name:'Learning',exact:true}).click();
@@ -343,7 +346,7 @@ try {
   assert.equal(await page.evaluate(() => window.testSpeech.instances.length), 0, 'Authenticated interviews never fall back to a browser speech service.');
   assert.deepEqual(errors, [], 'No browser runtime errors.');
   console.log('Speech browser regression passed: local cumulative recording previews, separate drafts, single final append, serialized requests, preview recovery, browser Back recording/pending-permission cleanup, source report capture cleanup, stale navigation/lock cleanup, no browser fallback, and permission/error recovery.');
-} catch (error) { console.error(logs.slice(-2000)); throw error; }
+} catch (error) { console.error('Page diagnostic:', await page?.locator('body').innerText().catch(() => '') || ''); console.error(logs.slice(-2000)); throw error; }
 finally {
   await browser?.close(); server.kill('SIGTERM');
   await Promise.race([once(server, 'exit'), new Promise(resolve => setTimeout(resolve, 2000))]);

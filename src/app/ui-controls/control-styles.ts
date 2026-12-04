@@ -3,14 +3,18 @@ export const CONTROL_STYLES = `
 select.im-select {
   min-width: 0; min-height: 46px; border: 1px solid var(--border, #d6e0d5);
   border-radius: 10px; background-color: var(--surface, #fff); color: var(--ink, #25382f);
-  padding: 11px 40px 11px 14px; font: inherit; text-overflow: ellipsis;
+  padding: 11px 44px 11px 14px; font: inherit; text-overflow: ellipsis;
   appearance: none; cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%234f6256' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 12px center; background-size: 20px;
+  /* Page-level background/padding shorthands must not erase or crowd the arrow. */
+  padding-inline-end: 44px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%234f6256' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important; background-position: right 12px center !important; background-size: 20px !important;
 }
+select.im-select:dir(rtl) { background-position: left 12px center !important; }
 select.im-select:disabled { cursor: not-allowed; opacity: .6; }
 select.im-select[aria-expanded="true"] { border-color: var(--accent, #315f47); }
-select.im-select[multiple], select.im-select[size]:not([size="0"]):not([size="1"]) { appearance: auto; background-image: none; padding: 6px; }
+select.im-select[multiple], select.im-select[size]:not([size="0"]):not([size="1"]) { appearance: auto; background-image: none !important; padding: 6px; padding-inline-end: 6px !important; }
+select.im-select option, select.im-select optgroup, .im-calendar-controls option { background: var(--surface, #fff); color: var(--ink, #25382f); }
 select.im-select[multiple] option { padding: 8px; border-radius: 5px; }
 .im-date-field { display: block; position: relative; width: 100%; min-width: 0; }
 .im-date-field > input.im-date-input { width: 100%; min-width: 0; min-height: 46px; padding-inline-end: 52px; }
@@ -29,6 +33,7 @@ select.im-select[multiple] option { padding: 8px; border-radius: 5px; }
 .im-select-options { max-height: min(340px, calc(var(--im-popover-room, 380px) - 46px)); min-height: 44px; overflow-y: auto; overscroll-behavior: contain; outline: none; }
 .im-select-option { position: relative; display: flex; align-items: center; min-height: 44px; margin: 2px; padding: 10px 12px 10px 37px; border-radius: 7px; line-height: 1.4; overflow-wrap: anywhere; cursor: pointer; }
 .im-select-option[aria-selected="true"] { background: var(--accent-soft, #e2ebdd); color: var(--accent, #315f47); font-weight: 600; }
+.im-select-option.is-active:not([aria-selected="true"]):not([aria-disabled="true"]) { background: var(--surface-soft, #f0f4ee); }
 .im-select-option.is-active { outline: 2px solid var(--accent, #315f47); outline-offset: -2px; }
 .im-select-option[aria-disabled="true"] { color: var(--muted, #637268); cursor: not-allowed; opacity: .65; }
 .im-select-check { position: absolute; inset-inline-start: 12px; font-weight: 600; }

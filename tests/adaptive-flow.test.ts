@@ -305,6 +305,60 @@ test('tutor works before profile confirmation, persists dialogue, and leaves sug
   } finally { await f.close(); }
 });
 
+test('tutor applies only an exact, explicitly stated latest goal update and returns the confirmed profile', async () => {
+  const message='My focus is to prepare for senior platform system-design interviews.';
+  const f=await fixture({coach:async()=>({reply:'I updated your focus and kept the other profile detail for review.',profileSuggestions:{goal:'prepare for senior platform system-design interviews',role:'Staff platform engineer'},profileSuggestionSources:{goal:[message],role:[message]},tasks:[],planDecision:'keep'})});
+  try{
+    const original=await f.saveProfile({goal:'Prepare for backend interviews.'});
+    const coached=await f.app.inject({method:'POST',url:'/api/coach',headers:f.headers,payload:{provider:'codex',message,requestId:'explicit-goal-update'}});
+    assert.equal(coached.statusCode,200,coached.body);
+    assert.deepEqual(coached.json().updatedProfile,{...original,goal:'prepare for senior platform system-design interviews'});
+    assert.equal((await f.get('/api/profile')).goal,'prepare for senior platform system-design interviews');
+    assert.equal((await f.get('/api/profile')).role,original.role,'A separate role suggestion is never applied with a goal update.');
+    assert.deepEqual(coached.json().profileSuggestions,{role:'Staff platform engineer'});
+    const pending=await f.get('/api/learning-plan');
+    assert.deepEqual(pending.profileSuggestions,{role:'Staff platform engineer'});
+    assert.equal(pending.profileSuggestionSources.goal,undefined,'The applied goal citation is removed with its pending suggestion.');
+    const retry=await f.app.inject({method:'POST',url:'/api/coach',headers:f.headers,payload:{provider:'codex',message,requestId:'explicit-goal-update'}});
+    assert.deepEqual(retry.json().updatedProfile,coached.json().updatedProfile,'An idempotent retry returns the original update result.');
+    assert.equal((await f.get('/api/learning-plan')).coachMessages.length,2,'A retry does not duplicate the conversation.');
+    const exported=await f.app.inject({method:'POST',url:'/api/export',headers:f.headers,payload:{passphrase:'adaptive fixture backup recovery phrase'}});
+    assert.equal(exported.statusCode,200,exported.body,'A saved coach response containing updatedProfile remains exportable.');
+  }finally{await f.close();}
+});
+
+test('goal suggestions stay reviewable unless exact evidence comes from an explicit latest-message update',async()=>{
+  let mode:'statement'|'missing-citation'='statement';
+  const f=await fixture({coach:async input=>({reply:'Let us keep working from your stated goal.',profileSuggestions:{goal:'preparing for senior platform interviews'},profileSuggestionSources:{goal:[mode==='missing-citation'?'Earlier message: My focus is preparing for senior platform interviews.':input.message]},tasks:[],planDecision:'keep'})});
+  try{
+    const original=await f.saveProfile({goal:'Prepare for backend interviews.'});
+    const statement='I am interested in preparing for senior platform interviews.';
+    const notAnUpdate=await f.app.inject({method:'POST',url:'/api/coach',headers:f.headers,payload:{provider:'codex',message:statement}});
+    assert.equal(notAnUpdate.statusCode,200,notAnUpdate.body);
+    assert.equal(notAnUpdate.json().updatedProfile,undefined,'Interest or preparation language alone does not replace the goal.');
+    assert.equal((await f.get('/api/profile')).goal,original.goal);
+    mode='missing-citation';
+    const explicit='My focus is preparing for senior platform interviews.';
+    const uncited=await f.app.inject({method:'POST',url:'/api/coach',headers:f.headers,payload:{provider:'codex',message:explicit}});
+    assert.equal(uncited.statusCode,200,uncited.body);
+    assert.equal(uncited.json().updatedProfile,undefined,'A cited earlier message cannot update the profile for a new turn.');
+    assert.equal((await f.get('/api/profile')).goal,original.goal);
+  }finally{await f.close();}
+});
+
+test('an explicit chat goal remains a proposal until the profile is confirmed',async()=>{
+  const message='My goal is to prepare for senior platform interviews.';
+  const f=await fixture({coach:async()=>({reply:'I saved your goal suggestion for profile review.',profileSuggestions:{goal:'prepare for senior platform interviews'},profileSuggestionSources:{goal:[message]},tasks:[],planDecision:'keep'})});
+  try{
+    const before=await f.get('/api/profile');
+    const response=await f.app.inject({method:'POST',url:'/api/coach',headers:f.headers,payload:{provider:'codex',message}});
+    assert.equal(response.statusCode,200,response.body);
+    assert.equal(response.json().updatedProfile,undefined);
+    assert.deepEqual(await f.get('/api/profile'),before);
+    assert.equal((await f.get('/api/learning-plan')).profileSuggestions.goal,'prepare for senior platform interviews');
+  }finally{await f.close();}
+});
+
 test('tutor receives saved interview and task work and preserves untouched coach assignments by default', async () => {
   const contexts: CoachingInput[] = [];
   const f = await fixture({ coach: async input => { contexts.push(input); return contexts.length === 1 ? { ...coaching(), tasks: [task('Completed drill'), task('Answered drill'), task('Pristine drill')] } : coaching('replacement'); } });

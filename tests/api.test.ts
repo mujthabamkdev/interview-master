@@ -102,6 +102,9 @@ test('API requires auth and rejects arbitrary origins and DNS rebinding hosts', 
   const f = await fixture();
   try {
     assert.equal((await f.app.inject('/api/profile')).statusCode, 401);
+    const encodedApi = await f.app.inject('/%61pi/profile');
+    assert.equal(encodedApi.statusCode, 401, 'Encoded API prefixes must not bypass authentication.');
+    assert.equal(encodedApi.headers['cache-control'], 'no-store', 'Encoded API paths must retain API cache policy.');
     assert.equal((await f.app.inject({ url: '/api/config', headers: { origin: 'https://evil.example' } })).statusCode, 403);
     assert.equal((await f.app.inject({ url: '/api/health', headers: { host: 'evil.example:4318' } })).statusCode, 403);
     assert.equal((await f.app.inject({ url: '/api/config', headers: { origin: 'http://localhost:4200' } })).statusCode, 200);
@@ -169,6 +172,36 @@ test('interviewer actions preserve clarifications, evidence and deliberate stage
     assert.equal(thirdTurn.json().interview.turns[0].answer, 'Please repeat the prompt.');
     assert.equal(thirdTurn.json().interview.turns[2].assessment.evidence[0].quote, 'I would shed noncritical work and measure the p99 latency.');
   } finally { await f.close(); }
+});
+
+test('skipping a question is saved as not knowing, never scored, and advances with a dynamic follow-up', async () => {
+  const f=await fixture(async input=>{
+    assert.equal(input.skippedTurn,true);
+    assert.equal(input.turns.at(-1)?.answer,"I don't know the answer.");
+    return {question:'Which part of this system would you investigate first, and why?',done:false,interviewerAction:'ask',assessment:{status:'not_assessed',strengths:[],improvements:[],evidence:[],nextExercise:'',rubricVersion:'interview-v1',reason:'A skipped answer is not evidence.'}};
+  });
+  try{
+    const created=(await f.app.inject({method:'POST',url:'/api/interviews',headers:f.headers,payload:newInterview})).json();
+    const response=await f.app.inject({method:'POST',url:`/api/interviews/${created.id}/turn`,headers:f.headers,payload:{answer:"I don't know the answer.",skip:true,turnId:created.turns[0].id}});
+    assert.equal(response.statusCode,200,response.body);
+    const turn=response.json().interview.turns[0];
+    assert.equal(turn.skipped,true);
+    assert.equal(turn.assessment.status,'not_assessed');
+    assert.equal(turn.assessment.score,undefined);
+    assert.equal(response.json().interview.turns[1].question,'Which part of this system would you investigate first, and why?');
+    assert.equal((await f.app.inject({url:'/api/learner-evidence',headers:f.headers})).json().backup.attempts.length,0);
+  }finally{await f.close();}
+});
+
+test('discarding an interview removes its saved session and associated interview evidence',async()=>{
+ const f=await fixture();
+ try{
+  const created=(await f.app.inject({method:'POST',url:'/api/interviews',headers:f.headers,payload:newInterview})).json();
+  const discarded=await f.app.inject({method:'DELETE',url:`/api/interviews/${created.id}`,headers:f.headers});
+  assert.equal(discarded.statusCode,200,discarded.body);
+  assert.deepEqual((await f.app.inject({url:'/api/interviews',headers:f.headers})).json(),[]);
+  assert.equal((await f.app.inject({method:'GET',url:`/api/interviews/${created.id}`,headers:f.headers})).statusCode,404);
+ }finally{await f.close();}
 });
 
 test('work-sample interviews attach only an owner-owned saved revision to interviewer context', async () => {

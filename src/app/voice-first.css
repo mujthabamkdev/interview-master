@@ -1,0 +1,189 @@
+/* A single interview room: one shared edge, one scroll surface, one control dock. */
+.session-workspace.in-live-round { height: calc(100dvh - var(--keyboard-inset, 0px)); min-height: 0; padding: 0 32px; overflow: hidden; background: var(--surface); }
+.session-workspace .workspace-session.live-modal { display: flex; flex-direction: column; width: 100%; height: 100%; max-width: 820px; min-height: 0; }
+.workspace-session.live-modal .live-heading { position: relative; display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--border); }
+.workspace-session.live-modal .round-heading { min-width: 0; flex: 1; }
+.workspace-session.live-modal .live-heading h2 { margin: 0; font-size: 23px; font-weight: 600; line-height: 1.4; letter-spacing: -.5px; overflow-wrap: anywhere; }
+.workspace-session.live-modal .round-heading > p { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 4px 0 0; color: var(--secondary); font-size: 16px; line-height: 1.6; }
+.workspace-session.live-modal .room-toolbar { display: flex; flex: 0 0 auto; align-items: center; gap: 20px; }
+.workspace-session.live-modal .session-timer { align-self: center; color: var(--secondary); font-size: 21px; font-variant-numeric: tabular-nums; line-height: 1.5; }
+.live-room-content { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior-y: contain; scrollbar-width: thin; scroll-padding-block: 20px; }
+.workspace-session .live-room-content .voice-first-layout { display: flex; flex: 1 0 auto; flex-direction: column; justify-content: safe center; width: 100%; max-width: none; margin: 0; padding: 28px 0; gap: 0; }
+.workspace-session .conversation-pane { width: 100%; min-width: 0; }
+.voice-stage { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8px 0 0; }
+.voice-orb { position: relative; display: grid; place-items: center; width: 208px; height: 208px; margin: 0 0 24px; color: var(--accent); }
+.orb-core { display: grid; place-items: center; width: 136px; height: 136px; border-radius: 50%; background: var(--accent); box-shadow: inset 0 0 0 1px #ffffff30, 0 12px 40px color-mix(in srgb, var(--accent) 22%, transparent); }
+.orb-ring { position: absolute; inset: 17px; border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); border-radius: 50%; }
+.orb-ring-outer { inset: 0; border-color: color-mix(in srgb, var(--accent) 10%, transparent); }
+.orb-wave { display: flex; align-items: center; justify-content: center; gap: 7px; height: 54px; }
+.orb-wave i { display: block; width: 7px; height: 18px; background: #fff; border-radius: 8px; transform-origin: center; }
+.orb-wave i:nth-child(2), .orb-wave i:nth-child(4) { height: 32px; }
+.orb-wave i:nth-child(3) { height: 46px; }
+.voice-orb.is-speaking .orb-wave i { animation: voice-wave 680ms ease-in-out infinite alternate; }
+.voice-orb.is-speaking .orb-wave i:nth-child(2) { animation-delay: -220ms; }
+.voice-orb.is-speaking .orb-wave i:nth-child(3) { animation-delay: -420ms; }
+.voice-orb.is-speaking .orb-wave i:nth-child(4) { animation-delay: -140ms; }
+.voice-orb.is-speaking .orb-wave i:nth-child(5) { animation-delay: -320ms; }
+.voice-orb[data-state="listening"] .orb-ring { animation: voice-listen 1.8s ease-out infinite; }
+.voice-orb[data-state="listening"] .orb-ring-outer { animation-delay: 900ms; }
+.voice-orb[data-state="thinking"] .orb-ring-inner, .voice-orb[data-state="preparing"] .orb-ring-inner { border-style: dashed; animation: voice-think 8s linear infinite; }
+.voice-orb[data-state="error"] .orb-core { background: var(--danger); }
+.voice-orb.minimal *, .voice-orb.minimal.is-speaking .orb-wave i { animation: none; }
+.voice-orb.minimal .orb-ring { display: none; }
+
+.voice-stage .voice-orb { width: 184px; height: 184px; margin: 0 0 24px; }
+.voice-stage .orb-core { width: 124px; height: 124px; }
+.voice-stage-status { max-width: 58ch; min-height: 24px; margin: 0; color: var(--secondary); font-size: 17px; line-height: 1.7; overflow-wrap: anywhere; }
+.voice-stage .current-question { width: 100%; max-width: 36ch; margin: 20px 0 0; color: var(--ink); font-size: clamp(23px, 2.4vw, 30px); font-weight: 500; letter-spacing: -.6px; line-height: 1.5; overflow-wrap: anywhere; }
+.microphone-guidance { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 64ch; margin: 16px auto 0; color: var(--secondary); font-size: 16px; line-height: 1.6; }
+.microphone-off-icon { display: inline-grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%; background: var(--danger-soft); color: var(--danger); font-size: 20px; }
+.microphone-guidance.microphone-on { color: var(--secondary); }
+.microphone-on-icon { display: inline-grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 17px; }
+.conversation-tools { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 24px; margin: 16px 0 0; }
+.conversation-tools .text-link { min-height: 44px; padding: 8px 0; color: var(--secondary); font-size: 16px; }
+.conversation-tools .text-link:hover { color: var(--accent); }
+.workspace-session.live-modal .answer-label { margin: 20px 0 8px; font-size: 17px; }
+.workspace-session.live-modal .answer-input { min-height: 68px; max-height: 25dvh; padding: 12px 14px; border-color: var(--border); background: var(--surface-soft); font-size: 18px; line-height: 1.6; }
+.workspace-session.live-modal .conversation-pane > .field-note, .workspace-session.live-modal .conversation-pane > .error-text { margin-top: 12px; font-size: 16px; line-height: 1.6; }
+.workspace-session.live-modal .conversation-pane > button { margin-top: 12px; }
+.is-typing .voice-stage { padding: 0; }
+.is-typing .voice-stage .voice-orb { width: 80px; height: 80px; margin-bottom: 12px; }
+.is-typing .voice-stage .orb-core { width: 56px; height: 56px; }
+.is-typing .voice-stage .orb-wave { transform: scale(.5); }
+.is-typing .voice-stage .orb-ring-inner { inset: 7px; }
+.is-typing .voice-stage .current-question { max-width: 48ch; margin-top: 12px; font-size: 25px; }
+
+/* Both voice and text actions stay reachable while the conversation scrolls. */
+.workspace-session.live-modal .interview-dock { position: static; flex: 0 0 auto; width: 100%; max-height: 52dvh; margin: 0; padding: 16px 0 max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); box-shadow: none; overflow: auto; }
+.room-response-controls { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
+.workspace-session.live-modal .answer-mode-tabs { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; margin: 0; padding: 4px; border: 1px solid var(--border); border-radius: 28px; background: var(--surface-soft); }
+.workspace-session.live-modal .answer-mode-tabs button { min-height: 40px; padding: 8px 14px; background: transparent; border: 0; color: var(--secondary); border-radius: 24px; font-size: 16px; line-height: 1.5; }
+.workspace-session.live-modal .answer-mode-tabs button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 4px #202b4912; }
+.workspace-session.live-modal .spoken-controls { min-width: 0; margin: 0; padding: 0; border: 0; text-align: right; }
+.workspace-session.live-modal .spoken-controls .spoken-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; flex-direction: row; gap: 8px 16px; margin: 0; }
+.workspace-session.live-modal .spoken-controls .button { min-height: 48px; padding: 12px 22px; border-radius: 26px; font-size: 17px; }
+.workspace-session.live-modal .spoken-controls .text-link { min-height: 44px; font-size: 16px; }
+.workspace-session.live-modal .spoken-controls .field-note { max-width: 42ch; margin-top: 6px; font-size: 15px; }
+.workspace-session.live-modal .answer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin: 0; }
+.workspace-session.live-modal .answer-actions .button { min-height: 44px; padding: 10px 14px; font-size: 16px; }
+.workspace-session.live-modal .answer-compose { min-width: 0; flex: 1 1 520px; }
+.workspace-session.live-modal .answer-compose .answer-label { margin: 0 0 6px; }
+.workspace-session.live-modal .type-answer-hint { margin: 4px 0 0; font-size: 14px; }
+.workspace-session.live-modal .answer-actions { justify-content: flex-start; flex-wrap: wrap; margin-top: 8px; }
+.workspace-session.live-modal .answer-compose .answer-actions .button { flex: 0 0 auto; }
+.workspace-session.live-modal .spoken-controls { flex: 0 0 auto; text-align: left; }
+.workspace-session.live-modal .microphone-action { min-height: 44px; border-radius: 24px; }
+.workspace-session.live-modal .skip-question { border-color: var(--border); }
+.room-session-controls { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 16px; }
+.workspace-session.live-modal .interview-dock .draft-status { display: flex; align-items: center; gap: 8px; min-width: 0; max-height: none; margin: 0; font-size: 15px; line-height: 1.6; overflow: visible; overflow-wrap: anywhere; }
+.workspace-session.live-modal .notice-dismiss { flex: 0 0 32px; width: 32px; min-height: 32px; padding: 0; background: transparent; color: var(--secondary); font-size: 23px; }
+.workspace-session.live-modal .dock-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 8px; }
+.workspace-session.live-modal .dock-actions .button { width: auto; min-height: 44px; margin: 0; padding: 10px 14px; border-radius: 8px; font-size: 16px; line-height: 1.5; }
+.workspace-session.live-modal .dock-actions .danger { background: var(--danger-soft); color: var(--danger); }
+.end-session-dialog { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; padding: 24px; background: #11182766; }
+.end-session-dialog > div { width: min(100%, 440px); padding: 24px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: 0 18px 60px #10182833; }
+.end-session-dialog h3 { margin: 0 0 8px; font-size: 23px; }
+.end-session-dialog p { color: var(--secondary); line-height: 1.6; }
+.end-session-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+
+/* Secondary controls share one disclosure, aligned to the room's right edge. */
+.workspace-session.live-modal .room-options { position: static; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.workspace-session.live-modal .room-options > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 24px; color: var(--secondary); font-size: 16px; line-height: 1.5; list-style: none; }
+.workspace-session.live-modal .room-options > summary::-webkit-details-marker { display: none; }
+.workspace-session.live-modal .room-options > summary::after { content: ''; width: 6px; height: 6px; border-right: 1.5px solid; border-bottom: 1.5px solid; transform: translateY(-2px) rotate(45deg); }
+.workspace-session.live-modal .room-options[open] > summary { color: var(--accent); background: var(--accent-soft); }
+.workspace-session.live-modal .room-options[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.room-options-panel { position: absolute; z-index: 30; inset: calc(100% - 8px) 0 auto auto; width: min(400px, 100%); max-height: calc(100dvh - 130px - var(--keyboard-inset, 0px)); padding: 24px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 12px 40px #202b491c; text-align: left; }
+.room-options-panel h3 { margin: 0 0 12px; color: var(--ink); font-size: 18px; font-weight: 600; line-height: 1.5; }
+.workspace-session.live-modal .room-options-panel .voice-settings { display: block; margin: 0 0 8px; }
+.room-options-panel .voice-settings label { display: grid; grid-template-columns: minmax(0, 1fr) 136px; align-items: center; gap: 12px; text-align: left; font-size: 16px; line-height: 1.6; }
+.room-options-panel .voice-settings select { min-height: 44px; font-size: 16px; }
+.room-options-panel .voice-toggle { min-height: 44px; padding: 8px 0; font-size: 16px; }
+.room-options-panel .field-note { margin: 8px 0 16px; color: var(--secondary); font-size: 15px; line-height: 1.7; }
+.workspace-session.live-modal .room-options-panel :is(.voice-transcript, .answer-history, .playback-details) { width: 100%; max-width: none; max-height: none; margin: 0; padding: 8px 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; overflow: visible; }
+.room-options-panel :is(.voice-transcript, .answer-history, .playback-details) > summary { min-height: 44px; padding: 10px 0; color: var(--secondary); font-size: 16px; font-weight: 500; line-height: 1.6; }
+.room-options-panel .transcript-question { margin: 8px 0 16px; font-size: 17px; line-height: 1.7; overflow-wrap: anywhere; }
+.room-options-panel .spoken-caption { margin: 8px 0; padding: 12px; border: 0; background: var(--surface-soft); }
+.room-options-panel .spoken-caption p { max-height: none; overflow: visible; }
+.room-options-panel .spoken-caption mark { color: var(--accent); background: var(--accent-soft); }
+.workspace-session.live-modal .room-options-panel .candidate-pane { display: block; max-width: none; padding-top: 20px; margin-top: 8px; border-top: 1px solid var(--border); }
+.room-options-panel .camera-box { aspect-ratio: 16 / 9; min-height: 0; background: var(--surface-soft); border-color: var(--border); }
+.room-options-panel .camera-avatar { background: var(--accent-soft); color: var(--accent); }
+.room-options-panel .local-answer-playback { padding: 8px 0; }
+.room-options-panel .local-answer-playback label { display: flex; align-items: flex-start; gap: 10px; font-size: 16px; line-height: 1.7; }
+.room-options-panel .local-answer-playback input[type="checkbox"] { margin-top: 3px; }
+.room-options-panel audio { width: 100%; }
+.workspace-session [hidden] { display: none !important; }
+
+/* Compact setup follows the same content edge and does not reserve a hidden footer. */
+.session-workspace:not(.in-live-round) .workspace-session { max-width: 820px; }
+.workspace-session .staged-setup:has(.readiness-summary) { padding-bottom: 0; }
+.workspace-session .staged-setup:has(.readiness-summary) .setup-footer { position: static; max-height: none; margin-top: 24px; padding: 20px 0; background: transparent; box-shadow: none; overflow: visible; }
+.workspace-session .staged-setup .setup-footer-actions { flex-wrap: wrap; justify-content: flex-end; }
+.workspace-session .staged-setup .setup-footer > div:empty { display: none; }
+.workspace-session .staged-setup .setup-footer:has(> div:empty) { justify-content: flex-end; }
+@keyframes voice-wave { from { transform: scaleY(.4); } to { transform: scaleY(1.15); } }
+@keyframes voice-listen { from { transform: scale(.92); opacity: 1; } to { transform: scale(1.12); opacity: .15; } }
+@keyframes voice-think { to { transform: rotate(360deg); } }
+
+@media (max-width: 700px) {
+  .session-workspace.in-live-round { padding: 0 18px; }
+  .workspace-session.live-modal .live-heading { gap: 12px; padding: 16px 0; flex-wrap: nowrap; }
+  .workspace-session.live-modal .live-heading h2 { font-size: 20px; letter-spacing: -.3px; }
+  .workspace-session.live-modal .round-heading > p { gap: 3px 6px; font-size: 15px; }
+  .workspace-session.live-modal .room-toolbar { flex-direction: column-reverse; align-items: flex-end; gap: 4px; }
+  .workspace-session.live-modal .session-timer { align-self: flex-end; padding-right: 10px; font-size: 16px; }
+  .workspace-session.live-modal .room-options > summary { padding: 9px 12px; min-height: 40px; font-size: 15px; }
+  .workspace-session .live-room-content .voice-first-layout { padding-block: 24px; }
+  .voice-stage .voice-orb { width: 152px; height: 152px; margin-bottom: 18px; }
+  .voice-stage .orb-core { width: 104px; height: 104px; }
+  .voice-stage .orb-ring-inner { inset: 12px; }
+  .voice-stage-status { font-size: 16px; }
+  .voice-stage .current-question { margin-top: 16px; font-size: 25px; line-height: 1.5; letter-spacing: -.4px; }
+  .is-typing .voice-stage .current-question { font-size: 23px; }
+  .conversation-tools { margin-top: 12px; }
+  .room-response-controls { flex-direction: column; align-items: stretch; gap: 12px; }
+  .workspace-session.live-modal .spoken-controls { text-align: center; }
+  .workspace-session.live-modal .microphone-action { width: 100%; }
+  .workspace-session.live-modal .spoken-controls .field-note { max-width: none; margin: 8px 0 0; text-align: center; }
+  .workspace-session.live-modal .answer-actions { justify-content: flex-start; }
+  .workspace-session.live-modal .answer-actions .button { flex: 1 1 110px; padding: 10px; font-size: 15px; }
+  .workspace-session.live-modal .interview-dock { padding-top: 14px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .room-session-controls { flex-direction: column; align-items: stretch; margin-top: 12px; gap: 8px; }
+  .workspace-session.live-modal .interview-dock .draft-status { max-width: none; justify-content: center; font-size: 14px; line-height: 1.5; text-align: center; }
+  .workspace-session.live-modal .dock-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .workspace-session.live-modal .dock-actions .button { padding: 10px; font-size: 15px; }
+  .room-options-panel { top: calc(100% - 4px); width: 100%; max-height: calc(100dvh - 135px - var(--keyboard-inset, 0px)); padding: 20px; }
+  .workspace-session .staged-setup .setup-footer { flex-direction: column; align-items: stretch; gap: 12px; }
+  .workspace-session .staged-setup .setup-footer-actions { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; gap: 8px; }
+  .workspace-session .staged-setup .setup-footer-actions .button { padding-inline: 10px; font-size: 16px; }
+}
+@media (max-height: 700px) {
+  .voice-stage .voice-orb { width: 124px; height: 124px; margin-bottom: 12px; }
+  .voice-stage .orb-core { width: 88px; height: 88px; }
+  .voice-stage .current-question { margin-top: 12px; font-size: 25px; }
+}
+@media (prefers-reduced-motion: reduce) { .voice-orb *, .voice-orb.is-speaking .orb-wave i { animation: none !important; } }
+
+/* Text-only interview chat with an editable transcript and explicit send. */
+.workspace-session .live-room-content .text-interview-layout { display: flex; flex: 1 0 auto; flex-direction: column; width: 100%; max-width: none; margin: 0; padding: 20px 0; }
+.workspace-session .text-interview-layout .conversation-pane { width: 100%; max-width: 760px; margin: 0 auto; }
+.live-text-chat { display: flex; flex-direction: column; gap: 12px; width: 100%; padding: 8px 0 20px; }
+.live-text-message { width: fit-content; max-width: min(88%, 640px); padding: 14px 16px; border: 1px solid var(--border); border-radius: 16px; overflow-wrap: anywhere; }
+.live-text-message > span { display: block; margin-bottom: 6px; color: var(--secondary); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+.live-text-message > p { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.7; white-space: pre-wrap; }
+.live-text-message.from-interviewer { align-self: flex-start; background: var(--surface-soft); border-top-left-radius: 5px; }
+.live-text-message.from-candidate { align-self: flex-end; background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 14%, var(--border)); border-top-right-radius: 5px; }
+.live-text-message .current-question { margin: 0; color: var(--ink); font-size: 16px; font-weight: 500; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-waiting { align-self: flex-start; margin: 0; color: var(--secondary); font-size: 13px; line-height: 1.6; }
+.workspace-session.live-modal .text-interview-layout .conversation-pane > .field-note { margin: 0 0 12px; }
+.workspace-session.live-modal .answer-compose { flex-basis: 100%; }
+.workspace-session.live-modal .answer-input { min-height: 84px; }
+.workspace-session.live-modal .type-answer-hint { font-size: 12px; }
+@media (max-width: 700px) {
+  .workspace-session .live-room-content .text-interview-layout { padding-block: 18px; }
+  .live-text-message { max-width: 96%; }
+}
+@media (max-height: 700px) {
+  .workspace-session .live-room-content .text-interview-layout { padding-block: 12px; }
+}

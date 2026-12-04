@@ -14,6 +14,14 @@ export class ControlPopover {
   open(): void {
     this.document.dispatchEvent(new CustomEvent('im-control-open'));
     const root = this.anchor.closest('dialog,[role="dialog"]') || this.document.body;
+    // The popup is portaled out of the field's subtree; carry its theme with it.
+    const theme = this.window.getComputedStyle(this.anchor);
+    for (const token of ['--surface', '--surface-soft', '--ink', '--border', '--accent', '--accent-soft', '--secondary', '--muted']) {
+      const value = theme.getPropertyValue(token);
+      if (value.trim()) this.element.style.setProperty(token, value);
+    }
+    this.element.style.fontFamily = theme.fontFamily;
+    this.element.style.direction = theme.direction;
     this.element.style.visibility = 'hidden';
     root.append(this.element);
     if (typeof this.element.showPopover === 'function') {

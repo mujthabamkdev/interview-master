@@ -32,7 +32,7 @@ try {
     assert.equal(response.status(), 200, await response.text()); return response.json();
   };
   const openTask = async () => {
-    await page.locator('.task-open').filter({ hasText: 'Design an overload boundary' }).click();
+    await page.locator('.task-title').filter({ hasText: 'Design an overload boundary' }).waitFor();
     await page.getByRole('button', { name: 'Work on this exercise', exact: true }).click();
   };
   const workbench = page.locator('.exercise-workbench');
@@ -57,7 +57,7 @@ try {
   await nav('Learning');
   await page.locator('#coach-message').fill('Add a focused overload drill.');
   await page.getByRole('button', { name: 'Send to tutor', exact: true }).click();
-  await page.locator('.task-open').filter({ hasText: 'Design an overload boundary' }).waitFor();
+  await page.locator('.task-title').filter({ hasText: 'Design an overload boundary' }).waitFor();
   await openTask();
   await page.getByLabel('Work sample format').selectOption('code');
   await page.getByLabel('Exercise code', { exact: true }).fill('const queueLimit = 8;');

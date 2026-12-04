@@ -144,7 +144,7 @@ try {
   assert.notEqual(submitted[0].turnId, submitted[1].turnId, 'Each automatic answer targets its server question.');
   assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true, 'Completion releases every track.');
   assert.equal(await page.locator('.local-answer-playback audio').count(), 0, 'Default participation retains no playable microphone clips.');
-  await page.locator('.answer-feedback summary').first().click();
+  await page.locator('.answer-feedback').first().getByRole('heading', { name: /Question 1/ }).waitFor();
   await page.getByText(/Answer received at .* on the interview clock/).first().waitFor();
   await page.getByText(/Approximate detected speech span .* on the interview clock/).first().waitFor();
   await page.getByText(/This score relies on a locally transcribed answer\. Transcript accuracy is not measured\./i).first().waitFor();

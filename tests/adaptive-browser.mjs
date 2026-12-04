@@ -56,6 +56,7 @@ try {
   await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.equal(await page.locator('.sidebar').count(), 0, 'Only the login screen is exposed before authentication.');
   await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
+  await page.getByRole('button', { name: 'Open profile', exact: true }).click();
   await page.getByRole('heading', { name: 'Profile & goals', exact: true }).waitFor();
   assert.equal((await privateGet('/api/profile')).name, '');
   assert.deepEqual(await privateGet('/api/tasks'), []);
@@ -66,9 +67,9 @@ try {
   assert.equal(await page.locator('input[name=hours]').inputValue(), '', 'New accounts have no preset weekly goal.');
   await page.getByRole('button', { name: 'Add experience, CV & preferences', exact: false }).click();
   assert.equal(await page.locator('textarea[name=stack]').inputValue(), '');
-  await nav('Today');
-  await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
-  await page.getByRole('button', { name: 'Check my setup', exact: true }).click();
+  await nav('Interviews');
+  await page.getByRole('navigation', { name: 'Interview sections' }).getByRole('button', { name: 'Practice rounds', exact: true }).click();
+  await page.getByRole('button', { name: 'Practise this round', exact: true }).first().click();
   assert.equal(await page.getByRole('button', { name: 'Begin AI interview', exact: false }).isDisabled(), true);
   assert.equal(await page.getByRole('button', { name: 'Begin browser practice', exact: true }).count(), 0, 'Fixed sample practice is unavailable.');
   await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();
@@ -85,6 +86,7 @@ try {
   await page.getByRole('heading', { name: 'Review suggested profile details', exact: true }).waitFor();
   const pendingProposals = (await privateGet('/api/learning-plan')).profileSuggestions;
   await page.reload();
+  await nav('Profile');
   await page.getByRole('heading', { name: 'Profile & goals', exact: true }).waitFor();
   await nav('Learning');
   await learningTab('Ask tutor');
@@ -107,7 +109,7 @@ try {
   await page.locator('.toast').filter({ hasText: 'Profile confirmed and saved' }).waitFor();
   assert.equal((await privateGet('/api/profile')).confirmed, true);
   assert.equal((await privateGet('/api/profile')).weeklyHours, 5, 'The saved weekly goal comes from the explicit input.');
-  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Ready for your next interview?', exact: true }).waitFor();
   const afterConfirmation = await privateGet('/api/learning-plan');
   assert.deepEqual(afterConfirmation.profileSuggestions, {});
   assert.equal(afterConfirmation.coachMessages.length, 2, 'Profile confirmation retains tutor history.');
@@ -133,7 +135,7 @@ try {
 
   await learningTab('My practice');
   const assigned = page.locator('.learning-task').filter({ hasText: 'Deterministic cancellation drill' }).first();
-  await assigned.locator('.task-open').click();
+  await assigned.locator('.task-title').waitFor();
   await assigned.getByRole('button', { name: 'Work on this exercise', exact: true }).click();
   const savedTaskAnswer = 'My delayed-response test releases old work last and asserts the newest value stays visible.';
   await page.getByRole('textbox', { name: 'Your answer and reasoning', exact: true }).fill(savedTaskAnswer);
@@ -153,6 +155,7 @@ try {
 
   await nav('Today');
   await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
+  await page.getByRole('button', { name: 'Back to choices', exact: true }).click();
   await page.getByRole('radio', { name: 'Strict mock', exact: false }).check();
   await page.getByRole('radio', { name: 'Type & review', exact: false }).check();
   await page.getByRole('button', { name: 'Check my setup', exact: true }).click();
@@ -170,7 +173,8 @@ try {
   await page.locator('.debrief-assessment').getByText('Not assessed', { exact: true }).waitFor();
   assert.match(await page.locator('.debrief-assessment').innerText(), /do not share one anchored competency rubric/, 'Unrelated answers receive no aggregate score.');
   assert.equal(await page.locator('.answer-feedback').count(), 2);
-  await page.locator('.answer-feedback').first().locator(':scope > summary').click();
+  await page.locator('.answer-feedback').first().getByRole('heading', { name: /Question 1/ }).waitFor();
+  assert.equal(await page.locator('.answer-feedback').first().locator(':scope > summary').count(), 0, 'Per-question feedback is directly visible.');
   assert.equal(await page.locator('.answer-feedback').first().locator('.feedback-answer').innerText(), firstAnswer);
   assert.ok((await page.locator('.answer-feedback').first().innerText()).includes('Exact saved answer'));
   await page.screenshot({ path: 'output/qa/adaptive-report-desktop.png', fullPage: true });

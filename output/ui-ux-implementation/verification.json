@@ -11,25 +11,65 @@
       "name": "profile-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1131,
+      "pageHeight": 1024,
       "overflow": false,
       "visibleControls": 4
+    },
+    {
+      "name": "ai-voice-settings",
+      "width": 1440,
+      "height": 1000,
+      "pageHeight": 1024,
+      "overflow": false,
+      "visibleControls": 0
     },
     {
       "name": "today-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1000,
+      "pageHeight": 1024,
       "overflow": false,
-      "visibleControls": 0
+      "visibleControls": 1
+    },
+    {
+      "name": "panels-390",
+      "width": 390,
+      "height": 844,
+      "pageHeight": 844,
+      "overflow": false,
+      "visibleControls": 1
+    },
+    {
+      "name": "panels-320",
+      "width": 320,
+      "height": 844,
+      "pageHeight": 844,
+      "overflow": false,
+      "visibleControls": 1
+    },
+    {
+      "name": "toolkit-390",
+      "width": 390,
+      "height": 844,
+      "pageHeight": 1167,
+      "overflow": false,
+      "visibleControls": 1
+    },
+    {
+      "name": "toolkit-320",
+      "width": 320,
+      "height": 844,
+      "pageHeight": 1308,
+      "overflow": false,
+      "visibleControls": 1
     },
     {
       "name": "library-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1540,
+      "pageHeight": 1569,
       "overflow": false,
-      "visibleControls": 17
+      "visibleControls": 0
     },
     {
       "name": "setup-desktop",
@@ -43,7 +83,7 @@
       "name": "setup-mobile",
       "width": 390,
       "height": 844,
-      "pageHeight": 909,
+      "pageHeight": 855,
       "overflow": false,
       "visibleControls": 0
     },
@@ -51,39 +91,47 @@
       "name": "interview-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1233,
+      "pageHeight": 1000,
       "overflow": false,
-      "visibleControls": 2
+      "visibleControls": 3
     },
     {
       "name": "interview-390",
       "width": 390,
       "height": 844,
-      "pageHeight": 1368,
+      "pageHeight": 844,
       "overflow": false,
-      "visibleControls": 2
+      "visibleControls": 3
     },
     {
       "name": "interview-320",
       "width": 320,
       "height": 844,
-      "pageHeight": 1497,
+      "pageHeight": 844,
       "overflow": false,
-      "visibleControls": 2
+      "visibleControls": 3
     },
     {
       "name": "report-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1641,
+      "pageHeight": 2563,
       "overflow": false,
-      "visibleControls": 0
+      "visibleControls": 2
+    },
+    {
+      "name": "privacy-settings",
+      "width": 1440,
+      "height": 1000,
+      "pageHeight": 1024,
+      "overflow": false,
+      "visibleControls": 3
     },
     {
       "name": "profile-390",
       "width": 390,
       "height": 844,
-      "pageHeight": 1645,
+      "pageHeight": 970,
       "overflow": false,
       "visibleControls": 4
     },
@@ -91,7 +139,7 @@
       "name": "profile-320",
       "width": 320,
       "height": 844,
-      "pageHeight": 1700,
+      "pageHeight": 970,
       "overflow": false,
       "visibleControls": 4
     }

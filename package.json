@@ -27,7 +27,9 @@
     "test:ai": "node --env-file-if-exists=.env --import tsx scripts/verify-live-ai.ts",
     "test:media-spike": "node --import tsx --test tests/live-media-spike.test.ts",
     "evaluate:p1": "node --import tsx scripts/evaluate-p1.ts",
-    "test:p2": "node tests/p2-browser.mjs",
+    "test:p2": "node tests/p2-browser.mjs && node tests/p2-panel-browser.mjs && node tests/p2-reviewer-browser.mjs",
+    "evaluate:p2": "node --import tsx scripts/check-p2-quality.ts",
+    "evaluate:communication": "node --import tsx scripts/check-communication.ts",
     "test:ux": "node tests/ui-ux-browser.mjs",
     "test:controls": "node src/app/ui-controls/controls.browser.mjs"
   },

@@ -17,10 +17,11 @@ export interface Assessment {
 }
 export interface InterviewerSettings { stage:'screen'|'technical'|'behavioral'|'work_sample'; persona:'supportive'|'neutral'|'probing'; pressure:'relaxed'|'standard'|'timeboxed' }
 export type InterviewerAction = 'ask'|'clarify'|'repeat'|'wait'|'probe'|'constraint_change'|'candidate_question'|'finish';
-export interface Turn { id: string; question: string; answer?: string; at: string; answeredAt?:string; answerElapsedSeconds?:number; answerStartElapsedSeconds?:number; answerEndElapsedSeconds?:number; assessment?: Assessment; interviewerAction?:InterviewerAction; originalAnswer?:string;originalAssessment?:Assessment;correctionId?:string; workSample?: Interview['workSample'] }
+export interface Turn { id: string; question: string; answer?: string; skipped?:boolean; at: string; answeredAt?:string; answerElapsedSeconds?:number; answerStartElapsedSeconds?:number; answerEndElapsedSeconds?:number; assessment?: Assessment; interviewerAction?:InterviewerAction; originalAnswer?:string;originalAssessment?:Assessment;correctionId?:string; workSample?: Interview['workSample'] }
 export interface IntegrityEvent { type: string; at: string; detail?: string }
 export interface Interview {
   id: string; provider: ProviderId; model?: string; round: RoundType; mode: 'learn' | 'exam';
+  panelId?: string;
   interviewerSettings?:InterviewerSettings;
   settings?:InterviewerSettings;
   workSample?: { id:string;taskId:string;kind:'code'|'diagram'|'text';revision:number;contentHash:string;content:{code?:string;text?:string;nodes?:{id:number;label:string;x:number;y:number}[];edges?:{from:number;to:number}[];note?:string};checks:{codeHash:string;testVersion:string;environment:'browser-reported'|'restricted-container';results:{name:string;passed:boolean}[];error?:string}[] };

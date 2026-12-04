@@ -207,4 +207,6 @@ The interface refinement follows **Unslop**, created by **Damir Sokolovsky (@hey
 
 ## P2 rehearsal and reflection tools
 
-After unlocking, open **Learning → Rehearsal and reflection** for panel records, English communication self-review, selected local review packets and post-interview reflections. These records participate in encrypted backup and owner deletion. Service quality shows redacted process-local counters. See [P2 scope and remaining acceptance gates](docs/p2-continuation.md); these tools do not establish evaluated language quality, live panel behavior or externally shared reviewer access.
+After unlocking, open **Interviews → Panel practice** for bound stages and handoffs; **Learning → Library → Communication and reflection** for English self-review, reviewer access and post-interview goals; or a saved report for explicitly selected review packets. Records participate in encrypted backup and owner deletion; reviewer grants are excluded from backups and restored packets remain revoked. Service quality shows redacted process-local counters. See [P2 scope and remaining acceptance gates](docs/p2-continuation.md); actual language quality, real-user usefulness and hosted acceptance remain unverified.
+
+P2 local workflows and verification: [panel/reviewer/goal controls and offline version gate](docs/p2-review-and-quality.md), [communication capture evaluation](docs/p2-communication-evaluation.md). Real-user and hosted acceptance remains open in TODO.md.

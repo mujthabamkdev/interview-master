@@ -155,9 +155,17 @@ test('all launch plans isolate configuration and place model arguments in one va
   assert.equal(config.permission['*'], 'deny');
   assert.equal(config.agent.interview.steps, 1);
   const agy = p.launch('antigravity', '/tmp/private');
+  assert.ok(agy.args.includes('--print'), 'Stream-JSON input explicitly uses the documented non-interactive print mode.');
+  assert.equal(agy.args[agy.args.indexOf('--input-format') + 1], 'stream-json');
+  assert.equal(agy.args[agy.args.indexOf('--output-format') + 1], 'stream-json');
+  assert.equal(agy.args[agy.args.indexOf('--json-schema') + 1], join('/tmp/private', 'response-schema.json'));
+  assert.ok(agy.args.includes('--disable-slash-commands'));
+  assert.ok(agy.args.includes('--sandbox'));
   const settings = JSON.parse(agy.args[agy.args.indexOf('--settings') + 1]);
   assert.equal(settings.toolPermission, 'strict');
+  assert.equal(settings.allowNonWorkspaceAccess, false);
   assert.deepEqual(settings.permissions.allow, []);
+  assert.deepEqual(settings.permissions.ask, []);
   assert.ok(settings.permissions.deny.includes('mcp(*)'));
 });
 

@@ -39,6 +39,14 @@ interface Capture {
 }
 export const initialSpokenSnapshot = (): SpokenSnapshot => ({ active: false, phase: 'off', detail: '', caption: '', speaker: 'interviewer', wordStart: 0, wordLength: 0, turnId: '', sequence: 0 });
 
+function voicePreference(name: string, lang: string): number {
+  const voice = name.toLowerCase();
+  let score = lang.toLowerCase().startsWith('en-us') ? 2 : lang.toLowerCase().startsWith('en-gb') ? 1 : 0;
+  if (/natural|enhanced|premium|neural|aria|jenny|samantha|ava|daniel|serena|moira|tessa|karen|zoe/.test(voice)) score += 8;
+  if (/compact|basic|robot|espeak|eloquence/.test(voice)) score -= 5;
+  return score;
+}
+
 /** One bounded local loop. No browser recognition, remote fallback, retained recording or credentials. */
 export class LocalSpokenInterview {
   #state = initialSpokenSnapshot();
@@ -70,7 +78,7 @@ export class LocalSpokenInterview {
   constructor(private readonly callbacks: SpokenCallbacks) {}
   get state(): Readonly<SpokenSnapshot> { return this.#state; }
 
-  async start(question: string, turnId: string, draft = '', silenceMs = 3000): Promise<void> {
+  async start(question: string, turnId: string, draft = '', silenceMs = 3000, grantedStream?: MediaStream): Promise<void> {
     this.stop();
     const generation = this.#generation;
     this.#question = question;
@@ -79,7 +87,7 @@ export class LocalSpokenInterview {
     this.#silenceMs = Math.max(1500, Math.min(8000, silenceMs));
     this.#set({ active: true, phase: 'preparing', detail: 'Requesting microphone access for the local spoken loop.', turnId });
     try {
-      await this.#openMicrophone(generation);
+      await this.#openMicrophone(generation, grantedStream);
       if (!this.#current(generation)) return;
       this.#sessionStartedAt = performance.now();
       this.#scheduleSessionLimit(generation);
@@ -118,7 +126,7 @@ export class LocalSpokenInterview {
     } else {
       this.#discardCapture();
       this.#releaseMicrophone();
-      this.#set({ phase: 'paused', detail: 'Thinking time. Microphone stopped; your draft is kept. Resume when you are ready.' });
+      this.#set({ phase: 'paused', detail: 'Microphone paused. Your draft is kept. Turn it on again when you are ready.' });
     }
   }
 
@@ -186,11 +194,11 @@ export class LocalSpokenInterview {
   #message(error: unknown, fallback: string): string { return error instanceof Error && error.message ? error.message : fallback; }
   #delay(ms: number): Promise<void> { return new Promise(resolve => setTimeout(resolve, ms)); }
 
-  async #openMicrophone(generation: number): Promise<void> {
+  async #openMicrophone(generation: number, grantedStream?: MediaStream): Promise<void> {
     if (this.#stream) return;
     const Context = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined' || !Context) throw new Error('This browser cannot run local pause detection. Use local dictation or typed answers.');
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+    const stream = grantedStream ?? await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
     if (!this.#current(generation)) { stream.getTracks().forEach(track => track.stop()); return; }
     if (!stream.getAudioTracks().length) { stream.getTracks().forEach(track => track.stop()); throw new Error('No audio input track was available. Check your microphone.'); }
     this.#stream = stream;
@@ -314,7 +322,7 @@ export class LocalSpokenInterview {
       if (hold || this.#hold) {
         this.#failedClip = clip;
         this.#releaseMicrophone();
-        this.#set({ phase: 'paused', detail: 'No clear speech was recognized. Thinking time is active; your draft is kept and the clip is held in this tab for retry.' });
+        this.#set({ phase: 'paused', detail: 'No clear speech was recognized. The microphone is paused; your draft is kept and the clip is held in this tab for retry.' });
         return;
       }
       this.#set({ detail: 'No clear speech was recognized. No answer was submitted.' });
@@ -331,7 +339,7 @@ export class LocalSpokenInterview {
     this.#set({ caption: text, speaker: 'candidate', wordStart: 0, wordLength: 0 });
     if (hold || this.#hold) {
       this.#releaseMicrophone();
-      this.#set({ phase: 'paused', detail: 'Thinking time or clip limit reached. Microphone stopped; your draft is kept. Resume when ready.' });
+      this.#set({ phase: 'paused', detail: 'Microphone paused after the clip limit. Your draft is kept. Turn it on again when ready.' });
       return;
     }
     if (this.#likelyClauseContinuation(text)) {
@@ -378,13 +386,15 @@ export class LocalSpokenInterview {
     if (!this.#current(generation)) return;
     this.#discardCapture();
     this.#cancelPlayback();
-    const voice = window.speechSynthesis?.getVoices().find(item => item.localService && item.lang.startsWith('en'));
+    const voices = window.speechSynthesis?.getVoices().filter(item => item.localService && item.lang.toLowerCase().startsWith('en')) ?? [];
+    const voice = voices.sort((a, b) => voicePreference(b.name, b.lang) - voicePreference(a.name, a.lang))[0];
     if (!voice || typeof SpeechSynthesisUtterance === 'undefined') { this.#fail('No on-device English voice is available. Use typed answers or local dictation; no remote voice was started.'); return; }
     const playback = this.#playback;
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = voice.lang;
-    utterance.rate = .95;
+    utterance.rate = .9;
+    utterance.pitch = 1.04;
     this.#set({ phase: 'preparing', caption: text, speaker: 'interviewer', wordStart: 0, wordLength: 0, detail: 'Starting the on-device interviewer voice.' });
     const active = () => this.#current(generation) && playback === this.#playback;
     this.#playbackLimit = setTimeout(() => { if (active()) this.#fail('On-device voice playback did not complete. Resume spoken mode or use typed answers.'); }, Math.min(180000, Math.max(15000, text.length * 160)));

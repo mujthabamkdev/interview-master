@@ -4,7 +4,7 @@ import { LocalSpokenInterview } from '../src/app/local-spoken-interview.js';
 
 // Synthetic device clock: never opens a microphone, speech service or provider.
 function device(){
- let time=0,id=0,monitor:(()=>void)|undefined;
+ let time=0,id=0,monitor:(()=>void)|undefined,microphoneRequests=0;
  const saved=new Map<string,PropertyDescriptor|undefined>();
  const install=(key:string,value:unknown)=>{saved.set(key,Object.getOwnPropertyDescriptor(globalThis,key));Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});};
  const timers=new Map<number,{at:number;run:()=>void}>();
@@ -18,13 +18,24 @@ function device(){
  }
  class Context {state='running';createAnalyser(){return {fftSize:1024,getFloatTimeDomainData:(samples:Float32Array)=>samples.fill(.1)};}createMediaStreamSource(){return {connect(){}};}async close(){this.state='closed';}}
  const stream={getTracks:()=>[{stop(){}}],getAudioTracks:()=>[{addEventListener(){}}]};
- install('performance',{now:()=>time});install('navigator',{mediaDevices:{getUserMedia:async()=>stream}});install('MediaRecorder',Recorder);install('SpeechSynthesisUtterance',class {constructor(public text:string){}});
- install('window',{AudioContext:Context,speechSynthesis:{getVoices:()=>[{localService:true,lang:'en-US'}],cancel(){},speak:(utterance:any)=>utterance.onend()}});
+ install('performance',{now:()=>time});install('navigator',{mediaDevices:{getUserMedia:async()=>{microphoneRequests++;return stream;}}});install('MediaRecorder',Recorder);install('SpeechSynthesisUtterance',class {voice:any;lang='';rate=1;pitch=1;constructor(public text:string){}});
+ let utterance:any;install('window',{AudioContext:Context,speechSynthesis:{getVoices:()=>[{localService:true,lang:'en-US',name:'Basic English'},{localService:true,lang:'en-US',name:'Natural Enhanced English'}],cancel(){},speak:(value:any)=>{utterance=value;value.onend();}}});
  install('setTimeout',(run:()=>void,delay:number)=>{const key=++id;timers.set(key,{at:time+delay,run});return key;});install('clearTimeout',(key:number)=>timers.delete(key));
  install('setInterval',(run:()=>void)=>{monitor=run;return ++id;});install('clearInterval',()=>{monitor=undefined;});
  const flush=async()=>{for(let n=0;n<12;n++)await Promise.resolve();};
- return {recorders,flush,advance:async(ms:number)=>{for(let n=0;n<ms;n+=50){time+=50;for(const [key,timer] of [...timers])if(timer.at<=time){timers.delete(key);timer.run();}monitor?.();await flush();}},restore:()=>{for(const [key,descriptor]of saved)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);}};
+ return {recorders,stream,get microphoneRequests(){return microphoneRequests;},get utterance(){return utterance;},flush,advance:async(ms:number)=>{for(let n=0;n<ms;n+=50){time+=50;for(const [key,timer] of [...timers])if(timer.at<=time){timers.delete(key);timer.run();}monitor?.();await flush();}},restore:()=>{for(const [key,descriptor]of saved)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);}};
 }
+
+test('first-click microphone stream is reused and the most natural local English voice is selected',async()=>{
+ const d=device();let loop:LocalSpokenInterview|undefined;try{
+ loop=new LocalSpokenInterview({transcribe:async()=>'',draft(){},submit:async()=>({question:'',turnId:'',complete:true}),change(){}});
+ await loop.start('Tell me about a project you owned.','turn','',3000,d.stream as unknown as MediaStream);
+ assert.equal(d.microphoneRequests,0,'The browser grant from the Start interview click is reused.');
+ assert.equal(d.utterance.voice.name,'Natural Enhanced English');
+ assert.equal(d.utterance.rate,.9);
+ assert.equal(d.utterance.pitch,1.04);
+ }finally{loop?.stop();d.restore();}
+});
 
 test('cumulative local previews stay display-only and final transcription waits for the in-flight snapshot',async()=>{
  const d=device();let loop:LocalSpokenInterview|undefined;try{
