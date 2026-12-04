@@ -1,0 +1,508 @@
+/* Full-workspace visual language inspired by the supplied learning dashboard. */
+:host {
+  --canvas: #fff;
+  --surface: #fffefa;
+  --surface-soft: #f6f5f8;
+  --ink: #272536;
+  --secondary: #777586;
+  --muted: #777586;
+  --border: #eeedf1;
+  --accent: #d8f276;
+  --accent-hover: #c9e65d;
+  --accent-soft: #f1f8d8;
+  --nav-ink: #000;
+  --type-body: 17px;
+  --type-caption: 15px;
+  --type-title: 35px;
+  --card-shadow: 0 8px 24px rgb(40 33 59 / 5%);
+  color: var(--ink);
+  font-size: 17px;
+  font-family: 'Avenir Next', Avenir, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.app-shell {
+  position: relative;
+  width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 5;
+  display: flex;
+  width: 244px;
+  height: 100vh;
+  height: 100dvh;
+  padding: 96px 14px 18px;
+  gap: 12px;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: var(--nav-ink);
+  color: #f6f4fb;
+}
+
+.sidebar nav { display: flex; gap: 5px; padding: 0; background: transparent; box-shadow: none; }
+.sidebar nav button, .settings-link {
+  min-height: 43px;
+  padding: 10px 12px;
+  gap: 11px;
+  border-radius: 12px;
+  color: #c7c4d4;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 500;
+  transition: background-color .16s ease, color .16s ease, transform .16s ease;
+}
+.sidebar nav button:hover, .settings-link:hover { color: #fff; background: rgb(255 255 255 / 8%); }
+.sidebar nav button.active, .settings-link.active {
+  color: #272536;
+  background: var(--accent);
+  box-shadow: 0 5px 14px rgb(216 242 118 / 13%);
+  font-weight: 650;
+}
+.sidebar nav svg, .settings-link svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.sidebar-bottom { display: block; margin-top: auto; padding-top: 12px; border-top: 1px solid rgb(255 255 255 / 12%); }
+.settings-link { width: 100%; margin: 0; }
+.mobile-nav-close { color: #fff; background: transparent; }
+
+.main-content {
+  min-width: 0;
+  min-height: calc(100dvh - 66px);
+  margin-left: 244px;
+  padding: 80px 0 16px;
+  background: #fffefa;
+}
+.topbar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 6;
+  height: 72px;
+  padding: 0 30px 0 272px;
+  gap: 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.topbar .brand {
+  position: absolute;
+  top: 20px;
+  left: 24px;
+  gap: 9px;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -.55px;
+}
+.topbar .brand-light { color: #d6d2e2; font-weight: 400; }
+.brand-mark { width: 30px; height: 30px; padding: 7px; border-radius: 9px; background: var(--accent); grid-template-columns: repeat(2, 6px); gap: 3px; }
+.brand-mark i { min-height: 6px; border-radius: 2px; background: var(--nav-ink); }
+.brand-mark i:nth-child(2) { opacity: .42; }
+.brand-mark i:nth-child(3) { opacity: .72; }
+.topbar-right { margin-left: auto; gap: 16px; }
+.workspace-auth { min-height: 38px; padding: 8px 12px; border-radius: 999px; color: var(--secondary); font-size: 15px; }
+.workspace-auth:hover { background: var(--surface-soft); color: var(--ink); }
+.small-avatar { width: 34px; height: 34px; min-height: 34px; border: 2px solid #fff; background: #eee8fa; color: #6c558b; box-shadow: 0 0 0 1px #e9e3f0; font-size: 14px; }
+
+.page { width: 100%; max-width: 1480px; margin-inline: auto; padding: 30px clamp(22px, 3vw, 46px) 48px; }
+.page h1 { color: var(--ink); font-size: clamp(30px, calc(2.2vw + 3px), 37px); line-height: 1.2; font-weight: 650; letter-spacing: -1.05px; }
+.page h2 { color: var(--ink); font-size: 22px; font-weight: 650; letter-spacing: -.45px; }
+.page h3 { color: var(--ink); font-size: 18px; font-weight: 650; letter-spacing: -.2px; }
+.page-heading { align-items: center; margin-bottom: 22px; }
+.page-heading p, .settings-intro { max-width: 68ch; margin-top: 8px; color: var(--secondary); font-size: 16px; line-height: 1.65; }
+.section-heading { margin: 26px 0 14px; }
+.section-heading h2, .interview-section-heading h2 { font-size: 21px; }
+.interview-section-heading { margin-bottom: 20px; }
+.interview-section-heading p { font-size: 16px; }
+
+.app-shell .button {
+  min-height: 42px;
+  padding: 10px 17px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.45;
+  box-shadow: none;
+  transition: transform .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+.app-shell .button:hover:not(:disabled) { transform: translateY(-1px); }
+.app-shell .button.primary { color: #28263a; background: var(--accent); }
+.app-shell .button.primary:hover:not(:disabled) { background: var(--accent-hover); box-shadow: 0 5px 14px rgb(170 192 75 / 18%); }
+.app-shell .button.secondary { color: #51436d; background: #f0ebf8; border: 1px solid #e9e1f4; }
+.app-shell .button.secondary:hover:not(:disabled) { background: #e8def5; }
+.app-shell .button.danger { color: #923f4d; background: #fff0f0; }
+.app-shell .text-link { min-height: 40px; border-radius: 10px; color: #65528a; font-size: 16px; font-weight: 600; }
+.app-shell .text-link:hover { color: #312843; background: #f3eff8; }
+.app-shell :is(input, select, textarea) { border-color: #e8e5ec; border-radius: 11px; background: #fbfafc; color: var(--ink); font-size: 17px; }
+.app-shell :is(input, select) { min-height: 44px; padding: 10px 13px; }
+.app-shell textarea { padding: 12px 14px; line-height: 1.7; }
+.app-shell :is(input, select, textarea):focus { border-color: #9bae7b; box-shadow: 0 0 0 3px rgb(156 177 115 / 18%); }
+.app-shell input[type=checkbox], .app-shell input[type=radio] { accent-color: #777f36; }
+.app-shell :is(input, textarea)::placeholder { color: #9895a2; }
+.app-shell :is(button, a, input, select, textarea):focus-visible { outline-color: #8d6fbb; }
+
+/* Existing dashboard content becomes compact, color-coded learning cards. */
+.dashboard-target, .target-pill { border: 0; border-radius: 999px; background: var(--accent-soft); color: #57642c; }
+.dashboard-onboarding, .next-practice, .practice-hero, .interviewer-context, .interviewer-prompts,
+.round-card, .continue-round, .empty-state, .transcript-card, .coach-panel, .exercise-workbench,
+.metric-grid > section, .progress-panel, .evidence-overview, .profile-form, .settings-surface,
+.connection-panel, .auth-panel, .provider-card, .learning-task, .curriculum-card, .story-bank,
+.role-pack-library, .backup-panel, .measurement-settings, .priority-correction, .assessment-detail,
+.tool-section, .saved-work, .expansion, .interview-entry, .next-session, .plan-card, .weekly-panel {
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: var(--card-shadow);
+}
+.dashboard-onboarding { padding: 14px 17px; }
+.next-practice, .practice-hero { border-color: #e9e4f0; background: #f4f0fa; }
+.round-card, .learning-task, .curriculum-card, .progress-panel, .metric-grid > section,
+.evidence-overview, .transcript-card { border-radius: 16px; }
+.interview-rounds .round-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.interview-rounds .round-card { min-height: 242px; padding: 19px; gap: 12px; border-radius: 16px; background: #fff; }
+.interview-rounds .round-card:hover { border-color: #cfd9a3; box-shadow: 0 10px 25px rgb(44 41 57 / 7%); transform: translateY(-2px); }
+.interview-rounds .round-category { color: #5f6837; background: #f0f7d5; }
+.interview-rounds .round-duration { background: #f6f4f8; }
+.interview-rounds .round-progress.is-active { color: #58662c; }
+.interview-rounds .round-progress.is-active::before { background: #9aaf46; }
+.interview-rounds .round-card-footer { border-color: #f0edf2; }
+.continue-round { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 19px; margin-bottom: 10px; }
+.continue-round p, .history-row small { color: var(--secondary); }
+.continue-round-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
+.continue-round-actions .discard-round { border: 1px solid #eddadd; color: #93434b; background: #fff; }
+.continue-round-actions .discard-round:hover:not(:disabled) { border-color: #e3c3c8; background: #fff4f4; }
+.end-session-dialog .button.danger { border: 1px solid #eddadd; color: #93434b; background: #fff0f0; }
+.history-row { width: 100%; min-height: 68px; padding: 14px 16px; border-bottom: 1px solid #f0edf2; background: #fff; text-align: left; }
+.history-row:hover { background: #faf8fc; }
+.assessment-tag { border-radius: 999px; background: #f0f7d5; color: #5f6837; }
+.empty-state { padding: 28px; text-align: center; }
+
+.interview-navigation, .learning-page > .section-tabs {
+  gap: 6px;
+  padding: 5px;
+  margin: 0 0 24px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #f8f6fa;
+}
+.interview-navigation button, .learning-page > .section-tabs button {
+  min-height: 40px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  color: var(--secondary);
+  font-size: 15px;
+}
+.interview-navigation button.active, .learning-page > .section-tabs button.active {
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 2px 8px rgb(39 37 54 / 8%);
+}
+.settings-tabs.section-tabs { margin-bottom: 22px; }
+.settings-tabs.section-tabs button.active { background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgb(39 37 54 / 8%); }
+.source-context { border: 1px solid #e8e2f1; border-radius: 14px; background: #f5f0fb; }
+.service-notice { border: 1px solid #ece9f0; border-radius: 13px; background: #fff; }
+
+/* The actual interviewer dialogue stays central, with related actions in a rail. */
+.page.interviewer-home, .page.interviewer-home.has-conversation { max-width: 1480px; padding: 30px clamp(22px, 3vw, 46px) 46px; }
+.interviewer-welcome, .has-conversation .interviewer-welcome { margin-bottom: 18px; }
+.interviewer-home .interviewer-welcome h1, .interviewer-home.has-conversation .interviewer-welcome h1 { font-size: clamp(27px, calc(2vw + 3px), 33px); letter-spacing: -.8px; }
+.interviewer-welcome > p, .has-conversation .interviewer-welcome > p { color: var(--secondary); font-size: 16px; }
+.home-speaker .orb-core { background: linear-gradient(145deg, #e7f5ae, #bdd96e); }
+.interviewer-chat { grid-template-columns: minmax(0, 1fr) minmax(230px, 280px); gap: 15px; }
+.interviewer-messages { gap: 10px; }
+.interviewer-message { padding: 17px 18px; border: 1px solid #efedf1; border-radius: 15px; background: #fff; box-shadow: var(--card-shadow); }
+.interviewer-message.from-user { margin-left: 14px; border-color: #e8e2f1; background: #f6f1fb; }
+.interviewer-message .message-speaker { color: #77668f; }
+.interviewer-message p { font-size: 16px; line-height: 1.75; }
+.interviewer-compose { padding: 15px; border-color: #e9e5ed; border-radius: 16px; box-shadow: 0 5px 18px rgb(39 37 54 / 5%); }
+.interviewer-compose textarea { min-height: 125px; background: #faf9fb; }
+.compose-actions { padding-top: 11px; margin-top: 10px; }
+.compose-actions .button, .home-side .interviewer-context > .button.primary { border-radius: 12px; }
+.home-side .interviewer-context:has(> span), .home-side .interviewer-prompts { border-radius: 15px; box-shadow: var(--card-shadow); }
+.home-side .interviewer-context { padding: 15px; }
+.home-side .interviewer-context .button.primary { background: var(--accent); color: var(--ink); }
+.interviewer-prompts button { min-height: 47px; font-size: 15px; }
+.home-connection { border-radius: 13px; background: #f8f5fb; padding: 12px; }
+.introduction-review { padding: 19px; border: 1px solid var(--border); border-radius: 15px; background: #fff; }
+
+/* Learning widgets, history, reports and settings use the same card rhythm. */
+.learning-page .coach-panel { padding: 21px; }
+.learning-page .compact-details, .learning-page .coach-conversation, .learning-page .coach-suggestions,
+.learning-page .teaching-action, .learning-page .exercise-workbench, .learning-page .story-bank,
+.learning-page .role-pack-library { border-radius: 15px; }
+.learning-page .toolkit-navigation, :host ::ng-deep .toolkit-navigation { border-radius: 15px; background: #fff; box-shadow: var(--card-shadow); }
+.learning-page .toolkit-navigation button.active, :host ::ng-deep .toolkit-navigation button.active { background: #f2f7df; box-shadow: inset 0 -3px #bdd85f; }
+:host ::ng-deep .toolkit-coach-bridge { border-radius: 15px; border-left-color: #b9d650; background: #f2f7df; }
+:host ::ng-deep .toolkit-coach-bridge button { border-radius: 11px; color: var(--ink); background: var(--accent); }
+:host ::ng-deep .toolkit-snapshot, :host ::ng-deep .toolkit-chart, :host ::ng-deep .toolkit-signals, :host ::ng-deep .toolkit-area-list { border-radius: 15px; box-shadow: var(--card-shadow); }
+:host ::ng-deep .toolkit-bar-track > span { background: #bdd85f; }
+:host ::ng-deep .toolkit-score-track > span { background: #a8c743; }
+.progress-page .metric-grid > section { padding: 19px; }
+.progress-page .metric-grid strong { color: #5e6835; }
+.progress-page .latest-assessment { background: #f3f7e2; }
+.transcript-card { padding: 21px; }
+.assessment-detail, .priority-correction { padding: 19px; background: #f8f6fa; }
+.priority-correction { background: #f2f7df; border-color: #e4edbd; }
+.priority-correction blockquote { background: #fff; }
+.answer-feedback, .transcript-turn { border-color: #efedf1; }
+.settings-page .profile-form, .settings-page .settings-surface, .settings-page .connection-panel,
+.settings-page .backup-panel, .settings-page .measurement-settings { padding: 21px; border-radius: 16px; }
+.settings-page .auth-panel { padding: 19px; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--card-shadow); }
+.settings-page .provider-card { border-color: #eeebf1; border-radius: 12px; }
+.settings-page .provider-card.selected { color: #50416d; border-color: #cadb80; background: #f5f8e8; }
+.settings-page .selected .radio-indicator { border-color: #9caf48; }
+.settings-page .backup-panel, .measurement-settings { background: #fff; }
+.settings-page .reset-panel { border-top-color: #efdcdf; }
+.settings-page .reset-panel h2 { color: #923f4d; }
+.settings-page .role-pack-library, .settings-page .story-bank { padding: 21px; }
+.settings-page .app-shell .button.secondary { color: #51436d; }
+
+/* Embedded interview/panel tools are styled without changing their behavior. */
+:host ::ng-deep app-expansion { display: block; }
+:host ::ng-deep .expansion { margin-block: 18px; padding: 19px; border-color: var(--border); border-radius: 17px; background: #fff; box-shadow: var(--card-shadow); }
+:host ::ng-deep .expansion-header { align-items: center; gap: 14px; border-color: #efedf1; }
+:host ::ng-deep .expansion-header h2 { color: var(--ink); font-size: 21px; }
+:host ::ng-deep .expansion :is(button, input, select, textarea) { border-radius: 11px; }
+:host ::ng-deep .expansion button { min-height: 40px; padding: 9px 14px; color: var(--ink); background: #f0f7d5; font-size: 15px; font-weight: 600; }
+:host ::ng-deep .expansion button:hover:not(:disabled) { background: #e6f0c2; }
+:host ::ng-deep .expansion :is(input, select, textarea) { background: #fbfafc; border-color: #e8e5ec; }
+:host ::ng-deep .expansion .saved-work, :host ::ng-deep .expansion .toolkit-chart,
+:host ::ng-deep .expansion .toolkit-signals { border-color: var(--border); border-radius: 14px; background: #fff; }
+:host ::ng-deep .expansion .stage-list li { border-color: #efedf1; }
+
+/* Interview setup, live room and debrief share the same studio surfaces. */
+.session-workspace:not(.in-live-round) {
+  min-height: 100dvh;
+  padding: 34px 20px;
+  background: var(--canvas);
+}
+.session-workspace:not(.in-live-round) .workspace-session {
+  width: min(100%, 1020px);
+  max-width: 1020px;
+  margin: 0 auto;
+  padding: 0 28px 26px;
+  overflow: visible;
+  border: 1px solid rgb(255 255 255 / 85%);
+  border-radius: 25px;
+  background: #fffefa;
+  box-shadow: 0 25px 65px rgb(42 54 35 / 16%);
+}
+.session-workspace .modal-header { min-height: 70px; padding-inline: 0; border-color: #efedf1; }
+.workspace-session .modal-header .section-label { color: #65528a; font-weight: 650; }
+.workspace-session .close-button { border: 1px solid #e9e5ed; border-radius: 11px; background: #fff; }
+.workspace-session .prepare-content { max-width: 850px; padding-top: 28px; }
+.workspace-session .prepare-content h2, .workspace-session .live-heading h2 { letter-spacing: -.6px; }
+.choice-card, .readiness-summary, .workspace-session .question-block { border-color: #eae6ee; border-radius: 16px; background: #fff; box-shadow: var(--card-shadow); }
+.choice-card.selected { border-color: #bed35e; background: #f5f8e8; box-shadow: inset 0 0 0 1px #bed35e; }
+.setup-steps li[aria-current=step] { border-color: #b7d24c; }
+.setup-footer, .workspace-session .interview-dock { border-color: #efedf1; }
+.workspace-session .button.primary { color: var(--ink); background: var(--accent); }
+.workspace-session .button.secondary { color: #51436d; background: #f0ebf8; }
+.workspace-session.live-modal .question-block { background: #fff; }
+.workspace-session.live-modal .answer-input { background: #fbfafc; }
+.workspace-session.live-modal .interview-dock { background: #fffefa; }
+.workspace-session.live-modal .dock-actions .danger { color: #923f4d; background: #fff0f0; }
+.voice-stage .orb-core, .home-speaker .orb-core { background: linear-gradient(145deg, #e6f6aa, #b7d45c); }
+.voice-stage .current-question { color: var(--ink); }
+.debrief-content .debrief-assessment { border-radius: 15px; background: #f2f7df; }
+.debrief-content .assessment-detail { border-radius: 15px; }
+.session-workspace .room-options, .room-options-panel { border-color: #e9e5ed; border-radius: 14px; background: #fff; }
+.session-workspace .interview-dock .answer-mode-tabs { background: #f5f3f7; }
+.session-workspace .interview-dock .answer-mode-tabs button[aria-pressed=true] { color: #4c3d67; }
+.session-workspace :is(input, select, textarea) { border-color: #e8e5ec; border-radius: 11px; background: #fbfafc; }
+
+.login-screen { min-height: 100dvh; padding: 24px; background: var(--canvas); }
+.login-card { width: min(100%, 470px); border: 1px solid rgb(255 255 255 / 80%); border-radius: 24px; background: #fffefa; box-shadow: 0 24px 64px rgb(42 54 35 / 16%); }
+.login-brand .brand-mark { background: var(--accent); }
+.login-card .button.primary { color: var(--ink); background: var(--accent); }
+.toast { border: 1px solid rgb(255 255 255 / 20%); border-radius: 15px; background: var(--nav-ink); box-shadow: 0 12px 34px rgb(47 28 81 / 22%); }
+
+@media (min-width: 901px) {
+  body:has(.app-shell) { background: #dfe9d5; }
+}
+@media (min-width: 901px) and (max-width: 1250px) {
+  .app-shell { width: 100%; margin: 0; min-height: 100dvh; }
+  .sidebar { width: 220px; }
+  .main-content { margin-left: 220px; }
+  .topbar { padding-left: 248px; }
+  .interviewer-chat { grid-template-columns: minmax(0, 1fr) 230px; gap: 12px; }
+  .page { padding-inline: 24px; }
+}
+@media (max-width: 900px) {
+  .app-shell { width: 100%; min-height: 100dvh; margin: 0; overflow: visible; border: 0; border-radius: 0; box-shadow: none; }
+  .main-content { min-height: 100dvh; margin: 0; padding-top: 68px; }
+  .topbar { position: absolute; height: 68px; padding: 0 20px; border-radius: 0; background: #fffefa; }
+  .topbar .brand { position: static; order: 1; color: var(--ink); font-size: 19px; }
+  .topbar .brand-light { color: var(--secondary); }
+  .topbar .brand-mark i { background: var(--nav-ink); }
+  .mobile-menu { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 11px; border-radius: 11px; color: var(--ink); background: #f4f1f7; font-size: 0; }
+  .mobile-menu svg { width: 20px; height: 20px; }
+  .sidebar, .sidebar.mobile-open { position: fixed; inset: 0 auto 0 0; width: min(280px, calc(100vw - 48px)); height: 100dvh; padding: 78px 15px 20px; border-radius: 0 22px 22px 0; background: var(--nav-ink); z-index: 60; }
+  .sidebar:not(.mobile-open) { display: none; }
+  .sidebar.mobile-open nav { gap: 5px; background: transparent; }
+  .sidebar.mobile-open .sidebar-bottom { display: block; margin-top: auto; padding-top: 12px; }
+  .navigation-backdrop { background: rgb(25 21 39 / 52%); }
+  .page, .page.interviewer-home, .page.interviewer-home.has-conversation { padding: 25px 24px 38px; }
+  .topbar-right { gap: 10px; }
+}
+@media (max-width: 700px) {
+  .topbar { padding-inline: 14px; gap: 8px; }
+  .topbar .brand { gap: 6px; font-size: 17px; }
+  .brand-mark { width: 28px; height: 28px; }
+  .topbar-right { gap: 8px; }
+  .workspace-auth { min-width: auto; padding-inline: 8px; font-size: 14px; }
+  .small-avatar { width: 31px; height: 31px; min-height: 31px; }
+  .page, .page.interviewer-home, .page.interviewer-home.has-conversation { padding: 23px 16px 32px; }
+  .page h1 { font-size: 28px; }
+  .page-heading { align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+  .interview-heading-actions { gap: 8px; }
+  .interview-rounds .round-grid { grid-template-columns: 1fr; gap: 11px; }
+  .interview-rounds .round-card { min-height: 0; padding: 17px; }
+  .interview-rounds .round-card-footer { align-items: center; }
+  .interview-navigation, .learning-page > .section-tabs { overflow-x: auto; flex-wrap: nowrap; }
+  .interview-navigation button, .learning-page > .section-tabs button { flex: 0 0 auto; padding-inline: 11px; }
+  .interviewer-chat { grid-template-columns: 1fr; }
+  .interviewer-home .interviewer-welcome h1, .interviewer-home.has-conversation .interviewer-welcome h1 { font-size: 26px; }
+  .interviewer-compose textarea { min-height: 112px; }
+  .home-side { gap: 12px; }
+  .continue-round { align-items: flex-start; flex-direction: column; }
+  .continue-round-actions { width: 100%; }
+  .continue-round-actions .button { width: auto; flex: 1; }
+  .settings-page .profile-form, .settings-page .settings-surface, .settings-page .connection-panel,
+  .settings-page .backup-panel, .settings-page .measurement-settings { padding: 17px; }
+  .session-workspace:not(.in-live-round) { padding: 14px 10px; }
+  .session-workspace:not(.in-live-round) .workspace-session { padding: 0 17px 20px; border-radius: 20px; }
+  .workspace-session .prepare-content { padding-top: 22px; }
+  .session-workspace.in-live-round { padding-inline: 12px; background: #fffefa; }
+  .login-screen { padding: 16px; }
+  .login-card { padding: 26px 20px; border-radius: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .button, .sidebar nav button, .settings-link, .interview-rounds .round-card { transition: none; }
+}
+
+/* Home and Progress use the saved practice records for visible, honest charts. */
+.home-progress {
+  margin: 0 0 30px;
+  padding: 18px;
+  border: 1px solid #e8ebdd;
+  border-radius: 18px;
+  background: #f7f9f1;
+}
+.home-progress-heading, .chart-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.home-progress-heading { align-items: center; margin-bottom: 14px; }
+.home-progress-heading h2 { margin-top: 4px; font-size: 21px; }
+.home-eyebrow { color: #6e7d39; font-size: 13px; font-weight: 700; letter-spacing: .1em; }
+.home-progress-heading .text-link { min-height: 36px; white-space: nowrap; }
+.home-progress-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.home-progress-stats article {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #eeeee8;
+  border-radius: 13px;
+  background: #fff;
+}
+.home-progress-stats article > span, .home-progress-stats small { color: var(--secondary); font-size: 14px; line-height: 1.45; }
+.home-progress-stats strong { color: var(--ink); font-size: 27px; font-weight: 650; line-height: 1.15; }
+.home-progress-stats em { color: var(--secondary); font-size: 15px; font-style: normal; font-weight: 500; }
+.home-progress-panels, .progress-visual-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(260px, .75fr); gap: 10px; margin-top: 10px; }
+.practice-chart-card, .home-assessment-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #eeedf1;
+  border-radius: 15px;
+  background: #fff;
+}
+.chart-card-heading { align-items: center; margin-bottom: 12px; }
+.chart-card-heading h2, .chart-card-heading h3 { margin: 0; font-size: 17px; }
+.chart-card-heading p { margin-top: 4px; color: var(--secondary); font-size: 14px; line-height: 1.5; }
+.chart-legend { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; color: var(--secondary); font-size: 13px; white-space: nowrap; }
+.chart-legend i { width: 8px; height: 8px; border-radius: 3px; background: #b8d64d; }
+.practice-bar-chart {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+  min-height: 145px;
+  padding: 4px 2px 0;
+}
+.practice-bar-column { display: grid; grid-template-rows: 17px 98px 17px 14px; justify-items: center; gap: 4px; min-width: 0; }
+.practice-bar-value, .practice-bar-day, .practice-bar-count { color: var(--secondary); font-size: 12px; line-height: 1.2; white-space: nowrap; }
+.practice-bar-value { align-self: end; color: #6e7d39; font-weight: 650; }
+.practice-bar-day { font-weight: 600; }
+.practice-bar-count { color: #96939d; font-size: 11px; }
+.practice-bar-track { display: flex; align-items: flex-end; justify-content: center; width: min(100%, 28px); height: 98px; overflow: hidden; border-radius: 8px; background: #f2f4ed; }
+.practice-bar-track > span { display: block; width: 100%; min-height: 0; border-radius: 7px; background: #d5e99a; transition: height .2s ease; }
+.practice-bar-track > span.is-today { background: #aeca43; }
+.chart-empty { display: grid; min-height: 145px; place-items: center; margin: 0; padding: 18px; color: var(--secondary); font-size: 15px; line-height: 1.65; text-align: center; }
+.home-assessment-card { display: flex; flex-direction: column; justify-content: flex-start; }
+.assessment-mark { display: grid; flex: 0 0 27px; place-items: center; width: 27px; height: 27px; border-radius: 9px; color: #677536; background: #f0f6db; font-size: 17px; }
+.home-assessment-score { display: block; margin: 8px 0 10px; color: var(--ink); font-size: 41px; font-weight: 700; letter-spacing: -1.4px; line-height: 1; }
+.home-assessment-score span { margin-left: 4px; color: var(--secondary); font-size: 17px; font-weight: 500; letter-spacing: 0; }
+.home-score-track { height: 8px; overflow: hidden; border-radius: 99px; background: #eff1e8; }
+.home-score-track > span { display: block; height: 100%; border-radius: inherit; background: #b4cf4a; }
+.home-assessment-card > p { margin-top: 12px; color: var(--secondary); font-size: 14px; line-height: 1.55; }
+.progress-visual-grid { margin: 0 0 24px; }
+.progress-visual-grid .practice-chart-card { padding: 19px; }
+.progress-visual-grid .practice-bar-chart { min-height: 176px; }
+.progress-visual-grid .practice-bar-column { grid-template-rows: 18px 126px 18px 14px; }
+.progress-visual-grid .practice-bar-track { height: 126px; }
+.assessment-history-list { display: grid; gap: 11px; }
+.assessment-history-list article { display: grid; grid-template-columns: minmax(0, 1fr) minmax(70px, 1.1fr) 34px; align-items: center; gap: 10px; }
+.assessment-history-meta { display: grid; gap: 3px; min-width: 0; }
+.assessment-history-meta strong { overflow: hidden; color: var(--ink); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.assessment-history-meta span { color: var(--secondary); font-size: 13px; }
+.assessment-history-score { color: #687836; font-size: 15px; text-align: right; }
+.assessment-history-list .home-score-track { height: 7px; }
+.score-history-card .chart-empty { min-height: 150px; }
+
+@media (max-width: 1100px) {
+  .home-progress-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .progress-visual-grid, .home-progress-panels { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .home-progress { padding: 13px; margin-bottom: 22px; }
+  .home-progress-heading { align-items: flex-start; }
+  .home-progress-heading h2 { font-size: 19px; }
+  .home-progress-heading .text-link { padding-inline: 5px; font-size: 14px; }
+  .home-progress-stats { gap: 7px; }
+  .home-progress-stats article { padding: 10px; }
+  .home-progress-stats strong { font-size: 24px; }
+  .home-progress-stats article > span, .home-progress-stats small { font-size: 13px; }
+  .practice-chart-card, .home-assessment-card { padding: 13px; }
+  .progress-visual-grid .practice-chart-card { padding: 15px; }
+  .assessment-history-list article { grid-template-columns: minmax(0, 1fr) minmax(48px, .8fr) 28px; gap: 7px; }
+}
+
+/* Keep the chosen AI tutor provider distinct from the light-green control surface. */
+.tutor-connection .coach-provider #coach-provider {
+  border-color: #3d511c;
+  background-color: #3d511c;
+  color: #fff;
+}
+.tutor-connection .coach-provider #coach-provider option {
+  background-color: #fff;
+  color: #26232d;
+}
+.tutor-connection .coach-provider #coach-provider option:checked {
+  background-color: #3d511c;
+  color: #fff;
+}

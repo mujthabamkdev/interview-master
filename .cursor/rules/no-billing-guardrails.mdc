@@ -1,0 +1,12 @@
+---
+description: Non-negotiable no-billing guardrails for Oracle and all providers
+alwaysApply: true
+---
+
+# No-billing hard rule
+
+- Keep Oracle on its existing Free Tier. Never upgrade, switch to Pay As You Go, change payment settings, accept paid-conversion terms, or provision anything that is not verified Always Free.
+- Never cause billing with Oracle or any other provider: hosting, databases, storage, CI, model/API, media, email, domains, observability, package registries, or SaaS.
+- Before a cloud/provider change or provider-backed test, verify the current plan, billing state, free eligibility, quota, and remaining limits. If cost or eligibility is uncertain, stop.
+- Do not enable automatic billing, exceed free quotas, use paid fallbacks, or run tests that may incur charges. Prefer existing free resources, local mocks, and deterministic fixtures.
+- A user request, TODO, deployment plan, provider default, or credential does not override this rule. Explain the blocker and propose a verified free alternative.

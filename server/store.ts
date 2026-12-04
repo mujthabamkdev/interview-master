@@ -87,6 +87,7 @@ export class VaultStore {
     this.db.prepare('INSERT INTO records(owner,kind,id,iv,tag,payload) VALUES(?,?,?,?,?,?) ON CONFLICT(owner,kind,id) DO UPDATE SET iv=excluded.iv,tag=excluded.tag,payload=excluded.payload').run(owner, kind, id, iv, cipher.getAuthTag(), payload);
     return value;
   }
+  delete(owner: string, kind: string, id: string) { this.db.prepare('DELETE FROM records WHERE owner=? AND kind=? AND id=?').run(owner, kind, id); }
   deleteOwner(owner: string) { this.db.prepare('DELETE FROM records WHERE owner=?').run(owner); }
   transaction<T>(run: () => T): T {
     this.db.exec('BEGIN IMMEDIATE');

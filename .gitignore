@@ -1,14 +1,41 @@
+# Dependencies and generated build files.
 node_modules/
 dist/
 .angular/
 .vercel/
+
+# Local environment configuration and private application data.
 .data/
 .env
 .env.*
 !.env.example
 !.env.remote.example
+
+# Private directories, cloud credentials, and SSH configuration.
+/private donot access/
+.aws/
+.oci/
+.ssh/
+
+# Private keys and certificate bundles.
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Local databases and their journal files.
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Logs, test artifacts, and operating-system files.
 *.log
 coverage/
-.DS_Store
 output/qa/
-.vercel
+output/ui-ux-implementation/failure.png
+.DS_Store

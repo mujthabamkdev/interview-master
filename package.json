@@ -22,7 +22,16 @@
     "test:preview": "node tests/static-preview.mjs",
     "test:speech": "node tests/speech-browser.mjs",
     "test:vercel": "node scripts/verify-vercel-release.mjs",
-    "audit:dependencies": "npm audit --audit-level=high"
+    "audit:dependencies": "npm audit --audit-level=high",
+    "test:adaptive": "node tests/adaptive-browser.mjs",
+    "test:ai": "node --env-file-if-exists=.env --import tsx scripts/verify-live-ai.ts",
+    "test:media-spike": "node --import tsx --test tests/live-media-spike.test.ts",
+    "evaluate:p1": "node --import tsx scripts/evaluate-p1.ts",
+    "test:p2": "node tests/p2-browser.mjs && node tests/p2-panel-browser.mjs && node tests/p2-reviewer-browser.mjs",
+    "evaluate:p2": "node --import tsx scripts/check-p2-quality.ts",
+    "evaluate:communication": "node --import tsx scripts/check-communication.ts",
+    "test:ux": "node tests/ui-ux-browser.mjs",
+    "test:controls": "node src/app/ui-controls/controls.browser.mjs"
   },
   "dependencies": {
     "@angular/animations": "^22.3.0",
@@ -36,6 +45,7 @@
     "fastify": "^5.6.0",
     "pdf-parse": "^2.4.5",
     "rxjs": "~7.8.2",
+    "typescript": "~6.0.2",
     "zod": "^4.1.0",
     "zone.js": "^0.16.3"
   },
@@ -45,7 +55,6 @@
     "@types/node": "^22.19.0",
     "concurrently": "^9.2.1",
     "playwright": "^1.62.1",
-    "tsx": "^4.21.0",
-    "typescript": "~6.0.2"
+    "tsx": "^4.21.0"
   }
 }

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { spawn } from 'node:child_process';
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { existsSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
@@ -13,6 +13,23 @@ const FFMPEG_TIMEOUT_MS = 20_000;
 const WHISPER_TIMEOUT_MS = 90_000;
 const AUDIO_KILL_GRACE_MS = 400;
 let transcribing = false;
+
+export type SpeechDestination = 'companion' | 'hosted';
+export interface SpeechStatus {
+  ready: boolean;
+  engine: 'whisper.cpp';
+  destination: SpeechDestination;
+  retention: 'temporary';
+  message: string;
+  model: string;
+  whisper?: string;
+  ffmpeg?: string;
+  sandbox?: string;
+}
+
+function speechDestination(env: NodeJS.ProcessEnv = process.env): SpeechDestination {
+  return env.INTERVIEW_REMOTE_MODE === '1' || env.INTERVIEW_DEPLOYMENT === 'remote' ? 'hosted' : 'companion';
+}
 
 async function binary(name: string) {
   for (const directory of (process.env.PATH || '').split(delimiter).filter(Boolean)) {
@@ -29,15 +46,24 @@ async function sandboxBinary() {
   return undefined;
 }
 
-export async function speechStatus() {
-  const model = resolve(process.env.WHISPER_MODEL || '.data/models/ggml-tiny.en.bin');
+export async function speechStatus(env: NodeJS.ProcessEnv = process.env): Promise<SpeechStatus> {
+  const model = resolve(env.WHISPER_MODEL || '.data/models/ggml-tiny.en.bin');
   const [whisper, ffmpeg, sandbox] = await Promise.all([binary('whisper-cli'), binary('ffmpeg'), sandboxBinary()]);
   let available = false;
   try { await access(model, constants.R_OK); available = true; } catch { /* Report an unavailable model below. */ }
+  const destination = speechDestination(env);
+  const unavailable = !whisper || !ffmpeg
+    ? destination === 'hosted' ? 'Install whisper.cpp and ffmpeg on the hosted companion to enable private dictation.' : 'Install whisper.cpp and ffmpeg to use private local dictation.'
+    : !sandbox ? 'Local transcription requires an OS sandbox (bubblewrap on Linux or sandbox-exec on macOS).'
+    : !available ? 'Download the local speech model with npm run setup:speech.'
+    : destination === 'hosted' ? 'Hosted speech is ready. Audio is sent to the authenticated companion and temporary files are removed after transcription.'
+    : 'Local speech is ready. Audio is sent to this computer’s companion and temporary files are removed after transcription.';
   return {
     ready: !!whisper && !!ffmpeg && !!sandbox && available,
     engine: 'whisper.cpp',
-    message: !whisper || !ffmpeg ? 'Install whisper.cpp and ffmpeg to use private local dictation.' : !sandbox ? 'Local transcription requires an OS sandbox (bubblewrap on Linux or sandbox-exec on macOS).' : !available ? 'Download the local speech model with npm run setup:speech.' : 'Local speech is ready. Audio stays on this computer.',
+    destination,
+    retention: 'temporary',
+    message: unavailable,
     model, whisper, ffmpeg, sandbox,
   };
 }
@@ -109,7 +135,9 @@ function sandboxCommand(sandbox: string, executable: string, args: string[], dir
   }
   if (process.platform === 'darwin') {
     const quote = (value: string) => JSON.stringify(value);
-    const profile = `(version 1)(deny default)(allow process*)(allow sysctl-read)(allow mach-lookup)(deny network*)(allow file-read* (subpath "/System") (subpath "/usr") (subpath "/usr/local") (subpath "/opt/homebrew") (subpath "/Library") (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal ${quote(executable)}) (literal ${quote(model)}))(allow file-read* file-write* (subpath ${quote(directory)}))`;
+    // Recent dyld versions read the root directory during startup. This literal
+    // permits that directory only, without granting reads of arbitrary children.
+    const profile = `(version 1)(deny default)(allow process*)(allow sysctl-read)(allow mach-lookup)(deny network*)(allow file-read-data (literal "/"))(allow file-read* (subpath "/System") (subpath "/usr") (subpath "/usr/local") (subpath "/opt/homebrew") (subpath "/Library") (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal ${quote(executable)}) (literal ${quote(model)}))(allow file-read* file-write* (subpath ${quote(directory)}))`;
     return { binary: sandbox, cwd: directory, args: ['-p', profile, executable, ...args] };
   }
   throw new Error('No supported audio parser sandbox is available.');
@@ -117,12 +145,13 @@ function sandboxCommand(sandbox: string, executable: string, args: string[], dir
 
 async function withAudioWorkspace<T>(operation: (directory: string) => Promise<T>, baseDirectory = tmpdir()): Promise<T> {
   const directory = await mkdtemp(join(baseDirectory, 'interview-audio-'));
-  try { return await operation(directory); }
+  // macOS /var is an alias for /private/var; Seatbelt checks the canonical path.
+  try { return await operation(await realpath(directory)); }
   finally { await rm(directory, { recursive: true, force: true }); }
 }
 
 export async function registerSpeechRoutes(app: FastifyInstance, statusFor: typeof speechStatus = speechStatus) {
-  app.get('/api/speech', async () => { const status = await statusFor(); return { ready: status.ready, engine: status.engine, message: status.message }; });
+  app.get('/api/speech', async () => { const status = await statusFor(); return { ready: status.ready, engine: status.engine, destination: status.destination, retention: status.retention, message: status.message }; });
   app.post('/api/speech/transcribe', async (request, reply) => {
     const parsed = z.object({ base64: z.string().min(1).max(7 * 1024 * 1024) }).parse(request.body);
     if (!/^[A-Za-z\d+/]*={0,2}$/.test(parsed.base64)) return reply.code(400).send({ error: 'Invalid audio encoding.' });
@@ -144,12 +173,14 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
         const ffmpegCommand = sandboxCommand(status.sandbox!, status.ffmpeg!, ffmpegArgs, directory, status.model);
         const ffmpeg = await runAudioProcess({ ...ffmpegCommand, env, signal: controller.signal, timeoutMs: FFMPEG_TIMEOUT_MS });
         if (ffmpeg.code !== 0) throw new Error('ffmpeg failed');
-        const whisperArgs = ['-m', status.model, '-f', wav, '-l', 'en', '-nt', '-otxt', '-of', out, '-t', '1', '-d', '90000'];
+        // Metal allocation requires permissions outside the private parser
+        // sandbox. Use CPU on macOS instead of expanding device access.
+        const whisperArgs = [...(process.platform === 'darwin' ? ['-ng'] : []), '-m', status.model, '-f', wav, '-l', 'en', '-nt', '-otxt', '-of', out, '-t', '1', '-d', '90000'];
         const whisperCommand = sandboxCommand(status.sandbox!, status.whisper!, whisperArgs, directory, status.model);
         const whisper = await runAudioProcess({ ...whisperCommand, env, signal: controller.signal, timeoutMs: WHISPER_TIMEOUT_MS });
         if (whisper.code !== 0) throw new Error('whisper failed');
         const text = (await readFile(out + '.txt', 'utf8')).trim().slice(0, 18_000);
-        return { text, engine: 'whisper.cpp', local: true };
+        return { text, engine: 'whisper.cpp', local: status.destination === 'companion', destination: status.destination, retention: status.retention };
       });
     } catch (error) {
       if (error instanceof AudioProcessError && error.code === 'CANCELLED') return reply.code(499).send({ error: 'Local transcription was cancelled.' });

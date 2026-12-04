@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "File changes",
+    "description": "Review the current session’s changed files in the right sidebar. The panel compares the working tree with the locally cached upstream branch (or HEAD when no upstream is set), groups files by folder, and shows a unified diff when a file is selected. Refresh reads local Git data only; it does not fetch from GitHub."
+  }
+}

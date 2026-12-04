@@ -23,7 +23,17 @@ Open <http://127.0.0.1:4200>. This runs Angular on port 4200 and the companion o
 
 The companion loads `.env` from the current working directory on startup. Environment changes require a restart. `PORT` changes the companion port (1024–65535); update `proxy.conf.json` too when developing. `INTERVIEW_DATA_DIR` changes the vault directory from `.data`; it does not change the default speech model path.
 
-Use **Sign in** in the header, then choose **Sign in as local owner** in **Connections**. Review and confirm the profile before starting an interview. **Sign out** in the header or Connections locks the workspace and clears private data from the page while retaining the encrypted vault. This personal workspace does not require registration. Local owner unlock is always available and has no password. This is a single-owner application for a trusted OS account, not a multi-user or remotely exposed service. Sessions last 12 hours and are lost when the companion restarts.
+Use **Sign in** in the header, then choose **Sign in as local owner** in **Connections**. Review and confirm the profile before starting an interview. Open your account at the bottom of the sidebar and choose **Sign out** to lock the workspace and clear private data from the page while retaining the encrypted vault. Sign out is also available in the header and Connections. This personal workspace does not require registration. Local owner unlock is always available and has no password. This is a single-owner application for a trusted OS account, not a multi-user or remotely exposed service. Sessions last 12 hours and are lost when the companion restarts.
+
+## Adaptive interview and tutor flow
+
+New workspaces start with an empty profile and learning queue. In **Profile**, enter your experience, stack, projects, target role and goals, or open **Learning** to build the profile through a tutor conversation. AI profile suggestions remain proposals until you apply, review and save them.
+
+A connected interview generates its opening question with the selected model using your confirmed profile and recent interview history. Follow-ups use your actual answers. Completing a round opens a saved report with answer-level feedback, supporting quotes, assessment coverage and next exercises. Insufficient evidence is recorded without inventing a score.
+
+The **Learning** tutor uses your conversation, completed interviews and saved task work to explain concepts and adapt the next exercises. **Get tutor feedback** saves the current exercise and asks the tutor to review it. New tutor plans replace untouched tutor assignments while preserving completed tasks and saved work. The reference library is optional and is not automatically assigned as your personal plan.
+
+Fixed browser practice is available only through its explicit button. An AI startup failure remains visible and does not silently switch to fixed questions. Browser practice has no AI scoring or durable vault storage.
 
 ## Build and run locally
 
@@ -53,6 +63,8 @@ npm run test:vercel -- https://your-deployment.vercel.app
 The check follows redirects, requires a successful HTML response, and confirms that the Interview Master Angular shell was served. If Vercel Authentication redirects the request to its login page, the check reports that deployment protection blocked public verification; run it from an authorized session or use Vercel's approved protection-bypass flow. It does not sign in, unlock a vault, or prove companion-backed features. `VERCEL_DEPLOYMENT_URL` (or `VERCEL_URL`) can be used instead of the positional URL for scripts and release jobs. Keep the URL for the deployment you actually intend to publish; a local build and a Vercel dashboard success message do not replace exercising that URL.
 
 ### Hosted companion deployment
+
+For the provisioned Oracle host, verified settings, Free Tier restrictions, and pending access/deployment work, see the [Oracle Cloud setup checkpoint](docs/oracle-setup.md).
 
 The repository includes a production-shaped Docker image and Compose file for a separately hosted companion API. This mode uses Supabase GitHub access tokens for per-user authentication and stores the encrypted SQLite vault in a persistent `/data` volume. It is a starting point for a controlled deployment; verify provider CLIs, speech dependencies, backups, limits, and monitoring on the target host before calling it production-ready.
 
@@ -90,14 +102,16 @@ Optionally set `INTERVIEW_ALLOWED_EMAILS` to comma-separated email addresses. Wh
 
 Install the CLI you intend to use and authenticate it outside the application, then check it in **Connections**. The companion searches these home-relative locations first and then `PATH`:
 
-- **Codex:** `~/.local/bin/codex`, then `codex`. Requires the supported safe headless flags and a readable `auth.json` under `CODEX_HOME` or `~/.codex`. Run `codex login` outside the app. The adapter links only this authentication file into an isolated temporary home and checks `codex login status`; an environment API key alone does not satisfy this readiness check.
+- **Codex:** `~/.local/bin/codex`, then `codex`. Requires the supported safe headless flags. For the default connection, use a readable `auth.json` under `CODEX_HOME` or `~/.codex` and run `codex login` outside the app; only this authentication file is linked into the isolated home. For a separately configured Responses endpoint, set both `INTERVIEW_CODEX_BASE_URL` and `INTERVIEW_CODEX_API_KEY` in the private companion environment; this explicit-key mode needs no saved CLI login. Neither readiness path makes an inference request.
 - **Claude Code:** `~/.local/bin/claude`, then `claude`. Requires the supported safe headless flags and `ANTHROPIC_API_KEY`. Subscription OAuth credentials are intentionally not reused.
 - **OpenCode:** `~/.opencode/bin/opencode`, then `opencode`. Requires the standalone headless options and either an environment key (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, or `OPENCODE_API_KEY`) or authenticated metadata from `opencode auth list --format json --standalone`. Use `opencode auth login` outside the app when needed. Only its credential/state data directory is shared; project configuration and plugins are disabled.
 - **Antigravity:** `~/.local/bin/agy`, then `agy`. Requires the supported headless options and `GEMINI_API_KEY`. The adapter uses Gemini API authentication; cached Google account sign-in is not used.
 
 The capability/auth checks submit no inference prompts. A CLI lacking a required safe headless option is marked unavailable; update or choose a compatible CLI. Readiness does not verify key validity, model access, quota, cost, or successful generation. These are checked on an actual turn, which may incur provider charges. Compatibility with every CLI version is not guaranteed.
 
-The adapters currently return an empty model catalog. Requests can supply an optional model identifier through the API, which is passed as one `--model` argument; otherwise the CLI's isolated default applies. Do not rely on a model configured in your normal user/project CLI configuration, which these adapters isolate or disable. Model identifiers must start with a letter or number and contain at most 120 letters, numbers, dots, underscores, colons, slashes, hashes, or hyphens.
+For a Codex API key intended for a custom Responses endpoint, explicitly set `INTERVIEW_CODEX_BASE_URL` and optionally `INTERVIEW_CODEX_MODEL` in the companion environment or untracked `.env`. If that endpoint has a different credential from your saved CLI login, set `INTERVIEW_CODEX_API_KEY` explicitly. The key is passed only in the isolated Codex child environment, never as a command argument. Optional `INTERVIEW_CODEX_USER_AGENT` and `INTERVIEW_CODEX_ORIGINATOR` support bounded client metadata when required by the endpoint. The endpoint must use HTTPS with no embedded credentials, query or fragment. Use the same endpoint intended for that key; these are server settings, never frontend runtime configuration. An explicit request model overrides the default. General user/project CLI configuration, plugins, hooks and unrelated endpoint variables remain isolated. Restart the companion after changing settings.
+
+The adapters currently return an empty model catalog. Requests can supply an optional model identifier through the API, which is passed as one `--model` argument; otherwise `INTERVIEW_CODEX_MODEL` applies for Codex when configured, or the CLI's isolated default applies. Do not rely on a model configured in your normal user/project CLI configuration, which these adapters isolate or disable. Model identifiers must start with a letter or number and contain at most 120 letters, numbers, dots, underscores, colons, slashes, hashes, or hyphens.
 
 The harness runs in a temporary workspace with tools denied/disabled by its launch configuration; custom API endpoints and unrelated environment secrets are not forwarded. This depends on the installed CLI honoring those options. Generation allows two concurrent requests and has a 90-second process timeout. Invalid or failed model results are not saved as assessments. Keep secrets out of profile text and answers: the profile snapshot and interview conversation are sent to the selected provider for assessment.
 
@@ -160,6 +174,20 @@ npm run test:e2e
 
 The browser test starts its own loopback fixture companion with an in-memory vault and fake provider responses; it does not use real model credentials or prove live-provider compatibility. Browser installation requires network access when Chromium is not already cached. Screenshots go to `output/qa/`.
 
+The adaptive browser regression uses a deterministic provider fixture and a disposable vault:
+
+```sh
+npm run test:adaptive
+```
+
+For a deliberate real-provider API check, including generation, a saved report and a tutor response, run:
+
+```sh
+npm run test:ai -- codex
+```
+
+This check uses a synthetic candidate and an in-memory vault, not your saved profile or interview data. It makes real model requests using the selected provider's configured credentials and quota. It is intentionally separate from the default fixture tests. Local verification does not deploy changes or establish hosted OAuth/provider readiness.
+
 ## Project layout
 
 - `src/`: Angular application.
@@ -176,3 +204,9 @@ Apache License 2.0. See [LICENSE](LICENSE).
 ## Design acknowledgement
 
 The interface refinement follows **Unslop**, created by **Damir Sokolovsky (@heydamir)** and licensed under **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**. The guidance was adapted to Interview Master’s existing Angular interface, with larger type, stronger contrast, simpler copy, and a responsive navigation menu. Source: https://github.com/heydamir/unslop . No Unslop runtime code or generated images are bundled.
+
+## P2 rehearsal and reflection tools
+
+After unlocking, open **Interviews → Panel practice** for bound stages and handoffs; **Learning → Library → Communication and reflection** for English self-review, reviewer access and post-interview goals; or a saved report for explicitly selected review packets. Records participate in encrypted backup and owner deletion; reviewer grants are excluded from backups and restored packets remain revoked. Service quality shows redacted process-local counters. See [P2 scope and remaining acceptance gates](docs/p2-continuation.md); actual language quality, real-user usefulness and hosted acceptance remain unverified.
+
+P2 local workflows and verification: [panel/reviewer/goal controls and offline version gate](docs/p2-review-and-quality.md), [communication capture evaluation](docs/p2-communication-evaluation.md). Real-user and hosted acceptance remains open in TODO.md.

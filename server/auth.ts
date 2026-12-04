@@ -17,6 +17,16 @@ function configuredOrigins(env: NodeJS.ProcessEnv): string[] {
   return (env.INTERVIEW_ALLOWED_ORIGINS || env.INTERVIEW_WEB_ORIGIN || '').split(',').map(value => value.trim()).filter(Boolean);
 }
 
+/**
+ * Fastify matches decoded URL paths, while request.url can still contain the
+ * percent-encoded form during onRequest. Use the decoded pathname for security
+ * decisions so an encoded `/api/` prefix cannot bypass authentication.
+ */
+export function normalizedRequestPath(request: FastifyRequest): string {
+  const raw = request.url.split('?')[0] ?? '';
+  try { return decodeURIComponent(raw); } catch { return raw; }
+}
+
 export function configureAuth(app: FastifyInstance, store: VaultStore, env: NodeJS.ProcessEnv, verifyToken?: VerifySupabaseToken) {
   const remote = isRemoteDeployment(env);
   const sessions = new Map<string, Session>();
@@ -50,7 +60,7 @@ export function configureAuth(app: FastifyInstance, store: VaultStore, env: Node
   app.decorateRequest('ownerId', '');
   app.addHook('onRequest', async (request, reply) => {
     if (request.method === 'OPTIONS') return;
-    const path = request.url.split('?')[0]!;
+    const path = normalizedRequestPath(request);
     if (!path.startsWith('/api/') || path === '/api/config' || path === '/api/health' || path === '/api/auth/local' || path === '/api/auth/github') return;
     const token = /^Bearer\s+([A-Za-z\d._~-]+)$/.exec(request.headers.authorization || '')?.[1];
     if (remote) {
@@ -102,6 +112,6 @@ export function configureLocalBoundary(app: FastifyInstance, env: NodeJS.Process
     if (!remote && origin && !allowed.has(origin)) return reply.code(403).send({ error: 'This origin is not allowed.' });
     if (!origin && request.headers['sec-fetch-site'] === 'cross-site') return reply.code(403).send({ error: 'Cross-site requests are not allowed.' });
     reply.header('X-Content-Type-Options', 'nosniff').header('Referrer-Policy', 'no-referrer');
-    if (request.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
+    if (normalizedRequestPath(request).startsWith('/api/')) reply.header('Cache-Control', 'no-store');
   });
 }

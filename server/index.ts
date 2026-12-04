@@ -1,60 +1,79 @@
+import {createOperationsMonitor,registerOperationsRoutes} from './operations.js';
+import {registerPanelRoutes, panelStateSchema, exportPanelState, importPanelState, preparePanelInterview, bindPanelInterview} from './panel-loops.js';
+import {registerFeedbackRoutes, feedbackStateSchema, exportFeedbackState, importFeedbackState} from './p2-feedback.js';
+import {registerCommunicationRoutes, communicationStateSchema, exportCommunicationState, importCommunicationState} from './communication.js';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z, ZodError } from 'zod';
 import { VaultStore, loadVaultKey, encryptBackup, decryptBackup } from './store.js';
-import { configureAuth, configureLocalBoundary, isRemoteDeployment, type VerifiedSupabaseIdentity } from './auth.js';
-import { generateTurn, getProviderStatuses, checkProvider, ProviderError } from './providers.js';
+import { configureAuth, configureLocalBoundary, isRemoteDeployment, normalizedRequestPath, type VerifiedSupabaseIdentity } from './auth.js';
+import { generateTurn, generateCoaching, getProviderStatuses, checkProvider, ProviderError } from './providers.js';
 import { defaultProfile, rounds } from '../shared/seed.js';
 import { curriculum } from '../shared/curriculum.js';
+import { selectRolePacks } from '../shared/role-packs.js';
+import { assessmentDimensionScoresSchema, normalizeAnchoredAssessment } from '../shared/assessment.js';
 import { registerLabRoutes } from './labs.js';
 import { registerNativeLabRoutes } from './native-labs.js';
-import { registerSpeechRoutes } from './speech.js';
-import { buildLearningPlan } from './learning.js';
+import { registerSpeechRoutes, speechStatus } from './speech.js';
+import { artifactSchema, exportPracticeState, importPracticeState, practiceStateSchema, registerPracticeRoutes } from './practice.js';
+import { registerDiagnosticRoutes, diagnosticStateSchema, exportDiagnosticState, importDiagnosticState, diagnosticView } from './diagnostics.js';
+import { buildLearnerMemory, buildLearningPlan } from './learning.js';
+import { appendLearnerAttempt, appendLearnerObservation, exportLearnerEvidence, importLearnerEvidence, rebuildLearnerState } from './learner-evidence.js';
+import { learnerEvidenceBackupSchema } from '../shared/evidence-contract.js';
 import { summarizeInterview } from './scoring.js';
 import { parseResumePdf } from './pdf.js';
-import type { Assessment, Interview, LearningTask, ModelResult, Profile, RoundType } from '../shared/types.js';
+import type { Assessment, CoachMessage, Interview, LearningTask, ModelResult, Profile } from '../shared/types.js';
+import type { CandidateReflection } from '../shared/feedback-contract.js';
 
 const text = (max: number) => z.string().max(max);
 const providerSchema = z.enum(['codex', 'claude', 'opencode', 'antigravity']);
 const roundSchema = z.enum(['project', 'technical', 'coding', 'writing', 'design', 'behavioral', 'hr']);
-const profileSchema = z.object({ name: text(160), role: text(300), experience: text(1000), employer: text(300), location: text(300).optional(), stack: z.array(text(120)).max(40), markets: z.array(text(120)).max(20), goal: text(3000), targetDate: text(30), weeklyHours: z.number().min(0).max(80), gaps: z.array(text(500)).max(30), projects: z.array(text(1000)).max(30), confirmed: z.boolean(), company: text(200).optional(), companyType: z.enum(['mnc','startup','product','bank']).optional(), jobDescription: text(12000).optional(), resumeText: text(60000).optional(), resumeName: text(200).optional() });
+const profileSchema = z.object({ name: text(160), role: text(300), experience: text(1000), employer: text(300), location: text(300).optional(), stack: z.array(text(120)).max(40), markets: z.array(text(120)).max(20), goal: text(3000), targetDate: text(30), weeklyHours: z.number().min(0).max(80), gaps: z.array(text(500)).max(30), projects: z.array(text(1000)).max(30), language:text(120).optional(),accommodations:text(1000).optional(),interviewStages:z.array(text(200)).max(10).optional(),dailyMinutes:z.number().int().min(5).max(240).optional(),studyDays:z.array(z.number().int().min(0).max(6)).max(7).optional(),confirmed: z.boolean(), company: text(200).optional(), companyType: z.enum(['mnc','startup','product','bank']).optional(), jobDescription: text(12000).optional(), resumeText: text(60000).optional(), resumeName: text(200).optional() });
 // Validate edits without invalidating older snapshots or portable archives.
 const profileUpdateSchema = profileSchema.extend({ name: text(160).trim().min(1), role: text(300).trim().min(1), targetDate: z.iso.date(), weeklyHours: z.number().int().min(1).max(40) });
-const assessmentSchema = z.object({ status: z.enum(['assessed', 'not_assessed']), score: z.number().min(0).max(100).optional(), confidence: z.enum(['low', 'medium', 'high']).optional(), strengths: z.array(text(1500)).max(10), improvements: z.array(text(1500)).max(10), evidence: z.array(z.object({ quote: text(2000), observation: text(1500) })).max(12), nextExercise: text(4000), rubricVersion: text(80), reason: text(3000).optional() }).superRefine((value, context) => {
+const assessmentSchema = z.object({ status: z.enum(['assessed', 'not_assessed']), score: z.number().min(0).max(100).optional(), confidence: z.enum(['low', 'medium', 'high']).optional(), strengths: z.array(text(1500)).max(10), improvements: z.array(text(1500)).max(10), evidence: z.array(z.object({ quote: text(2000), observation: text(1500) })).max(12), dimensionScores: assessmentDimensionScoresSchema.optional(), nextExercise: text(4000), rubricVersion: text(80), reason: text(3000).optional() }).superRefine((value, context) => {
   if (value.status === 'not_assessed' && value.score !== undefined) context.addIssue({ code: 'custom', message: 'Unassessed answers cannot have a score.' });
   if (value.status === 'assessed' && value.score === undefined) context.addIssue({ code: 'custom', message: 'An assessed answer needs a score.' });
 });
 const integritySchema = z.object({ type: text(80).min(1), at: text(80).optional(), detail: text(1000).optional() });
-const turnSchema = z.object({ id: text(100).min(1), question: text(6000), answer: text(18000).optional(), at: text(80), assessment: assessmentSchema.optional() });
-const interviewSchema = z.object({ id: text(100).min(1), provider: providerSchema, model: text(200).optional(), round: roundSchema, mode: z.enum(['learn', 'exam']), durationMinutes: z.number().int().min(5).max(120), createdAt: text(80), updatedAt: text(80), status: z.enum(['active', 'completed']), elapsedSeconds: z.number().int().min(0).max(43200).optional(), draft: text(18000).optional(), turns: z.array(turnSchema).min(1).max(21), integrity: z.array(z.object({ type: text(80), at: text(80), detail: text(1000).optional() })).max(1000), profileSnapshot: profileSchema, assessment: assessmentSchema.optional() });
-const taskSchema = z.object({ id: text(120).min(1), title: text(300), skill: text(300), instruction: text(4000), sourceUrl: z.string().url().max(2000).refine(value => /^https?:\/\//.test(value)).optional(), durationMinutes: z.number().int().min(1).max(240), completed: z.boolean(), dueAt: text(80), sessionId: text(100).optional(), answer: text(18000).optional() });
-const archiveSchema = z.object({ version: z.literal(1), profile: profileSchema, interviews: z.array(interviewSchema).max(10000), tasks: z.array(taskSchema).max(50000) });
+const turnSchema = z.object({ id: text(100).min(1), question: text(6000), answer: text(18000).optional(), skipped:z.boolean().optional(), at: text(80), answeredAt:text(80).optional(),answerElapsedSeconds:z.number().int().min(0).max(43200).optional(),answerStartElapsedSeconds:z.number().int().min(0).max(43200).optional(),answerEndElapsedSeconds:z.number().int().min(0).max(43200).optional(),interviewerAction: z.enum(['ask','clarify','repeat','wait','probe','constraint_change','candidate_question','finish']).optional(), workSample: artifactSchema.optional(), assessment: assessmentSchema.optional() }).superRefine((turn,context)=>{if(turn.answerStartElapsedSeconds!==undefined&&turn.answerEndElapsedSeconds!==undefined&&turn.answerEndElapsedSeconds<turn.answerStartElapsedSeconds)context.addIssue({code:'custom',path:['answerEndElapsedSeconds'],message:'Answer end time cannot precede its start time.'});if(turn.skipped&&turn.answer===undefined)context.addIssue({code:'custom',path:['answer'],message:'A skipped question needs its explicit skip marker.'});});
+const interviewerSettingsSchema=z.object({stage:z.enum(['screen','technical','behavioral','work_sample']),persona:z.enum(['supportive','neutral','probing']),pressure:z.enum(['relaxed','standard','timeboxed'])}).strict();
+const learningTargetSchema=z.object({competencyId:text(100).min(1),title:text(300),observationId:text(200).min(1),sourceCheckId:text(100).min(1),attemptId:text(200).min(1),difficultyId:text(200).min(1)}).strict();
+const interviewSchema = z.object({ id: text(100).min(1), panelId:text(100).min(1).optional(), provider: providerSchema, model: text(200).optional(), round: roundSchema, mode: z.enum(['learn', 'exam']), durationMinutes: z.number().int().min(5).max(120), createdAt: text(80), updatedAt: text(80), status: z.enum(['active', 'completed']), settings:interviewerSettingsSchema.optional(),workSample:artifactSchema.optional(),learningTarget:learningTargetSchema.optional(),elapsedSeconds: z.number().int().min(0).max(43200).optional(), draft: text(18000).optional(), turns: z.array(turnSchema).min(1).max(21), integrity: z.array(z.object({ type: text(80), at: text(80), detail: text(1000).optional() })).max(1000), profileSnapshot: profileSchema, assessment: assessmentSchema.optional() });
+const taskSchema = z.object({ id: text(120).min(1), title: text(300), skill: text(300), instruction: text(4000), sourceUrl: z.string().url().max(2000).refine(value => /^https?:\/\//.test(value)).optional(), durationMinutes: z.number().int().min(1).max(240), completed: z.boolean(), dueAt: text(80), sessionId: text(100).optional(), answer: text(18000).optional(), source: z.enum(['coach','interview','diagnostic','library']).optional(),updatedAt:text(80).optional(),competencyId:text(100).optional(),prerequisiteIds:z.array(text(120)).max(12).optional(),targetObservationId:text(200).optional(),targetAttemptId:text(200).optional(),retestOfAttemptId:text(200).optional(),planState:z.enum(['active','deferred']).optional(),planReason:text(1200).optional() });
+const coachMessageSchema = z.object({ id: text(100).min(1), role: z.enum(['user','assistant']), content: text(12000), at: text(80) });
+const suggestionsSchema = profileSchema.pick({role:true,experience:true,employer:true,location:true,stack:true,markets:true,goal:true,gaps:true,projects:true,language:true,accommodations:true,interviewStages:true,targetDate:true,weeklyHours:true,dailyMinutes:true,studyDays:true}).partial().strict();
+const suggestionSourcesSchema = z.record(z.string().min(1).max(100), z.array(text(1200)).max(4));
+const coachStateSchema = z.object({ messages:z.array(coachMessageSchema).max(200), profileSuggestions:suggestionsSchema, profileSuggestionSources:suggestionSourcesSchema.optional(), generatedAt:text(80),teachingAction:z.string().max(100).optional(),planDecision:z.string().max(100).optional(),planReason:text(1200).optional() });
+const taskChangeSchema=z.object({taskId:text(120).min(1),action:z.enum(['keep','modify','defer']),reason:text(1200).min(1),durationMinutes:z.number().int().min(5).max(120).optional(),instruction:text(4000).trim().min(1).optional()}).strict();
+const coachResultSchema = z.object({reply:text(12000).trim().min(1),teachingAction:z.enum(['clarify','explain','worked_example','guided_attempt','hint','teach_back','independent_check','reflection']).optional(),planDecision:z.enum(['keep','append','modify','defer','replace']).optional(),planReason:text(1200).optional(),taskChanges:z.array(taskChangeSchema).max(12).optional(),profileSuggestions:suggestionsSchema,profileSuggestionSources:suggestionSourcesSchema.optional(),tasks:z.array(z.object({title:text(300).trim().min(1),skill:text(300).trim().min(1),instruction:text(4000).trim().min(1),durationMinutes:z.number().int().min(5).max(120),competencyId:text(100).optional(),prerequisiteIds:z.array(text(120)).max(12).optional()}).strict()).max(4)}).strict();
+const coachReplaySchema=z.object({id:text(100).min(1),fingerprint:text(64),response:coachResultSchema.extend({tasks:z.array(taskSchema).max(50000),messages:z.array(coachMessageSchema).max(200),policyVersion:text(100).optional(),appliedChanges:z.array(taskChangeSchema).max(12).optional(),updatedProfile:profileSchema.optional()})});
+const archiveSchema = z.object({ version: z.literal(1), profile: profileSchema, interviews: z.array(interviewSchema).max(10000), tasks: z.array(taskSchema).max(50000), coach:coachStateSchema.optional(), practice:practiceStateSchema.optional(),diagnostics:diagnosticStateSchema.optional(),learnerEvidence:learnerEvidenceBackupSchema.optional(),coachRequests:z.array(coachReplaySchema).max(200).optional(),panels:panelStateSchema.optional(),feedback:feedbackStateSchema.optional(),communication:communicationStateSchema.optional() });
 const passphraseSchema = z.string().min(12).max(1024);
 const encryptedBackupSchema = z.object({ version: z.literal(1), algorithm: z.literal('AES-256-GCM'), kdf: z.literal('scrypt'), salt: text(64), iv: text(64), tag: text(64), ciphertext: text(8 * 1024 * 1024) });
 const notAssessed = (reason: string): Assessment => ({ status: 'not_assessed', strengths: [], improvements: [], evidence: [], nextExercise: '', rubricVersion: 'v1', reason });
-type GenerateInput = Parameters<typeof generateTurn>[0];
-export interface AppOptions { store?: VaultStore; env?: NodeJS.ProcessEnv; generate?: (input: GenerateInput) => Promise<ModelResult>; providerStatuses?: typeof getProviderStatuses; providerCheck?: typeof checkProvider; verifySupabaseToken?: (token: string) => Promise<VerifiedSupabaseIdentity | undefined>; staticRoot?: string | false }
-
-function openingQuestion(profile: Profile, round: RoundType, history: Interview[]): string {
-  const candidates = curriculum.filter(exercise => exercise.round === round);
-  if (!candidates.length) return rounds[round].question;
-  const words = new Set([profile.role, profile.goal, ...profile.stack, ...profile.gaps].join(' ').toLowerCase().split(/[^a-z]+/).filter(word => word.length > 3));
-  const years = Number.parseFloat(profile.experience);
-  const senior = years >= 6 || /senior|lead|principal/i.test(profile.role);
-  const questions = history.flatMap(session => session.turns.map(turn => turn.question));
-  const ranked = candidates.map((exercise, index) => {
-    const haystack = `${exercise.title} ${exercise.skill} ${exercise.prompt}`.toLowerCase();
-    const relevance = [...words].reduce((score, word) => score + (haystack.includes(word) ? 1 : 0), 0) + (exercise.difficulty === (senior ? 'Senior' : 'Foundation') ? 2 : 0);
-    return { exercise, index, relevance, seen: questions.some(question => question.includes(exercise.prompt)) };
-  }).sort((a, b) => Number(a.seen) - Number(b.seen) || b.relevance - a.relevance || a.index - b.index);
-  const unseen = ranked.find(item => !item.seen);
-  const selected = unseen ?? ranked[history.filter(session => session.round === round).length % ranked.length]!;
-  return `${selected.exercise.prompt}\n\nDeliverable: ${selected.exercise.deliverable}`;
+const normalizedCoachText=(value:string)=>value.toLocaleLowerCase('en-US').replace(/\s+/g,' ').trim();
+function explicitGoalUpdate(message:string,goal:string,sources:string[]|undefined):boolean {
+  const normalizedGoal=normalizedCoachText(goal);
+  if(!normalizedGoal||!normalizedCoachText(message).includes(normalizedGoal))return false;
+  const cited=sources?.some(source=>source.trim().length>0&&message.includes(source.trim())&&normalizedCoachText(source).includes(normalizedGoal));
+  if(!cited)return false;
+  const escapedGoal=goal.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+');
+  const goalMatch=new RegExp(escapedGoal,'i').exec(message);
+  if(!goalMatch)return false;
+  const valuePrefix=message.slice(Math.max(0,goalMatch.index-64),goalMatch.index);
+  if(/\b(?:never|not|no longer|do\s+not|don't|doesn't|cannot|can't|won't|wouldn't|avoid|reject)\b(?:[^.!?;]{0,48})$/i.test(valuePrefix))return false;
+  const update=/\b(?:my\s+)?(?:new\s+)?(?:goal|focus|priority|aim)\s*(?:is|:|=|now\s+is|has\s+(?:changed|shifted|updated)\s+to)\b|\b(?:please\s+)?(?:change|update|switch|shift|revise|replace|set|move)\s+(?:my\s+)?(?:learning\s+)?(?:goal|focus|priority|aim)\b|\b(?:let'?s|i\s+(?:want|need)\s+to)\s+focus\s+on\b/i.exec(message);
+  if(!update)return false;
+  const prefix=message.slice(Math.max(0,update.index-64),update.index);
+  return !/\b(?:never|not|do\s+not|don't|doesn't|cannot|can't|won't|wouldn't|avoid)\b(?:[^.!?;]{0,36})$/i.test(prefix);
 }
+type GenerateInput = Parameters<typeof generateTurn>[0];
+export interface AppOptions { store?: VaultStore; env?: NodeJS.ProcessEnv; generate?: (input: GenerateInput) => Promise<ModelResult>; coach?: typeof generateCoaching; providerStatuses?: typeof getProviderStatuses; providerCheck?: typeof checkProvider; verifySupabaseToken?: (token: string) => Promise<VerifiedSupabaseIdentity | undefined>; staticRoot?: string | false }
 
 /** Feedback is retained in the vault but withheld from an unfinished exam. */
 function visibleInterview(interview: Interview): Interview {
@@ -71,29 +90,74 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   const app = Fastify({ logger: env.NODE_ENV !== 'test', bodyLimit: 8 * 1024 * 1024 });
   configureLocalBoundary(app, env);
   configureAuth(app, store, env, options.verifySupabaseToken);
-  await registerLabRoutes(app);
-  await registerNativeLabRoutes(app);
-  await registerSpeechRoutes(app);
+  const operations=createOperationsMonitor();
+  await registerOperationsRoutes(app,operations);
+  app.addHook('onResponse',async(request,reply)=>{if(request.ownerId&&request.routeOptions.url==='/api/speech/transcribe'&&reply.statusCode>=400)operations.note(request.ownerId,'media-failed');});
+  const monitoredGenerate=async(owner:string,stage:string,input:GenerateInput)=>{try{return await operations.run(owner,stage,input.provider,input.model,signal=>(options.generate??generateTurn)({...input,signal}),input.signal);}catch(error){if(input.turns.some(turn=>turn.answer)&&error instanceof ProviderError&&error.code!=='CANCELLED'&&error.code!=='BUSY')operations.note(owner,'failed-assessment');throw error;}};
+  const monitoredCoach=(owner:string,input:Parameters<typeof generateCoaching>[0])=>operations.run(owner,'coaching',input.provider,input.model,signal=>(options.coach??generateCoaching)({...input,signal}),input.signal);
+  await registerPanelRoutes(app,store);
+  await registerFeedbackRoutes(app,store);
+  await registerCommunicationRoutes(app,store);
+  await registerLabRoutes(app, store);
+  await registerNativeLabRoutes(app, store);
+  await registerSpeechRoutes(app, () => speechStatus(env));
+  await registerPracticeRoutes(app,store);
   if (!options.store) app.addHook('onClose', async () => store.close());
   app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof ProviderError) return reply.code(error.code === 'BUSY' ? 429 : error.code === 'INVALID_MODEL' ? 400 : 503).send({ error:error.message, code:error.code });
     if (error instanceof ZodError) return reply.code(400).send({ error: 'Invalid request.', issues: error.issues.map(issue => ({ path: issue.path.join('.'), message: issue.message })) });
     const failure = error as Error & { statusCode?: number };
     const status = failure.statusCode && failure.statusCode >= 400 && failure.statusCode < 500 ? failure.statusCode : 500;
-    if (status === 500) app.log.error({ err: error }, 'Companion request failed');
+    if (status === 500) app.log.error({ code:'COMPANION_REQUEST_FAILED' }, 'Companion request failed');
     return reply.code(status).send({ error: status === 500 ? 'The local companion could not complete this request.' : failure.message });
   });
-  const profileFor = (owner: string) => store.get<Profile>(owner, 'profile', 'main') ?? store.put(owner, 'profile', 'main', structuredClone(defaultProfile));
-  const tasksFor = (owner: string) => {
-    const marker = store.get<boolean>(owner, 'meta', 'tasksInitialized');
-    if (!marker) store.transaction(() => { curriculum.forEach((exercise, index) => {
-      const task: LearningTask = { id: exercise.id, title: exercise.title, skill: exercise.skill, instruction: `${exercise.prompt}\n\nDeliverable: ${exercise.deliverable}`, sourceUrl: exercise.sourceUrl, durationMinutes: exercise.minutes, completed: false, dueAt: new Date(Date.now() + Math.floor(index / 5) * 7 * 86400000).toISOString() };
-      store.put(owner, 'tasks', task.id, task);
-    }); store.put(owner, 'meta', 'tasksInitialized', true); });
-    return store.list<LearningTask>(owner, 'tasks');
+  const profileFor = (owner:string):Profile => {
+    const saved=store.get<Profile>(owner,'profile','main');
+    // Fingerprint of the exact, unconfirmed profile bundled before adaptive onboarding.
+    // Any customization or explicit confirmation keeps the user's record intact.
+    const untouchedLegacy=saved&&!saved.confirmed&&createHash('sha256').update(JSON.stringify(Object.fromEntries(Object.entries(saved).sort(([a],[b])=>a.localeCompare(b))))).digest('hex')==='4f853cb5c601c3da5cf0b5b00076953537a9f44f29153795e44e7e79f75b8cdc';
+    if (untouchedLegacy) store.delete(owner, 'profile', 'main');
+    return saved&&!untouchedLegacy?saved:structuredClone(defaultProfile);
   };
+  const tasksFor = (owner: string) => {
+    // Remove only untouched tasks automatically assigned by the old curriculum seed.
+    // Completed exercises and anything containing user work are retained.
+    if (!store.get<boolean>(owner,'meta','adaptiveTasksV1')) store.transaction(() => {
+      for (const task of store.list<LearningTask>(owner,'tasks')) {
+        const exercise=curriculum.find(item=>item.id===task.id);
+        if (exercise && !task.source && !task.completed && !task.answer && task.instruction===`${exercise.prompt}\n\nDeliverable: ${exercise.deliverable}`) store.delete(owner,'tasks',task.id);
+      }
+      store.put(owner,'meta','adaptiveTasksV1',true);
+    });
+    return store.list<LearningTask>(owner,'tasks');
+  };
+  const coachFor = (owner:string) => store.get<z.infer<typeof coachStateSchema>>(owner,'coach','main') ?? {messages:[] as CoachMessage[],profileSuggestions:{},generatedAt:''};
   const getInterview = (owner: string, id: string) => store.get<Interview>(owner, 'interviews', id);
+  const projectInterview = (owner:string,session:Interview):Interview => {
+    const corrections=store.list<{id:string;interviewId:string;turnId:string;text:string;invalidatesAssessment:boolean}>(owner,'corrections').filter(item=>item.interviewId===session.id&&item.invalidatesAssessment);
+    if(!corrections.length)return session;
+    const projected={...session,turns:session.turns.map(turn=>{const correction=corrections.find(item=>item.turnId===turn.id);return correction?{...turn,originalAnswer:turn.answer,originalAssessment:turn.assessment,correctionId:correction.id,answer:correction.text,assessment:notAssessed('Transcript corrected. The original assessment does not assess the corrected wording.')}:turn;})};
+    projected.assessment=summarizeInterview(projected);return projected;
+  };
+  const evidenceInterviews = (owner:string) => store.list<Interview>(owner,'interviews').map(session=>projectInterview(owner,session));
+  const coachRequestsFor=(owner:string)=>(store.get<string[]>(owner,'meta','coachRequestKeys')??[]).slice(-200).flatMap(id=>{const saved=store.get<{fingerprint:string;response:unknown}>(owner,'coach-requests',id);return saved?[{id,...saved}]:[];});
+  const memoryFor=(owner:string)=>({...buildLearnerMemory(profileFor(owner),evidenceInterviews(owner),16,exportDiagnosticState(store,owner).checks,exportLearnerEvidence(store,owner)),learnerState:rebuildLearnerState(store,owner)});
+  const learningTargetFor=(owner:string,memory:ReturnType<typeof memoryFor>,requestedId?:string):Interview['learningTarget']=>{
+    const competencies=selectRolePacks(profileFor(owner)).flatMap(pack=>pack.competencies),evidence=exportLearnerEvidence(store,owner);
+    for(const item of [...memory.observations].sort((a,b)=>b.at.localeCompare(a.at)||Number(Boolean(b.source.artifactId))-Number(Boolean(a.source.artifactId)))){
+      if(requestedId&&item.source.observationId!==requestedId)continue;
+      if(!item.source.checkId||!item.source.observationId||!memory.unresolved.some(gap=>gap.sourceId===item.id))continue;
+      const competency=competencies.find(value=>value.id===item.competencyId),observation=evidence.observations.find(value=>value.id===item.source.observationId);
+      if(competency&&observation?.attemptId&&observation.evaluation.status==='assessed'&&observation.evaluation.outcome==='not-demonstrated')return {competencyId:competency.id,title:competency.title,observationId:observation.id,sourceCheckId:item.source.checkId,attemptId:observation.attemptId,difficultyId:observation.identity.difficultyId};
+    }
+  };
+  const targetContext=(profile:Profile,target:Interview['learningTarget'],mode:Interview['mode'])=>{
+    const competency=target?selectRolePacks(profile).flatMap(pack=>pack.competencies).find(item=>item.id===target.competencyId):undefined;
+    return competency?{purpose:'targeted-interview',competencyId:competency.id,rubric:competency.rubric,assistance:mode==='exam'?'none':'unknown'}:undefined;
+  };
   const busy = new Set<string>();
   const controllers = new Map<string, AbortController>();
+  await registerDiagnosticRoutes(app,store,{generate:(input,owner)=>monitoredGenerate(owner,'diagnostic',input),busy,controllers});
   app.addHook('preClose', async () => { controllers.forEach(controller => controller.abort()); });
   const exerciseTasks = (owner: string, interview: Interview) => {
     const assessed = interview.turns.filter(turn => turn.assessment?.status === 'assessed' && turn.assessment.nextExercise.trim());
@@ -102,9 +166,28 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     assessed.forEach(turn => {
       const id = `exercise-${turn.id}`;
       if (store.get(owner, 'tasks', id)) return;
-      const task: LearningTask = { id, title: `${rounds[interview.round].title}: next exercise`, skill: rounds[interview.round].skills[0]!, instruction: turn.assessment!.nextExercise, durationMinutes: 20, completed: false, dueAt: new Date().toISOString(), sessionId: interview.id };
+      const task: LearningTask = { id, title: `${rounds[interview.round].title}: next exercise`, skill: rounds[interview.round].skills[0]!, instruction: turn.assessment!.nextExercise, durationMinutes: 20, completed: false, dueAt: new Date().toISOString(), sessionId: interview.id, source:'interview' };
       store.put(owner, 'tasks', id, task);
     });
+  };
+  const persistInterviewEvidence = (owner: string, interview: Interview, turn: Interview['turns'][number]) => {
+    if (!turn.answer||turn.skipped) return;
+    const assessment = turn.assessment;
+    const quote = assessment?.status === 'assessed' ? assessment.evidence.find(item => item.quote.length >= 3 && turn.answer!.includes(item.quote))?.quote ?? '' : '';
+    const evaluation = assessment?.status === 'assessed'
+      ? { status: 'assessed' as const, outcome: (assessment.score ?? 0) >= 75 ? 'demonstrated' as const : (assessment.score ?? 0) < 60 ? 'not-demonstrated' as const : 'inconclusive' as const, evaluator: `${interview.provider}:${interview.model ?? 'unresolved-default'}`, modelVersion: interview.model ?? 'unresolved-default', rubricVersion: assessment.rubricVersion || 'unresolved-rubric' }
+      : { status: 'not-assessed' as const, reason: assessment?.reason ?? 'No supported assessment was returned.' };
+    const identity = { competencyId: interview.learningTarget?.competencyId ?? `round:${interview.round}`, itemId: `interview-item-${createHash('sha256').update(turn.question).digest('hex').slice(0, 32)}`, difficultyId: interview.learningTarget?.difficultyId ?? `${interview.round}:${interview.profileSnapshot.experience.trim().toLowerCase().slice(0, 80) || 'unspecified'}` };
+    const group = `interview:${interview.id}`;
+    const uncertainty=turn.answerStartElapsedSeconds!==undefined||turn.answerEndElapsedSeconds!==undefined
+      ? 'high' as const
+      : assessment?.status==='assessed'&&assessment.confidence==='high'?'none' as const
+        : assessment?.status==='assessed'&&assessment.confidence==='medium'?'low' as const:'medium' as const;
+    const answerKey = createHash('sha256').update(JSON.stringify([turn.answer, evaluation, uncertainty])).digest('hex').slice(0, 48);
+    const attempt = appendLearnerAttempt(store, owner, { idempotencyKey: `interview-attempt:${interview.id}:${turn.id}:${answerKey}`, assessmentGroupId: group, identity, sourceKind: 'candidate-answer', sourceIds: [interview.id, turn.id], candidateResponse: turn.answer, candidateQuote: quote, assistance: interview.mode === 'exam' && interview.integrity.length === 0 ? 'none' : 'unknown', uncertainty, evaluation, ...(interview.learningTarget?{targetObservationId:interview.learningTarget.observationId,...(interview.mode==='exam'?{retestOfAttemptId:interview.learningTarget.attemptId,remediationType:'retest' as const}:{remediationType:'guided-practice' as const})}:{}), at: turn.at });
+    const old = store.list<any>(owner, 'learner-observations').filter(item => item.attemptId !== attempt.id && item.sourceIds.includes(turn.id) && item.identity.competencyId === identity.competencyId && item.identity.itemId === identity.itemId && item.identity.difficultyId === identity.difficultyId).map(item => item.id);
+    const observation = appendLearnerObservation(store, owner, { idempotencyKey: `interview-observation:${attempt.id}`, assessmentGroupId: group, identity, sourceKind: 'candidate-answer', sourceIds: [interview.id, turn.id], candidateResponse: turn.answer, candidateQuote: quote, assistance: attempt.assistance, uncertainty, evaluation, attemptId: attempt.id, ...(old.length ? { supersedesObservationIds: old } : {}), at: turn.at });
+    return { attempt, observation };
   };
   const visibleTasks = (owner: string) => tasksFor(owner).filter(task => {
     const session = task.sessionId ? getInterview(owner, task.sessionId) : undefined;
@@ -115,38 +198,220 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   });
   app.get('/api/health', async () => ({ ok: true, storage: 'AES-256-GCM / SQLite', host: isRemoteDeployment(env) ? 'remote' : 'loopback', deployment: isRemoteDeployment(env) ? 'remote' : 'local' }));
   app.get('/api/profile', async request => profileFor(request.ownerId));
-  app.put('/api/profile', async request => store.put(request.ownerId, 'profile', 'main', profileUpdateSchema.parse(request.body)));
-  app.get('/api/learning-plan', async request => buildLearningPlan(profileFor(request.ownerId), store.list<Interview>(request.ownerId, 'interviews'), visibleTasks(request.ownerId)));
+  app.get('/api/learner-evidence',async request=>({backup:exportLearnerEvidence(store,request.ownerId),state:rebuildLearnerState(store,request.ownerId)}));
+  app.put('/api/profile', async request => {
+    const profile=profileUpdateSchema.parse(request.body);
+    store.transaction(()=>{store.put(request.ownerId,'profile','main',profile);if(profile.confirmed){const coach=coachFor(request.ownerId);store.put(request.ownerId,'coach','main',{...coach,profileSuggestions:{},profileSuggestionSources:{}});}});
+    return profile;
+  });
+  app.post('/api/feedback/reflections/:id/apply-goal',async(request,reply)=>{
+    const input=z.object({consent:z.literal(true),reflectionUpdatedAt:z.iso.datetime(),reflectionGoal:text(3000).trim().min(1),expectedGoal:text(3000)}).strict().parse(request.body);
+    const {id}=z.object({id:text(100).trim().min(1)}).parse(request.params);
+    const reflection=store.get<CandidateReflection>(request.ownerId,'candidate-reflections',id);
+    if(!reflection)return reply.code(404).send({error:'Reflection not found.'});
+    const current=profileFor(request.ownerId);
+    if(reflection.updatedAt!==input.reflectionUpdatedAt||reflection.goals!==input.reflectionGoal||current.goal!==input.expectedGoal)return reply.code(409).send({error:'Your reflection or profile goal changed. Review the current goal before applying it.'});
+    if(!current.confirmed)return reply.code(409).send({error:'Confirm your profile before replacing its goal.'});
+    const profile=profileUpdateSchema.parse({...current,goal:reflection.goals});
+    store.transaction(()=>{
+      store.put(request.ownerId,'profile','main',profile);
+      const coach=coachFor(request.ownerId);
+      store.put(request.ownerId,'coach','main',{...coach,profileSuggestions:{},profileSuggestionSources:{}});
+    });
+    return {profile,reflection};
+  });
+  app.get('/api/learning-plan', async request => {
+    const coach=coachFor(request.ownerId);
+    return {...buildLearningPlan(profileFor(request.ownerId),evidenceInterviews(request.ownerId),visibleTasks(request.ownerId)),memory:memoryFor(request.ownerId),diagnostic:diagnosticView(store,request.ownerId,profileFor(request.ownerId)),teachingAction:coach.teachingAction,planDecision:coach.planDecision,planReason:coach.planReason,coachMessages:coach.messages,profileSuggestions:coach.profileSuggestions,profileSuggestionSources:coach.profileSuggestionSources,generatedAt:coach.generatedAt||undefined};
+  });
+  app.post('/api/coach',async(request,reply)=>{
+    const input=z.object({provider:providerSchema,model:text(200).optional(),message:text(12000).trim().min(1),requestId:text(100).min(1).optional()}).parse(request.body);
+    if(store.list<Interview>(request.ownerId,'interviews').some(session=>session.mode==='exam'&&session.status==='active'))return reply.code(409).send({error:'Complete your active exam before opening teaching hints or tutor feedback.'});
+    const owner=request.ownerId,lock=`${owner}:coach`;
+    const requestFingerprint=createHash('sha256').update(JSON.stringify({provider:input.provider,model:input.model,message:input.message})).digest('hex');
+    if(input.requestId){const cached=store.get<{fingerprint:string;response:unknown}>(owner,'coach-requests',input.requestId);if(cached){if(cached.fingerprint!==requestFingerprint)return reply.code(409).send({error:'Request key was already used for another message.'});return cached.response;}}
+    if(busy.has(lock))return reply.code(409).send({error:'Your tutor is still responding. Wait before sending another message.'});
+    busy.add(lock);
+    const controller=new AbortController();controllers.set(lock,controller);
+    const timeout=setTimeout(()=>controller.abort(),120000);
+    try {
+      const profile=profileFor(owner),state=coachFor(owner),taskSnapshot=JSON.stringify(visibleTasks(owner)),evidenceSnapshot=JSON.stringify({interviews:evidenceInterviews(owner),checks:exportDiagnosticState(store,owner).checks}),practice=exportPracticeState(store,owner);
+      const practiceSnapshot=JSON.stringify(practice);
+      const artifacts=[...practice.artifacts].sort((a,b)=>Number(b.checks.some(check=>check.codeHash===b.contentHash&&check.results.some(result=>!result.passed)))-Number(a.checks.some(check=>check.codeHash===a.contentHash&&check.results.some(result=>!result.passed)))||b.createdAt.localeCompare(a.createdAt)).slice(0,6);
+      const raw=await monitoredCoach(owner,{...input,profile,messages:state.messages.slice(-24).map(({role,content})=>({role,content})),memory:memoryFor(owner),interviews:evidenceInterviews(owner).filter(session=>session.status==='completed').sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,6).map(session=>({round:session.round,assessment:session.assessment,answers:session.turns.filter(turn=>turn.answer!==undefined).slice(-6).map(turn=>({question:turn.question,answer:turn.answer!}))})),tasks:visibleTasks(owner).sort((a,b)=>Number(Boolean(b.answer))-Number(Boolean(a.answer))||(b.updatedAt??b.dueAt).localeCompare(a.updatedAt??a.dueAt)).slice(0,40),artifacts,stories:practice.stories.filter(story=>story.confirmed).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,8),signal:controller.signal});
+      if(controller.signal.aborted)throw new ProviderError('CANCELLED','Your tutor request was cancelled. Try again.');
+      if(JSON.stringify(profileFor(owner))!==JSON.stringify(profile))return reply.code(409).send({error:'Your profile changed while the tutor was responding. Send your message again to use the updated profile.'});
+      if(JSON.stringify({interviews:evidenceInterviews(owner),checks:exportDiagnosticState(store,owner).checks})!==evidenceSnapshot)return reply.code(409).send({error:'Your evidence changed while the tutor was responding. Send your message again to use current evidence.'});
+      if(JSON.stringify(visibleTasks(owner))!==taskSnapshot)return reply.code(409).send({error:'Your saved work changed while the tutor was responding. Send your message again; your work is safe.'});
+      if(JSON.stringify(exportPracticeState(store,owner))!==practiceSnapshot)return reply.code(409).send({error:'Your saved artifacts, checks or stories changed while the tutor was responding. Send your message again; your work is safe.'});
+      const result=coachResultSchema.safeParse(raw);
+      if(!result.success)throw new ProviderError('INVALID_RESPONSE','The tutor returned an invalid learning plan. No conversation or tasks were changed; try again.');
+      const at=new Date().toISOString();
+      const requestedDecision=result.data.planDecision??(result.data.tasks.length?'append':'keep');
+      const directPlanRequest=input.message.trim().split(/[\n]/)[0]!.trim();
+      const directChange=/^(?:please\s+)?(?:replace|revise|reset|redo|change|rework|adapt|modify|defer)\s+(?:my|the)\s+(?:learning\s+)?(?:plan|queue|tasks?|assignments?)\b/i.test(directPlanRequest)&&!/(?:[\"“”]|\b(?:not|never|don.t|do not|avoid|quote|said|document|cv|resume)\b)/i.test(directPlanRequest);
+      const decision=['replace','modify','defer'].includes(requestedDecision)&&!directChange?'keep':requestedDecision;
+      const planReason=decision!==requestedDecision?'The queue was kept because revising existing assignments requires your direct request.':result.data.planReason;
+      const wantsReplace=decision==='replace'&&/^(?:please\s+)?(?:replace|revise|reset|redo|change|rework)\s+(?:my|the)\s+(?:learning\s+)?(?:plan|queue|tasks?|assignments?)\b/i.test(directPlanRequest)&&!/(?:[\"“”]|\b(?:not|never|don.t|do not|avoid|quote|said|document|cv|resume)\b)/i.test(directPlanRequest);
+      const proposed = decision==='keep'||decision==='defer'?[]:result.data.tasks;
+      const existing = tasksFor(owner);
+      const allowedCompetencies=new Set(selectRolePacks(profile).flatMap(pack=>pack.competencies.map(item=>item.id)));
+      if(result.data.tasks.some(task=>(task.competencyId&&!allowedCompetencies.has(task.competencyId))||task.prerequisiteIds?.some(id=>!existing.some(item=>item.id===id&&(!wantsReplace||item.source!=='coach'||item.completed||Boolean(item.answer))))))throw new ProviderError('INVALID_RESPONSE','The tutor proposed an unknown competency or prerequisite. Your queue was not changed.');
+      const changes=directChange?(result.data.taskChanges??[]):[];
+      if(changes.some(change=>!visibleTasks(owner).some(task=>task.id===change.taskId)))throw new ProviderError('INVALID_RESPONSE','The tutor referred to an unknown assignment. Your queue was not changed.');
+      const appliedChanges=changes.filter(change=>{const old=existing.find(task=>task.id===change.taskId)!;return !old.completed&&!old.answer;});
+      const identity = (task: {title:string;skill:string;instruction:string}) => `${task.title}\u0000${task.skill}\u0000${task.instruction}`;
+      const existingIdentities = new Set(existing.map(identity));
+      const tasks:LearningTask[]=[];
+      if (wantsReplace) {
+        existingIdentities.clear();
+        for(const old of existing.filter(task=>task.completed||Boolean(task.answer)))existingIdentities.add(identity(old));
+      }
+      for (const task of proposed) {
+        if (existingIdentities.has(identity(task))) continue;
+        existingIdentities.add(identity(task));
+        tasks.push({...task,id:`coach-${randomUUID()}`,completed:false,dueAt:at,updatedAt:at,source:'coach'});
+      }
+      const messages:CoachMessage[]=[...state.messages,{id:randomUUID(),role:'user' as const,content:input.message,at},{id:randomUUID(),role:'assistant' as const,content:result.data.reply,at}].slice(-200);
+      let updatedProfile:Profile|undefined;
+      let profileSuggestions=result.data.profileSuggestions;
+      let profileSuggestionSources=result.data.profileSuggestionSources;
+      const suggestedGoal=profileSuggestions.goal;
+      if(profile.confirmed&&suggestedGoal&&explicitGoalUpdate(input.message,suggestedGoal,profileSuggestionSources?.goal)&&normalizedCoachText(suggestedGoal)!==normalizedCoachText(profile.goal)){
+        const parsedProfile=profileUpdateSchema.safeParse({...profile,goal:suggestedGoal.trim()});
+        if(parsedProfile.success){
+          updatedProfile=parsedProfile.data;
+          profileSuggestions={...profileSuggestions};delete profileSuggestions.goal;
+          if(profileSuggestionSources?.goal){profileSuggestionSources={...profileSuggestionSources};delete profileSuggestionSources.goal;}
+        }
+      }
+      store.transaction(()=>{
+        if(wantsReplace)for(const old of existing)if(old.source==='coach'&&!old.completed&&!old.answer)store.delete(owner,'tasks',old.id);
+        if (!wantsReplace && result.data.planDecision === 'keep') {
+          // Keep the saved queue intact for explanations and clarifications.
+          tasks.splice(0, tasks.length);
+        }
+        appliedChanges.forEach(change=>{const old=existing.find(task=>task.id===change.taskId)!;if(wantsReplace&&!old.completed&&!old.answer&&old.source==='coach')return;store.put(owner,'tasks',old.id,{...old,...(change.action==='modify'?{instruction:change.instruction??old.instruction,durationMinutes:change.durationMinutes??old.durationMinutes,planState:'active'}:change.action==='defer'?{planState:'deferred'}:{}),planReason:change.reason,updatedAt:at});});
+        tasks.forEach(task=>{if(!store.get(owner,'tasks',task.id))store.put(owner,'tasks',task.id,task);});
+        if(updatedProfile)store.put(owner,'profile','main',updatedProfile);
+        store.put(owner,'coach','main',{messages,profileSuggestions,profileSuggestionSources,generatedAt:at,teachingAction:result.data.teachingAction,planDecision:decision,planReason});
+        if(input.requestId){const response={...result.data,profileSuggestions,profileSuggestionSources,...(updatedProfile?{updatedProfile}:{}),planDecision:decision,planReason,tasks:visibleTasks(owner),messages,policyVersion:'tutor-policy-v1',appliedChanges};store.put(owner,'coach-requests',input.requestId,{fingerprint:requestFingerprint,response});const keys=store.get<string[]>(owner,'meta','coachRequestKeys')??[];keys.push(input.requestId);while(keys.length>200){const expired=keys.shift();if(expired)store.delete(owner,'coach-requests',expired);}store.put(owner,'meta','coachRequestKeys',keys);}
+      });
+      if(tasks.length||appliedChanges.some(change=>change.action!=='keep'))operations.note(owner,'plan-changed');
+      const response={...result.data,profileSuggestions,profileSuggestionSources,...(updatedProfile?{updatedProfile}:{}),planDecision:decision,planReason,tasks:visibleTasks(owner),messages,policyVersion:'tutor-policy-v1',appliedChanges};
+      return response;
+    }finally{clearTimeout(timeout);busy.delete(lock);controllers.delete(lock);}
+  });
   app.get('/api/providers', async () => (options.providerStatuses ?? getProviderStatuses)());
   app.post('/api/providers/:id/check', async request => (options.providerCheck ?? checkProvider)(providerSchema.parse((request.params as { id: string }).id)));
-  app.get('/api/interviews', async request => store.list<Interview>(request.ownerId, 'interviews').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(visibleInterview));
-  app.post('/api/interviews', async request => {
-    const input = z.object({ provider: providerSchema, model: text(200).optional(), round: roundSchema, mode: z.enum(['learn', 'exam']), durationMinutes: z.number().int().min(5).max(120) }).parse(request.body);
+  app.get('/api/interviews', async request => store.list<Interview>(request.ownerId, 'interviews').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(session=>visibleInterview(projectInterview(request.ownerId,session))));
+  app.delete('/api/interviews/:id',async(request,reply)=>{
+    const {id}=request.params as {id:string};
+    const interview=getInterview(request.ownerId,id);if(!interview)return reply.code(404).send({error:'Interview not found.'});
+    if(busy.has(`${request.ownerId}:${id}`))return reply.code(409).send({error:'Wait for the current answer assessment before discarding this interview.'});
+    store.transaction(()=>{
+      for(const task of store.list<LearningTask>(request.ownerId,'tasks'))if(task.sessionId===id)store.delete(request.ownerId,'tasks',task.id);
+      for(const attempt of store.list<any>(request.ownerId,'learner-attempts'))if(attempt.sourceIds?.includes(id))store.delete(request.ownerId,'learner-attempts',attempt.id);
+      for(const observation of store.list<any>(request.ownerId,'learner-observations'))if(observation.sourceIds?.includes(id))store.delete(request.ownerId,'learner-observations',observation.id);
+      store.delete(request.ownerId,'interviews',id);
+    });
+    rebuildLearnerState(store,request.ownerId);return {ok:true};
+  });
+  app.post('/api/interviews', async (request,reply) => {
+    const input = z.object({ provider: providerSchema, model: text(200).optional(), round: roundSchema, mode: z.enum(['learn', 'exam']), durationMinutes: z.number().int().min(5).max(120),settings:interviewerSettingsSchema.optional(),artifactId:text(100).optional(),panelId:text(100).trim().min(1).optional() }).parse(request.body);
     const profile = profileFor(request.ownerId);
     if (!profile.confirmed) throw Object.assign(new Error('Confirm your profile before starting an interview.'), { statusCode: 409 });
-    const at = new Date().toISOString();
-    const question = openingQuestion(profile, input.round, store.list<Interview>(request.ownerId, 'interviews'));
-    const interview: Interview = { id: randomUUID(), ...input, createdAt: at, updatedAt: at, status: 'active', elapsedSeconds: 0, draft: '', turns: [{ id: randomUUID(), question, at }], integrity: [], profileSnapshot: profile };
-    return store.put(request.ownerId, 'interviews', interview.id, interview);
+    const panel=input.panelId?preparePanelInterview(store,request.ownerId,input.panelId,profile):undefined;
+    if(panel?.existingSession)return visibleInterview(projectInterview(request.ownerId,panel.existingSession));
+    if(panel){
+      const expectedRound=({screen:'hr',behavioral:'behavioral',technical:'technical',work_sample:'coding'} as const)[panel.stage];
+      if(input.round!==expectedRound&&!(panel.stage==='work_sample'&&['coding','writing','design'].includes(input.round)))return reply.code(409).send({error:'Choose the expected panel stage before starting.'});
+      input.settings={stage:panel.stage,persona:input.settings?.persona??'neutral',pressure:'timeboxed'};
+    }
+    let workSample:Interview['workSample'];
+    if(input.artifactId){
+      if(input.settings?.stage!=='work_sample')return reply.code(400).send({error:'Choose the work-sample discussion stage before attaching saved work.'});
+      const saved=store.get(request.ownerId,'artifacts',input.artifactId);
+      if(!saved)return reply.code(404).send({error:'Saved work sample not found.'});
+      const parsed=artifactSchema.safeParse(saved);
+      if(!parsed.success)return reply.code(409).send({error:'Saved work sample failed integrity validation. Re-save the work before attaching it.'});
+      workSample=parsed.data;
+    }
+    const {artifactId:_artifactId,...interviewInput}=input;
+    const lock=`${request.ownerId}:new-interview`;
+    if(busy.has(lock))return reply.code(409).send({error:'An interview is already being prepared. Wait for it to finish.'});
+    busy.add(lock);
+    const controller=new AbortController();controllers.set(lock,controller);
+    const timeout=setTimeout(()=>controller.abort(),120000);
+    try {
+      const recentHistory=store.list<Interview>(request.ownerId,'interviews').sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,8).map(session=>({round:session.round,questions:session.turns.slice(-6).map(turn=>turn.question),improvements:session.status==='completed'?session.assessment?.improvements??[]:[]}));
+      const learnerMemory=memoryFor(request.ownerId),learnerMemorySnapshot=JSON.stringify(learnerMemory),learningTarget=learningTargetFor(request.ownerId,learnerMemory);
+      const raw=await monitoredGenerate(request.ownerId,'interview-opening',{...interviewInput,panelHandoff:panel?.handoffContext,interviewerSettings:input.settings,timing:{durationMinutes:input.durationMinutes,elapsedSeconds:0},profile,workSample,learnerMemory,assessmentContext:targetContext(profile,learningTarget,input.mode),turns:[],recentHistory,signal:controller.signal});
+      if(controller.signal.aborted)throw new ProviderError('CANCELLED','Interview preparation was cancelled. Try again.');
+      const result=z.object({question:text(6000).trim().min(1),done:z.literal(false),interviewerAction:z.enum(['ask','clarify','repeat','wait','probe','constraint_change','candidate_question','finish']).optional(),assessment:assessmentSchema}).safeParse(raw);
+      if(!result.success||result.data.assessment.status!=='not_assessed'||!result.data.assessment.reason?.trim()||result.data.assessment.confidence!==undefined||result.data.assessment.evidence.length||result.data.assessment.strengths.length||result.data.assessment.improvements.length||result.data.assessment.dimensionScores?.length)throw new ProviderError('INVALID_RESPONSE','The provider could not generate a valid opening question. No interview was created. Try again.');
+      if(result.data.interviewerAction==='finish')throw new ProviderError('INVALID_RESPONSE','An opening question cannot finish an interview.');
+      if(JSON.stringify(profileFor(request.ownerId))!==JSON.stringify(profile))return reply.code(409).send({error:'Your profile changed while preparing the interview. Start again with your updated profile.'});
+      if(JSON.stringify(memoryFor(request.ownerId))!==learnerMemorySnapshot)return reply.code(409).send({error:'Your learner evidence changed while preparing the interview. Start again to use current evidence.'});
+      const at=new Date().toISOString();
+      const interview:Interview={id:randomUUID(),...interviewInput,workSample,learningTarget,createdAt:at,updatedAt:at,status:'active',elapsedSeconds:0,draft:'',turns:[{id:randomUUID(),question:result.data.question,interviewerAction:result.data.interviewerAction,at}],integrity:[],profileSnapshot:profile};
+      if(input.panelId){bindPanelInterview(store,request.ownerId,input.panelId,interview);return interview;}
+      return store.put(request.ownerId,'interviews',interview.id,interview);
+    }finally{clearTimeout(timeout);busy.delete(lock);controllers.delete(lock);}
   });
   app.get('/api/interviews/:id', async (request, reply) => {
     const interview = getInterview(request.ownerId, (request.params as { id: string }).id);
-    return interview ? visibleInterview(interview) : reply.code(404).send({ error: 'Interview not found.' });
+    return interview ? visibleInterview(projectInterview(request.ownerId,interview)) : reply.code(404).send({ error: 'Interview not found.' });
+  });
+  app.post('/api/interviews/:id/work-sample', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const input = z.object({ artifactId: text(100).trim().min(1), expectedContentHash: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict().parse(request.body);
+    const interview = getInterview(request.ownerId, id);
+    if (!interview) return reply.code(404).send({ error: 'Interview not found.' });
+    if (busy.has(`${request.ownerId}:${id}`)) return reply.code(409).send({ error: 'Wait for the current interview action before sharing a revision.' });
+    if (interview.status !== 'active') return reply.code(409).send({ error: 'This interview is complete.' });
+    if (interview.settings?.stage !== 'work_sample') return reply.code(400).send({ error: 'Revisions can only be shared in a work-sample interview.' });
+    if (interview.turns.at(-1)?.answer !== undefined) return reply.code(409).send({ error: 'Retry the saved answer before sharing a different revision.' });
+    if (input.expectedContentHash !== interview.workSample?.contentHash) return reply.code(409).send({ error: 'The shared revision changed. Refresh before sharing your saved revision.' });
+    const artifact = store.get(request.ownerId, 'artifacts', input.artifactId);
+    if (!artifact) return reply.code(404).send({ error: 'Saved work sample not found.' });
+    const parsed = artifactSchema.safeParse(artifact);
+    if (!parsed.success) return reply.code(409).send({ error: 'Saved work sample failed integrity validation. Re-save the work before sharing it.' });
+    // Missing historical snapshots remain unknown: an earlier answer may have
+    // preceded the first shared sample. Never attribute the current sample to it.
+    interview.workSample = parsed.data;
+    interview.updatedAt = new Date().toISOString();
+    store.put(request.ownerId, 'interviews', id, interview);
+    return { interview: visibleInterview(projectInterview(request.ownerId, interview)) };
   });
   app.post('/api/interviews/:id/turn', async (request, reply) => {
-    const { answer, elapsedSeconds } = z.object({ answer: z.string().trim().min(1).max(18000), elapsedSeconds: z.number().int().min(0).max(43200).optional() }).parse(request.body);
+    const { answer, skip, elapsedSeconds, turnId, audioStartedElapsedSeconds, audioEndedElapsedSeconds } = z.object({ answer: z.string().trim().min(1).max(18000), skip:z.boolean().optional(), elapsedSeconds: z.number().int().min(0).max(43200).optional(), turnId: text(100).min(1).optional(), audioStartedElapsedSeconds:z.number().int().min(0).max(43200).optional(),audioEndedElapsedSeconds:z.number().int().min(0).max(43200).optional() }).superRefine((value,context)=>{
+      if((value.audioStartedElapsedSeconds===undefined)!==(value.audioEndedElapsedSeconds===undefined))context.addIssue({code:'custom',message:'Both utterance span endpoints are required.'});
+      if(value.audioStartedElapsedSeconds!==undefined&&value.audioEndedElapsedSeconds!==undefined&&value.audioEndedElapsedSeconds<value.audioStartedElapsedSeconds)context.addIssue({code:'custom',path:['audioEndedElapsedSeconds'],message:'Utterance end time cannot precede its start time.'});
+      if(value.audioEndedElapsedSeconds!==undefined&&value.elapsedSeconds!==undefined&&value.audioEndedElapsedSeconds>value.elapsedSeconds)context.addIssue({code:'custom',path:['audioEndedElapsedSeconds'],message:'Utterance end time cannot follow the current interview clock.'});
+    }).parse(request.body);
     const { id } = request.params as { id: string };
     const lock = `${request.ownerId}:${id}`;
     if (busy.has(lock)) return reply.code(409).send({ error: 'This answer is already being assessed.' });
     const interview = getInterview(request.ownerId, id);
     if (!interview) return reply.code(404).send({ error: 'Interview not found.' });
+    const keyedIndex = turnId === undefined ? interview.turns.length - 1 : interview.turns.findIndex(item => item.id === turnId);
+    if (keyedIndex < 0) return reply.code(409).send({ error: 'This question is no longer in the saved interview. Refresh before retrying.' });
+    const turn = interview.turns[keyedIndex]!;
+    if (turnId !== undefined && keyedIndex !== interview.turns.length - 1) {
+      if (turn.answer === answer) return { interview: visibleInterview(projectInterview(request.ownerId, interview)) };
+      return reply.code(409).send({ error: 'This question has already advanced. Reuse its original answer or refresh the current question.' });
+    }
+    if (turn.answer !== undefined && turn.answer !== answer) return reply.code(409).send({ error: 'Retry the same saved answer, or complete this interview.' });
+    if(turn.answer!==undefined&&turn.skipped!==Boolean(skip))return reply.code(409).send({error:'Retry this turn with the same answer or skip choice.'});
+    if (turn.answer === answer && (turn.assessment?.status === 'assessed' || interview.status === 'completed')) return { interview: visibleInterview(projectInterview(request.ownerId, interview)) };
     if (interview.status !== 'active') return reply.code(409).send({ error: 'This interview is complete.' });
-    const turn = interview.turns.at(-1)!;
-    if (turn.answer && (turn.assessment?.status !== 'not_assessed' || turn.answer !== answer)) return reply.code(409).send({ error: 'Retry the same saved answer, or complete this interview.' });
     if (!turn.answer && interview.turns.filter(t => t.answer !== undefined).length >= 20) return reply.code(409).send({ error: 'This interview reached the 20-answer limit. Complete it and begin another.' });
-    if (JSON.stringify(interview.turns).length + answer.length > 100000) return reply.code(413).send({ error: 'This interview reached its context limit. Complete it and begin another.' });
+    if (JSON.stringify(interview.turns.map(({ workSample: _workSample, ...turn }) => turn)).length + answer.length > 100000) return reply.code(413).send({ error: 'This interview reached its context limit. Complete it and begin another.' });
     busy.add(lock);
+    if(turn.answer===undefined){if(interview.workSample)turn.workSample=structuredClone(interview.workSample);turn.answeredAt=new Date().toISOString();if(elapsedSeconds!==undefined)turn.answerElapsedSeconds=elapsedSeconds;if(audioStartedElapsedSeconds!==undefined&&audioEndedElapsedSeconds!==undefined){turn.answerStartElapsedSeconds=audioStartedElapsedSeconds;turn.answerEndElapsedSeconds=audioEndedElapsedSeconds;}}
     turn.answer = answer;
+    turn.skipped=skip===true;
     interview.draft = '';
     if (elapsedSeconds !== undefined) interview.elapsedSeconds = Math.max(interview.elapsedSeconds??0, elapsedSeconds);
     turn.assessment = notAssessed('Assessment is pending.');
@@ -156,30 +421,79 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     controllers.set(lock, controller);
     const timeout = setTimeout(() => controller.abort(), 120000);
     try {
-      const raw = await (options.generate ?? generateTurn)({ provider: interview.provider, model: interview.model, profile: interview.profileSnapshot, round: interview.round, mode: interview.mode, turns: interview.turns, signal: controller.signal });
+      if(JSON.stringify(profileFor(request.ownerId))!==JSON.stringify(interview.profileSnapshot)){
+        turn.assessment=notAssessed('Target profile changed after this interview started. The answer is saved without an assessment.');
+        store.put(request.ownerId,'interviews',id,interview);
+        return reply.code(409).send({error:'Your target profile changed after this interview started. The answer is saved without an assessment; start a new interview with the updated profile.'});
+      }
+      const learnerMemory=memoryFor(request.ownerId),learnerMemorySnapshot=JSON.stringify(learnerMemory);
+      const raw = await monitoredGenerate(request.ownerId,'interview-turn',{ provider: interview.provider, model: interview.model, profile: interview.profileSnapshot, round: interview.round, mode: interview.mode,settings:interview.settings,interviewerSettings:interview.settings,timing:{durationMinutes:interview.durationMinutes,elapsedSeconds:interview.elapsedSeconds??0},workSample:interview.workSample,learnerMemory,assessmentContext:targetContext(interview.profileSnapshot,interview.learningTarget,interview.mode),skippedTurn:skip===true,turns: interview.turns, signal: controller.signal });
       if (controller.signal.aborted) throw new ProviderError('CANCELLED', 'Assessment cancelled.');
-      const result = z.object({ question: text(6000), assessment: assessmentSchema, done: z.boolean() }).parse(raw);
-      if (result.assessment.status !== 'assessed') throw new Error('The provider did not assess this answer.');
-      if (result.assessment.evidence.some(item => !item.quote || !answer.includes(item.quote))) throw new Error('Assessment evidence did not match the saved answer.');
-      turn.assessment = result.assessment;
-      interview.assessment = result.assessment;
+      if(JSON.stringify(profileFor(request.ownerId))!==JSON.stringify(interview.profileSnapshot)){
+        turn.assessment=notAssessed('Target profile changed while this answer was being assessed. The saved answer remains available; restart with the updated profile.');
+        interview.updatedAt=new Date().toISOString();
+        store.put(request.ownerId,'interviews',id,interview);
+        return reply.code(409).send({error:'Your target profile changed while this answer was being assessed. The answer is saved without an assessment; start a new interview with the updated profile.'});
+      }
+      if(JSON.stringify(memoryFor(request.ownerId))!==learnerMemorySnapshot){
+        turn.assessment=notAssessed('Learner evidence changed while this answer was being assessed. The saved answer remains available for retry with current evidence.');
+        interview.updatedAt=new Date().toISOString();
+        store.put(request.ownerId,'interviews',id,interview);
+        return reply.code(409).send({error:'Your learner evidence changed while this answer was being assessed. The answer is saved without an assessment; retry with current evidence.'});
+      }
+      const result = z.object({ question: text(6000), assessment: assessmentSchema, done: z.boolean(), interviewerAction: z.enum(['ask','clarify','repeat','wait','probe','constraint_change','candidate_question','finish']).optional() }).parse(raw);
+      const targetCompetency=interview.learningTarget?selectRolePacks(interview.profileSnapshot).flatMap(pack=>pack.competencies).find(item=>item.id===interview.learningTarget!.competencyId):undefined;
+      if(interview.learningTarget&&!targetCompetency)throw new Error('The saved assessment target has no supported competency rubric.');
+      if(!skip&&result.assessment.status==='assessed'&&targetCompetency){
+        const anchored=normalizeAnchoredAssessment(result.assessment,targetCompetency.rubric,answer);
+        if(!anchored)throw new Error('Every anchored assessment dimension must have matching candidate evidence.');
+        result.assessment=anchored;
+      }else if(!skip&&result.assessment.dimensionScores?.length)throw new Error('Dimension scores require a matching competency rubric.');
+      if((result.done&&result.question.trim())||(!result.done&&!result.question.trim()))throw new Error('The provider returned an inconsistent follow-up.');
+      if(result.interviewerAction==='finish'&&!result.done)throw new Error('A finish action must complete the interview.');
+      if(result.done&&result.interviewerAction&&result.interviewerAction!=='finish')throw new Error('A completed interview must use the finish action.');
+      if(!skip&&result.interviewerAction&&['repeat','wait','clarify','candidate_question'].includes(result.interviewerAction)&& (result.assessment.status!=='not_assessed'||result.assessment.nextExercise.trim()))throw new Error('Clarification, candidate questions and thinking time cannot be scored or reveal a teaching exercise.');
+      if (!skip&&result.assessment.status==='assessed' && (!result.assessment.evidence.length||!result.assessment.confidence||result.assessment.confidence==='low'||result.assessment.evidence.some(item => item.quote.trim().length<3 || !answer.includes(item.quote)))) throw new Error('Assessment evidence did not match the saved answer.');
+      if(!skip&&result?.assessment?.status==='not_assessed'&&(result.assessment.confidence!==undefined||!result.assessment.reason?.trim()||result.assessment.evidence.length||result.assessment.strengths.length||result.assessment.improvements.length))throw new Error('An unassessed answer cannot contain unsupported feedback.');
+      const timeboxExpired=interview.settings?.pressure==='timeboxed'&&(interview.elapsedSeconds??0)>=interview.durationMinutes*60;
+      turn.assessment = skip?notAssessed('Candidate marked this question as “I don’t know.” No answer was assessed.'):result.assessment;
+      turn.interviewerAction = timeboxExpired?'finish':result.interviewerAction;
+      interview.assessment = turn.assessment;
       interview.integrity = getInterview(request.ownerId, id)?.integrity ?? interview.integrity;
       const answered = interview.turns.filter(t => t.answer !== undefined).length;
-      if (result.done || answered >= 20 || !result.question.trim()) interview.status = 'completed';
-      else interview.turns.push({ id: randomUUID(), question: result.question, at: new Date().toISOString() });
+      if (result.done || timeboxExpired || answered >= 20 || !result.question.trim()) interview.status = 'completed';
+      else interview.turns.push({ id: randomUUID(), question: result.question, interviewerAction: result.interviewerAction, at: new Date().toISOString() });
       interview.updatedAt = new Date().toISOString();
-      if (interview.status === 'completed') interview.assessment = summarizeInterview(interview);
+      if (interview.status === 'completed') {
+        interview.assessment = summarizeInterview(interview);
+        for (const answeredTurn of interview.turns) persistInterviewEvidence(request.ownerId, interview, answeredTurn);
+        rebuildLearnerState(store, request.ownerId);
+      } else if (interview.mode !== 'exam'&&!skip) {
+        persistInterviewEvidence(request.ownerId, interview, turn);
+        rebuildLearnerState(store, request.ownerId);
+      }
       store.put(request.ownerId, 'interviews', id, interview);
       exerciseTasks(request.ownerId, interview);
-      return { interview: visibleInterview(interview) };
+      return { interview: visibleInterview(projectInterview(request.ownerId,interview)) };
     } catch (error) {
       const message = controller.signal.aborted ? 'Assessment cancelled. Your answer is saved; retry the same answer when ready.' : error instanceof ProviderError ? `${error.message} Your answer is saved; retry the same answer after resolving this issue.` : 'Your answer is saved. The selected CLI could not return a valid assessment. Check the provider and retry the same answer.';
       turn.assessment = notAssessed(message);
       interview.integrity = getInterview(request.ownerId, id)?.integrity ?? interview.integrity;
       interview.updatedAt = new Date().toISOString();
       store.put(request.ownerId, 'interviews', id, interview);
-      return { interview: visibleInterview(interview), recoverableError: message };
+      return { interview: visibleInterview(projectInterview(request.ownerId,interview)), recoverableError: message };
     } finally { clearTimeout(timeout); busy.delete(lock); controllers.delete(lock); }
+  });
+  app.post('/api/interviews/:id/control', async (request, reply) => {
+    const { action } = z.object({ action: z.enum(['wait', 'repeat']) }).strict().parse(request.body);
+    const { id } = request.params as { id: string };
+    const interview = getInterview(request.ownerId, id);
+    if (!interview) return reply.code(404).send({ error: 'Interview not found.' });
+    if (interview.status !== 'active') return reply.code(409).send({ error: 'This interview is complete.' });
+    if (busy.has(`${request.ownerId}:${id}`)) return reply.code(409).send({ error: 'Wait for the current answer assessment before changing interview controls.' });
+    // Conversation controls never call a provider, create an answer, score a
+    // request for thinking time, or paraphrase a question into a teaching hint.
+    return { interview: visibleInterview(projectInterview(request.ownerId, interview)), control: { action, question: interview.turns.at(-1)!.question } };
   });
   app.post('/api/interviews/:id/cancel', async (request, reply) => {
     const { id } = request.params as { id: string };
@@ -193,7 +507,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       interview.updatedAt = new Date().toISOString();
       store.put(request.ownerId, 'interviews', id, interview);
     }
-    return { interview: visibleInterview(interview), cancelled: Boolean(controller) };
+    return { interview: visibleInterview(projectInterview(request.ownerId,interview)), cancelled: Boolean(controller) };
   });
   app.post('/api/interviews/:id/save-progress',async(request,reply)=>{
     const {id}=request.params as {id:string};
@@ -202,7 +516,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     const interview=getInterview(request.ownerId,id);if(!interview)return reply.code(404).send({error:'Interview not found.'});
     if(interview.status!=='active')return reply.code(409).send({error:'This interview is complete.'});
     interview.elapsedSeconds=Math.max(interview.elapsedSeconds??0,input.elapsedSeconds);interview.draft=input.draft;interview.updatedAt=new Date().toISOString();
-    store.put(request.ownerId,'interviews',id,interview);return {ok:true,interview:visibleInterview(interview)};
+    store.put(request.ownerId,'interviews',id,interview);return {ok:true,interview:visibleInterview(projectInterview(request.ownerId,interview))};
   });
   app.post('/api/interviews/:id/complete', async (request, reply) => {
     const { id } = request.params as { id: string };
@@ -213,9 +527,11 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     if(progress.elapsedSeconds!==undefined)interview.elapsedSeconds=Math.max(interview.elapsedSeconds??0,progress.elapsedSeconds);
     interview.status = 'completed'; interview.updatedAt = new Date().toISOString();
     interview.assessment = summarizeInterview(interview);
+    for(const turn of interview.turns)if(turn.answer!==undefined)persistInterviewEvidence(request.ownerId,interview,turn);
+    rebuildLearnerState(store,request.ownerId);
     store.put(request.ownerId, 'interviews', id, interview);
     exerciseTasks(request.ownerId, interview);
-    return interview;
+    return visibleInterview(projectInterview(request.ownerId,interview));
   });
   app.post('/api/interviews/:id/integrity', async (request, reply) => {
     const input = integritySchema.parse(request.body);
@@ -226,24 +542,28 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     interview.integrity.push({ ...input, at: new Date().toISOString() });
     interview.updatedAt = new Date().toISOString();
     store.put(request.ownerId, 'interviews', id, interview);
-    return visibleInterview(interview);
+    return visibleInterview(projectInterview(request.ownerId,interview));
   });
   app.get('/api/tasks', async request => visibleTasks(request.ownerId));
   app.put('/api/tasks/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     tasksFor(request.ownerId);
-    const task = store.get<LearningTask>(request.ownerId, 'tasks', id);
-    if (!task) return reply.code(404).send({ error: 'Task not found.' });
+    let task = store.get<LearningTask>(request.ownerId, 'tasks', id);
+    if (!task) {
+      const exercise=curriculum.find(item=>item.id===id);
+      if (!exercise) return reply.code(404).send({ error: 'Task not found.' });
+      task={id,title:exercise.title,skill:exercise.skill,instruction:`${exercise.prompt}\n\nDeliverable: ${exercise.deliverable}`,sourceUrl:exercise.sourceUrl,durationMinutes:exercise.minutes,completed:false,dueAt:new Date().toISOString(),source:'library'};
+    }
     const session = task.sessionId ? getInterview(request.ownerId, task.sessionId) : undefined;
     if (session?.mode === 'exam' && session.status === 'active') return reply.code(409).send({ error: 'Exam exercises are available after completion.' });
     const changes = z.object({ completed: z.boolean().optional(), answer: text(18000).optional(), dueAt: text(80).optional() }).parse(request.body);
-    return store.put(request.ownerId, 'tasks', id, { ...task, ...changes });
+    return store.put(request.ownerId, 'tasks', id, { ...task, ...changes,updatedAt:new Date().toISOString() });
   });
   app.post('/api/export', async (request, reply) => {
     const { passphrase } = z.object({ passphrase: passphraseSchema }).parse(request.body);
     if (store.list<Interview>(request.ownerId, 'interviews').some(interview => interview.mode === 'exam' && interview.status === 'active')) return reply.code(409).send({ error: 'Complete active exams before exporting feedback.' });
     reply.header('Content-Disposition', 'attachment; filename="interview-master-backup.encrypted.json"');
-    const archive = { version: 1 as const, exportedAt: new Date().toISOString(), profile: profileFor(request.ownerId), interviews: store.list<Interview>(request.ownerId, 'interviews'), tasks: tasksFor(request.ownerId) };
+    const archive = { version: 1 as const, exportedAt: new Date().toISOString(), profile: profileFor(request.ownerId), interviews: store.list<Interview>(request.ownerId, 'interviews'), tasks: tasksFor(request.ownerId),coach:coachFor(request.ownerId),practice:exportPracticeState(store,request.ownerId),diagnostics:exportDiagnosticState(store,request.ownerId),learnerEvidence:exportLearnerEvidence(store,request.ownerId),coachRequests:coachRequestsFor(request.ownerId),panels:exportPanelState(store,request.ownerId),feedback:exportFeedbackState(store,request.ownerId),communication:exportCommunicationState(store,request.ownerId) };
     archiveSchema.parse(archive);
     const backup = await encryptBackup(archive, passphrase);
     if (Buffer.byteLength(JSON.stringify({passphrase,backup}), 'utf8') > 8 * 1024 * 1024) return reply.code(413).send({error:'This vault exceeds the 8 MB portable backup limit. Back up the encrypted .data directory and its vault key separately.'});
@@ -259,13 +579,14 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       try { decrypted = await decryptBackup(input.backup, input.passphrase); }
       catch { return reply.code(400).send({ error: 'Backup could not be decrypted. Check the passphrase and file integrity.' }); }
       const archive = archiveSchema.parse(decrypted);
-      store.transaction(() => { store.put(request.ownerId, 'profile', 'main', archive.profile); archive.interviews.forEach(item => store.put(request.ownerId, 'interviews', item.id, item)); archive.tasks.forEach(item => store.put(request.ownerId, 'tasks', item.id, item)); store.put(request.ownerId, 'meta', 'tasksInitialized', true); });
+      tasksFor(request.ownerId);
+      store.transaction(() => { store.put(request.ownerId, 'profile', 'main', archive.profile); archive.interviews.forEach(item => store.put(request.ownerId, 'interviews', item.id, item)); archive.tasks.forEach(item => store.put(request.ownerId, 'tasks', item.id, item)); if(archive.coach)store.put(request.ownerId,'coach','main',archive.coach); if(archive.practice)importPracticeState(store,request.ownerId,archive.practice); if(archive.diagnostics)importDiagnosticState(store,request.ownerId,archive.diagnostics); if(archive.learnerEvidence)importLearnerEvidence(store,request.ownerId,archive.learnerEvidence,{transactional:false}); if(archive.coachRequests){const keys=new Set(store.get<string[]>(request.ownerId,'meta','coachRequestKeys')??[]);for(const item of archive.coachRequests){store.put(request.ownerId,'coach-requests',item.id,{fingerprint:item.fingerprint,response:item.response});keys.add(item.id);}const kept=[...keys].slice(-200);for(const id of keys)if(!kept.includes(id))store.delete(request.ownerId,'coach-requests',id);store.put(request.ownerId,'meta','coachRequestKeys',kept);} if(archive.panels)importPanelState(store,request.ownerId,archive.panels);if(archive.feedback)importFeedbackState(store,request.ownerId,archive.feedback);if(archive.communication)importCommunicationState(store,request.ownerId,archive.communication);store.put(request.ownerId, 'meta', 'tasksInitialized', true); });
       return { ok: true, interviews: archive.interviews.length, tasks: archive.tasks.length };
     } finally { busy.delete(lock); }
   });
   app.delete('/api/data', async (request, reply) => {
     if ([...busy].some(key => key.startsWith(`${request.ownerId}:`))) return reply.code(409).send({ error: 'Wait for ongoing assessments before deleting data.' });
-    store.deleteOwner(request.ownerId); return { ok: true };
+    operations.clear(request.ownerId);store.deleteOwner(request.ownerId); return { ok: true };
   });
   app.post('/api/resume', async request => {
     const { name, base64 } = z.object({ name: text(200).min(1), base64: z.string().min(1).max(7 * 1024 * 1024) }).parse(request.body);
@@ -283,7 +604,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   const staticRoot = options.staticRoot === false ? undefined : options.staticRoot ?? resolve('dist/web/browser');
   if (staticRoot && existsSync(staticRoot)) {
     await app.register(fastifyStatic, { root: staticRoot });
-    app.setNotFoundHandler((request, reply) => request.url.startsWith('/api/') ? reply.code(404).send({ error: 'API route not found.' }) : reply.sendFile('index.html'));
+    app.setNotFoundHandler((request, reply) => normalizedRequestPath(request).startsWith('/api/') ? reply.code(404).send({ error: 'API route not found.' }) : reply.sendFile('index.html'));
   }
   return app;
 }
