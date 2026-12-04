@@ -93,6 +93,7 @@ try {
   await page.getByRole('button', { name: 'Start interview', exact: true }).click();
   await page.locator('#answer').waitFor();
   const mic = page.getByRole('button', { name: 'Dictate transcript', exact: true });
+  const stopDictation = page.getByRole('button', { name: 'Stop and transcribe', exact: true });
   const speechError = page.locator('.conversation-pane .speech-error');
   const browserStartsWhenLocalUnavailable = await page.evaluate(() => window.testSpeech.instances.length);
   await mic.click();
@@ -107,10 +108,10 @@ try {
   await page.locator('#answer').waitFor();
   const browserStarts = await page.evaluate(() => window.testSpeech.instances.length);
   await mic.click();
-  await page.getByRole('button', { name: 'Stop and transcribe', exact: true }).waitFor();
+  await stopDictation.waitFor();
   assert.ok(speechChecks > checksBefore, 'Mic must refresh local readiness after setup.');
   assert.equal(await page.evaluate(() => window.testSpeech.instances.length), browserStarts, 'Ready local speech must bypass the browser speech service.');
-  await mic.click();
+  await stopDictation.click();
   await page.waitForFunction(() => document.querySelector('#answer')?.value === 'Locally dictated answer.');
   assert.equal(transcriptions, 1);
   assert.equal(interviewTurns.length, 0, 'A finalized transcript remains a draft until Send answer is pressed.');
@@ -125,15 +126,15 @@ try {
     await speechError.filter({ hasText: message }).waitFor();
     assert.equal(await mic.isEnabled(), true, 'Microphone failures allow retry.');
     if (code !== 'NotAllowedError') assert.doesNotMatch(await speechError.innerText(), /permission|not granted/i, 'Device failures must not be reported as permission denial.');
-    assert.equal(await page.locator('#answer').inputValue(), 'Locally dictated answer.', 'Microphone failures preserve the typed or transcribed draft.');
+    assert.equal(await page.locator('#answer').inputValue(), '', 'Microphone failures preserve the current draft without restoring a submitted answer.');
   }
   await page.evaluate(() => window.testSpeech.micError = '');
   transcriptionFails = true;
   await mic.click();
-  await page.getByRole('button', { name: 'Stop and transcribe', exact: true }).waitFor();
-  await mic.click();
+  await stopDictation.waitFor();
+  await stopDictation.click();
   await speechError.filter({ hasText: 'Transient test transcription failure.' }).waitFor();
-  assert.equal(await page.locator('#answer').inputValue(), 'Locally dictated answer.', 'Transcription failure keeps the existing draft.');
+  assert.equal(await page.locator('#answer').inputValue(), '', 'Transcription failure keeps the current draft after the earlier answer was sent.');
   assert.equal(transcriptions, 2);
   transcriptionFails = false;
 
@@ -147,7 +148,7 @@ try {
   await page.locator('#answer').fill('Typed starting answer.');
   transcriptionReplies.push({text:'Interim local preview.',hold:true},{text:'Final local transcription.'});
   const previewStart=transcriptions;
-  await mic.click();await page.getByRole('button',{name:'Stop and transcribe',exact:true}).waitFor();
+  await mic.click();await stopDictation.waitFor();
   assert.equal(await page.evaluate(()=>window.testSpeech.recorders.at(-1).timeslice),5000,'Preview requests use periodic chunks from one continuous recording.');
   await emitChunk('first audio chunk');await waitForTranscriptions(previewStart+1);
   await emitChunk('second audio chunk');await emitChunk('third audio chunk');
@@ -157,7 +158,7 @@ try {
   releasePreview();
   await interviewPreview.getByText('Interim local preview.',{exact:true}).waitFor();
   assert.equal(await page.locator('#answer').inputValue(),'Typed starting answer.','The visible provisional transcript remains separate from the final draft.');
-  await mic.click();
+  await stopDictation.click();
   await page.waitForFunction(()=>document.querySelector('#answer')?.value==='Typed starting answer. Final local transcription.');
   assert.equal(transcriptions,previewStart+2,'Stopping runs one final transcription.');
   assert.equal(transcriptionPayloads.at(-1),'first audio chunksecond audio chunkthird audio chunktest audio','Final recognition uses the whole recording, including chunks collected while a preview was pending.');
@@ -167,18 +168,18 @@ try {
   const draftBeforePreviewFailure=await page.locator('#answer').inputValue();
   const failureStart=transcriptions;
   transcriptionReplies.push({fail:true},{text:'Recovered preview.'},{text:'Recovered final.'});
-  await mic.click();await page.getByRole('button',{name:'Stop and transcribe',exact:true}).waitFor();await emitChunk('preview failure audio');
+  await mic.click();await stopDictation.waitFor();await emitChunk('preview failure audio');
   await waitForTranscriptions(failureStart+1);await page.waitForFunction(()=>window.testSpeech.activeTranscriptions===0);
   assert.equal(await page.locator('#answer').inputValue(),draftBeforePreviewFailure);
   assert.equal(await mic.isEnabled(),true,'A preview failure does not disable stopping or retrying dictation.');
   await emitChunk(' recovery audio');await interviewPreview.getByText('Recovered preview.',{exact:true}).waitFor();
-  await mic.click();await page.waitForFunction(expected=>document.querySelector('#answer')?.value===expected,draftBeforePreviewFailure+' Recovered final.');
+  await stopDictation.click();await page.waitForFunction(expected=>document.querySelector('#answer')?.value===expected,draftBeforePreviewFailure+' Recovered final.');
 
   // Stop waits for the outstanding preview before starting the final request.
   const serializationStart=transcriptions,draftBeforeSerialization=await page.locator('#answer').inputValue();
   transcriptionReplies.push({text:'Pending at stop.',hold:true},{text:'Serialized final.'});
-  await mic.click();await page.getByRole('button',{name:'Stop and transcribe',exact:true}).waitFor();await emitChunk('serialized audio');await waitForTranscriptions(serializationStart+1);
-  await mic.click();await page.waitForTimeout(100);
+  await mic.click();await stopDictation.waitFor();await emitChunk('serialized audio');await waitForTranscriptions(serializationStart+1);
+  await stopDictation.click();await page.waitForTimeout(100);
   assert.equal(transcriptions,serializationStart+1,'Final transcription waits until the preview request settles.');
   releasePreview();
   await page.waitForFunction(expected=>document.querySelector('#answer')?.value===expected,draftBeforeSerialization+' Serialized final.');
