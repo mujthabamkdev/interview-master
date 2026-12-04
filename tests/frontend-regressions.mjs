@@ -24,6 +24,11 @@ const wait = async (fn, timeout = 12000) => {
   }
   throw last || new Error('Timed out');
 };
+const settings = async section => {
+  await page.locator('.sidebar .settings-link').click();
+  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: section, exact: true }).click();
+};
+const learningTab = async name => page.getByRole('navigation', { name: 'Learning activities' }).getByRole('button', { name, exact: true }).click();
 
 try {
   await wait(async () => assert.equal((await fetch(`${base}/api/health`)).status, 200));
@@ -85,7 +90,7 @@ try {
   await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
   await page.getByRole('heading', { name: 'Profile & goals', exact: true }).waitFor();
   const account = page.getByRole('button', { name: 'Account options', exact: true });
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await settings('Connections');
   await page.getByRole('heading', { name: 'Your workspace is unlocked', exact: true }).waitFor();
   await page.waitForTimeout(500);
   await page.waitForLoadState('networkidle');
@@ -103,6 +108,7 @@ try {
   await account.click();
   await page.keyboard.press('Tab');
   assert.equal(await page.locator('#account-actions button').first().evaluate(element => element === document.activeElement), true);
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   assert.equal(await account.getAttribute('aria-expanded'), 'false', 'Tabbing outside closes account actions');
@@ -170,6 +176,10 @@ try {
   await page.locator('.toast').filter({ hasText: 'Profile confirmed and saved to your encrypted vault.' }).waitFor();
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
+  await page.getByRole('radio', { name: 'Strict mock', exact: false }).check();
+  await page.getByRole('radio', { name: 'Type & review', exact: false }).check();
+  await page.getByRole('button', { name: 'Check my setup', exact: true }).click();
+  await page.locator('.optional-checks > summary').click();
   await page.getByRole('heading', { name: 'Optional audio check', exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.__microphoneCalls()), 0, 'Opening the prepare screen does not request microphone permission');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -190,29 +200,36 @@ try {
   await page.getByText(/Microphone permission was denied or blocked/).waitFor();
   assert.equal(await page.evaluate(() => window.__microphoneCalls()), 2);
   assert.equal(await page.getByRole('button', { name: 'Begin AI interview', exact: false }).isEnabled(), true, 'Microphone denial does not block the interview start action');
-  await page.locator('.strict-toggle').click();
-  assert.equal(await page.locator('.strict-toggle input').isChecked(), false, 'Strict mode remains operable through its visible label');
+  await page.getByRole('button', { name: 'Back to choices', exact: true }).click();
+  await page.locator('.choice-card').filter({ hasText: 'Guided practice' }).click();
+  assert.equal(await page.getByRole('radio', { name: 'Strict mock', exact: false }).isChecked(), false, 'Strict mode remains operable through its visible label');
+  await page.getByRole('button', { name: 'Check my setup', exact: true }).click();
   await page.getByRole('button', { name: 'Begin AI interview', exact: false }).click();
   await page.locator('#answer').waitFor();
   assert.equal(await page.locator('#answer').isEnabled(), true, 'A denied microphone preflight does not block typed participation');
   await page.locator('#answer').fill('I would first clarify the constraints, then describe a small testable approach.');
+  await page.locator('.room-options > summary').click();
   await page.getByRole('button', { name: 'Enable camera preview', exact: true }).click();
   await page.waitForFunction(() => window.__cameraPending === true);
-  await page.getByRole('button', { name: 'Save & pause round', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Save & pause round', exact: true }).click();
+  await page.getByRole('button', { name: 'Pause & save', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Pause & save', exact: true }).click();
   await page.getByRole('button', { name: 'Start an interview', exact: false }).waitFor();
   await page.evaluate(() => window.__resolveCamera());
   await page.waitForFunction(() => window.__cameraStopped() === true);
 
   await page.getByRole('button', { name: 'Learning', exact: true }).click();
+  await learningTab('Ask tutor');
   await page.locator('#coach-message').fill('Create a focused exercise for request cancellation.');
   await page.getByRole('button', {name:'Send to tutor',exact:true}).click();
+  await page.locator('.coach-message').filter({ hasText: 'Let us practise a cancellation boundary' }).waitFor();
+  await learningTab('My practice');
   await page.locator('.learning-task').first().waitFor();
   const taskSave = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/api/tasks/'));
   await page.locator('.task-check').first().click();
   const savedTaskResponse = await taskSave;
   assert.equal(savedTaskResponse.status(), 200, 'Task completion is stored in the encrypted vault');
-  assert.equal((await savedTaskResponse.json()).completed, true);
+  const completedTask = await savedTaskResponse.json();
+  assert.equal(completedTask.completed, true);
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByText('0.5 / 5h', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('im-task-dates')), null);
@@ -229,12 +246,16 @@ try {
   await page.reload();
   await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Learning', exact: true }).click();
+  await learningTab('Ask tutor');
   await page.getByText(/Your statement: “I am targeting a backend role\.”/).waitFor();
+  await learningTab('My practice');
   await page.locator('.learner-memory > summary').click();
   await page.getByRole('button', { name: 'Draft a tutor question about this gap', exact: true }).click();
   assert.match(await page.locator('#coach-message').inputValue(), /fixture-observation/);
   assert.ok((await page.locator('#coach-message').inputValue()).includes(sourceCheck.answer));
   assert.equal(tutorCalls, 0, 'Choosing tutor support drafts a reviewable message without making a model call.');
+  await learningTab('My practice');
+  await page.locator('.learner-memory > summary').click();
   await page.getByRole('button', { name: 'Check this gap with a new question', exact: true }).click();
   await page.getByRole('heading', { name: 'How would you reconcile an unknown retry outcome?', exact: true }).waitFor();
   assert.equal(selectedTarget.targetObservationId, sourceCheck.learnerObservationId);
@@ -250,6 +271,7 @@ try {
   });
   const coachRoute = `${base}/api/coach`;
   await page.route(coachRoute, route => route.fulfill({ json: { reply: 'Suggestions withdrawn.', profileSuggestions: {}, profileSuggestionSources: {} } }));
+  await learningTab('Ask tutor');
   await page.locator('#coach-message').fill('Withdraw the earlier profile suggestion.');
   await page.getByRole('button', { name: 'Send to tutor', exact: true }).click();
   await page.getByText('Suggestions withdrawn.', { exact: true }).waitFor();
@@ -265,19 +287,24 @@ try {
   const answerRoute = `${base}/api/retrieval/fixture-independent-check/answer`;
   await page.route(answerRoute, route => { learningRevision++; return route.fulfill({ json: { id: 'fixture-independent-check', purpose: 'retrieval', question: 'How would you reconcile an unknown retry outcome?', answer: route.request().postDataJSON().answer, status: 'assessed', assessment: { status: 'assessed', score: 70 } } }); });
   await page.route(`${base}/api/retrieval/fixture-independent-check/correction`, route => route.fulfill({ json: {} }));
-  if (!await page.getByText('Evidence task revision 0', { exact: true }).count()) await page.locator('.backlog-toggle').click();
   await page.locator('#coach-message').fill('Keep this unsent tutor draft.');
+  await learningTab('My practice');
+  if (!await page.getByText('Evidence task revision 0', { exact: true }).count()) await page.locator('.backlog-toggle').click();
   await page.locator('textarea[name=recallAnswer]').fill('Reconcile the stored operation before retrying.');
   await page.locator('#recall-check button[type=submit]').click();
-  await page.getByText('Refreshed evidence revision 1', { exact: true }).waitFor();
   await page.getByText('Evidence task revision 1', { exact: true }).waitFor();
+  await learningTab('Ask tutor');
+  await page.getByText('Refreshed evidence revision 1', { exact: true }).waitFor();
   assert.equal(await page.locator('#coach-message').inputValue(), 'Keep this unsent tutor draft.');
+  await learningTab('My practice');
   await page.getByRole('button', { name: 'Correct a misunderstanding', exact: true }).click();
   await page.locator('textarea[name=recallAnswer]').fill('Reconcile the persisted operation before retrying.');
   await page.locator('#recall-check button[type=submit]').click();
-  await page.getByText('Refreshed evidence revision 2', { exact: true }).waitFor();
   await page.getByText('Evidence task revision 2', { exact: true }).waitFor();
+  await learningTab('Ask tutor');
+  await page.getByText('Refreshed evidence revision 2', { exact: true }).waitFor();
   assert.equal(await page.locator('#coach-message').inputValue(), 'Keep this unsent tutor draft.');
+  await learningTab('My practice');
   await page.unroute(tasksRoute);
   await page.unroute(answerRoute);
   await page.unroute(`${base}/api/retrieval/fixture-independent-check/correction`);
@@ -288,7 +315,8 @@ try {
   await page.unroute(learningRoute); await page.unroute(diagnosticRoute); await page.unroute(retrievalRoute);
   page.off('request', countTutorCalls);
   await page.reload();
-  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Your learning plan', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
   const oldToken = await page.evaluate(() => sessionStorage.getItem('im-access-token'));
   await account.click();
   await mkdir('output/qa', { recursive: true });
@@ -308,11 +336,18 @@ try {
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByText('0.0 / 5h', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Learning', exact: true }).click();
+  await learningTab('My practice');
   await page.locator('.backlog-toggle').click();
   await page.locator('.learning-task').first().waitFor();
-  assert.match(await page.locator('.page-heading .target-pill').innerText(), /^1 of \d+ completed$/, 'Vault task completion persists after relocking');
+  const restoredTasksResponse = await page.request.get(`${base}/api/tasks`, { headers: { Authorization: `Bearer ${await page.evaluate(() => sessionStorage.getItem('im-access-token'))}` } });
+  assert.equal(restoredTasksResponse.status(), 200);
+  const restoredTasks = await restoredTasksResponse.json();
+  assert.equal(restoredTasks.filter(task => task.completed).length, 1, 'Exactly one vault task remains completed after relocking');
+  assert.equal(restoredTasks.find(task => task.id === completedTask.id)?.completed, true, 'The same completed task persists after relocking');
+  assert.equal(await page.locator('.learning-task.task-done').count(), 1, 'The completed task is shown after relocking');
+  assert.equal(await page.locator('.learning-task').count(), restoredTasks.length, 'The saved assignment backlog shows every vault task');
   await page.reload();
-  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Your learning plan', exact: true }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('im-task-dates')), null);
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByText('0.0 / 5h', { exact: true }).waitFor();
@@ -337,9 +372,10 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
   await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await settings('Connections');
   // Discovery suggestions require confirmation before the explicit diagnostic handoff.
   await page.getByRole('button', { name: 'Learning', exact: true }).click();
+  await learningTab('Ask tutor');
   await page.getByRole('button', { name: 'Discover missing profile details', exact: true }).click();
   assert.match(await page.locator('#coach-message').inputValue(), /Known profile facts/);
   const discoveredRole = 'Backend engineer';
@@ -358,6 +394,7 @@ try {
   assert.equal(confirmedProfile.role, discoveredRole);
   assert.equal(confirmedProfile.confirmed, true);
   await page.getByRole('button', { name: 'Learning', exact: true }).click();
+  await learningTab('Ask tutor');
   let diagnosticStarts = 0;
   const discoveryCheck = { id: 'discovery-check', purpose: 'diagnostic', competencyId: 'backend.idempotency.v1', question: 'Explain safe backend retry recovery.', status: 'awaiting_answer' };
   await page.route(`${base}/api/diagnostics`, route => {
@@ -373,7 +410,7 @@ try {
   await page.locator('textarea[name=recallAnswer]').fill('Persist an operation identity and reconcile the earlier result.');
   await page.locator('#recall-check button[type=submit]').click();
   assert.equal((await discoveryRefresh).status(), 200, 'Diagnostic assessment reloads the existing learning plan.');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await settings('Data & privacy');
   const resetDialog = page.waitForEvent('dialog').then(async dialog => { assert.match(dialog.message(), /Permanently delete all personal data/); await dialog.accept(); });
   await page.getByRole('button', { name: 'Delete my data and sign out', exact: true }).click();
   await resetDialog;

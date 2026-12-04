@@ -37,4 +37,5 @@ dist/
 *.log
 coverage/
 output/qa/
+output/ui-ux-implementation/failure.png
 .DS_Store

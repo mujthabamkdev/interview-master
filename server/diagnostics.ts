@@ -132,7 +132,7 @@ export function diagnosticView(store:VaultStore,owner:string,profile:Profile){
  const latest=new Map<string,RecallCheck>();for(const check of state.checks.filter(item=>item.goalFingerprint===fingerprint&&item.nextReviewAt)){const before=latest.get(check.competencyId);if(!before||Date.parse(check.attemptedAt??check.createdAt)>=Date.parse(before.attemptedAt??before.createdAt))latest.set(check.competencyId,check);}
  return {version:'diagnostic-v1',goalFingerprint:fingerprint,sessions:state.sessions.map(session=>session.goalFingerprint===fingerprint?session:{...session,status:'invalidated',stopReason:'Target goal changed. Earlier answers remain provenance but are not the current diagnosis.'}),checks:state.checks.map(visible),due:[...latest.values()].filter(check=>check.nextReviewAt&&Date.parse(check.nextReviewAt)<=Date.now()).map(check=>({checkId:check.id,competencyId:check.competencyId,dueAt:check.nextReviewAt})),learnerState:rebuildLearnerState(store,owner),note:'Diagnostic observations are provisional. Uncertain transcripts and unsupported evaluations do not establish a gap or competence. Completion and assisted success never award mastery.'};
 }
-export async function registerDiagnosticRoutes(app:FastifyInstance,store:VaultStore,options:{generate:(input:GenerateTurnInput)=>Promise<ModelResult>;busy?:Set<string>;controllers?:Map<string,AbortController>}){
+export async function registerDiagnosticRoutes(app:FastifyInstance,store:VaultStore,options:{generate:(input:GenerateTurnInput,owner:string)=>Promise<ModelResult>;busy?:Set<string>;controllers?:Map<string,AbortController>}){
  const active=new Map<string,AbortController>();
  app.addHook('preClose',async()=>{for(const controller of active.values())controller.abort();});
  const profileFor=(owner:string)=>store.get<Profile>(owner,'profile','main');
@@ -250,7 +250,7 @@ export async function registerDiagnosticRoutes(app:FastifyInstance,store:VaultSt
   try{
    const competency=competencyFor(check.competencyId)!;
    const generationInput={provider:input.provider,model:input.model,profile,round:'technical' as const,mode:'exam' as const,turns:[{id:check.id,question:check.question,answer:check.answer,at}],signal:controller.signal,assessmentContext:{purpose:check.purpose,competencyId:competency.id,rubric:competency.rubric,assistance:check.assistance}};
-   const result=await options.generate(generationInput),evaluated=validAssessment(result.assessment,input.answer,competency.rubric);
+   const result=await options.generate(generationInput,owner),evaluated=validAssessment(result.assessment,input.answer,competency.rubric);
    if(controller.signal.aborted)throw new Error('cancelled');
    if(goalFingerprint(requireProfile(owner))!==check.goalFingerprint)return reply.code(409).send({error:'Your target changed during evaluation. Your answer remains saved and no assessment was applied.'});
    const current=store.get<RecallCheck>(owner,'recall-checks',id);

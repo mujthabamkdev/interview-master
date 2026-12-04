@@ -1,14 +1,14 @@
 :root {
-  --canvas: #fafbf9;
+  --canvas: #F5F7F9;
   --surface: #ffffff;
-  --surface-soft: #f0f4ee;
-  --ink: #25382f;
-  --secondary: #4f6256;
-  --muted: #637268;
+  --surface-soft: #f0f4f2;
+  --ink: #20332A;
+  --secondary: #526057;
+  --muted: #526057;
   --border: #e3e9e0;
   --accent: #315f47;
   --accent-hover: #244c37;
-  --accent-soft: #e2ebdd;
+  --accent-soft: #E7F0E9;
   --danger: #a03f32;
   --danger-soft: #fcf1ed;
   --type-caption: 0.875rem;
@@ -39,3 +39,6 @@ button { transition: background-color .15s, border-color .15s; }
 @media(prefers-reduced-motion:reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
 body:has(.modal-backdrop), body:has(.sidebar.mobile-open) { overflow: hidden; }
+
+body:has(.session-workspace) { overflow:auto; }
+input:user-invalid, textarea:user-invalid { border-color:var(--danger); }

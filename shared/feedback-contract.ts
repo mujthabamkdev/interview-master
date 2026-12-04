@@ -1,0 +1,12 @@
+import { z } from 'zod';
+const text=(max:number)=>z.string().trim().min(1).max(max);
+export const feedbackDimensions=['correctness','reasoning','communication','tradeoffs'] as const;
+export const reflectionInputSchema=z.object({consent:z.literal(true),unexpectedTopics:z.string().trim().max(3000),difficultMoments:z.string().trim().max(3000),goals:text(3000)}).strict();
+const commentSchema=z.object({id:text(100),source:text(200),disclosure:text(1000),dimension:z.enum(feedbackDimensions),comment:text(4000),createdAt:text(80),reported:z.boolean(),reportReason:text(1000).optional()}).strict();
+const snapshotSchema=z.object({title:text(200),items:z.array(z.object({id:text(100),question:z.string().max(8000),answer:z.string().max(18000)}).strict()).max(10),artifact:z.object({kind:z.enum(['code','diagram','text']),revision:z.number().int().positive(),contentHash:text(64),content:z.string().max(50000)}).strict().optional()}).strict();
+export const feedbackPacketSchema=z.object({id:text(100),kind:z.enum(['report','artifact']),sourceId:text(100),consent:z.boolean(),status:z.enum(['local','revoked']),createdAt:text(80),snapshot:snapshotSchema.nullable(),comments:z.array(commentSchema).max(100),audit:z.array(z.object({action:z.enum(['created','comment-imported','reported','revoked','restored']),at:text(80)}).strict()).max(500)}).strict().refine(p=>p.status==='local'?p.consent&&p.snapshot!==null:!p.consent&&p.snapshot===null&&p.comments.length===0);
+export const candidateReflectionSchema=reflectionInputSchema.extend({id:text(100),createdAt:text(80),updatedAt:text(80),source:z.literal('candidate-authored'),proposal:z.object({title:text(200),instruction:text(4000),status:z.enum(['proposed','accepted']),taskId:text(100).optional()}).strict().optional()}).refine(r=>!r.proposal||r.proposal.instruction===r.goals,{message:'Practice proposals must preserve the candidate stated goal.'});
+export const feedbackStateSchema=z.object({packets:z.array(feedbackPacketSchema).max(200),reflections:z.array(candidateReflectionSchema).max(200)}).strict();
+export type FeedbackState=z.infer<typeof feedbackStateSchema>;
+export type FeedbackPacket=z.infer<typeof feedbackPacketSchema>;
+export type CandidateReflection=z.infer<typeof candidateReflectionSchema>;

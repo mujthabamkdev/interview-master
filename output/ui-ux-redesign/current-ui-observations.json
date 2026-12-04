@@ -1,0 +1,148 @@
+{
+  "capturedAt": "2026-12-04T03:46:32.693Z",
+  "fixture": "tests/browser-server.ts; in-memory synthetic data; no real inference or devices",
+  "errors": [],
+  "blockedExternalOrigins": [],
+  "metrics": [
+    {
+      "screen": "login-desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "pageHeight": 1000,
+      "horizontalOverflow": false,
+      "visibleButtons": 1,
+      "mainFields": 0,
+      "modal": null
+    },
+    {
+      "screen": "profile-first-desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "pageHeight": 3312,
+      "horizontalOverflow": false,
+      "visibleButtons": 12,
+      "mainFields": 21,
+      "modal": null
+    },
+    {
+      "screen": "today-desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "pageHeight": 1000,
+      "horizontalOverflow": false,
+      "visibleButtons": 19,
+      "mainFields": 0,
+      "modal": null
+    },
+    {
+      "screen": "setup-desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "pageHeight": 1000,
+      "horizontalOverflow": false,
+      "visibleButtons": 24,
+      "mainFields": 0,
+      "modal": {
+        "clientHeight": 950,
+        "scrollHeight": 1697,
+        "scrollTop": 0
+      }
+    },
+    {
+      "screen": "setup-mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "pageHeight": 1242,
+      "horizontalOverflow": false,
+      "visibleButtons": 17,
+      "mainFields": 0,
+      "modal": {
+        "clientHeight": 818,
+        "scrollHeight": 1986,
+        "scrollTop": 0
+      }
+    },
+    {
+      "screen": "interview-desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "pageHeight": 1000,
+      "horizontalOverflow": false,
+      "visibleButtons": 30,
+      "mainFields": 0,
+      "modal": {
+        "clientHeight": 950,
+        "scrollHeight": 1714,
+        "scrollTop": 0
+      }
+    },
+    {
+      "screen": "interview-mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "pageHeight": 1242,
+      "horizontalOverflow": false,
+      "visibleButtons": 23,
+      "mainFields": 0,
+      "modal": {
+        "clientHeight": 818,
+        "scrollHeight": 3038,
+        "scrollTop": 0
+      }
+    },
+    {
+      "screen": "debrief-desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "pageHeight": 1000,
+      "horizontalOverflow": false,
+      "visibleButtons": 27,
+      "mainFields": 0,
+      "modal": {
+        "clientHeight": 950,
+        "scrollHeight": 1635,
+        "scrollTop": 0
+      }
+    },
+    {
+      "screen": "learning-desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "pageHeight": 3829,
+      "horizontalOverflow": false,
+      "visibleButtons": 70,
+      "mainFields": 24,
+      "modal": null
+    },
+    {
+      "screen": "learning-mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "pageHeight": 5264,
+      "horizontalOverflow": false,
+      "visibleButtons": 65,
+      "mainFields": 24,
+      "modal": null
+    }
+  ]
+}

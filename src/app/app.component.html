@@ -1,64 +1,1111 @@
-<div class="app-shell" *ngIf="workspaceReady; else loginPage" [attr.inert]="sessionStage !== 'closed' ? '' : null">
-  <button *ngIf="mobileNavOpen" class="navigation-backdrop" (click)="toggleNavigation()" aria-label="Dismiss navigation"></button>
+<ng-container *ngIf="workspaceReady; else loginPage"><div class="app-shell" *ngIf="sessionStage === 'closed'">
+  <button *ngIf="mobileNavOpen" class="navigation-backdrop" (click)="toggleNavigation()" aria-label="Dismiss navigation">
+</button>
   <aside id="workspace-navigation" class="sidebar" [class.mobile-open]="mobileNavOpen">
     <button class="mobile-nav-close" (click)="toggleNavigation()" aria-label="Close navigation">×</button>
-    <a class="brand" href="#" (click)="$event.preventDefault(); go('Today')" aria-label="Interview Master home"><span class="brand-mark"><i></i><i></i><i></i><i></i></span><span>interview<span class="brand-light">master</span></span></a>
+    <a class="brand" href="#" (click)="$event.preventDefault(); go('Today')" aria-label="Interview Master home">
+<span class="brand-mark">
+<i>
+</i>
+<i>
+</i>
+<i>
+</i>
+<i>
+</i>
+</span>
+<span>interview<span class="brand-light">master</span>
+</span>
+</a>
     <nav aria-label="Main navigation">
-      <button *ngFor="let item of nav" (click)="go(item.name)" [class.active]="view === item.name" [attr.aria-label]="item.name" [attr.aria-current]="view === item.name ? 'page' : null"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon"/></svg>{{ item.name }}</button>
+      <button *ngFor="let item of nav" (click)="go(item.name)" [class.active]="view === item.name" [attr.aria-label]="item.name" [attr.aria-current]="view === item.name ? 'page' : null">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path [attr.d]="item.icon"/>
+</svg>{{ item.name }}</button>
     </nav>
-    <div class="sidebar-bottom"><div class="account-menu" (focusout)="onAccountFocusOut($event)"><button class="user-switch" (click)="accountMenuOpen = !accountMenuOpen" [attr.aria-expanded]="accountMenuOpen" aria-controls="account-actions" aria-label="Account options"><span class="avatar">{{ initials }}</span><span><strong>{{ accessToken ? (profile.name || 'Your workspace') : 'Guest' }}</strong></span><span class="user-more" aria-hidden="true">{{ accountMenuOpen ? '⌃' : '⌄' }}</span></button><div id="account-actions" class="account-actions" *ngIf="accountMenuOpen"><button (click)="go('Profile')">View profile</button><button *ngIf="accessToken" (click)="signOut()" [disabled]="authBusy">Sign out</button><button *ngIf="!accessToken" (click)="go('Connections')">Sign in</button></div></div></div>
+    <div class="sidebar-bottom">
+<button class="settings-link" (click)="openSettings('profile')" [class.active]="view === 'Settings'" [attr.aria-current]="view === 'Settings' ? 'page' : null"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z"/></svg>Settings</button>
+<div class="account-menu" (focusout)="onAccountFocusOut($event)">
+<button class="user-switch" (click)="accountMenuOpen = !accountMenuOpen" [attr.aria-expanded]="accountMenuOpen" aria-controls="account-actions" aria-label="Account options">
+<span class="avatar">{{ initials }}</span>
+<span>
+<strong>{{ accessToken ? (profile.name || 'Your workspace') : 'Guest' }}</strong>
+</span>
+<span class="user-more" aria-hidden="true">{{ accountMenuOpen ? '⌃' : '⌄' }}</span>
+</button>
+<div id="account-actions" class="account-actions" *ngIf="accountMenuOpen">
+<button (click)="openSettings('profile')">Profile & goals</button>
+<button (click)="openSettings('connections')">Settings</button>
+<button *ngIf="accessToken" (click)="signOut()" [disabled]="authBusy">Sign out</button>
+<button *ngIf="!accessToken" (click)="go('Connections')">Sign in</button>
+</div>
+</div>
+</div>
   </aside>
 
   <main class="main-content" [attr.inert]="mobileNavOpen ? '' : null">
-    <header class="topbar"><button class="mobile-menu" (click)="toggleNavigation()" [attr.aria-expanded]="mobileNavOpen" aria-controls="workspace-navigation" aria-label="Open navigation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16 M4 12h16 M4 18h16"/></svg>Menu</button><div class="topbar-right"><button class="text-link workspace-auth" (click)="accessToken ? signOut() : go('Connections')" [disabled]="authBusy" [attr.aria-label]="accessToken ? 'Sign out of local workspace' : 'Sign in to local workspace'">{{ accessToken ? 'Sign out' : 'Sign in' }}</button><button class="small-avatar" (click)="go('Profile')" aria-label="Open profile">{{ initials }}</button></div></header>
+    <header class="topbar">
+<button class="mobile-menu" (click)="toggleNavigation()" [attr.aria-expanded]="mobileNavOpen" aria-controls="workspace-navigation" aria-label="Open navigation">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M4 6h16 M4 12h16 M4 18h16"/>
+</svg>Menu</button>
+<div class="topbar-right">
+<button class="text-link workspace-auth" (click)="accessToken ? signOut() : go('Connections')" [disabled]="authBusy" [attr.aria-label]="accessToken ? 'Sign out of local workspace' : 'Sign in to local workspace'">{{ accessToken ? 'Sign out' : 'Sign in' }}</button>
+<button class="small-avatar" (click)="go('Profile')" aria-label="Open profile">{{ initials }}</button>
+</div>
+</header>
+<section class="setup-return" *ngIf="setupPending"><p>Your interview choices are kept in this tab.</p><button class="button secondary" (click)="returnToSetup()">Return to interview setup</button></section>
 
     <div class="page dashboard-page" *ngIf="view === 'Today'">
-      <div class="page-heading dashboard-heading"><h1>Your interview practice</h1><button *ngIf="profile.targetDate" class="target-pill dashboard-target" (click)="go('Profile')">{{ profile.targetDate | date:'MMMM yyyy' }} goal</button></div>
-      <section class="dashboard-onboarding" *ngIf="accessToken && !backendProfile?.confirmed"><p>Add your experience to personalize your interviews.</p><button class="text-link" (click)="go('Profile')">Set up profile</button></section>
+      <div class="page-heading dashboard-heading">
+<h1>Your interview practice</h1>
+<button *ngIf="profile.targetDate" class="target-pill dashboard-target" (click)="go('Profile')">{{ profile.targetDate | date:'MMMM yyyy' }} goal</button>
+</div>
+      <section class="dashboard-onboarding" *ngIf="accessToken && !backendProfile?.confirmed">
+<p>Add your experience to personalize your interviews.</p>
+<button class="text-link" (click)="go('Profile')">Set up profile</button>
+</section>
       <div class="dashboard-grid">
         <div class="dashboard-primary">
-          <section class="practice-hero" aria-labelledby="practice-heading">
-            <img class="hero-scene" src="images/practice-room.svg" width="520" height="380" alt="" aria-hidden="true">
-            <div class="hero-copy"><h2 id="practice-heading">Your next<br>practice round</h2><p>{{ !backendProfile?.confirmed ? 'Confirm your profile to tailor AI questions to your experience.' : !selectedProviderReady ? 'Connect an AI provider to tailor your next round.' : 'Questions tailored to your experience.' }}</p><div class="hero-meta"><span>{{ rounds[0].duration }} min</span><span>Voice or text</span></div><button class="button primary" (click)="openSession()">Start an interview</button></div>
-          </section>
+          <section class="practice-hero next-practice" aria-labelledby="practice-heading">
+<div class="hero-copy"><p class="recommendation-source">{{ activeInterviews.length ? 'Saved interview' : todayDueCheck ? 'Due for independent recall' : recentCorrectionSession ? recentCorrectionSession.title + ' report' : 'Your practice plan' }}</p>
+<h2 id="practice-heading">{{ todayTitle }}</h2><p>{{ todayReason }}</p>
+<div class="hero-actions"><button class="button primary" (click)="continueToday()" [disabled]="checkBusy">{{ todayAction }}</button><button class="text-link" (click)="openSession()">Start an interview</button></div>
+<button *ngIf="recentCorrectionSession && !activeInterviews.length" class="text-link" (click)="openReport(recentCorrectionSession)">Review the source report</button></div></section>
+<section class="recent-evidence" *ngIf="sessions[0] as recent"><h2>Recent evidence</h2><ng-container *ngIf="priorityCorrectionTurn(recent) as finding; else unassessedRecent"><blockquote *ngIf="finding.assessment.evidence?.length"><q>{{ finding.assessment.evidence[0].quote }}</q><p>{{ finding.assessment.evidence[0].observation }}</p></blockquote></ng-container><ng-template #unassessedRecent><p>More supported evidence is needed. Your saved answers remain available for review.</p></ng-template><button class="text-link" (click)="openReport(recent)">Open {{ recent.title }} report</button></section>
           <section class="practice-overview" aria-labelledby="overview-heading">
-            <div class="dashboard-section-heading"><h2 id="overview-heading">Your progress</h2><button class="text-link" (click)="go('Progress')">View progress</button></div>
-            <div class="practice-stats"><button class="practice-stat" (click)="go('Interviews')"><strong>{{ sessions.length }}</strong><span>Interviews</span></button><button class="practice-stat" (click)="go('Progress')"><strong>{{ totalMinutes }}<span> min</span></strong><span>Practice time</span></button><button class="practice-stat" (click)="go('Learning')"><strong>{{ completedTasks }}</strong><span>Tasks done</span></button></div>
+            <div class="dashboard-section-heading">
+<h2 id="overview-heading">Practice activity</h2>
+<button class="text-link" (click)="go('Progress')">View progress</button>
+</div>
+            <div class="practice-stats">
+<button class="practice-stat" (click)="go('Interviews')">
+<strong>{{ sessions.length }}</strong>
+<span>Interviews</span>
+</button>
+<button class="practice-stat" (click)="go('Progress')">
+<strong>{{ totalMinutes }}<span> min</span>
+</strong>
+<span>Practice time</span>
+</button>
+<button class="practice-stat" (click)="go('Learning')">
+<strong>{{ completedTasks }}</strong>
+<span>Tasks done</span>
+</button>
+</div>
           </section>
-          <section class="practice-resources" aria-labelledby="resources-heading"><div class="dashboard-section-heading"><h2 id="resources-heading">Keep preparing</h2></div><div class="resource-grid"><button class="resource-card" (click)="go('Learning')"><strong>Your learning plan</strong><span>Review your exercises and next steps.</span></button><button class="resource-card" (click)="go('Profile')"><strong>Profile & goals</strong><span>Update your experience and direction.</span></button></div></section>
+          <section class="practice-resources" aria-labelledby="resources-heading">
+<div class="dashboard-section-heading">
+<h2 id="resources-heading">Keep preparing</h2>
+</div>
+<div class="resource-grid">
+<button class="resource-card" (click)="go('Learning')">
+<strong>Your learning plan</strong>
+<span>Review your exercises and next steps.</span>
+</button>
+<button class="resource-card" (click)="go('Profile')">
+<strong>Profile & goals</strong>
+<span>Update your experience and direction.</span>
+</button>
+</div>
+</section>
         </div>
         <aside class="dashboard-rail" aria-label="Weekly goal and next tasks">
-          <section class="weekly-panel progress-card" *ngIf="hasWeeklyGoal" aria-labelledby="weekly-heading"><div class="rail-heading"><h2 id="weekly-heading">Weekly goal</h2><button class="text-link" (click)="go('Profile')" aria-label="Edit weekly goal">Edit</button></div><div class="weekly-summary"><div class="progress-ring" role="img" [attr.aria-label]="weekPercent + '% of your weekly practice goal completed'"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="49"/><circle class="ring-value" cx="60" cy="60" r="49" pathLength="100" [attr.stroke-dasharray]="weekPercent + ' 100'"/></svg><strong>{{ weekPercent }}<span>%</span></strong></div><div class="weekly-time"><strong>{{ (weekMinutes / 60).toFixed(1) }}<span> / {{ profile.weeklyHours }}h</span></strong><p>this week</p></div></div><p class="progress-explainer">Interview time + completed task estimates.</p></section>
-          <section class="focus-panel" *ngIf="tasks.length" aria-labelledby="focus-heading"><div class="rail-heading"><h2 id="focus-heading">Up next</h2><button class="text-link" (click)="go('Learning')">View all</button></div><div class="focus-list"><button *ngFor="let task of queuedTasks.slice(0, 3)" (click)="go('Learning'); expandedTask = task.id"><span class="focus-dot" [class.done]="task.done" aria-hidden="true">{{ task.done ? '✓' : '' }}</span><span><strong>{{ task.title }}</strong><small>{{ task.minutes }} min</small></span></button></div></section>
+          <section class="weekly-panel progress-card" *ngIf="hasWeeklyGoal" aria-labelledby="weekly-heading">
+<div class="rail-heading">
+<h2 id="weekly-heading">Weekly goal</h2>
+<button class="text-link" (click)="go('Profile')" aria-label="Edit weekly goal">Edit</button>
+</div>
+<div class="weekly-summary">
+<div class="progress-ring" role="img" [attr.aria-label]="weekPercent + '% of your weekly practice goal completed'">
+<svg viewBox="0 0 120 120" aria-hidden="true">
+<circle class="ring-track" cx="60" cy="60" r="49"/>
+<circle class="ring-value" cx="60" cy="60" r="49" pathLength="100" [attr.stroke-dasharray]="weekPercent + ' 100'"/>
+</svg>
+<strong>{{ weekPercent }}<span>%</span>
+</strong>
+</div>
+<div class="weekly-time">
+<strong>{{ (weekMinutes / 60).toFixed(1) }}<span> / {{ profile.weeklyHours }}h</span>
+</strong>
+<p>this week</p>
+</div>
+</div>
+<p class="progress-explainer">Activity target: interview clock time + completed task estimates. This is not a competence score.</p>
+</section>
+          <section class="focus-panel" *ngIf="tasks.length" aria-labelledby="focus-heading">
+<div class="rail-heading">
+<h2 id="focus-heading">Up next</h2>
+<button class="text-link" (click)="go('Learning')">View all</button>
+</div>
+<div class="focus-list">
+<button *ngFor="let task of queuedTasks.slice(0, 3)" (click)="openLearningTask(task.id)">
+<span class="focus-dot" [class.done]="task.done" aria-hidden="true">{{ task.done ? '✓' : '' }}</span>
+<span>
+<strong>{{ task.title }}</strong>
+<small>{{ task.minutes }} min</small>
+</span>
+</button>
+</div>
+</section>
         </aside>
       </div>
     </div>
 
-    <div class="page interviews-page" *ngIf="view === 'Interviews'"><div class="page-heading"><div><h1>Your interview room</h1></div><span class="target-pill" *ngIf="sessions.length">{{ sessions.length }} completed</span></div><div class="service-notice" *ngIf="!configured" [class.connected]="configured"><span class="status-dot" [class.online]="configured"></span><span>{{ backendMessage }}</span><button (click)="go('Connections')">Manage connection</button></div><section class="continue-rounds" *ngIf="activeInterviews.length"><div class="section-heading"><div><h2>Continue a round</h2><p>Your saved draft and timer resume from the encrypted vault.</p></div></div><article class="continue-round" *ngFor="let interview of activeInterviews"><div><h3>{{ roundForType(interview.round).title }}</h3><p>Started {{ formatDate(interview.createdAt) }} · {{ interview.mode === 'exam' ? 'Strict' : 'Practice' }} mode · {{ ((interview.elapsedSeconds || 0) / 60).toFixed(0) }} min active</p></div><button class="button primary" (click)="resumeInterview(interview)">Continue round</button></article></section><details class="interview-loop practice-details"><summary>View interview plan</summary><div class="loop-grid"><article *ngFor="let item of interviewLoop" [class.round-completed]="item.latest"><span class="loop-status">{{ item.active ? 'In progress' : item.latest ? 'Completed ' + formatDate(item.latest.date) : 'Not started' }}</span><h3>{{ item.round.title }}</h3><p>{{ item.round.duration }} min · {{ item.round.category }}</p><button class="text-link" (click)="item.active ? resumeInterview(item.active) : openSession(item.round)">{{ item.active ? 'Continue round' : item.latest ? 'Practise again' : 'Start round' }} <span>{{ item.latest && !item.active ? '✓' : '↗' }}</span></button></article></div></details><div class="section-heading"><div><h2>Choose any round</h2></div></div><div class="round-grid"><article class="round-card" *ngFor="let round of allRounds"><span class="round-category">{{ round.category }} <span>·</span> {{ round.duration }} min</span><h2>{{ round.title }}</h2><p>{{ round.description }}</p><button class="button secondary" (click)="openSession(round)">Practise this round</button></article></div><div class="section-heading"><div><h2>Previous sessions</h2><p>Your interviews are saved privately in your encrypted vault.</p></div></div><section class="empty-state" *ngIf="!sessions.length"><h3>No sessions yet</h3><p>Your completed interviews appear here.</p></section><button class="history-row" *ngFor="let session of sessions; let index = index" (click)="selectedHistory = selectedHistory?.id === session.id ? undefined : session" [attr.aria-expanded]="selectedHistory?.id === session.id" [attr.aria-controls]="selectedHistory?.id === session.id ? 'session-report-' + index : null"><span><strong>{{ session.title }}</strong><small>{{ formatDate(session.date) }} · {{ session.minutes }} min · {{ session.answers }} answers</small></span><span class="assessment-tag">{{ session.assessment?.status === 'assessed' ? 'Assessment available' : 'Not assessed' }}</span><span aria-hidden="true">{{ selectedHistory?.id === session.id ? '⌃' : '⌄' }}</span></button><section class="transcript-card" *ngIf="selectedHistory" [id]="'session-report-' + sessions.indexOf(selectedHistory)"><h3>{{ selectedHistory.title }} report</h3><p class="muted small">Connected interview · encrypted vault · {{ selectedHistory.strict ? 'Strict mode' : 'Practice mode' }}</p><ng-container *ngTemplateOutlet="reportDetails; context: { $implicit: selectedHistory }"></ng-container><div class="assessment-detail" *ngIf="selectedHistory.assessment?.status === 'assessed'"><h3>Round assessment · {{ selectedHistory.assessment.score }}/100</h3><p *ngFor="let item of selectedHistory.assessment.improvements">{{ item }}</p><blockquote *ngFor="let evidence of selectedHistory.assessment.evidence"><q>{{ evidence.quote }}</q><p>{{ evidence.observation }}</p></blockquote></div><div class="transcript-turn" *ngFor="let turn of selectedHistory.transcript"><strong>{{ turn.role === 'interviewer' ? 'Interviewer' : 'You' }}</strong><p>{{ turn.content }}</p></div></section></div>
-
-    <div class="page learning-page" *ngIf="view === 'Learning'"><div class="page-heading"><div><h1>Your learning plan</h1></div><span class="target-pill" *ngIf="tasks.length">{{ completedTasks }} of {{ tasks.length }} completed</span></div><section class="coach-panel" aria-labelledby="coach-heading"><div class="panel-top"><div><h2 id="coach-heading">Your AI tutor</h2></div></div><div class="coach-provider"><label for="coach-provider">AI provider</label><select id="coach-provider" [(ngModel)]="harness" [disabled]="coachBusy"><option value="codex">Codex</option><option value="claude">Claude Code</option><option value="opencode">OpenCode</option><option value="antigravity">Antigravity</option></select><span>{{ selectedProviderReady ? 'Ready' : 'Connect this provider to chat' }}</span><button class="text-link" (click)="go('Connections')">Manage connection</button></div><p *ngIf="!accessToken" class="field-note">Sign in to use the tutor and save your conversation.</p><div class="coach-quick-actions" aria-label="Tutor teaching choices"><button class="text-link" (click)="startProfileChat()">Discover missing profile details</button><button class="text-link" (click)="coachPrompt('Explain the concept I am working on directly, with a short verified example, then give me one active attempt. Keep my useful tasks unchanged.')">Explain directly</button><button class="text-link" (click)="checkWhereToStart()" [disabled]="checkBusy || coachBusy">Check where to start</button><button class="text-link" (click)="coachPrompt('Give me an independent recall or transfer check on an unresolved gap. Let me answer before showing a solution; do not include hints.')">Independent check</button></div><div class="coach-conversation" role="log" aria-label="Tutor conversation" aria-live="polite"><article *ngFor="let message of coachMessages" class="coach-message" [class.from-user]="message.role === 'user'"><strong>{{ message.role === 'user' ? 'You' : 'Tutor' }}</strong><p>{{ message.content }}</p></article></div><button class="text-link" *ngIf="coachMessages.length" (click)="readCoachReply()" [disabled]="coachBusy || coachDictating || coachTranscribing || coachSpeechStarting" [attr.aria-pressed]="coachSpeaking">{{ coachSpeaking ? 'Stop reading tutor reply' : 'Read latest tutor reply aloud' }}</button><p role="status" class="field-note" *ngIf="coachBusy">Thinking… This can take up to two minutes.</p><div class="coach-suggestions" *ngIf="suggestionEntries.length"><h3>Review suggested profile details</h3><p>These are suggestions. Apply them to your draft, review the profile, then save to confirm.</p><dl><ng-container *ngFor="let item of suggestionEntries"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></ng-container></dl><button class="button secondary" (click)="applyProfileSuggestions()">Apply suggestions to profile draft</button><button class="text-link" (click)="profileSuggestions = undefined; profileSuggestionSources = undefined">Dismiss suggestions</button></div><div class="teaching-action" *ngIf="teachingActionLabel"><strong>Tutor approach: {{ teachingActionLabel }}</strong><p *ngIf="learningPlan.planReason || learningPlan.teachingAction.reason">{{ learningPlan.planReason || learningPlan.teachingAction.reason }}</p></div><form class="coach-compose" (ngSubmit)="sendCoach()"><label for="coach-message">Message your tutor</label><textarea id="coach-message" name="coachMessage" [(ngModel)]="coachInput" (ngModelChange)="onCoachInputChanged()" rows="3" maxlength="12000" [disabled]="coachBusy || coachTranscribing" placeholder="Ask a question, correct a misunderstanding, or plan your practice…"></textarea><div class="coach-actions"><span class="field-note">Saved privately with your workspace. Review transcript text and AI suggestions before sending or confirming them.</span><button type="button" class="button secondary" (click)="toggleCoachDictation()" [disabled]="coachBusy || coachSpeechStarting || coachTranscribing || !accessToken" [attr.aria-pressed]="coachDictating">{{ coachSpeechStarting ? 'Starting microphone…' : coachTranscribing ? 'Transcribing…' : coachDictating ? 'Stop and review dictation' : 'Dictate message' }}</button><button class="button primary" type="submit" [disabled]="coachBusy || coachSpeechStarting || coachDictating || coachTranscribing || !coachInput.trim() || !accessToken || !selectedProviderReady">{{ coachBusy ? 'Thinking…' : 'Send to tutor' }}</button></div></form><p class="field-note">{{ authConfig?.deployment === 'remote' ? 'Dictation sends a short audio clip to your authenticated hosted API for Whisper transcription.' : 'Dictation sends a short audio clip to the companion on this computer for Whisper transcription.' }} It never submits your message automatically. Typing is equally supported.</p><p *ngIf="coachSpeechError" class="error-text" role="alert">{{ coachSpeechError }}</p><div *ngIf="coachError" class="coach-error" role="alert"><p class="error-text">{{ coachError }}</p><button *ngIf="coachRetryMessage" class="button secondary" (click)="sendCoach(true)" [disabled]="coachBusy">Retry tutor message</button></div></section><section class="diagnostic-panel" *ngIf="accessToken" aria-labelledby="diagnostic-heading"><div class="panel-top"><div><h2 id="diagnostic-heading">Find the next useful challenge</h2><p>Probe a few relevant competencies before planning more work. Observations remain provisional; uncertain transcription is not a knowledge gap.</p></div><button class="button secondary" (click)="startDiagnostic()" [disabled]="checkBusy || !backendProfile?.confirmed">Start short diagnostic</button></div><p class="field-note" *ngIf="diagnosticState?.note">{{ diagnosticState.note }}</p><div class="diagnostic-status evidence-status" *ngIf="diagnosticState?.learnerState?.competencies?.length"><h3>Evidence state</h3><p *ngFor="let item of diagnosticState.learnerState.competencies"><strong>{{ item.competencyId }}</strong> · {{ item.mastery === 'supported' ? 'Supported across independent items' : 'Insufficient independent evidence' }} · {{ item.distinctSupportedItems }} independent items across {{ item.distinctSupportedGroups }} assessment sessions</p></div><div class="due-retrieval" *ngIf="diagnosticState?.due?.length"><h3>Due for recall</h3><button class="text-link" *ngFor="let due of diagnosticState.due" (click)="startRetrieval(due.competencyId)" [disabled]="checkBusy">{{ due.competencyId }} · due {{ formatDate(due.dueAt) }}</button></div><section id="recall-check" class="recall-check" *ngIf="activeCheck"><p class="field-note">{{ activeCheck.competencyId }} · {{ activeCheck.exposure }} · {{ activeCheck.delay }}</p><h3>{{ activeCheck.question }}</h3><p *ngIf="activeCheck.notBeforeAt" class="field-note">Available from {{ formatDate(activeCheck.notBeforeAt) }}. Bank-item exposure is tracked; an unseen prompt does not by itself establish transfer.</p><form (ngSubmit)="submitRecall()"><label>{{ activeCheck.purpose === 'practice' ? 'Saved solution revision (read only)' : 'Your recalled answer' }}<textarea name="recallAnswer" [(ngModel)]="checkAnswer" rows="5" maxlength="18000" [disabled]="checkBusy || (!!activeCheck.answer && !checkCorrection)" [placeholder]="activeCheck.purpose === 'practice' ? 'This review is tied to the exact saved artifact revision.' : 'Try before revealing an example. It is fine to say what you do not know yet.'"></textarea></label><div class="field-row"><label>Help received<select name="recallAssistance" [(ngModel)]="checkAssistance" [disabled]="checkBusy || !!activeCheck.answer || activeCheck.requiresIndependent"><option value="unknown">Not established</option><option value="none">No help reported</option><option value="hint">Hint</option><option value="worked-example">Worked example</option></select></label><label>Transcript quality<select name="recallTranscription" [(ngModel)]="checkTranscription" [disabled]="checkBusy || !!activeCheck.answer"><option value="clear">Reviewed and clear</option><option value="uncertain">Uncertain — do not infer a gap</option><option value="corrected">Corrected</option></select></label></div><div class="coach-quick-actions"><button class="button primary" type="submit" [disabled]="checkBusy || !checkAnswer.trim() || !selectedProviderReady || (activeCheck.status === 'assessed' && !checkCorrection)">{{ checkBusy ? 'Saving and evaluating…' : checkCorrection ? 'Save correction and reassess' : activeCheck.purpose === 'practice' ? 'Retry assessment of this revision' : activeCheck.answer ? 'Retry saved answer' : 'Submit recall attempt' }}</button><button class="text-link" type="button" *ngIf="activeCheck.answer && !checkCorrection" (click)="checkCorrection = true" [disabled]="checkBusy">Correct a misunderstanding</button><button class="text-link" type="button" *ngIf="activeCheck.answer && !activeCheck.requiresIndependent" (click)="revealRecall()" [disabled]="checkBusy">Show explanation after my attempt</button></div></form><div *ngIf="activeCheck.assessment" class="recall-feedback"><strong>{{ activeCheck.assessment.status === 'assessed' ? 'Provisional assessment · ' + activeCheck.assessment.score + '/100' : 'Not assessed' }}</strong><p>{{ activeCheck.assessment.reason }}</p><section class="dimension-scores" *ngIf="activeCheck.assessment.dimensionScores?.length"><h4>Anchored competency areas</h4><article *ngFor="let dimension of activeCheck.assessment.dimensionScores"><strong>{{ dimension.label }} · {{ dimension.level }}/3</strong><blockquote *ngFor="let item of dimension.evidence"><q>{{ $any(item).quote }}</q><p>{{ $any(item).observation }}</p></blockquote></article></section><p *ngFor="let item of activeCheck.assessment.improvements">{{ item }}</p><ng-container *ngIf="!activeCheck.assessment.dimensionScores?.length"><blockquote *ngFor="let evidence of activeCheck.assessment.evidence"><q>{{ evidence.quote }}</q><p>{{ evidence.observation }}</p></blockquote></ng-container><p *ngIf="activeCheck.nextReviewAt" class="field-note">Next recall review: {{ formatDate(activeCheck.nextReviewAt) }}. Assisted success stays distinct from independent performance.</p><button class="text-link" *ngIf="activeCheck.assessment?.status === 'assessed' && activeCheck.assessment.score < 60" type="button" (click)="startRetrieval(activeCheck.competencyId)" [disabled]="checkBusy">Practice this weakness with a new question</button></div><section *ngIf="checkHelp" class="micro-lesson"><p>{{ checkScaffolding }}</p><p>{{ checkHelp.explanation }}</p><details><summary>Worked example</summary><p>{{ checkHelp.workedExample }}</p></details><p><strong>Active attempt:</strong> {{ checkHelp.activeAttempt }}</p><p class="field-note">{{ checkHelp.sourceVersion }} · <a [href]="checkHelp.sourceUrl" target="_blank" rel="noopener noreferrer">Check the source ↗</a></p></section><button class="button secondary" *ngIf="diagnosticSession?.status === 'active' && activeCheck.answer" (click)="nextDiagnostic()" [disabled]="checkBusy">Continue diagnostic</button><p class="field-note" *ngIf="diagnosticSession?.status === 'completed'">{{ diagnosticSession.stopReason }}</p></section><p *ngIf="checkError" class="error-text" role="alert">{{ checkError }}</p></section><section class="adaptive-plan" *ngIf="learningPlan"><div class="adaptive-plan-heading"><h2 *ngIf="learningPlan.weeklyMinutes > 0">Your {{ learningPlan.weeklyMinutes / 60 }}-hour rhythm</h2><h2 *ngIf="!learningPlan.weeklyMinutes">Set your weekly availability</h2><p>Scheduled work fits your available time; saved work stays in your queue. Completion is your own tracking, not proof of competence.</p></div><div class="schedule-grid" *ngIf="learningPlan.schedule?.length"><div *ngFor="let block of learningPlan.schedule"><strong>{{ block.title }}</strong><span>{{ block.count }} × {{ block.minutesEach }} minutes</span></div></div><div class="schedule-calendar" *ngIf="learningPlan.calendar?.length"><h3>Scheduled practice dates</h3><p class="field-note">Dates use {{ learningPlan.schedulingTimezone || 'UTC' }} and respect your practice days, daily limit and interview date.</p><article *ngFor="let block of learningPlan.calendar"><time [attr.datetime]="block.date">{{ formatScheduleDate(block.date) }}</time><strong>{{ block.title }}</strong><span>{{ block.minutes }} min</span></article></div><p class="field-note" *ngIf="!learningPlan.schedule?.length">No work is currently scheduled. Saved assignments remain in your backlog; change availability or ask the tutor for a useful next step.</p><p class="field-note" role="status">{{ scheduledMinutes }} minutes scheduled from {{ learningPlan.weeklyMinutes }} available. {{ learningPlan.note }}</p><details class="learner-memory" *ngIf="learningPlan.memory"><summary>Inspect the evidence your tutor can use</summary><p class="field-note">{{ learningPlan.memory.version }} · {{ learningPlan.memory.context.estimatedCharacters }} context characters · {{ learningPlan.memory.context.omitted }} observations omitted by the context bound. These observations retain uncertainty and do not establish mastery.</p><article *ngFor="let observation of learningPlan.memory.observations"><p><strong>{{ observation.competencyId }}</strong> · {{ observation.assisted ? 'assisted or not established' : 'no help reported' }} · uncertainty {{ observation.uncertainty }}</p><blockquote><q>{{ observation.quote }}</q><p>{{ observation.observation }}</p></blockquote><p class="field-note">{{ observation.rubricVersion }} · {{ observation.evaluator }} · source {{ observation.source.turnId }}</p><button class="text-link" (click)="openMemoryEvidence(observation)">Open source attempt</button><div class="coach-quick-actions" *ngIf="gapSupportEligible(observation)"><p class="field-note">Choose support for this provisional finding. Discussing it does not establish mastery; a new check must be answered without help.</p><button class="text-link" type="button" (click)="draftGapQuestion(observation)" [disabled]="!learningSupportAllowed || coachBusy">Draft a tutor question about this gap</button><button class="text-link" type="button" (click)="startRetrieval(observation.competencyId, observation.source.observationId)" [disabled]="checkBusy || !learningSupportAllowed">Check this gap with a new question</button><p class="field-note" *ngIf="!learningSupportAllowed">Finish the active exam before opening learning support.</p></div></article><p *ngIf="!learningPlan.memory.observations.length" class="field-note">No supported candidate evidence yet. Tutor statements and task completion are not evidence of competence.</p></details><div class="plan-decisions" *ngIf="learningPlan.decisions?.length"><details><summary>Why the plan changed</summary><p *ngFor="let decision of learningPlan.decisions"><strong>{{ decision.action || decision.decision }}:</strong> {{ decision.reason }}</p></details></div><h3 *ngIf="learningPlan.recommended?.length">Recommended next</h3><div class="recommended-exercises"><button *ngFor="let item of learningPlan.recommended" (click)="openExercise(item)"><strong>{{ item.title }}</strong><span>{{ item.skill }} · {{ item.minutes }} min </span></button></div></section><div class="section-heading"><div><h2>Your learning queue</h2><p>Attempt a task before asking for the solution. Marking it complete does not establish mastery or remove the need for an independent check.</p></div></div><section class="empty-state" *ngIf="!tasks.length"><h3>No tasks yet</h3><p>Ask your tutor for a plan or complete an assessed interview.</p></section><article class="learning-task" *ngFor="let task of queuedTasks" [class.task-done]="task.done"><div class="task-row"><button class="task-check" [class.checked]="task.done" [attr.aria-label]="task.done ? 'Mark ' + task.title + ' incomplete' : 'Complete ' + task.title" [attr.aria-pressed]="task.done" (click)="toggleTask(task)"><span class="task-check-box" aria-hidden="true">{{ task.done ? '✓' : '' }}</span></button><button class="task-open" (click)="expandedTask = expandedTask === task.id ? '' : task.id" [attr.aria-expanded]="expandedTask === task.id"><span class="task-category">{{ task.category }}</span><h3>{{ task.title }}</h3><span class="task-disclosure" aria-hidden="true">{{ expandedTask === task.id ? '−' : '+' }}</span></button><span class="muted small">{{ task.minutes }} min</span></div><div class="task-detail" *ngIf="expandedTask === task.id"><p>{{ task.detail }}</p><p class="field-note" *ngIf="taskPlanReason(task.id)">{{ taskPlanReason(task.id) }}</p><button class="button secondary" (click)="openTask(task)">Work on this exercise</button><button class="text-link" (click)="openSession(task.id === 'story' ? rounds[2] : task.id === 'design' ? rounds[1] : rounds[0])">Put it into practice</button></div></article><button class="text-link backlog-toggle" *ngIf="tasks.length && (tasks.length > queuedTasks.length || showBacklog)" (click)="showBacklog = !showBacklog" [attr.aria-expanded]="showBacklog">{{ showBacklog ? 'Show scheduled next actions' : 'Show all ' + tasks.length + ' saved assignments' }}</button><section class="story-bank" *ngIf="accessToken && practice"><h2>Your behavioral story bank</h2><p>Keep truthful notes you can retrieve under different questions. Separate your own action from the team's work; an unknown outcome can stay unknown.</p><article *ngFor="let story of practice.stories"><h3>{{ story.title }}</h3><p>{{ story.situation }}</p><p><strong>Your action:</strong> {{ story.action }}</p><p><strong>Ownership:</strong> {{ story.ownership }}</p><p><strong>Outcome:</strong> {{ story.outcome || 'Not established — clarify what actually changed.' }}</p><button class="text-link" (click)="rehearseStory(story)">Rehearse a different question</button></article><details><summary>Add a story in your own words</summary><form ngNativeValidate class="story-form" (ngSubmit)="saveStory()"><label>Title<input name="storyTitle" [(ngModel)]="storyDraft.title" maxlength="200" required></label><label>Situation<textarea name="storySituation" [(ngModel)]="storyDraft.situation" (ngModelChange)="prepareStorySource()" maxlength="1500" required rows="2"></textarea></label><label>Your action<textarea name="storyAction" [(ngModel)]="storyDraft.action" (ngModelChange)="prepareStorySource()" maxlength="2000" required rows="2"></textarea></label><label>Your ownership<input name="storyOwnership" [(ngModel)]="storyDraft.ownership" (ngModelChange)="prepareStorySource()" maxlength="1000" required placeholder="What did you personally decide or do?"></label><label>Trade-offs<input name="storyTradeoffs" [(ngModel)]="storyDraft.tradeoffs" (ngModelChange)="prepareStorySource()" maxlength="1500" required></label><label>Real outcome, if known<input name="storyOutcome" [(ngModel)]="storyDraft.outcome" (ngModelChange)="prepareStorySource()" maxlength="1500"></label><label>Competencies, separated by commas<input name="storyCompetencies" [(ngModel)]="storyCompetencies" maxlength="800" required></label><label>Review your exact source statement<textarea name="storySource" [(ngModel)]="storyDraft.sourceQuote" maxlength="8000" required rows="5"></textarea></label><label class="story-confirm"><input type="checkbox" name="storyConfirmed" [(ngModel)]="storyDraft.confirmed" required> I confirm these are my own experiences and statements.</label><button class="button secondary" type="submit" [disabled]="practiceBusy">{{ practiceBusy ? 'Saving…' : 'Save confirmed story' }}</button></form></details><div class="outcome-consent"><label><input type="checkbox" [checked]="practice.consent?.enabled" (change)="setOutcomeConsent($any($event.target).checked)" [disabled]="practiceBusy"> Allow learning-outcome measurement</label><p class="field-note">Optional practice metadata distinguishes assisted work from independent checks. Participation and task completion do not prove faster learning. You can withdraw consent here.</p><p class="field-note">{{ practice.outcomes?.length || 0 }} candidate-reported events. These are self-reports, not verified independent performance or research evidence.</p><details *ngIf="practice.consent?.enabled"><summary>Record a practice event</summary><form ngNativeValidate class="story-form" (ngSubmit)="recordOutcome()"><label>Competency<input name="outcomeCompetency" [(ngModel)]="outcomeDraft.competencyId" maxlength="100" required></label><label>Practice type<select name="outcomePhase" [(ngModel)]="outcomeDraft.phase"><option value="baseline">Baseline</option><option value="practice">Practice</option><option value="novel-check">New question check</option><option value="delayed-check">Delayed check</option></select></label><label>Active minutes<input name="outcomeMinutes" type="number" [ngModel]="outcomeDraft.activeMinutes" (ngModelChange)="onOutcomeMinutesEdited($event)" min="0" max="480" required></label><p class="field-note" role="status">Locally measured foreground time: {{ foregroundTimingSeconds | number:'1.0-0' }} sec ({{ estimatedOutcomeMinutes }} min) since the last report or consent change. It counts only while this tab is visible and focused during active practice or a live interview; it does not measure attention or verify performance. On save, this estimate fills Active minutes unless you edit the field. It stays in this tab and is sent only when you choose Save candidate report.</p><label>Help received<select name="outcomeAssistance" [(ngModel)]="outcomeDraft.assistance"><option value="unknown">Not established</option><option value="none">No help reported</option><option value="hint">Hint</option><option value="worked-example">Worked example</option></select></label><label>Question or task identifier, if known<input name="outcomeItem" [(ngModel)]="outcomeDraft.itemId" maxlength="100"></label><label>Notes<textarea name="outcomeNote" [(ngModel)]="outcomeDraft.note" maxlength="1000" rows="2"></textarea></label><button class="button secondary" type="submit" [disabled]="practiceBusy">Save candidate report</button></form></details><details class="source-measurements" *ngIf="practice.consent?.enabled"><summary>Source-linked assessment measurements</summary><p class="field-note">These rows come from current saved assessments. They are not candidate-reported active-time events.</p><p class="field-note" *ngIf="sourceMeasurementsNote">{{ sourceMeasurementsNote }}</p><p class="field-note"><strong>Study evidence:</strong> {{ sourceMeasurementsStudyEvidence ? 'Yes' : 'No (studyEvidence=false)' }}.</p><p class="field-note" role="status" *ngIf="sourceMeasurementsBusy">Loading source-linked rows…</p><p class="error-text" role="alert" *ngIf="sourceMeasurementsError">{{ sourceMeasurementsError }} <button class="text-link" type="button" (click)="refreshSourceMeasurements()">Retry</button></p><p class="field-note" *ngIf="!sourceMeasurementsBusy && !sourceMeasurementsError && !sourceMeasurements.length">No current supported assessment rows are available.</p><article class="source-measurement-row" *ngFor="let row of sourceMeasurements"><h4>{{ row.competencyId }} · {{ row.score }}/100</h4><p>{{ row.sourceKind }} · {{ row.purpose }} · assistance: {{ row.assistance }}</p><p class="field-note">{{ formatDate(row.at) }} · {{ row.delay }} delay · exposure {{ row.exposure }}<span *ngIf="row.actualDelaySeconds !== undefined"> · {{ row.actualDelaySeconds }} sec</span></p><p class="field-note">Item {{ row.itemId }} · {{ row.rubricVersion }}<span *ngIf="row.evaluator"> · {{ row.evaluator }}</span></p></article></details><button class="text-link" *ngIf="practice.outcomes?.length || practice.consent" (click)="deleteOutcomes()" [disabled]="practiceBusy">Delete outcome reports and consent</button></div></section><p class="error-text" role="alert" *ngIf="practiceError">{{ practiceError }}</p><div class="section-heading" *ngIf="curriculum.length"><div><h2>Optional reference library</h2><p>General reference exercises, separate from your personalized AI tasks. Drafts stay in memory; use Save your work to store them in the encrypted vault.</p></div><span class="muted small">{{ curriculum.length }} exercises</span></div><details class="role-pack-library" *ngIf="rolePacks.length"><summary>Supported role packs and source-linked micro-lessons</summary><p class="field-note">These original, reviewed discussion packs are optional. Generated discussion does not imply an executable environment or verified competence.</p><section *ngFor="let pack of rolePacks"><h3>{{ pack.title }}</h3><p class="field-note">{{ pack.version }} · {{ pack.provenance.license }} · Reviewed {{ pack.reviewedAt }}</p><div class="coach-quick-actions"><button class="text-link" *ngFor="let competency of pack.competencies" (click)="activeLesson = competency">{{ competency.title }}</button></div><p *ngFor="let sample of pack.workSamples" class="field-note"><strong>{{ sample.title }} · {{ sample.mode }}:</strong> {{ sample.limitation }}</p></section></details><section class="micro-lesson" *ngIf="activeLesson"><div class="panel-top"><h3>{{ activeLesson.title }}</h3><button class="close-button" (click)="activeLesson = undefined" aria-label="Close micro-lesson">×</button></div><p>{{ activeLesson.lesson.explanation }}</p><details><summary>Worked example, if you need it</summary><p>{{ activeLesson.lesson.workedExample }}</p></details><p><strong>Your active attempt:</strong> {{ activeLesson.lesson.activeAttempt }}</p><p class="field-note">{{ activeLesson.lesson.sourceVersion }} · <a [href]="activeLesson.lesson.sourceUrl" target="_blank" rel="noopener noreferrer">Check the source ↗</a></p><button class="button secondary" (click)="attemptLesson(activeLesson)">Try with the tutor</button><button class="text-link" (click)="startRetrieval(activeLesson.id)" [disabled]="checkBusy || !backendProfile?.confirmed">Schedule a recall check</button></section><div class="curriculum-grid"><button class="curriculum-card" *ngFor="let item of curriculum" (click)="openExercise(item)" [class.current]="exercise?.id === item.id"><span>{{ item.skill }} <i>·</i> {{ item.minutes }} min</span><h3>{{ item.title }}</h3><small>{{ item.difficulty }} <b *ngIf="item.hasTests">Executable tests</b></small></button></div><section class="exercise-workbench" *ngIf="exercise"><div class="panel-top"><div><span class="task-category">{{ exercise.skill }}</span><h2>{{ exercise.title }}</h2></div><button class="close-button" (click)="closeExercise()" aria-label="Close exercise">×</button></div><p class="field-note">Try recall or your own solution before consulting examples. Browser checks are coaching checks; native execution has separate isolation and test limits.</p><button class="button secondary" (click)="saveArtifactRevision()" [disabled]="practiceBusy || !accessToken">{{ practiceBusy ? 'Saving revision…' : 'Save evidence revision' }}</button><p class="field-note" role="status" *ngIf="artifactStatus">{{ artifactStatus }}</p><details class="artifact-revisions" *ngIf="exerciseArtifacts.length"><summary>Inspect saved evidence revisions ({{ exerciseArtifacts.length }})</summary><article *ngFor="let artifact of exerciseArtifacts"><h4>Revision {{ artifact.revision }} · {{ artifact.kind }}</h4><p class="field-note">{{ artifact.id }}<br>Content hash: {{ artifact.contentHash }}<br>Saved {{ formatDate(artifact.createdAt) }}</p><button class="text-link" *ngIf="artifactCompetencyId(artifact)" (click)="assessArtifactRevision(artifact)" [disabled]="checkBusy || !selectedProviderReady">Assess this saved revision</button><p class="field-note" *ngIf="artifactCompetencyId(artifact)">This reviews the saved solution with help recorded as unknown. A later independent new-question check remains separate.</p><p class="field-note" *ngIf="!artifactCompetencyId(artifact)">This task has no competency ID for a supported assessment.</p><pre>{{ artifact.content | json }}</pre><div *ngFor="let check of artifact.checks"><p><strong>{{ check.environment }} · {{ check.testVersion }}</strong></p><p class="field-note">Applies to hash {{ check.codeHash }}</p><p *ngFor="let result of check.results">{{ result.passed ? 'Pass' : 'Fail' }}: {{ result.name }}</p><p class="error-text" *ngIf="check.error">{{ check.error }}</p></div><p class="field-note" *ngIf="!artifact.checks?.length">No execution check is attached to this revision.</p></article></details><p class="exercise-prompt">{{ exercise.prompt }}</p><div class="exercise-deliverable"><strong>Your deliverable</strong><p>{{ exercise.deliverable }}</p></div><label *ngIf="optionalWorkSampleFormats">Work sample format<select aria-label="Work sample format" [(ngModel)]="workSampleFormat"><option value="text">Written answer</option><option value="code">Code</option><option value="diagram">System sketch</option></select></label><div class="lab-editor" *ngIf="exercise.hasTests || (optionalWorkSampleFormats && workSampleFormat === 'code')"><div class="editor-toolbar"><span>{{ exercise.hasTests ? 'TypeScript / JavaScript' : 'Code' }}</span><span>{{ exercise.hasTests ? 'Browser sandbox' : 'Saved for review' }}</span></div><textarea class="code-input" [(ngModel)]="labCode" (ngModelChange)="onLabCodeChanged()" (paste)="sessionStage === 'live' && preventPaste($event)" spellcheck="false" aria-label="Exercise code" rows="13"></textarea><p class="field-note" *ngIf="!exercise.hasTests">This code is saved for review. No executable checks are available for this task.</p><ng-container *ngIf="exercise.hasTests"><div class="lab-actions"><span>Tests run in an isolated browser frame. Your code is never executed by the local service.</span><button class="button primary" (click)="runLab()" [disabled]="labBusy || !accessToken">{{ labBusy ? 'Running tests…' : 'Run tests' }}</button></div><p class="field-note" *ngIf="!accessToken">Unlock the local service in Connections to transpile and run this exercise.</p><div class="lab-result" *ngFor="let result of labResults" [class.failed]="!result.passed"><span>{{ result.passed ? '✓' : '×' }}</span>{{ result.message }}</div><p class="error-text" *ngIf="labError">{{ labError }}</p><p class="field-note" *ngIf="labResults.length">Passing these tests checks the supplied cases. It does not replace code review or an interview assessment.</p></ng-container></div><div class="native-lab" *ngIf="exercise.id === 'signals' || exercise.id === 'race'"><div class="editor-toolbar"><span>Real {{ exercise.id === 'signals' ? 'Angular signals' : 'RxJS' }} exercise</span><span>Optional local container</span></div><p class="native-instruction">{{ nativeLab?.exercises?.[exercise.id]?.instruction || 'Unlock the local service to load this Angular / RxJS exercise.' }}</p><textarea class="code-input" [(ngModel)]="nativeCode" (ngModelChange)="onNativeCodeChanged()" spellcheck="false" rows="10" aria-label="Angular or RxJS exercise code"></textarea><div class="lab-actions"><span>{{ nativeLab?.message || 'Container availability has not been checked.' }}</span><button class="button primary" (click)="runNativeLab()" [disabled]="nativeBusy || !nativeLab?.ready || !nativeCode.trim()">{{ nativeBusy ? 'Running locally…' : 'Run in container' }}</button></div><div class="lab-result" *ngFor="let result of nativeResults" [class.failed]="!result.passed"><span>{{ result.passed ? '✓' : '×' }}</span>{{ result.message }}</div><p class="error-text" *ngIf="nativeError">{{ nativeError }}</p><p class="field-note">Local container checks are practice evidence, not a tamper-proof assessment.</p></div><div class="diagram-editor" *ngIf="exercise.round === 'design' || (optionalWorkSampleFormats && workSampleFormat === 'diagram')"><h3>System sketch</h3><p>Add components, then select two to connect them. Select a component again to deselect.</p><div class="diagram-controls"><input [(ngModel)]="nodeLabel" placeholder="Component name, e.g. Angular client" maxlength="35" (keyup.enter)="addNode()" aria-label="New component name"><button class="button secondary" (click)="addNode()" [disabled]="!nodeLabel.trim()">Add component</button><button class="text-link" (click)="removeNode()" [disabled]="!selectedNode">Remove selected</button></div><div class="diagram-surface"><svg [attr.viewBox]="'0 0 600 ' + (diagramNodes.length > 9 ? 475 : 370)" aria-label="Editable system diagram"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#91a880" stroke="none"/></marker></defs><line *ngFor="let edge of diagramEdges" [attr.x1]="nodePosition(edge.from, 'x') + 75" [attr.y1]="nodePosition(edge.from, 'y') + 26" [attr.x2]="nodePosition(edge.to, 'x') + 75" [attr.y2]="nodePosition(edge.to, 'y') + 26" marker-end="url(#arrow)"/><g *ngFor="let node of diagramNodes" (click)="chooseNode(node.id)" (keydown.enter)="chooseNode(node.id)" tabindex="0" role="button" [attr.aria-label]="'Select ' + node.label" [class.selected]="selectedNode === node.id"><rect [attr.x]="node.x" [attr.y]="node.y" width="150" height="52" rx="7"/><text [attr.x]="node.x+75" [attr.y]="node.y+30" text-anchor="middle">{{ node.label }}</text></g></svg><span class="diagram-empty" *ngIf="!diagramNodes.length">Add the first component to start your sketch.</span></div><label class="explanation-label">Architecture notes<textarea [(ngModel)]="diagramNote" (ngModelChange)="saveDiagram()" rows="4" placeholder="Explain boundaries, data flow, security, failure handling, and trade-offs."></textarea></label></div><label class="explanation-label">{{ exercise.hasTests ? 'Explain your solution and trade-offs' : 'Your answer and reasoning' }}<textarea [(ngModel)]="exerciseAnswer" rows="6" placeholder="Make your assumptions explicit. Use a concrete example and explain how you would verify the result."></textarea></label><details class="exercise-rubric"><summary>Review criteria</summary><ul><li *ngFor="let criterion of exercise.rubric">{{ criterion }}</li></ul></details><div class="exercise-actions"><a *ngIf="exercise.sourceUrl" [href]="exercise.sourceUrl" target="_blank" rel="noopener noreferrer">Reference documentation ↗</a><button class="button secondary" (click)="saveExercise()">Save your work</button><button class="button secondary" (click)="reviewExerciseWithTutor()" [disabled]="coachBusy || !accessToken || !selectedProviderReady">Get tutor feedback</button></div></section></div>
-
-    <div class="page progress-page" *ngIf="view === 'Progress'"><div class="page-heading"><div><h1>Practice progress</h1></div><button class="button primary" (click)="openSession()">Practise now</button></div><div class="metric-grid"><section><span>Interviews completed</span><strong>{{ sessions.length }}</strong><small>Vault + temporary sessions</small></section><section><span>Time spent interviewing</span><strong>{{ totalMinutes }}<em> min</em></strong></section><section><span>Learning tasks completed</span><strong>{{ completedTasks }}<em> / {{ tasks.length }}</em></strong><small>Marked complete by you</small></section></div><section class="skill-signals" *ngIf="learningPlan?.signals?.length"><div class="section-heading"><div><h2>Patterns in your practice</h2><p>Based on comparable, independently answered sessions.</p></div></div><article *ngFor="let signal of learningPlan.signals"><div><h3>{{ signal.skill }}</h3><span>{{ signal.independentAttempts }} independent answers · latest {{ signal.latestScore }}/100</span></div><strong>{{ signal.trend === 'insufficient_evidence' ? 'More evidence needed' : signal.trend === 'needs_review' ? 'Needs review' : signal.trend === 'improving' ? 'Improving' : 'Plateau' }}</strong><p>{{ signal.next }}</p><blockquote *ngFor="let quote of signal.evidence">{{ quote }}</blockquote></article><p class="field-note">{{ learningPlan.note }}</p></section><section class="progress-panel" *ngIf="sessions.length"><div class="panel-top"><div><h2>Assessment evidence</h2></div></div><div class="latest-assessment" *ngIf="latestAssessment"><strong>{{ latestAssessment.score }}/100</strong><p>Round assessment · {{ latestAssessment.confidence }} confidence</p><section class="dimension-scores" *ngIf="latestAssessment.dimensionScores?.length"><h3>Anchored competency areas</h3><article *ngFor="let dimension of latestAssessment.dimensionScores"><strong>{{ dimension.label }} · {{ dimension.level }}/3</strong><blockquote *ngFor="let item of dimension.evidence"><q>{{ $any(item).quote }}</q><p>{{ $any(item).observation }}</p></blockquote></article></section><blockquote *ngFor="let evidence of latestAssessment.evidence"><q>{{ evidence.quote }}</q><p>{{ evidence.observation }}</p></blockquote></div><p class="assessment-explainer">{{ latestAssessment ? 'The round score summarizes assessed answers. Separate rubric-area scores are not available; review the evidence and coverage before drawing conclusions.' : sessions.length ? 'You have saved practice to reflect on. These sessions have not received a valid automated assessment.' : 'Complete your first interview to start building a record. No readiness score has been assigned.' }}</p></section><div class="section-heading"><div><h2>Practice timeline</h2></div></div><div class="empty-state" *ngIf="!sessions.length"><h3>No sessions yet</h3><p>Complete a round to see your history.</p><button class="button secondary" (click)="go('Interviews')">Explore interviews</button></div><div class="timeline-item" *ngFor="let session of sessions"><span class="timeline-dot"></span><span><strong>{{ session.title }}</strong><p>{{ formatDate(session.date) }} · {{ session.minutes }} minutes · {{ session.answers }} answers</p></span><span class="assessment-tag">{{ session.assessment?.status === 'assessed' ? 'Assessment available' : 'Not assessed' }}</span></div></div>
-
-    <div class="page profile-page" *ngIf="view === 'Profile'"><div class="page-heading"><div><h1>Profile & goals</h1></div></div><section class="onboarding-callout"><div><h2>Personalize your practice</h2><p>Type or dictate a short discovery conversation with your tutor. Known confirmed details are reused; review extracted facts before saving. Your experience, goals and observed performance are kept distinct.</p></div><button class="button secondary" (click)="startProfileChat()">Build profile with AI tutor</button></section><form ngNativeValidate (ngSubmit)="saveProfile()" class="profile-form"><section class="form-section"><div class="form-section-title"><h2>About you</h2></div><div class="form-fields"><div class="field-row"><label>Name<input name="name" [(ngModel)]="profile.name" required pattern=".*\S.*" title="Enter your name using at least one non-space character." maxlength="80"></label><label>Experience<input name="experience" [(ngModel)]="profile.experience" maxlength="120" placeholder="For example, 3 years in product engineering"></label></div><label>Target role<input name="role" [(ngModel)]="profile.role" required pattern=".*\S.*" title="Enter a target role using at least one non-space character." maxlength="120"></label><div class="field-row"><label>Based in<input name="location" [(ngModel)]="profile.location"></label><label>Target markets<input name="market" [(ngModel)]="profile.targetMarket"></label></div><ng-container *ngIf="accessToken && backendProfile"><label>Current or recent employer <span class="optional-label">optional</span><input name="employer" [(ngModel)]="backendProfile.employer" maxlength="300"></label><label>Skills and technology stack<textarea name="stack" [ngModel]="profileList('stack')" (ngModelChange)="setProfileList('stack', $event)" rows="3" placeholder="One skill per line, or separate with commas"></textarea></label><label>Gaps to work on<textarea name="gaps" [ngModel]="profileList('gaps')" (ngModelChange)="setProfileList('gaps', $event)" rows="3" placeholder="Describe areas you want to strengthen"></textarea></label><label>Projects and your contribution<textarea name="projects" [ngModel]="profileList('projects')" (ngModelChange)="setProfileList('projects', $event)" rows="4" placeholder="One project per line: your role, decisions, and outcomes"></textarea></label></ng-container><label>Areas to focus on<textarea name="focus" [(ngModel)]="profile.focus" rows="3"></textarea></label></div></section><section class="form-section"><div class="form-section-title"><h2>Your preparation goal</h2></div><div class="form-fields field-row"><label>Target date<input type="date" name="target" [(ngModel)]="profile.targetDate" required></label><label>Hours each week<input type="number" name="hours" min="1" max="40" [(ngModel)]="profile.weeklyHours" required></label></div></section><section class="form-section" *ngIf="accessToken && backendProfile"><div class="form-section-title"><h2>Participation and availability</h2><p>Optional preferences help select a feasible next step. These are not competence measures.</p></div><div class="form-fields"><div class="field-row"><label>Practice language<input name="language" [(ngModel)]="backendProfile.language" maxlength="120" placeholder="For example, English"></label><label>Minutes available on a practice day<input name="dailyMinutes" [(ngModel)]="backendProfile.dailyMinutes" type="number" min="5" max="240" placeholder="Optional daily limit"></label></div><label>Practice days <span class="optional-label">optional</span><select multiple name="studyDays" [(ngModel)]="backendProfile.studyDays" size="7" aria-describedby="study-days-note"><option *ngFor="let day of studyDays" [ngValue]="day.value">{{ day.label }}</option></select></label><p class="field-note" id="study-days-note">Choose the days you can practise. Leave unselected to use the service default. Use Ctrl or Command to select multiple days on desktop.</p><label>Expected interview stages<textarea name="interviewStages" [ngModel]="profileList('interviewStages')" (ngModelChange)="setProfileList('interviewStages', $event)" rows="3" placeholder="One stage per line, if known"></textarea></label><label>Timing, language or participation accommodations<textarea name="accommodations" [(ngModel)]="backendProfile.accommodations" maxlength="1000" rows="3" placeholder="For example, extra thinking time, written questions, or camera-off participation"></textarea></label><p class="field-note">Language input is preparation context. Recognition and speech coverage depend on configured providers; this does not promise universal language support. Camera-off and typed participation are valid.</p></div></section><section class="form-section" *ngIf="accessToken && backendProfile"><div class="form-section-title"><h2>Target opportunity</h2><p>Optional context for relevant interview questions.</p></div><div class="form-fields"><div class="field-row"><label>Target company <span class="optional-label">optional</span><input name="company" [(ngModel)]="backendProfile.company" maxlength="300" placeholder="Company you are preparing for"></label><label>Company type<select name="companyType" [(ngModel)]="backendProfile.companyType"><option [ngValue]="undefined">Not specified</option><option value="mnc">MNC</option><option value="product">Product company</option><option value="startup">Startup</option><option value="bank">Bank</option></select></label></div><label>Job description <span class="optional-label">optional</span><textarea name="jobDescription" [(ngModel)]="backendProfile.jobDescription" maxlength="12000" rows="7" placeholder="Paste the role responsibilities and requirements."></textarea></label><p class="field-note">Used as preparation context, not as a claim about a company's exact interview process. Saved only when you confirm your profile.</p></div></section><section class="form-section"><div class="form-section-title"><h2>Your CV</h2></div><div class="form-fields"><label class="upload-zone"><strong *ngIf="profile.cvName">{{ profile.cvName }}</strong><span>{{ profile.cvName ? (profile.cvSize / 1024).toFixed(0) + ' KB' : 'PDF or TXT up to 5 MB' }}</span><input type="file" accept="application/pdf,.pdf,text/plain,.txt" (change)="uploadCv($event)"><span class="button secondary">{{ profile.cvName ? 'Replace file' : 'Choose file' }}</span></label><p class="field-note">Upload a text-based PDF or TXT file to extract your CV. Review the text below, then save to confirm. Original files are not retained.</p><p class="error-text" *ngIf="cvError">{{ cvError }}</p><p class="field-note" *ngIf="resumeBusy">Extracting readable text…</p><label *ngIf="backendProfile?.resumeText" class="resume-review">Review extracted CV text<textarea name="resumeText" [(ngModel)]="backendProfile.resumeText" rows="7"></textarea></label></div></section><p class="error-text" role="alert" *ngIf="profileError">{{ profileError }}</p><div class="form-actions"><span class="muted small">{{ accessToken ? 'Save to confirm these details for interviews.' : 'Temporary on this page; not saved to the encrypted vault.' }}</span><button type="submit" class="button primary" [disabled]="profileSaving || !accessToken">{{ profileSaving ? 'Saving…' : 'Save profile' }}</button></div></form></div>
-
-    <div class="page connections-page" *ngIf="view === 'Connections'"><div class="page-heading"><div><h1>Connections</h1></div></div><section class="auth-panel"><div><h2>{{ accessToken ? 'Your workspace is unlocked' : (authConfig?.deployment === 'remote' ? 'Sign in to your hosted workspace' : 'Unlock your private workspace') }}</h2><p>{{ accessToken ? authLabel + (authConfig?.deployment === 'remote' ? ' · hosted workspace' : ' · this computer only') : (authConfig?.deployment === 'remote' ? 'Use your approved GitHub account to access your private hosted vault.' : 'Local owner access works on this computer. GitHub sign-in is optional when configured.') }}</p></div><div class="auth-actions"><button *ngIf="!accessToken && authConfig?.localAuth" class="button primary" (click)="signInLocal()" [disabled]="authBusy || backend !== 'online'">{{ authBusy ? 'Signing in…' : 'Sign in as local owner' }}</button><button *ngIf="!accessToken && authConfig?.githubEnabled" class="button secondary" (click)="signInGithub()" [disabled]="authBusy">Sign in with GitHub</button><button *ngIf="accessToken" class="button secondary" (click)="signOut()">Sign out</button></div><p class="error-text" *ngIf="authError">{{ authError }}</p></section><section class="reset-panel" *ngIf="accessToken"><div><h2>Start from scratch</h2><p>Delete your profile, interviews, saved work, learning progress, and tutor history from this account.</p></div><button class="button danger" (click)="resetWorkspace()" [disabled]="authBusy">{{ authBusy ? 'Deleting…' : 'Delete my data and sign out' }}</button><p class="error-text" role="alert" *ngIf="authError">{{ authError }}</p></section><section class="connection-panel"><div class="connection-panel-header"><div><h2>{{ authConfig?.deployment === 'remote' ? 'Hosted interview service' : 'Local interview service' }}</h2><p>{{ authConfig?.deployment === 'remote' ? 'Authenticated private API' : 'Private connection on your computer' }}</p></div><span class="connection-status" [class.online]="backend === 'online' && !connectionBusy">{{ connectionBusy ? 'Checking' : backend === 'online' ? 'Connected' : 'Offline' }}</span></div><p>{{ backendMessage }}</p><div class="endpoint-row"><span>Service address</span><code>{{ serviceAddress }}</code></div><button class="button secondary" (click)="checkConnection()" [disabled]="connectionBusy || authBusy">{{ backend === 'checking' ? 'Checking…' : 'Check connection' }}</button></section><div class="section-heading"><div><h2>AI provider</h2><p>Choose the provider for your next connected interview.</p></div></div><div class="provider-grid"><button *ngFor="let provider of providers" class="provider-card" [class.selected]="harness === provider.id" (click)="harness = provider.id"><strong>{{ provider.name }}</strong><span class="radio-indicator"></span><small>{{ provider.ready ? 'Ready' : provider.message }}</small></button></div><div class="provider-checks" *ngIf="providers.length"><button class="text-link" *ngFor="let provider of providers" (click)="checkProvider(provider.id)" [disabled]="checkingProvider === provider.id">{{ checkingProvider === provider.id ? 'Checking…' : 'Check ' + provider.name }}</button></div><p class="field-note" *ngIf="!accessToken">Unlock your workspace to check installed AI providers.</p><details class="setup-note provider-setup"><summary>Provider setup</summary><div><p>Install and sign in to Codex, Claude Code, OpenCode, or Antigravity in your terminal, then check the connection. Codex and OpenCode can use permitted local authentication. Claude requires ANTHROPIC_API_KEY; Antigravity requires GEMINI_API_KEY in the companion environment. Credentials are never entered in this page. A detected executable is not a guarantee that its account or selected model can answer.</p></div></details><section class="setup-note" *ngIf="accessToken"><div><h3>Private voice dictation</h3><p>{{ localSpeechMessage || 'Checking local speech…' }}</p><p *ngIf="speechDestinationLabel">{{ speechDestinationLabel }}</p><p *ngIf="!localSpeechReady">Run <code>npm run setup:speech</code> after installing whisper.cpp and ffmpeg. Check connection again when the model is ready.</p></div></section><section class="backup-panel" *ngIf="accessToken"><h2>Encrypted backup</h2><p>Export your profile, sessions, and learning tasks. Keep this passphrase separately; it cannot be recovered.</p><label>Backup passphrase<input type="password" [(ngModel)]="backupPassphrase" placeholder="At least 12 characters" autocomplete="new-password"></label><div class="backup-actions"><button class="button secondary" (click)="exportBackup()" [disabled]="backupBusy">Export encrypted backup</button><label class="button secondary import-button">Restore backup<input type="file" accept="application/json,.json" (change)="importBackup($event)" [disabled]="backupBusy"></label></div><p class="error-text" *ngIf="backupError">{{ backupError }}</p></section></div>
-  </main>
+    <div class="page interviews-page" *ngIf="view === 'Interviews'">
+<div class="page-heading">
+<div>
+<h1>Your interview room</h1>
 </div>
+<span class="target-pill" *ngIf="sessions.length">{{ sessions.length }} completed</span>
+</div>
+<div class="service-notice" *ngIf="!configured" [class.connected]="configured">
+<span class="status-dot" [class.online]="configured">
+</span>
+<span>{{ backendMessage }}</span>
+<button (click)="go('Connections')">Manage connection</button>
+</div>
+<section class="continue-rounds" *ngIf="activeInterviews.length">
+<div class="section-heading">
+<div>
+<h2>Continue a round</h2>
+<p>Your saved draft and timer resume from the encrypted vault.</p>
+</div>
+</div>
+<article class="continue-round" *ngFor="let interview of activeInterviews">
+<div>
+<h3>{{ roundForType(interview.round).title }}</h3>
+<p>Started {{ formatDate(interview.createdAt) }} · {{ interview.mode === 'exam' ? 'Strict' : 'Practice' }} mode · {{ ((interview.elapsedSeconds || 0) / 60).toFixed(0) }} min active</p>
+</div>
+<button class="button primary" (click)="resumeInterview(interview)">Continue round</button>
+</article>
+</section>
+<details class="interview-loop practice-details">
+<summary>View interview plan</summary>
+<div class="loop-grid">
+<article *ngFor="let item of interviewLoop" [class.round-completed]="item.latest">
+<span class="loop-status">{{ item.active ? 'In progress' : item.latest ? 'Completed ' + formatDate(item.latest.date) : 'Not started' }}</span>
+<h3>{{ item.round.title }}</h3>
+<p>{{ item.round.duration }} min · {{ item.round.category }}</p>
+<button class="text-link" (click)="item.active ? resumeInterview(item.active) : openSession(item.round)">{{ item.active ? 'Continue round' : item.latest ? 'Practise again' : 'Start round' }} <span>{{ item.latest && !item.active ? '✓' : '↗' }}</span>
+</button>
+</article>
+</div>
+</details>
+<div class="section-heading">
+<div>
+<h2>Choose any round</h2>
+</div>
+</div>
+<div class="round-grid">
+<article class="round-card" *ngFor="let round of allRounds">
+<span class="round-category">{{ round.category }} <span>·</span> {{ round.duration }} min</span>
+<h2>{{ round.title }}</h2>
+<p>{{ round.description }}</p>
+<button class="button secondary" (click)="openSession(round)">Practise this round</button>
+</article>
+</div>
+<div class="section-heading">
+<div>
+<h2>Previous sessions</h2>
+<p>Your interviews are saved privately in your encrypted vault.</p>
+</div>
+</div>
+<section class="empty-state" *ngIf="!sessions.length">
+<h3>No sessions yet</h3>
+<p>Your completed interviews appear here.</p>
+</section>
+<button class="history-row" *ngFor="let session of sessions; let index = index" (click)="openReport(session)" [attr.aria-expanded]="selectedHistory?.id === session.id" [attr.aria-controls]="selectedHistory?.id === session.id ? 'session-report-' + index : null">
+<span>
+<strong>{{ session.title }}</strong>
+<small>{{ formatDate(session.date) }} · {{ session.minutes }} min · {{ session.answers }} answers</small>
+</span>
+<span class="assessment-tag">{{ session.assessment?.status === 'assessed' ? 'Assessment available' : 'Not assessed' }}</span>
+<span aria-hidden="true">{{ selectedHistory?.id === session.id ? '⌃' : '⌄' }}</span>
+</button>
+<section class="transcript-card" *ngIf="selectedHistory" [id]="'session-report-' + sessions.indexOf(selectedHistory)">
+<h2>{{ selectedHistory.title }} report</h2>
+<p class="muted small">Connected interview · encrypted vault · {{ selectedHistory.strict ? 'Strict mode' : 'Practice mode' }}</p>
+<ng-container *ngTemplateOutlet="reportDetails; context: { $implicit: selectedHistory }">
+</ng-container>
+<div class="assessment-detail" *ngIf="selectedHistory.assessment?.status === 'assessed'">
+<h3>Round assessment · {{ selectedHistory.assessment.score }}/100</h3>
+<p *ngFor="let item of selectedHistory.assessment.improvements">{{ item }}</p>
+<blockquote *ngFor="let evidence of selectedHistory.assessment.evidence">
+<q>{{ evidence.quote }}</q>
+<p>{{ evidence.observation }}</p>
+</blockquote>
+</div>
+<details class="answer-history"><summary>Full interview transcript</summary>
+<div class="transcript-turn" *ngFor="let turn of selectedHistory.transcript">
+<strong>{{ turn.role === 'interviewer' ? 'Interviewer' : 'You' }}</strong>
+<p>{{ turn.content }}</p>
+</div>
+</details>
+@defer (on immediate) {
+<app-expansion *ngIf="accessToken" area="report" [api]="api" [token]="accessToken" [sessions]="sessions" [interviewId]="selectedHistory.id" (changed)="loadRemote()"></app-expansion>
+}
+</section>
+@defer (on immediate) {
+<app-expansion *ngIf="workspaceReady && accessToken && !selectedHistory" area="interviews" [api]="api" [token]="accessToken" [sessions]="sessions" (prepare)="preparePanelStage($event)" (changed)="loadRemote()"></app-expansion>
+}
+</div>
+
+    <div class="page learning-page" *ngIf="view === 'Learning'">
+<div class="page-heading"><div><h1>Your learning plan</h1><p>Practise one correction, then check it without help.</p></div></div>
+<nav class="section-tabs" aria-label="Learning activities"><button *ngFor="let tab of learningTabs" (click)="setLearningTab(tab.id)" [class.active]="learningTab === tab.id" [attr.aria-current]="learningTab === tab.id ? 'page' : null">{{ tab.label }}</button></nav>
+<section class="source-context" *ngIf="practiceSourceSession"><p>Practice linked to <strong>{{ practiceSourceSession.title }}</strong>. Assisted work stays separate from independent evidence.</p><button class="text-link" (click)="returnToSourceReport()">Return to source report</button></section>
+<ng-container *ngIf="learningTab === 'tutor'"><section class="coach-panel" aria-labelledby="coach-heading">
+<div class="panel-top">
+<div>
+<h2 id="coach-heading">Your AI tutor</h2>
+</div>
+</div>
+<div class="coach-provider">
+<label for="coach-provider">AI provider</label>
+<select id="coach-provider" [(ngModel)]="harness" [disabled]="coachBusy">
+<option value="codex">Codex</option>
+<option value="claude">Claude Code</option>
+<option value="opencode">OpenCode</option>
+<option value="antigravity">Antigravity</option>
+</select>
+<span>{{ selectedProviderReady ? 'Ready' : 'Connect this provider to chat' }}</span>
+<button class="text-link" (click)="go('Connections')">Manage connection</button>
+</div>
+<p *ngIf="!accessToken" class="field-note">Sign in to use the tutor and save your conversation.</p>
+<div class="coach-quick-actions" aria-label="Tutor teaching choices">
+<button class="text-link" (click)="startProfileChat()">Discover missing profile details</button>
+<button class="text-link" (click)="coachPrompt('Explain the concept I am working on directly, with a short verified example, then give me one active attempt. Keep my useful tasks unchanged.')">Explain directly</button>
+<button class="text-link" (click)="checkWhereToStart()" [disabled]="checkBusy || coachBusy">Check where to start</button>
+<button class="text-link" (click)="coachPrompt('Give me an independent recall or transfer check on an unresolved gap. Let me answer before showing a solution; do not include hints.')">Independent check</button>
+</div>
+<div class="coach-conversation" role="log" aria-label="Tutor conversation" aria-live="polite">
+<article *ngFor="let message of coachMessages" class="coach-message" [class.from-user]="message.role === 'user'">
+<strong>{{ message.role === 'user' ? 'You' : 'Tutor' }}</strong>
+<p>{{ message.content }}</p>
+</article>
+</div>
+<button class="text-link" *ngIf="coachMessages.length" (click)="readCoachReply()" [disabled]="coachBusy || coachDictating || coachTranscribing || coachSpeechStarting" [attr.aria-pressed]="coachSpeaking">{{ coachSpeaking ? 'Stop reading tutor reply' : 'Read latest tutor reply aloud' }}</button>
+<p role="status" class="field-note" *ngIf="coachBusy">Thinking… This can take up to two minutes.</p>
+<div class="coach-suggestions" *ngIf="suggestionEntries.length">
+<h3>Review suggested profile details</h3>
+<p>These are suggestions. Apply them to your draft, review the profile, then save to confirm.</p>
+<dl>
+<ng-container *ngFor="let item of suggestionEntries">
+<dt>{{ item.label }}</dt>
+<dd>{{ item.value }}</dd>
+</ng-container>
+</dl>
+<button class="button secondary" (click)="applyProfileSuggestions()">Apply suggestions to profile draft</button>
+<button class="text-link" (click)="profileSuggestions = undefined; profileSuggestionSources = undefined">Dismiss suggestions</button>
+</div>
+<div class="teaching-action" *ngIf="teachingActionLabel">
+<strong>Tutor approach: {{ teachingActionLabel }}</strong>
+<p *ngIf="learningPlan.planReason || learningPlan.teachingAction.reason">{{ learningPlan.planReason || learningPlan.teachingAction.reason }}</p>
+</div>
+<form class="coach-compose" (ngSubmit)="sendCoach()">
+<label for="coach-message">Message your tutor</label>
+<textarea id="coach-message" name="coachMessage" [(ngModel)]="coachInput" (ngModelChange)="onCoachInputChanged()" rows="3" maxlength="12000" [disabled]="coachBusy || coachTranscribing" placeholder="Ask a question, correct a misunderstanding, or plan your practice…">
+</textarea>
+<div class="coach-actions">
+<span class="field-note">Saved privately with your workspace. Review transcript text and AI suggestions before sending or confirming them.</span>
+<button type="button" class="button secondary" (click)="toggleCoachDictation()" [disabled]="coachBusy || coachSpeechStarting || coachTranscribing || !accessToken" [attr.aria-pressed]="coachDictating">{{ coachSpeechStarting ? 'Starting microphone…' : coachTranscribing ? 'Transcribing…' : coachDictating ? 'Stop and review dictation' : 'Dictate message' }}</button>
+<button class="button primary" type="submit" [disabled]="coachBusy || coachSpeechStarting || coachDictating || coachTranscribing || !coachInput.trim() || !accessToken || !selectedProviderReady">{{ coachBusy ? 'Thinking…' : 'Send to tutor' }}</button>
+</div>
+</form>
+<p class="field-note">{{ authConfig?.deployment === 'remote' ? 'Dictation sends a short audio clip to your authenticated hosted API for Whisper transcription.' : 'Dictation sends a short audio clip to the companion on this computer for Whisper transcription.' }} It never submits your message automatically. Typing is equally supported.</p>
+<section data-testid="coach-dictation-preview" *ngIf="coachDictating || coachTranscribing" aria-label="Dictation transcript preview">
+<p role="status">{{ coachDictationPreviewStatus }}</p><blockquote *ngIf="coachDictationPreview">{{ coachDictationPreview }}</blockquote><p class="field-note">Delayed Whisper snapshots update about every five seconds when transcription is available; this is provisional text, not word-by-word streaming. Your editable draft changes only after you stop.</p>
+</section>
+<p *ngIf="coachSpeechError" class="error-text" role="alert">{{ coachSpeechError }}</p>
+<div *ngIf="coachError" class="coach-error" role="alert">
+<p class="error-text">{{ coachError }}</p>
+<button *ngIf="coachRetryMessage" class="button secondary" (click)="sendCoach(true)" [disabled]="coachBusy">Retry tutor message</button>
+</div>
+</section>
+</ng-container>
+<ng-container *ngIf="learningTab === 'practice'">
+<section class="exercise-workbench" *ngIf="exercise">
+<div class="panel-top">
+<div>
+<span class="task-category">{{ exercise.skill }}</span>
+<h2>{{ exercise.title }}</h2>
+</div>
+<button class="close-button" (click)="closeExercise()" aria-label="Close exercise">×</button>
+</div>
+<p class="field-note">Try recall or your own solution before consulting examples. Browser checks are coaching checks; native execution has separate isolation and test limits.</p>
+<button class="button secondary" (click)="saveArtifactRevision()" [disabled]="practiceBusy || !accessToken">{{ practiceBusy ? 'Saving revision…' : 'Save evidence revision' }}</button>
+<p class="field-note" role="status" *ngIf="artifactStatus">{{ artifactStatus }}</p>
+<details class="artifact-revisions" *ngIf="exerciseArtifacts.length">
+<summary>Inspect saved evidence revisions ({{ exerciseArtifacts.length }})</summary>
+<article *ngFor="let artifact of exerciseArtifacts">
+<h4>Revision {{ artifact.revision }} · {{ artifact.kind }}</h4>
+<p class="field-note">{{ artifact.id }}<br>Content hash: {{ artifact.contentHash }}<br>Saved {{ formatDate(artifact.createdAt) }}</p>
+<button class="text-link" *ngIf="artifactCompetencyId(artifact)" (click)="assessArtifactRevision(artifact)" [disabled]="checkBusy || !selectedProviderReady">Assess this saved revision</button>
+<p class="field-note" *ngIf="artifactCompetencyId(artifact)">This reviews the saved solution with help recorded as unknown. A later independent new-question check remains separate.</p>
+<p class="field-note" *ngIf="!artifactCompetencyId(artifact)">This task has no competency ID for a supported assessment.</p>
+<pre *ngIf="artifact.content.code">{{ artifact.content.code }}</pre><p *ngIf="artifact.content.text">{{ artifact.content.text }}</p><ul *ngIf="artifact.content.nodes"><li *ngFor="let node of artifact.content.nodes">{{ node.label }}</li></ul><p *ngIf="artifact.content.note">{{ artifact.content.note }}</p>
+<div *ngFor="let check of artifact.checks">
+<p>
+<strong>{{ check.environment }} · {{ check.testVersion }}</strong>
+</p>
+<p class="field-note">Applies to hash {{ check.codeHash }}</p>
+<p *ngFor="let result of check.results">{{ result.passed ? 'Pass' : 'Fail' }}: {{ result.name }}</p>
+<p class="error-text" *ngIf="check.error">{{ check.error }}</p>
+</div>
+<p class="field-note" *ngIf="!artifact.checks?.length">No execution check is attached to this revision.</p>
+</article>
+</details>
+<p class="exercise-prompt">{{ exercise.prompt }}</p>
+<div class="exercise-deliverable">
+<strong>Your deliverable</strong>
+<p>{{ exercise.deliverable }}</p>
+</div>
+<label *ngIf="optionalWorkSampleFormats">Work sample format<select aria-label="Work sample format" [(ngModel)]="workSampleFormat">
+<option value="text">Written answer</option>
+<option value="code">Code</option>
+<option value="diagram">System sketch</option>
+</select>
+</label>
+<div class="lab-editor" *ngIf="exercise.hasTests || (optionalWorkSampleFormats && workSampleFormat === 'code')">
+<div class="editor-toolbar">
+<span>{{ exercise.hasTests ? 'TypeScript / JavaScript' : 'Code' }}</span>
+<span>{{ exercise.hasTests ? 'Browser sandbox' : 'Saved for review' }}</span>
+</div>
+<textarea class="code-input" [(ngModel)]="labCode" (ngModelChange)="onLabCodeChanged()" spellcheck="false" aria-label="Exercise code" rows="13">
+</textarea>
+<p class="field-note" *ngIf="!exercise.hasTests">This code is saved for review. No executable checks are available for this task.</p>
+<ng-container *ngIf="exercise.hasTests">
+<div class="lab-actions">
+<span>Tests run in an isolated browser frame. Your code is never executed by the local service.</span>
+<button class="button primary" (click)="runLab()" [disabled]="labBusy || !accessToken">{{ labBusy ? 'Running tests…' : 'Run tests' }}</button>
+</div>
+<p class="field-note" *ngIf="!accessToken">Unlock the local service in Connections to transpile and run this exercise.</p>
+<div class="lab-result" *ngFor="let result of labResults" [class.failed]="!result.passed">
+<span>{{ result.passed ? '✓' : '×' }}</span>{{ result.message }}</div>
+<p class="error-text" *ngIf="labError">{{ labError }}</p>
+<p class="field-note" *ngIf="labResults.length">Passing these tests checks the supplied cases. It does not replace code review or an interview assessment.</p>
+</ng-container>
+</div>
+<div class="native-lab" *ngIf="exercise.id === 'signals' || exercise.id === 'race'">
+<div class="editor-toolbar">
+<span>Real {{ exercise.id === 'signals' ? 'Angular signals' : 'RxJS' }} exercise</span>
+<span>Optional local container</span>
+</div>
+<p class="native-instruction">{{ nativeLab?.exercises?.[exercise.id]?.instruction || 'Unlock the local service to load this Angular / RxJS exercise.' }}</p>
+<textarea class="code-input" [(ngModel)]="nativeCode" (ngModelChange)="onNativeCodeChanged()" spellcheck="false" rows="10" aria-label="Angular or RxJS exercise code">
+</textarea>
+<div class="lab-actions">
+<span>{{ nativeLab?.message || 'Container availability has not been checked.' }}</span>
+<button class="button primary" (click)="runNativeLab()" [disabled]="nativeBusy || !nativeLab?.ready || !nativeCode.trim()">{{ nativeBusy ? 'Running locally…' : 'Run in container' }}</button>
+</div>
+<div class="lab-result" *ngFor="let result of nativeResults" [class.failed]="!result.passed">
+<span>{{ result.passed ? '✓' : '×' }}</span>{{ result.message }}</div>
+<p class="error-text" *ngIf="nativeError">{{ nativeError }}</p>
+<p class="field-note">Local container checks are practice evidence, not a tamper-proof assessment.</p>
+</div>
+<div class="diagram-editor" *ngIf="exercise.round === 'design' || (optionalWorkSampleFormats && workSampleFormat === 'diagram')">
+<h3>System sketch</h3>
+<p>Add components, then select two to connect them. Select a component again to deselect.</p>
+<div class="diagram-controls">
+<input [(ngModel)]="nodeLabel" placeholder="Component name, e.g. Angular client" maxlength="35" (keyup.enter)="addNode()" aria-label="New component name">
+<button class="button secondary" (click)="addNode()" [disabled]="!nodeLabel.trim()">Add component</button>
+<button class="text-link" (click)="removeNode()" [disabled]="!selectedNode">Remove selected</button>
+</div>
+<div class="diagram-surface">
+<svg [attr.viewBox]="'0 0 600 ' + (diagramNodes.length > 9 ? 475 : 370)" aria-label="Editable system diagram">
+<defs>
+<marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+<path d="M0,0 L0,6 L8,3 z" fill="#91a880" stroke="none"/>
+</marker>
+</defs>
+<line *ngFor="let edge of diagramEdges" [attr.x1]="nodePosition(edge.from, 'x') + 75" [attr.y1]="nodePosition(edge.from, 'y') + 26" [attr.x2]="nodePosition(edge.to, 'x') + 75" [attr.y2]="nodePosition(edge.to, 'y') + 26" marker-end="url(#arrow)"/>
+<g *ngFor="let node of diagramNodes" (click)="chooseNode(node.id)" (keydown.enter)="chooseNode(node.id)" tabindex="0" role="button" [attr.aria-label]="'Select ' + node.label" [class.selected]="selectedNode === node.id">
+<rect [attr.x]="node.x" [attr.y]="node.y" width="150" height="52" rx="7"/>
+<text [attr.x]="node.x+75" [attr.y]="node.y+30" text-anchor="middle">{{ node.label }}</text>
+</g>
+</svg>
+<span class="diagram-empty" *ngIf="!diagramNodes.length">Add the first component to start your sketch.</span>
+</div>
+<label class="explanation-label">Architecture notes<textarea [(ngModel)]="diagramNote" (ngModelChange)="saveDiagram()" rows="4" placeholder="Explain boundaries, data flow, security, failure handling, and trade-offs.">
+</textarea>
+</label>
+</div>
+<label class="explanation-label">{{ exercise.hasTests ? 'Explain your solution and trade-offs' : 'Your answer and reasoning' }}<textarea [(ngModel)]="exerciseAnswer" rows="6" placeholder="Make your assumptions explicit. Use a concrete example and explain how you would verify the result.">
+</textarea>
+</label>
+<details class="exercise-rubric">
+<summary>Review criteria</summary>
+<ul>
+<li *ngFor="let criterion of exercise.rubric">{{ criterion }}</li>
+</ul>
+</details>
+<div class="exercise-actions">
+<a *ngIf="exercise.sourceUrl" [href]="exercise.sourceUrl" target="_blank" rel="noopener noreferrer">Reference documentation ↗</a>
+<button class="button secondary" (click)="saveExercise()">Save your work</button>
+<button class="button secondary" (click)="reviewExerciseWithTutor()" [disabled]="coachBusy || !accessToken || !selectedProviderReady">Get tutor feedback</button>
+</div>
+</section>
+
+<section class="diagnostic-panel" *ngIf="accessToken" aria-labelledby="diagnostic-heading">
+<div class="panel-top">
+<div>
+<h2 id="diagnostic-heading">Find the next useful challenge</h2>
+<p>Probe a few relevant competencies before planning more work. Observations remain provisional; uncertain transcription is not a knowledge gap.</p>
+</div>
+<button class="button secondary" (click)="startDiagnostic()" [disabled]="checkBusy || !backendProfile?.confirmed">Start short diagnostic</button>
+</div>
+<p class="field-note" *ngIf="diagnosticState?.note">{{ diagnosticState.note }}</p>
+<div class="diagnostic-status evidence-status" *ngIf="diagnosticState?.learnerState?.competencies?.length">
+<h3>Evidence state</h3>
+<p *ngFor="let item of diagnosticState.learnerState.competencies">
+<strong>{{ item.competencyId }}</strong> · {{ item.mastery === 'supported' ? 'Supported across independent items' : 'Insufficient independent evidence' }} · {{ item.distinctSupportedItems }} independent items across {{ item.distinctSupportedGroups }} assessment sessions</p>
+</div>
+<div class="due-retrieval" *ngIf="diagnosticState?.due?.length">
+<h3>Due for recall</h3>
+<button class="text-link" *ngFor="let due of diagnosticState.due" (click)="startRetrieval(due.competencyId)" [disabled]="checkBusy">{{ due.competencyId }} · due {{ formatDate(due.dueAt) }}</button>
+</div>
+<section id="recall-check" class="recall-check" *ngIf="activeCheck">
+<p class="field-note">{{ activeCheck.competencyId }} · {{ activeCheck.exposure }} · {{ activeCheck.delay }}</p>
+<h3>{{ activeCheck.question }}</h3>
+<p *ngIf="activeCheck.notBeforeAt" class="field-note">Available from {{ formatDate(activeCheck.notBeforeAt) }}. Bank-item exposure is tracked; an unseen prompt does not by itself establish transfer.</p>
+<form (ngSubmit)="submitRecall()">
+<label>{{ activeCheck.purpose === 'practice' ? 'Saved solution revision (read only)' : 'Your recalled answer' }}<textarea name="recallAnswer" [(ngModel)]="checkAnswer" rows="5" maxlength="18000" [disabled]="checkBusy || (!!activeCheck.answer && !checkCorrection)" [placeholder]="activeCheck.purpose === 'practice' ? 'This review is tied to the exact saved artifact revision.' : 'Try before revealing an example. It is fine to say what you do not know yet.'">
+</textarea>
+</label>
+<div class="field-row">
+<label>Help received<select name="recallAssistance" [(ngModel)]="checkAssistance" [disabled]="checkBusy || !!activeCheck.answer || activeCheck.requiresIndependent">
+<option value="unknown">Not established</option>
+<option value="none">No help reported</option>
+<option value="hint">Hint</option>
+<option value="worked-example">Worked example</option>
+</select>
+</label>
+<label>Transcript quality<select name="recallTranscription" [(ngModel)]="checkTranscription" [disabled]="checkBusy || !!activeCheck.answer">
+<option value="clear">Reviewed and clear</option>
+<option value="uncertain">Uncertain — do not infer a gap</option>
+<option value="corrected">Corrected</option>
+</select>
+</label>
+</div>
+<div class="coach-quick-actions">
+<button class="button primary" type="submit" [disabled]="checkBusy || !checkAnswer.trim() || !selectedProviderReady || (activeCheck.status === 'assessed' && !checkCorrection)">{{ checkBusy ? 'Saving and evaluating…' : checkCorrection ? 'Save correction and reassess' : activeCheck.purpose === 'practice' ? 'Retry assessment of this revision' : activeCheck.answer ? 'Retry saved answer' : 'Submit recall attempt' }}</button>
+<button class="text-link" type="button" *ngIf="activeCheck.answer && !checkCorrection" (click)="checkCorrection = true" [disabled]="checkBusy">Correct a misunderstanding</button>
+<button class="text-link" type="button" *ngIf="activeCheck.answer && !activeCheck.requiresIndependent" (click)="revealRecall()" [disabled]="checkBusy">Show explanation after my attempt</button>
+</div>
+</form>
+<div *ngIf="activeCheck.assessment" class="recall-feedback">
+<strong>{{ activeCheck.assessment.status === 'assessed' ? 'Provisional assessment · ' + activeCheck.assessment.score + '/100' : 'Not assessed' }}</strong>
+<p>{{ activeCheck.assessment.reason }}</p>
+<section class="dimension-scores" *ngIf="activeCheck.assessment.dimensionScores?.length">
+<h4>Anchored competency areas</h4>
+<article *ngFor="let dimension of activeCheck.assessment.dimensionScores">
+<strong>{{ dimension.label }} · {{ dimension.level }}/3</strong>
+<blockquote *ngFor="let item of dimension.evidence">
+<q>{{ $any(item).quote }}</q>
+<p>{{ $any(item).observation }}</p>
+</blockquote>
+</article>
+</section>
+<p *ngFor="let item of activeCheck.assessment.improvements">{{ item }}</p>
+<ng-container *ngIf="!activeCheck.assessment.dimensionScores?.length">
+<blockquote *ngFor="let evidence of activeCheck.assessment.evidence">
+<q>{{ evidence.quote }}</q>
+<p>{{ evidence.observation }}</p>
+</blockquote>
+</ng-container>
+<p *ngIf="activeCheck.nextReviewAt" class="field-note">Next recall review: {{ formatDate(activeCheck.nextReviewAt) }}. Assisted success stays distinct from independent performance.</p>
+<button class="text-link" *ngIf="activeCheck.assessment?.status === 'assessed' && activeCheck.assessment.score < 60" type="button" (click)="startRetrieval(activeCheck.competencyId)" [disabled]="checkBusy">Practice this weakness with a new question</button>
+</div>
+<section *ngIf="checkHelp" class="micro-lesson">
+<p>{{ checkScaffolding }}</p>
+<p>{{ checkHelp.explanation }}</p>
+<details>
+<summary>Worked example</summary>
+<p>{{ checkHelp.workedExample }}</p>
+</details>
+<p>
+<strong>Active attempt:</strong> {{ checkHelp.activeAttempt }}</p>
+<p class="field-note">{{ checkHelp.sourceVersion }} · <a [href]="checkHelp.sourceUrl" target="_blank" rel="noopener noreferrer">Check the source ↗</a>
+</p>
+</section>
+<button class="button secondary" *ngIf="diagnosticSession?.status === 'active' && activeCheck.answer" (click)="nextDiagnostic()" [disabled]="checkBusy">Continue diagnostic</button>
+<p class="field-note" *ngIf="diagnosticSession?.status === 'completed'">{{ diagnosticSession.stopReason }}</p>
+</section>
+<p *ngIf="checkError" class="error-text" role="alert">{{ checkError }}</p>
+</section>
+<section class="adaptive-plan" *ngIf="learningPlan">
+<div class="adaptive-plan-heading">
+<h2 *ngIf="learningPlan.weeklyMinutes > 0">Your {{ learningPlan.weeklyMinutes / 60 }}-hour rhythm</h2>
+<h2 *ngIf="!learningPlan.weeklyMinutes">Set your weekly availability</h2>
+<p>Scheduled work fits your available time; saved work stays in your queue. Completion is your own tracking, not proof of competence.</p>
+</div>
+<div class="schedule-grid" *ngIf="learningPlan.schedule?.length">
+<div *ngFor="let block of learningPlan.schedule">
+<strong>{{ block.title }}</strong>
+<span>{{ block.count }} × {{ block.minutesEach }} minutes</span>
+</div>
+</div>
+<div class="schedule-calendar" *ngIf="learningPlan.calendar?.length">
+<h3>Scheduled practice dates</h3>
+<p class="field-note">Dates use {{ learningPlan.schedulingTimezone || 'UTC' }} and respect your practice days, daily limit and interview date.</p>
+<article *ngFor="let block of learningPlan.calendar">
+<time [attr.datetime]="block.date">{{ formatScheduleDate(block.date) }}</time>
+<strong>{{ block.title }}</strong>
+<span>{{ block.minutes }} min</span>
+</article>
+</div>
+<p class="field-note" *ngIf="!learningPlan.schedule?.length">No work is currently scheduled. Saved assignments remain in your backlog; change availability or ask the tutor for a useful next step.</p>
+<p class="field-note" role="status">{{ scheduledMinutes }} minutes scheduled from {{ learningPlan.weeklyMinutes }} available. {{ learningPlan.note }}</p>
+<details class="learner-memory" *ngIf="learningPlan.memory">
+<summary>Inspect the evidence your tutor can use</summary>
+<p class="field-note">{{ learningPlan.memory.version }} · {{ learningPlan.memory.context.estimatedCharacters }} context characters · {{ learningPlan.memory.context.omitted }} observations omitted by the context bound. These observations retain uncertainty and do not establish mastery.</p>
+<article *ngFor="let observation of learningPlan.memory.observations">
+<p>
+<strong>{{ observation.competencyId }}</strong> · {{ observation.assisted ? 'assisted or not established' : 'no help reported' }} · uncertainty {{ observation.uncertainty }}</p>
+<blockquote>
+<q>{{ observation.quote }}</q>
+<p>{{ observation.observation }}</p>
+</blockquote>
+<p class="field-note">{{ observation.rubricVersion }} · {{ observation.evaluator }} · source {{ observation.source.turnId }}</p>
+<button class="text-link" (click)="openMemoryEvidence(observation)">Open source attempt</button>
+<div class="coach-quick-actions" *ngIf="gapSupportEligible(observation)">
+<p class="field-note">Choose support for this provisional finding. Discussing it does not establish mastery; a new check must be answered without help.</p>
+<button class="text-link" type="button" (click)="draftGapQuestion(observation)" [disabled]="!learningSupportAllowed || coachBusy">Draft a tutor question about this gap</button>
+<button class="text-link" type="button" (click)="startRetrieval(observation.competencyId, observation.source.observationId)" [disabled]="checkBusy || !learningSupportAllowed">Check this gap with a new question</button>
+<p class="field-note" *ngIf="!learningSupportAllowed">Finish the active exam before opening learning support.</p>
+</div>
+</article>
+<p *ngIf="!learningPlan.memory.observations.length" class="field-note">No supported candidate evidence yet. Tutor statements and task completion are not evidence of competence.</p>
+</details>
+<div class="plan-decisions" *ngIf="learningPlan.decisions?.length">
+<details>
+<summary>Why the plan changed</summary>
+<p *ngFor="let decision of learningPlan.decisions">
+<strong>{{ decision.action || decision.decision }}:</strong> {{ decision.reason }}</p>
+</details>
+</div>
+<h3 *ngIf="learningPlan.recommended?.length">Recommended next</h3>
+<div class="recommended-exercises">
+<button *ngFor="let item of learningPlan.recommended" (click)="openExercise(item)">
+<strong>{{ item.title }}</strong>
+<span>{{ item.skill }} · {{ item.minutes }} min </span>
+</button>
+</div>
+</section>
+<div class="section-heading">
+<div>
+<h2>Your learning queue</h2>
+<p>Attempt a task before asking for the solution. Marking it complete does not establish mastery or remove the need for an independent check.</p>
+</div>
+</div>
+<section class="empty-state" *ngIf="!tasks.length">
+<h3>No tasks yet</h3>
+<p>Ask your tutor for a plan or complete an assessed interview.</p>
+</section>
+<article class="learning-task" *ngFor="let task of queuedTasks" [class.task-done]="task.done">
+<div class="task-row">
+<button class="task-check" [class.checked]="task.done" [attr.aria-label]="task.done ? 'Mark ' + task.title + ' incomplete' : 'Complete ' + task.title" [attr.aria-pressed]="task.done" (click)="toggleTask(task)">
+<span class="task-check-box" aria-hidden="true">{{ task.done ? '✓' : '' }}</span>
+</button>
+<button class="task-open" (click)="expandedTask = expandedTask === task.id ? '' : task.id" [attr.aria-expanded]="expandedTask === task.id">
+<span class="task-category">{{ task.category }}</span>
+<h3>{{ task.title }}</h3>
+<span class="task-disclosure" aria-hidden="true">{{ expandedTask === task.id ? '−' : '+' }}</span>
+</button>
+<span class="muted small">{{ task.minutes }} min</span>
+</div>
+<div class="task-detail" *ngIf="expandedTask === task.id">
+<p>{{ task.detail }}</p>
+<p class="field-note" *ngIf="taskPlanReason(task.id)">{{ taskPlanReason(task.id) }}</p>
+<button class="button secondary" (click)="openTask(task)">Work on this exercise</button>
+<button class="text-link" (click)="openSession(task.id === 'story' ? rounds[2] : task.id === 'design' ? rounds[1] : rounds[0])">Put it into practice</button>
+</div>
+</article>
+<button class="text-link backlog-toggle" *ngIf="tasks.length && (tasks.length > queuedTasks.length || showBacklog)" (click)="showBacklog = !showBacklog" [attr.aria-expanded]="showBacklog">{{ showBacklog ? 'Show scheduled next actions' : 'Show all ' + tasks.length + ' saved assignments' }}</button>
+
+<p class="error-text" role="alert" *ngIf="practiceError">{{ practiceError }}</p>
+</ng-container>
+<ng-container *ngIf="learningTab === 'library'">
+<div class="section-heading" *ngIf="curriculum.length">
+<div>
+<h2>Optional reference library</h2>
+<p>General reference exercises, separate from your personalized AI tasks. Drafts stay in memory; use Save your work to store them in the encrypted vault.</p>
+</div>
+<span class="muted small">{{ curriculum.length }} exercises</span>
+</div>
+<details class="role-pack-library" *ngIf="rolePacks.length">
+<summary>Supported role packs and source-linked micro-lessons</summary>
+<p class="field-note">These original, reviewed discussion packs are optional. Generated discussion does not imply an executable environment or verified competence.</p>
+<section *ngFor="let pack of rolePacks">
+<h3>{{ pack.title }}</h3>
+<p class="field-note">{{ pack.version }} · {{ pack.provenance.license }} · Reviewed {{ pack.reviewedAt }}</p>
+<div class="coach-quick-actions">
+<button class="text-link" *ngFor="let competency of pack.competencies" (click)="activeLesson = competency">{{ competency.title }}</button>
+</div>
+<p *ngFor="let sample of pack.workSamples" class="field-note">
+<strong>{{ sample.title }} · {{ sample.mode }}:</strong> {{ sample.limitation }}</p>
+</section>
+</details>
+<section class="micro-lesson" *ngIf="activeLesson">
+<div class="panel-top">
+<h3>{{ activeLesson.title }}</h3>
+<button class="close-button" (click)="activeLesson = undefined" aria-label="Close micro-lesson">×</button>
+</div>
+<p>{{ activeLesson.lesson.explanation }}</p>
+<details>
+<summary>Worked example, if you need it</summary>
+<p>{{ activeLesson.lesson.workedExample }}</p>
+</details>
+<p>
+<strong>Your active attempt:</strong> {{ activeLesson.lesson.activeAttempt }}</p>
+<p class="field-note">{{ activeLesson.lesson.sourceVersion }} · <a [href]="activeLesson.lesson.sourceUrl" target="_blank" rel="noopener noreferrer">Check the source ↗</a>
+</p>
+<button class="button secondary" (click)="attemptLesson(activeLesson)">Try with the tutor</button>
+<button class="text-link" (click)="startRetrieval(activeLesson.id)" [disabled]="checkBusy || !backendProfile?.confirmed">Schedule a recall check</button>
+</section>
+<div class="curriculum-grid">
+<button class="curriculum-card" *ngFor="let item of curriculum" (click)="openExercise(item)" [class.current]="exercise?.id === item.id">
+<span>{{ item.skill }} <i>·</i> {{ item.minutes }} min</span>
+<h3>{{ item.title }}</h3>
+<small>{{ item.difficulty }} <b *ngIf="item.hasTests">Executable tests</b>
+</small>
+</button>
+</div>
+
+<details class="contextual-tools"><summary>Behavioral story bank</summary><section class="story-bank" *ngIf="accessToken && practice">
+<h2>Your behavioral story bank</h2>
+<p>Keep truthful notes you can retrieve under different questions. Separate your own action from the team's work; an unknown outcome can stay unknown.</p>
+<article *ngFor="let story of practice.stories">
+<h3>{{ story.title }}</h3>
+<p>{{ story.situation }}</p>
+<p>
+<strong>Your action:</strong> {{ story.action }}</p>
+<p>
+<strong>Ownership:</strong> {{ story.ownership }}</p>
+<p>
+<strong>Outcome:</strong> {{ story.outcome || 'Not established — clarify what actually changed.' }}</p>
+<button class="text-link" (click)="rehearseStory(story)">Rehearse a different question</button>
+</article>
+<details>
+<summary>Add a story in your own words</summary>
+<form ngNativeValidate class="story-form" (ngSubmit)="saveStory()">
+<label>Title<input name="storyTitle" [(ngModel)]="storyDraft.title" maxlength="200" required>
+</label>
+<label>Situation<textarea name="storySituation" [(ngModel)]="storyDraft.situation" (ngModelChange)="prepareStorySource()" maxlength="1500" required rows="2">
+</textarea>
+</label>
+<label>Your action<textarea name="storyAction" [(ngModel)]="storyDraft.action" (ngModelChange)="prepareStorySource()" maxlength="2000" required rows="2">
+</textarea>
+</label>
+<label>Your ownership<input name="storyOwnership" [(ngModel)]="storyDraft.ownership" (ngModelChange)="prepareStorySource()" maxlength="1000" required placeholder="What did you personally decide or do?">
+</label>
+<label>Trade-offs<input name="storyTradeoffs" [(ngModel)]="storyDraft.tradeoffs" (ngModelChange)="prepareStorySource()" maxlength="1500" required>
+</label>
+<label>Real outcome, if known<input name="storyOutcome" [(ngModel)]="storyDraft.outcome" (ngModelChange)="prepareStorySource()" maxlength="1500">
+</label>
+<label>Competencies, separated by commas<input name="storyCompetencies" [(ngModel)]="storyCompetencies" maxlength="800" required>
+</label>
+<label>Review your exact source statement<textarea name="storySource" [(ngModel)]="storyDraft.sourceQuote" maxlength="8000" required rows="5">
+</textarea>
+</label>
+<label class="story-confirm">
+<input type="checkbox" name="storyConfirmed" [(ngModel)]="storyDraft.confirmed" required> I confirm these are my own experiences and statements.</label>
+<button class="button secondary" type="submit" [disabled]="practiceBusy">{{ practiceBusy ? 'Saving…' : 'Save confirmed story' }}</button>
+</form>
+</details>
+</section>
+</details>
+@defer (on immediate) {
+<app-expansion *ngIf="workspaceReady && accessToken" area="learning" [api]="api" [token]="accessToken" [sessions]="sessions" (changed)="loadRemote()"></app-expansion>
+}
+</ng-container>
+</div>
+
+    <div class="page progress-page" *ngIf="view === 'Progress'">
+<div class="page-heading">
+<div>
+<h1>Practice progress</h1>
+</div>
+<button class="button primary" (click)="openSession()">Practise now</button>
+</div>
+<section class="evidence-overview"><h2>Competency evidence</h2><p>Compare independent answers to the same criteria. Assisted practice and task completion stay separate.</p><div *ngIf="diagnosticState?.learnerState?.competencies?.length; else moreEvidence"><article *ngFor="let item of diagnosticState.learnerState.competencies"><h3>{{ competencyLabel(item.competencyId) }}</h3><p>{{ item.mastery === 'supported' ? 'Supported across independent items' : 'More evidence needed' }} · {{ item.distinctSupportedItems }} independent items across {{ item.distinctSupportedGroups }} sessions.</p><button class="text-link" (click)="startRetrieval(item.competencyId)" [disabled]="checkBusy || !learningSupportAllowed">Open a new no-help check</button></article></div><ng-template #moreEvidence><p>More evidence needed. Try a short starting check before drawing conclusions.</p><button class="button secondary" (click)="checkWhereToStart()" [disabled]="checkBusy || !learningSupportAllowed">Check where to start</button></ng-template></section>
+<section class="skill-signals" *ngIf="learningPlan?.signals?.length">
+<div class="section-heading">
+<div>
+<h2>Patterns in your practice</h2>
+<p>Based on comparable, independently answered sessions.</p>
+</div>
+</div>
+<article *ngFor="let signal of learningPlan.signals">
+<div>
+<h3>{{ signal.skill }}</h3>
+<span>{{ signal.independentAttempts }} independent answers · latest {{ signal.latestScore }}/100</span>
+</div>
+<strong>{{ signal.trend === 'insufficient_evidence' ? 'More evidence needed' : signal.trend === 'needs_review' ? 'Needs review' : signal.trend === 'improving' ? 'Improving' : 'Plateau' }}</strong>
+<p>{{ signal.next }}</p>
+<blockquote *ngFor="let quote of signal.evidence">{{ quote }}</blockquote>
+</article>
+<p class="field-note">{{ learningPlan.note }}</p>
+</section>
+<section class="progress-panel" *ngIf="sessions.length">
+<div class="panel-top">
+<div>
+<h2>Assessment evidence</h2>
+</div>
+</div>
+<div class="latest-assessment" *ngIf="latestAssessment">
+<strong>{{ latestAssessment.score }}/100</strong>
+<p>Round assessment · {{ latestAssessment.confidence }} confidence</p>
+<section class="dimension-scores" *ngIf="latestAssessment.dimensionScores?.length">
+<h3>Anchored competency areas</h3>
+<article *ngFor="let dimension of latestAssessment.dimensionScores">
+<strong>{{ dimension.label }} · {{ dimension.level }}/3</strong>
+<blockquote *ngFor="let item of dimension.evidence">
+<q>{{ $any(item).quote }}</q>
+<p>{{ $any(item).observation }}</p>
+</blockquote>
+</article>
+</section>
+<blockquote *ngFor="let evidence of latestAssessment.evidence">
+<q>{{ evidence.quote }}</q>
+<p>{{ evidence.observation }}</p>
+</blockquote>
+</div>
+<p class="assessment-explainer">{{ latestAssessment ? 'The round score summarizes assessed answers. Separate rubric-area scores are not available; review the evidence and coverage before drawing conclusions.' : sessions.length ? 'You have saved practice to reflect on. These sessions have not received a valid automated assessment.' : 'Complete your first interview to start building a record. No readiness score has been assigned.' }}</p>
+</section>
+<h2 class="activity-heading">Practice activity</h2><p class="field-note">These totals describe activity. Completed tasks and estimated time do not establish competence.</p><div class="metric-grid">
+<section>
+<span>Interviews completed</span>
+<strong>{{ sessions.length }}</strong>
+<small>Saved to your encrypted vault</small>
+</section>
+<section>
+<span>Time spent interviewing</span>
+<strong>{{ totalMinutes }}<em> min</em>
+</strong>
+</section>
+<section>
+<span>Learning tasks completed</span>
+<strong>{{ completedTasks }}<em> / {{ tasks.length }}</em>
+</strong>
+<small>Marked complete by you</small>
+</section>
+</div>
+<div class="section-heading">
+<div>
+<h2>Practice timeline</h2>
+</div>
+</div>
+<div class="empty-state" *ngIf="!sessions.length">
+<h3>No sessions yet</h3>
+<p>Complete a round to see your history.</p>
+<button class="button secondary" (click)="go('Interviews')">Explore interviews</button>
+</div>
+<div class="timeline-item" *ngFor="let session of sessions">
+<span class="timeline-dot">
+</span>
+<span>
+<strong>{{ session.title }}</strong>
+<p>{{ formatDate(session.date) }} · {{ session.minutes }} minutes · {{ session.answers }} answers</p>
+</span>
+<span class="assessment-tag">{{ session.assessment?.status === 'assessed' ? 'Assessment available' : 'Not assessed' }}</span>
+</div>
+</div>
+
+<div class="page settings-page" *ngIf="view === 'Settings'"><p class="settings-caption">Account settings</p><nav class="section-tabs settings-tabs" aria-label="Settings sections"><button *ngFor="let section of settingsSections" (click)="openSettings(section.id)" [class.active]="settingsSection === section.id" [attr.aria-current]="settingsSection === section.id ? 'page' : null">{{ section.label }}</button></nav><div class="profile-page" *ngIf="settingsSection === 'profile'">
+<div class="page-heading"><div><h1>Profile & goals</h1><p>{{ backendProfile?.confirmed ? 'Keep your experience and preparation goals current.' : 'Four essentials to personalize your first practice.' }}</p></div></div>
+<form ngNativeValidate (ngSubmit)="saveProfile()" (input)="profileDirty = true" (change)="profileDirty = true" class="profile-form staged-profile">
+<section class="profile-essentials"><h2>Your starting point</h2><p>Required for tailored questions and a feasible plan. Add more experience when you are ready.</p><div class="field-row"><label>Name<input name="name" [(ngModel)]="profile.name" autocomplete="name" required pattern=".*\S.*" maxlength="80"></label><label>Target role<input name="role" [(ngModel)]="profile.role" required pattern=".*\S.*" maxlength="120" placeholder="For example, product engineer"></label></div><div class="field-row"><label>Target date<input type="date" name="target" [(ngModel)]="profile.targetDate" required></label><label>Hours each week<input type="number" name="hours" min="1" max="40" [(ngModel)]="profile.weeklyHours" required><span class="field-note">Choose a realistic budget from 1 to 40 hours.</span></label></div></section>
+<button type="button" class="details-toggle" (click)="profileDetailsOpen = !profileDetailsOpen" [attr.aria-expanded]="profileDetailsOpen" aria-controls="profile-details">{{ profileDetailsOpen ? 'Hide optional details' : 'Add experience, CV & preferences' }}<span aria-hidden="true">{{ profileDetailsOpen ? '−' : '+' }}</span></button>
+<div id="profile-details" *ngIf="profileDetailsOpen"><section class="form-section">
+<div class="form-section-title">
+<h2>About you</h2>
+</div>
+<div class="form-fields">
+<label>Experience<input name="experience" [(ngModel)]="profile.experience" maxlength="120" placeholder="For example, 3 years in product engineering"></label>
+<div class="field-row">
+<label>Based in<input name="location" [(ngModel)]="profile.location">
+</label>
+<label>Target markets<input name="market" [(ngModel)]="profile.targetMarket">
+</label>
+</div>
+<ng-container *ngIf="accessToken && backendProfile">
+<label>Current or recent employer <span class="optional-label">optional</span>
+<input name="employer" [(ngModel)]="backendProfile.employer" maxlength="300">
+</label>
+<label>Skills and technology stack<textarea name="stack" [ngModel]="profileList('stack')" (ngModelChange)="setProfileList('stack', $event)" rows="3" placeholder="One skill per line, or separate with commas">
+</textarea>
+</label>
+<label>Gaps to work on<textarea name="gaps" [ngModel]="profileList('gaps')" (ngModelChange)="setProfileList('gaps', $event)" rows="3" placeholder="Describe areas you want to strengthen">
+</textarea>
+</label>
+<label>Projects and your contribution<textarea name="projects" [ngModel]="profileList('projects')" (ngModelChange)="setProfileList('projects', $event)" rows="4" placeholder="One project per line: your role, decisions, and outcomes">
+</textarea>
+</label>
+</ng-container>
+<label>Areas to focus on<textarea name="focus" [(ngModel)]="profile.focus" rows="3">
+</textarea>
+</label>
+</div>
+</section><section class="form-section" *ngIf="accessToken && backendProfile">
+<div class="form-section-title">
+<h2>Participation and availability</h2>
+<p>Optional preferences help select a feasible next step. These are not competence measures.</p>
+</div>
+<div class="form-fields">
+<div class="field-row">
+<label>Practice language<input name="language" [(ngModel)]="backendProfile.language" maxlength="120" placeholder="For example, English">
+</label>
+<label>Minutes available on a practice day<input name="dailyMinutes" [(ngModel)]="backendProfile.dailyMinutes" type="number" min="5" max="240" placeholder="Optional daily limit">
+</label>
+</div>
+<fieldset class="practice-days" aria-describedby="study-days-note"><legend>Practice days <span class="optional-label">optional</span></legend>
+<span class="day-choices"><button type="button" *ngFor="let day of studyDays" (click)="toggleStudyDay(day.value)" [attr.aria-pressed]="backendProfile.studyDays?.includes(day.value)" [class.selected]="backendProfile.studyDays?.includes(day.value)">{{ day.label }}</button></span>
+</fieldset>
+<p class="field-note" id="study-days-note">Choose the days you can practise. Leave unselected to use the service default. Select each day to turn it on or off.</p>
+<label>Expected interview stages<textarea name="interviewStages" [ngModel]="profileList('interviewStages')" (ngModelChange)="setProfileList('interviewStages', $event)" rows="3" placeholder="One stage per line, if known">
+</textarea>
+</label>
+<label>Timing, language or participation accommodations<textarea name="accommodations" [(ngModel)]="backendProfile.accommodations" maxlength="1000" rows="3" placeholder="For example, extra thinking time, written questions, or camera-off participation">
+</textarea>
+</label>
+<p class="field-note">Language input is preparation context. Recognition and speech coverage depend on configured providers; this does not promise universal language support. Camera-off and typed participation are valid.</p>
+</div>
+</section>
+<section class="form-section" *ngIf="accessToken && backendProfile">
+<div class="form-section-title">
+<h2>Target opportunity</h2>
+<p>Optional context for relevant interview questions.</p>
+</div>
+<div class="form-fields">
+<div class="field-row">
+<label>Target company <span class="optional-label">optional</span>
+<input name="company" [(ngModel)]="backendProfile.company" maxlength="300" placeholder="Company you are preparing for">
+</label>
+<label>Company type<select name="companyType" [(ngModel)]="backendProfile.companyType">
+<option [ngValue]="undefined">Not specified</option>
+<option value="mnc">MNC</option>
+<option value="product">Product company</option>
+<option value="startup">Startup</option>
+<option value="bank">Bank</option>
+</select>
+</label>
+</div>
+<label>Job description <span class="optional-label">optional</span>
+<textarea name="jobDescription" [(ngModel)]="backendProfile.jobDescription" maxlength="12000" rows="7" placeholder="Paste the role responsibilities and requirements.">
+</textarea>
+</label>
+<p class="field-note">Used as preparation context, not as a claim about a company's exact interview process. Saved only when you confirm your profile.</p>
+</div>
+</section>
+<section class="form-section">
+<div class="form-section-title">
+<h2>Your CV</h2>
+</div>
+<div class="form-fields">
+<label class="upload-zone">
+<strong *ngIf="profile.cvName">{{ profile.cvName }}</strong>
+<span>{{ profile.cvName ? (profile.cvSize / 1024).toFixed(0) + ' KB' : 'PDF or TXT up to 5 MB' }}</span>
+<input type="file" accept="application/pdf,.pdf,text/plain,.txt" (change)="uploadCv($event)">
+<span class="button secondary">{{ profile.cvName ? 'Replace file' : 'Choose file' }}</span>
+</label>
+<p class="field-note">Upload a text-based PDF or TXT file to extract your CV. Review the text below, then save to confirm. Original files are not retained.</p>
+<p class="error-text" *ngIf="cvError">{{ cvError }}</p>
+<p class="field-note" *ngIf="resumeBusy">Extracting readable text…</p>
+<label *ngIf="backendProfile?.resumeText" class="resume-review">Review extracted CV text<textarea name="resumeText" [(ngModel)]="backendProfile.resumeText" rows="7">
+</textarea>
+</label>
+</div>
+</section></div>
+<p class="error-text" role="alert" *ngIf="profileError">{{ profileError }}</p><div class="form-actions"><span class="field-note">Review these facts. Saving confirms them for your interviews.</span><button type="submit" class="button primary" [disabled]="profileSaving || !accessToken">{{ profileSaving ? 'Saving…' : 'Save profile' }}</button></div></form>
+<section class="onboarding-callout"><div><h2>Prefer a conversation?</h2><p>Ask your tutor to help describe your real experience. Review every suggestion before confirming it.</p></div><button class="button secondary" (click)="startProfileChat()">Build profile with AI tutor</button></section>
+</div>
+    <div class="connections-page" *ngIf="settingsSection === 'connections'">
+<div class="page-heading">
+<div>
+<h1>Connections</h1>
+</div>
+</div>
+<section class="auth-panel">
+<div>
+<h2>{{ accessToken ? 'Your workspace is unlocked' : (authConfig?.deployment === 'remote' ? 'Sign in to your hosted workspace' : 'Unlock your private workspace') }}</h2>
+<p>{{ accessToken ? authLabel + (authConfig?.deployment === 'remote' ? ' · hosted workspace' : ' · this computer only') : (authConfig?.deployment === 'remote' ? 'Use your approved GitHub account to access your private hosted vault.' : 'Local owner access works on this computer. GitHub sign-in is optional when configured.') }}</p>
+</div>
+<div class="auth-actions">
+<button *ngIf="!accessToken && authConfig?.localAuth" class="button primary" (click)="signInLocal()" [disabled]="authBusy || backend !== 'online'">{{ authBusy ? 'Signing in…' : 'Sign in as local owner' }}</button>
+<button *ngIf="!accessToken && authConfig?.githubEnabled" class="button secondary" (click)="signInGithub()" [disabled]="authBusy">Sign in with GitHub</button>
+<button *ngIf="accessToken" class="button secondary" (click)="signOut()">Sign out</button>
+</div>
+<p class="error-text" *ngIf="authError">{{ authError }}</p>
+</section>
+<section class="connection-panel">
+<div class="connection-panel-header">
+<div>
+<h2>{{ authConfig?.deployment === 'remote' ? 'Hosted interview service' : 'Local interview service' }}</h2>
+<p>{{ authConfig?.deployment === 'remote' ? 'Authenticated private API' : 'Private connection on your computer' }}</p>
+</div>
+<span class="connection-status" [class.online]="backend === 'online' && !connectionBusy">{{ connectionBusy ? 'Checking' : backend === 'online' ? 'Connected' : 'Offline' }}</span>
+</div>
+<p>{{ backendMessage }}</p>
+<div class="endpoint-row">
+<span>Service address</span>
+<code>{{ serviceAddress }}</code>
+</div>
+<button class="button secondary" (click)="checkConnection()" [disabled]="connectionBusy || authBusy">{{ backend === 'checking' ? 'Checking…' : 'Check connection' }}</button>
+</section>
+<div class="section-heading">
+<div>
+<h2>AI provider</h2>
+<p>Choose the provider for your next connected interview.</p>
+</div>
+</div>
+<div class="provider-grid">
+<button *ngFor="let provider of providers" class="provider-card" [class.selected]="harness === provider.id" (click)="harness = provider.id">
+<strong>{{ provider.name }}</strong>
+<span class="radio-indicator">
+</span>
+<small>{{ provider.ready ? 'Ready' : provider.message }}</small>
+</button>
+</div>
+<div class="provider-checks" *ngIf="providers.length">
+<button class="text-link" *ngFor="let provider of providers" (click)="checkProvider(provider.id)" [disabled]="checkingProvider === provider.id">{{ checkingProvider === provider.id ? 'Checking…' : 'Check ' + provider.name }}</button>
+</div>
+<p class="field-note" *ngIf="!accessToken">Unlock your workspace to check installed AI providers.</p>
+<details class="setup-note provider-setup">
+<summary>Provider setup</summary>
+<div>
+<p>Install and sign in to Codex, Claude Code, OpenCode, or Antigravity in your terminal, then check the connection. Codex and OpenCode can use permitted local authentication. Claude requires ANTHROPIC_API_KEY; Antigravity requires GEMINI_API_KEY in the companion environment. Credentials are never entered in this page. A detected executable is not a guarantee that its account or selected model can answer.</p>
+</div>
+</details>
+<section class="setup-note" *ngIf="accessToken">
+<div>
+<h3>Private voice dictation</h3>
+<p>{{ localSpeechMessage || 'Checking local speech…' }}</p>
+<p *ngIf="speechDestinationLabel">{{ speechDestinationLabel }}</p>
+<p *ngIf="!localSpeechReady">Run <code>npm run setup:speech</code> after installing whisper.cpp and ffmpeg. Check connection again when the model is ready.</p>
+</div>
+</section>
+
+</div>
+<div class="privacy-page" *ngIf="settingsSection === 'privacy'"><div class="page-heading"><h1>Data & privacy</h1></div><p class="settings-intro">Your profile, transcripts and saved work belong to this account. Camera preview is never recorded; temporary opted-in audio stays in its round’s tab only.</p><section class="backup-panel" *ngIf="accessToken">
+<h2>Encrypted backup</h2>
+<p>Export your profile, sessions, and learning tasks. Keep this passphrase separately; it cannot be recovered.</p>
+<label>Backup passphrase<input type="password" [(ngModel)]="backupPassphrase" placeholder="At least 12 characters" autocomplete="new-password">
+</label>
+<div class="backup-actions">
+<button class="button secondary" (click)="exportBackup()" [disabled]="backupBusy">Export encrypted backup</button>
+<label class="button secondary import-button">Restore backup<input type="file" accept="application/json,.json" (change)="importBackup($event)" [disabled]="backupBusy">
+</label>
+</div>
+<p class="error-text" *ngIf="backupError">{{ backupError }}</p>
+</section><section class="measurement-settings" *ngIf="practice"><h2>Optional practice measurements</h2><div class="outcome-consent">
+<label>
+<input type="checkbox" [checked]="practice.consent?.enabled" (change)="setOutcomeConsent($any($event.target).checked)" [disabled]="practiceBusy"> Allow learning-outcome measurement</label>
+<p class="field-note">Optional practice metadata distinguishes assisted work from independent checks. Participation and task completion do not prove faster learning. You can withdraw consent here.</p>
+<p class="field-note">{{ practice.outcomes?.length || 0 }} candidate-reported events. These are self-reports, not verified independent performance or research evidence.</p>
+<details *ngIf="practice.consent?.enabled">
+<summary>Record a practice event</summary>
+<form ngNativeValidate class="story-form" (ngSubmit)="recordOutcome()">
+<label>Competency<input name="outcomeCompetency" [(ngModel)]="outcomeDraft.competencyId" maxlength="100" required>
+</label>
+<label>Practice type<select name="outcomePhase" [(ngModel)]="outcomeDraft.phase">
+<option value="baseline">Baseline</option>
+<option value="practice">Practice</option>
+<option value="novel-check">New question check</option>
+<option value="delayed-check">Delayed check</option>
+</select>
+</label>
+<label>Active minutes<input name="outcomeMinutes" type="number" [ngModel]="outcomeDraft.activeMinutes" (ngModelChange)="onOutcomeMinutesEdited($event)" min="0" max="480" required>
+</label>
+<p class="field-note" role="status">Locally measured foreground time: {{ foregroundTimingSeconds | number:'1.0-0' }} sec ({{ estimatedOutcomeMinutes }} min) since the last report or consent change. It counts only while this tab is visible and focused during active practice or a live interview; it does not measure attention or verify performance. On save, this estimate fills Active minutes unless you edit the field. It stays in this tab and is sent only when you choose Save candidate report.</p>
+<label>Help received<select name="outcomeAssistance" [(ngModel)]="outcomeDraft.assistance">
+<option value="unknown">Not established</option>
+<option value="none">No help reported</option>
+<option value="hint">Hint</option>
+<option value="worked-example">Worked example</option>
+</select>
+</label>
+<label>Question or task identifier, if known<input name="outcomeItem" [(ngModel)]="outcomeDraft.itemId" maxlength="100">
+</label>
+<label>Notes<textarea name="outcomeNote" [(ngModel)]="outcomeDraft.note" maxlength="1000" rows="2">
+</textarea>
+</label>
+<button class="button secondary" type="submit" [disabled]="practiceBusy">Save candidate report</button>
+</form>
+</details>
+<details class="source-measurements" *ngIf="practice.consent?.enabled">
+<summary>Source-linked assessment measurements</summary>
+<p class="field-note">These rows come from current saved assessments. They are not candidate-reported active-time events.</p>
+<p class="field-note" *ngIf="sourceMeasurementsNote">{{ sourceMeasurementsNote }}</p>
+<p class="field-note">
+<strong>Study evidence:</strong> {{ sourceMeasurementsStudyEvidence ? 'Yes' : 'No (studyEvidence=false)' }}.</p>
+<p class="field-note" role="status" *ngIf="sourceMeasurementsBusy">Loading source-linked rows…</p>
+<p class="error-text" role="alert" *ngIf="sourceMeasurementsError">{{ sourceMeasurementsError }} <button class="text-link" type="button" (click)="refreshSourceMeasurements()">Retry</button>
+</p>
+<p class="field-note" *ngIf="!sourceMeasurementsBusy && !sourceMeasurementsError && !sourceMeasurements.length">No current supported assessment rows are available.</p>
+<article class="source-measurement-row" *ngFor="let row of sourceMeasurements">
+<h4>{{ row.competencyId }} · {{ row.score }}/100</h4>
+<p>{{ row.sourceKind }} · {{ row.purpose }} · assistance: {{ row.assistance }}</p>
+<p class="field-note">{{ formatDate(row.at) }} · {{ row.delay }} delay · exposure {{ row.exposure }}<span *ngIf="row.actualDelaySeconds !== undefined"> · {{ row.actualDelaySeconds }} sec</span>
+</p>
+<p class="field-note">Item {{ row.itemId }} · {{ row.rubricVersion }}<span *ngIf="row.evaluator"> · {{ row.evaluator }}</span>
+</p>
+</article>
+</details>
+<button class="text-link" *ngIf="practice.outcomes?.length || practice.consent" (click)="deleteOutcomes()" [disabled]="practiceBusy">Delete outcome reports and consent</button>
+</div>
+</section><section class="reset-panel" *ngIf="accessToken">
+<div>
+<h2>Start from scratch</h2>
+<p>Delete your profile, interviews, saved work, learning progress, and tutor history from this account.</p>
+</div>
+<button class="button danger" (click)="resetWorkspace()" [disabled]="authBusy">{{ authBusy ? 'Deleting…' : 'Delete my data and sign out' }}</button>
+<p class="error-text" role="alert" *ngIf="authError">{{ authError }}</p>
+</section>
+</div>
+<div class="diagnostics-page" *ngIf="settingsSection === 'diagnostics'"><div class="page-heading"><h1>Advanced diagnostics</h1></div><p class="settings-intro">Inspect service quality when you need to resolve a problem. These observations do not measure hiring readiness.</p>@defer (on immediate) {
+<app-expansion *ngIf="workspaceReady && accessToken" area="diagnostics" [api]="api" [token]="accessToken" [sessions]="sessions" (changed)="loadRemote()"></app-expansion>
+}</div>
+</div>
+</main>
+</div></ng-container>
 
 <ng-template #loginPage>
   <main class="login-screen" [attr.aria-busy]="!!pendingAuth">
     <section class="login-card" aria-labelledby="login-heading">
-      <a class="brand login-brand" href="#" (click)="$event.preventDefault()" aria-label="Interview Master"><span class="brand-mark"><i></i><i></i><i></i><i></i></span><span>interview<span class="brand-light">master</span></span></a>
+      <a class="brand login-brand" href="#" (click)="$event.preventDefault()" aria-label="Interview Master">
+<span class="brand-mark">
+<i>
+</i>
+<i>
+</i>
+<i>
+</i>
+<i>
+</i>
+</span>
+<span>interview<span class="brand-light">master</span>
+</span>
+</a>
       <p class="section-label">PRIVATE INTERVIEW WORKSPACE</p>
       <h1 id="login-heading">{{ pendingAuth?.title || 'Sign in to continue' }}</h1>
       <p class="login-description">{{ pendingAuth ? 'Please keep this page open while we finish connecting.' : 'Sign in to open your personal workspace. Your profile and practice history stay tied to your account.' }}</p>
-      <div class="login-status" role="status" aria-live="polite" aria-atomic="true"><span *ngIf="pendingAuth; else connectionDot" class="auth-spinner" aria-hidden="true"></span><ng-template #connectionDot><span class="status-dot" [class.online]="backend === 'online'"></span></ng-template><span>{{ pendingAuth?.message || backendMessage }}</span></div>
+      <div class="login-status" role="status" aria-live="polite" aria-atomic="true">
+<span *ngIf="pendingAuth; else connectionDot" class="auth-spinner" aria-hidden="true">
+</span>
+<ng-template #connectionDot>
+<span class="status-dot" [class.online]="backend === 'online'">
+</span>
+</ng-template>
+<span>{{ pendingAuth?.message || backendMessage }}</span>
+</div>
       <div class="login-actions" *ngIf="!pendingAuth">
         <button *ngIf="!accessToken && authConfig?.localAuth" class="button primary full-width" (click)="signInLocal()" [disabled]="authBusy || backend !== 'online'">{{ authBusy ? 'Opening workspace…' : 'Unlock local workspace' }}</button>
         <button *ngIf="!accessToken && authConfig?.githubEnabled" class="button secondary full-width" (click)="signInGithub()" [disabled]="authBusy">{{ authBusy ? 'Opening sign in…' : 'Sign in with GitHub' }}</button>
         <button *ngIf="backend !== 'online' || !authConfig" class="button secondary full-width" (click)="checkConnection()" [disabled]="connectionBusy || authBusy">{{ connectionBusy ? 'Checking…' : 'Retry connection' }}</button>
-        <button *ngIf="accessToken" class="button secondary full-width" (click)="checkConnection()" [disabled]="connectionBusy || authBusy">{{ backend === 'checking' ? 'Checking…' : 'Retry loading workspace' }}</button><button *ngIf="accessToken" class="text-link" (click)="signOut()" [disabled]="authBusy">Use another sign-in</button>
+        <button *ngIf="accessToken" class="button secondary full-width" (click)="checkConnection()" [disabled]="connectionBusy || authBusy">{{ backend === 'checking' ? 'Checking…' : 'Retry loading workspace' }}</button>
+<button *ngIf="accessToken" class="text-link" (click)="signOut()" [disabled]="authBusy">Use another sign-in</button>
       </div>
       <p class="error-text" role="alert" *ngIf="authError">{{ authError }}</p>
       <p class="login-note" *ngIf="!pendingAuth && authConfig?.deployment === 'remote'">Each signed-in account opens its own hosted workspace.</p>
@@ -67,43 +1114,24 @@
   </main>
 </ng-template>
 
-<div class="modal-backdrop" *ngIf="sessionStage !== 'closed'" (click)="sessionStage === 'prepare' && closeSession()"><section class="interview-modal" [class.live-modal]="sessionStage === 'live'" role="dialog" aria-modal="true" aria-labelledby="session-heading" (click)="$event.stopPropagation()">
-  <div class="modal-header"><span class="section-label">{{ sessionStage === 'live' ? 'Interview in progress' : sessionStage === 'debrief' ? 'Saved to encrypted vault' : 'Your interview room' }}</span><button class="close-button" (click)="sessionStage === 'live' ? finishSession() : closeSession()" [attr.aria-label]="sessionStage === 'live' ? (sessionSource === 'server' ? 'Finish and save interview' : 'Finish and review temporary practice') : 'Close dialog'">×</button></div>
+<main class="session-workspace" *ngIf="sessionStage !== 'closed'" [class.in-live-round]="sessionStage === 'live'">
+<section class="interview-modal workspace-session" [class.live-modal]="sessionStage === 'live'" [attr.role]="sessionStage === 'prepare' ? 'dialog' : 'region'" [attr.aria-modal]="sessionStage === 'prepare' ? 'true' : null" aria-labelledby="session-heading">
+  <div class="modal-header">
+<span class="section-label">{{ sessionStage === 'live' ? 'Interview in progress' : sessionStage === 'debrief' ? 'Saved to encrypted vault' : 'Your interview room' }}</span>
+<button *ngIf="sessionStage !== 'live'" class="close-button" (click)="closeSession()" [disabled]="sessionBusy">{{ sessionStage === 'prepare' ? 'Back to workspace' : 'Back to interviews' }}</button><span *ngIf="sessionStage === 'live'" class="room-state" role="status" aria-live="polite">{{ interviewerStateLabel }}</span>
+</div>
   <ng-container *ngIf="sessionStage === 'prepare'">
-<div class="prepare-content">
-<h2 id="session-heading">{{ selectedRound.title }}</h2>
-<p>{{ selectedRound.description }}</p>
-<div class="prep-meta">
-<span>{{ selectedRound.duration }} min suggested</span>
-<span>English</span>
-</div>
-<section class="media-preflight" aria-labelledby="media-preflight-heading">
-<div>
-<h3 id="media-preflight-heading">Optional audio check</h3>
-<p>These checks do not record or send audio. You can skip them and participate by text.</p>
-</div>
-<div class="media-check-actions">
-<button class="button secondary" type="button" (click)="checkMicrophone()" [disabled]="microphoneCheckBusy">{{ microphoneCheckBusy ? 'Checking microphone…' : 'Check microphone permission' }}</button>
-<p *ngIf="microphoneCheckStatus" class="field-note" role="status" aria-live="polite">{{ microphoneCheckStatus }}</p>
-</div>
-<div class="media-check-actions">
-<button class="button secondary" type="button" (click)="testSpeakerTone()">Play a short speaker test tone</button>
-<p *ngIf="speakerToneStatus" class="field-note" role="status" aria-live="polite">{{ speakerToneStatus }}</p>
-<div class="speaker-confirm" *ngIf="speakerTonePlayed">
-<span>Did you hear the tone?</span>
-<button class="text-link" type="button" (click)="confirmSpeakerTone(true)">I heard it</button>
-<button class="text-link" type="button" (click)="confirmSpeakerTone(false)">I did not hear it</button>
-</div>
-</div>
-<div class="media-check-actions">
-<button class="button secondary" type="button" (click)="checkCamera()" [disabled]="cameraCheckBusy">{{ cameraCheckBusy ? 'Checking camera…' : 'Check camera permission' }}</button>
-<p *ngIf="cameraCheckStatus" class="field-note" role="status" aria-live="polite">{{ cameraCheckStatus }}</p>
-</div>
-<p class="field-note camera-check-note">Camera checks are optional and stop their tracks immediately. Spoken mode requests browser echo cancellation, but this does not verify acoustic echo removal. Use headphones; interrupt with the button before speaking over the interviewer. Camera-off and typed answers are equally valid.</p>
-</section>
-<fieldset class="interviewer-choice"><legend>Interviewer appearance</legend>
-<label><input type="radio" name="interviewer-appearance" [value]="true" [(ngModel)]="interviewerVisual"> Illustrated AI interviewer</label>
-<label><input type="radio" name="interviewer-appearance" [value]="false" [(ngModel)]="interviewerVisual"> Audio only / text</label>
+<div class="prepare-content staged-setup"><h2 id="session-heading">{{ setupStep === 'choose' ? 'Choose your practice' : 'Check your setup' }}</h2><p>{{ selectedRound.title }} · {{ selectedRound.duration }} minutes suggested</p>
+<ol class="setup-steps" aria-label="Interview setup"><li [attr.aria-current]="setupStep === 'choose' ? 'step' : null"><button (click)="setupStep = 'choose'" [disabled]="sessionBusy">1. Choose practice</button></li><li [attr.aria-current]="setupStep === 'check' ? 'step' : null"><button (click)="setupStep = 'check'" [disabled]="sessionBusy">2. Check setup</button></li></ol>
+<div *ngIf="setupStep === 'choose'"><label class="round-select">Interview round<select [(ngModel)]="selectedRound" (ngModelChange)="onRoundChanged($event)"><option *ngFor="let round of allRounds" [ngValue]="round">{{ round.title }} · {{ round.duration }} min</option></select></label><p class="field-note">{{ selectedRound.description }}</p>
+<fieldset class="choice-fieldset"><legend>Practice mode</legend><div class="choice-grid"><label class="choice-card" [class.selected]="!strictMode"><input type="radio" name="practice-mode" [value]="false" [(ngModel)]="strictMode"><span><strong>Guided practice</strong><small>Recommended for a first attempt. Learning support available; paste allowed.</small></span></label><label class="choice-card" [class.selected]="strictMode"><input type="radio" name="practice-mode" [value]="true" [(ngModel)]="strictMode"><span><strong>Strict mock</strong><small>Feedback withheld until the end. Paste blocked; tab changes logged. Other devices are not prevented.</small></span></label></div></fieldset>
+<fieldset class="choice-fieldset"><legend>How will you answer?</legend><div class="choice-grid"><label class="choice-card" [class.selected]="answerMode === 'type'"><input type="radio" name="answer-mode" value="type" [ngModel]="answerMode" (ngModelChange)="setAnswerMode($event)"><span><strong>Type & review</strong><small>Write your answer or dictate a stopped clip into your draft. Review before sending.</small></span></label><label class="choice-card" [class.selected]="answerMode === 'speak'"><input type="radio" name="answer-mode" value="speak" [ngModel]="answerMode" (ngModelChange)="setAnswerMode($event)"><span><strong>Speak automatically</strong><small>Local companion required. A quiet pause sends each stopped clip for transcription and assessment.</small></span></label></div></fieldset>
+<details class="advanced-setup"><summary>Interviewer, work sample & provider options</summary><fieldset class="interviewer-choice">
+<legend>Interviewer appearance</legend>
+<label>
+<input type="radio" name="interviewer-appearance" [value]="true" [(ngModel)]="interviewerVisual"> Illustrated AI interviewer</label>
+<label>
+<input type="radio" name="interviewer-appearance" [value]="false" [(ngModel)]="interviewerVisual"> Audio only / text</label>
 <p class="field-note">The illustration is an original fictional AI participant, not a human or a video connection. It responds to actual local speech playback; audio-only keeps the same questions and rubric.</p>
 </fieldset>
 <label class="harness-select">AI provider<select [(ngModel)]="harness">
@@ -143,27 +1171,36 @@
 <p class="field-note">Style and pressure affect the simulation, not the rubric or respectful treatment. Clarification, repeat requests and thinking time remain valid.</p>
 <p class="field-note" *ngIf="interviewSettings.pressure === 'timeboxed'">The {{ selectedRound.duration }}-minute timebox ends after your current answer is submitted and assessed. You can finish typing or speaking and retry a saved answer if assessment fails.</p>
 </div>
-<label class="strict-toggle">
-<span>
-<strong>Strict interview mode</strong>
-<small>No hints. Paste blocked; tab changes logged. Other devices are not prevented.</small>
-</span>
-<input type="checkbox" [(ngModel)]="strictMode">
-<span class="toggle-switch">
-</span>
-</label>
-<div class="practice-disclosure">
-<span class="status-dot" [class.online]="!!accessToken && backendProfile?.confirmed && selectedProviderReady">
-</span>
-<p>{{ !accessToken ? 'Sign in to start an adaptive AI interview.' : !backendProfile?.confirmed ? 'Review and save your profile before starting an adaptive AI interview.' : !selectedProviderReady ? 'Select a ready AI provider in Connections.' : 'Your AI interviewer uses your confirmed profile and adapts to each answer. Submitted answers and feedback are saved to your encrypted vault.' }}</p>
+</details>
+<div class="setup-footer"><p>No devices start during setup. Camera-off and typed participation are equally valid.</p><button class="button primary" (click)="setupStep = 'check'">Check my setup</button></div></div>
+<div *ngIf="setupStep === 'check'"><section class="readiness-summary"><h3>Ready when you are</h3><dl><div><dt>Profile</dt><dd>{{ backendProfile?.confirmed ? 'Confirmed' : 'Needs confirmation' }}</dd></div><div><dt>AI provider</dt><dd>{{ providerName }} · {{ selectedProviderReady ? 'Ready' : 'Needs connection' }}</dd></div><div><dt>Mode</dt><dd>{{ strictMode ? 'Strict mock · feedback after the round' : 'Guided practice' }}</dd></div><div><dt>Answer</dt><dd>{{ answerMode === 'speak' ? 'Stopped clips sent automatically after a quiet pause' : 'Reviewed draft · you choose when to send' }}</dd></div></dl><p *ngIf="speechDestinationLabel" class="field-note">{{ speechDestinationLabel }}</p><p *ngIf="answerMode === 'speak'" class="field-note">Automatic speech is available only with this computer’s ready companion. Start its microphone explicitly inside the room. No streaming transcription.</p></section>
+<details class="optional-checks"><summary>Optional microphone, speaker & camera checks</summary><section class="media-preflight" aria-labelledby="media-preflight-heading">
+<div>
+<h3 id="media-preflight-heading">Optional audio check</h3>
+<p>These checks do not record or send audio. You can skip them and participate by text.</p>
 </div>
-<p class="error-text" role="alert" *ngIf="sessionError">{{ sessionError }}</p>
-<button class="button primary full-width" (click)="startSession()" [disabled]="sessionBusy || !accessToken || !backendProfile?.confirmed || !selectedProviderReady">{{ sessionBusy ? 'Preparing AI opening…' : 'Begin AI interview' }}</button>
-<button *ngIf="!accessToken || !backendProfile?.confirmed" class="text-link" (click)="closeSession(); accessToken ? go('Profile') : go('Connections')">{{ accessToken ? 'Set up profile' : 'Sign in' }}</button>
-<button *ngIf="accessToken && !selectedProviderReady" class="text-link" (click)="closeSession(); go('Connections')">Connect AI provider</button>
-<p class="modal-privacy">Camera and microphone start only when enabled. Camera-off and typed answers are equally valid. Ask for clarification, a repeated question or thinking time when needed.</p>
+<div class="media-check-actions">
+<button class="button secondary" type="button" (click)="checkMicrophone()" [disabled]="microphoneCheckBusy">{{ microphoneCheckBusy ? 'Checking microphone…' : 'Check microphone permission' }}</button>
+<p *ngIf="microphoneCheckStatus" class="field-note" role="status" aria-live="polite">{{ microphoneCheckStatus }}</p>
 </div>
-</ng-container>
+<div class="media-check-actions">
+<button class="button secondary" type="button" (click)="testSpeakerTone()">Play a short speaker test tone</button>
+<p *ngIf="speakerToneStatus" class="field-note" role="status" aria-live="polite">{{ speakerToneStatus }}</p>
+<div class="speaker-confirm" *ngIf="speakerTonePlayed">
+<span>Did you hear the tone?</span>
+<button class="text-link" type="button" (click)="confirmSpeakerTone(true)">I heard it</button>
+<button class="text-link" type="button" (click)="confirmSpeakerTone(false)">I did not hear it</button>
+</div>
+</div>
+<div class="media-check-actions">
+<button class="button secondary" type="button" (click)="checkCamera()" [disabled]="cameraCheckBusy">{{ cameraCheckBusy ? 'Checking camera…' : 'Check camera permission' }}</button>
+<p *ngIf="cameraCheckStatus" class="field-note" role="status" aria-live="polite">{{ cameraCheckStatus }}</p>
+</div>
+<p class="field-note camera-check-note">Camera checks are optional and stop their tracks immediately. Spoken mode requests browser echo cancellation, but this does not verify acoustic echo removal. Use headphones; interrupt with the button before speaking over the interviewer. Camera-off and typed answers are equally valid.</p>
+</section>
+</details>
+<p class="field-note">Your confirmed profile guides the questions. Submitted answers and feedback are saved to your encrypted vault. Camera preview stays unrecorded; answer audio playback is opt-in inside the room.</p>
+<div class="setup-footer"><div><p *ngIf="beginBlocker" class="start-blocker" role="status">{{ beginBlocker }}</p><button *ngIf="beginBlocker" class="text-link" (click)="repairSetup()">{{ !backendProfile?.confirmed ? 'Review profile' : 'Manage connections' }}</button><p class="error-text" role="alert" *ngIf="sessionError">{{ sessionError }}</p></div><div class="setup-footer-actions"><button class="button secondary" (click)="setupStep = 'choose'" [disabled]="sessionBusy">Back to choices</button><button class="button primary" (click)="startSession()" [disabled]="sessionBusy || !!beginBlocker">{{ sessionBusy ? 'Preparing AI opening…' : 'Begin AI interview' }}</button></div></div></div></div></ng-container>
   <ng-container *ngIf="sessionStage === 'live'">
 <div class="live-heading">
 <div>
@@ -189,16 +1226,26 @@
 <summary>Attached work sample · {{ activeWorkSample.kind }} revision {{ activeWorkSample.revision }}</summary>
 <div class="shared-workbench" *ngIf="sessionStage === 'live'">
 <button class="button secondary" (click)="editWorkSample()" [disabled]="workSampleBusy || sessionBusy || finishing">Edit shared work sample</button>
-<ng-container *ngIf="workSampleEditing"><label for="shared-work-draft">{{ activeWorkSample.kind === 'diagram' ? 'Diagram content JSON (nodes, edges, note)' : 'Work sample revision' }}</label><textarea id="shared-work-draft" [(ngModel)]="workSampleDraft" [maxlength]="activeWorkSample.kind === 'code' ? 30000 : 18000" rows="10" [disabled]="workSampleBusy"></textarea><p class="field-note">Draft edits are not evaluated. Share a revision before submitting your answer. Existing checks apply only to their original snapshot. Stop spoken mode before sharing.</p><button class="button primary" (click)="shareWorkSample()" [disabled]="workSampleBusy || sessionBusy || finishing || spokenState.active">{{ workSampleBusy ? 'Sharing…' : 'Save & share revision' }}</button></ng-container>
-<p role="status">{{ workSampleStatus }}</p></div>
+<ng-container *ngIf="workSampleEditing">
+<label for="shared-work-draft">{{ activeWorkSample.kind === 'diagram' ? 'Diagram content JSON (nodes, edges, note)' : 'Work sample revision' }}</label>
+<textarea id="shared-work-draft" [(ngModel)]="workSampleDraft" [maxlength]="activeWorkSample.kind === 'code' ? 30000 : 18000" rows="10" [disabled]="workSampleBusy">
+</textarea>
+<p class="field-note">Draft edits are not evaluated. Share a revision before submitting your answer. Existing checks apply only to their original snapshot. Stop spoken mode before sharing.</p>
+<button class="button primary" (click)="shareWorkSample()" [disabled]="workSampleBusy || sessionBusy || finishing || spokenState.active">{{ workSampleBusy ? 'Sharing…' : 'Save & share revision' }}</button>
+</ng-container>
+<p role="status">{{ workSampleStatus }}</p>
+</div>
 <p class="field-note">Saved revision {{ activeWorkSample.contentHash }}. Checks retain their reported execution environment.</p>
 <pre *ngIf="activeWorkSample.content.code">{{ activeWorkSample.content.code }}</pre>
 <pre *ngIf="activeWorkSample.content.text">{{ activeWorkSample.content.text }}</pre>
 <ul *ngIf="activeWorkSample.content.nodes">
 <li *ngFor="let node of activeWorkSample.content.nodes">{{ node.label }} ({{ node.id }})</li>
 </ul>
-<ul *ngIf="activeWorkSample.content.edges?.length" aria-label="System sketch connections"><li *ngFor="let edge of activeWorkSample.content.edges">{{ workSampleNodeLabel(edge.from) }} → {{ workSampleNodeLabel(edge.to) }}</li></ul>
-<p *ngIf="activeWorkSample.kind === 'diagram' && activeWorkSample.content.note"><strong>Architecture notes:</strong> {{ activeWorkSample.content.note }}</p>
+<ul *ngIf="activeWorkSample.content.edges?.length" aria-label="System sketch connections">
+<li *ngFor="let edge of activeWorkSample.content.edges">{{ workSampleNodeLabel(edge.from) }} → {{ workSampleNodeLabel(edge.to) }}</li>
+</ul>
+<p *ngIf="activeWorkSample.kind === 'diagram' && activeWorkSample.content.note">
+<strong>Architecture notes:</strong> {{ activeWorkSample.content.note }}</p>
 <ul *ngFor="let check of activeWorkSample.checks">
 <li>{{ check.environment }} · {{ check.testVersion }}<ul>
 <li *ngFor="let result of check.results">{{ result.passed ? 'Passed' : 'Needs review' }} · {{ result.name }}</li>
@@ -214,11 +1261,20 @@
 <p>{{ turn.content }}</p>
 </div>
 </details>
-<div class="spoken-actions"><button class="button secondary" (click)="interviewControl('wait')" [disabled]="controlBusy || sessionBusy || finishing || workSampleBusy">Request thinking time</button><button class="button secondary" (click)="interviewControl('repeat')" [disabled]="controlBusy || sessionBusy || finishing || workSampleBusy">Repeat current question</button></div><section class="spoken-controls" aria-labelledby="spoken-heading">
-<div><h3 id="spoken-heading">Local spoken interview</h3><p>Speak an answer, then pause to send it and hear a follow-up. Speech is transcribed in stopped clips on this computer’s companion, not streamed. Pause detection is based on sound, not meaning.</p></div>
+<div class="answer-mode-tabs" role="group" aria-label="Answer method"><button (click)="setAnswerMode('type')" [disabled]="answerModeSwitching || sessionBusy || finishing || controlBusy || workSampleBusy || spokenStarting || speechStarting || listening || speechTranscribing" [attr.aria-pressed]="answerMode === 'type'">{{ answerModeSwitching ? 'Keeping your speech…' : 'Type & review' }}</button><button (click)="setAnswerMode('speak')" [disabled]="answerModeSwitching || sessionBusy || finishing || controlBusy || workSampleBusy || spokenStarting || speechStarting || listening || speechTranscribing" [attr.aria-pressed]="answerMode === 'speak'">Speak automatically</button></div><div class="speech-switch-warning" *ngIf="answerModeDiscardWarning" role="alert"><p>An untranscribed clip is still held in this tab. Resume spoken mode to retry it, or explicitly discard it before typing. Your recognized draft is kept.</p><button class="button danger" (click)="discardSpeechAndType()" [disabled]="sessionBusy || finishing">Discard untranscribed clip & type</button><button class="text-link" (click)="answerModeDiscardWarning = false">Keep clip and return to Speak</button></div>
+<section class="spoken-controls" *ngIf="answerMode === 'speak'" aria-labelledby="spoken-heading">
+<div>
+<h3 id="spoken-heading">Local spoken interview</h3>
+<p>Speak an answer, then pause to send it and hear a follow-up. Speech is transcribed in stopped clips on this computer’s companion, not streamed. Pause detection is based on sound, not meaning.</p>
+</div>
 <div class="spoken-actions" *ngIf="!spokenState.active">
-<label>Quiet pause before sending<select [(ngModel)]="spokenSilenceMs" [disabled]="spokenStarting"><option [ngValue]="1500">1.5 seconds</option><option [ngValue]="3000">3 seconds</option><option [ngValue]="6000">6 seconds</option></select></label>
-<button class="button primary" type="button" (click)="startSpokenInterview()" [disabled]="spokenStarting || sessionBusy || sessionComplete || !!retryAnswer">{{ spokenStarting ? 'Starting local speech…' : 'Start local spoken mode' }}</button>
+<label>Quiet pause before sending<select [(ngModel)]="spokenSilenceMs" [disabled]="spokenStarting">
+<option [ngValue]="1500">1.5 seconds</option>
+<option [ngValue]="3000">3 seconds</option>
+<option [ngValue]="6000">6 seconds</option>
+</select>
+</label>
+<button class="button primary" type="button" (click)="startSpokenInterview()" [disabled]="spokenStarting || sessionBusy || sessionComplete || !!retryAnswer || !automaticSpeechReady">{{ spokenStarting ? 'Starting local speech…' : 'Start local spoken mode' }}</button>
 </div>
 <div class="spoken-actions" *ngIf="spokenState.active">
 <button class="button secondary" type="button" *ngIf="spokenState.phase === 'speaking' || spokenState.phase === 'preparing'" (click)="interruptInterviewer()">Interrupt interviewer</button>
@@ -227,9 +1283,10 @@
 <button class="text-link" type="button" (click)="stopSpokenInterview()">Stop spoken mode</button>
 </div>
 <p class="spoken-state" role="status" aria-live="polite" *ngIf="spokenState.active" [attr.data-spoken-phase]="spokenState.phase">{{ spokenState.detail }}</p>
-<p class="field-note">Your microphone starts only after you choose spoken mode. No browser recognition fallback or saved media recording is used. Transcripts can be corrected in the report. A clip is limited to 55 seconds; longer answers pause for review.</p>
+<p class="field-note" *ngIf="!automaticSpeechReady">Automatic Speak is unavailable here. Choose Type & review, or check your local companion in Settings.</p><p class="field-note">Your microphone starts only after you choose spoken mode. No browser recognition fallback or saved media recording is used. Transcripts can be corrected in the report. A clip is limited to 55 seconds; longer answers pause for review.</p>
 </section>
-<label class="answer-label" for="answer">Your answer <span *ngIf="spokenState.active">· transcript after each clip</span></label>
+<label class="answer-label" for="answer">Your answer <span *ngIf="spokenState.active">· transcript after each clip</span>
+</label>
 <textarea id="answer" class="answer-input" [(ngModel)]="answer" (ngModelChange)="onAnswerChanged()" (paste)="preventPaste($event)" placeholder="Explain your approach…" rows="7" [disabled]="sessionBusy || !!retryAnswer || sessionComplete || spokenState.active">
 </textarea>
 <p class="error-text" aria-live="polite" *ngIf="pasteWarning">{{ pasteWarning }}</p>
@@ -239,27 +1296,52 @@
 <button *ngIf="finishDraftWarning" class="text-link" (click)="continueInterviewAfterFinishWarning()">Return to interview</button>
 <button class="button secondary retry-button" *ngIf="retryAnswer" (click)="sendAnswer(true)" [disabled]="sessionBusy">Retry saved answer</button>
 <button class="cancel-assessment" *ngIf="sessionBusy && sessionSource === 'server'" (click)="cancelAssessment()" [disabled]="cancelBusy">{{ cancelBusy ? 'Cancelling…' : 'Cancel assessment and keep answer' }}</button>
-<div class="answer-actions">
+<div class="answer-actions" *ngIf="answerMode === 'type' || !spokenState.active">
 <button class="button secondary" (click)="toggleSpeech()" [disabled]="sessionBusy || speechTranscribing || speechStarting || sessionComplete || !!retryAnswer || spokenState.active || spokenStarting" [class.listening]="listening">
 <svg viewBox="0 0 24 24">
 <path d="M9 5v7a3 3 0 0 0 6 0V5a3 3 0 0 0-6 0 M6 11v1a6 6 0 0 0 12 0v-1 M12 18v4 M8 22h8"/>
-</svg>{{ speechStarting ? 'Starting microphone…' : speechTranscribing ? 'Transcribing locally…' : listening ? 'Stop dictation' : 'Use local microphone' }}</button>
+</svg>{{ speechStarting ? 'Starting microphone…' : speechTranscribing ? 'Transcribing clip…' : listening ? 'Stop and review dictation' : 'Dictate into this draft' }}</button>
 <button *ngIf="!retryAnswer" class="button primary" (click)="sendAnswer()" [disabled]="!answer.trim() || sessionBusy || sessionComplete || listening || speechStarting || speechTranscribing || spokenState.active">{{ sessionBusy ? 'Getting follow-up…' : 'Send answer' }}</button>
 </div>
+<section data-testid="interview-dictation-preview" *ngIf="listening || speechTranscribing" aria-label="Dictation transcript preview">
+<p role="status">{{ speechDictationPreviewStatus }}</p><blockquote *ngIf="speechDictationPreview">{{ speechDictationPreview }}</blockquote><p class="field-note">Delayed Whisper snapshots update about every five seconds when transcription is available; this is provisional text, not word-by-word streaming. Your editable draft changes only after you stop.</p>
+</section>
 <p class="error-text" role="status" *ngIf="speechError">{{ speechError }}</p>
-<p class="field-note">{{ speechDictationNote }}</p>
+<p class="field-note" *ngIf="answerMode === 'type'">{{ speechDictationNote }} Dictation never sends your answer automatically.</p>
 </div>
-<aside class="candidate-pane">
+<aside class="candidate-pane"><details class="room-options"><summary>Interviewer & camera preview</summary>
 <section class="ai-participant" [attr.data-state]="interviewerPhase" aria-labelledby="ai-participant-heading">
-<div class="ai-participant-title"><h3 id="ai-participant-heading">AI interviewer</h3><button class="text-link" type="button" (click)="interviewerVisual = !interviewerVisual" [attr.aria-pressed]="!interviewerVisual">{{ interviewerVisual ? 'Choose audio only' : 'Show illustration' }}</button></div>
+<div class="ai-participant-title">
+<h3 id="ai-participant-heading">AI interviewer</h3>
+<button class="text-link" type="button" (click)="interviewerVisual = !interviewerVisual" [attr.aria-pressed]="!interviewerVisual">{{ interviewerVisual ? 'Choose audio only' : 'Show illustration' }}</button>
+</div>
 <div *ngIf="interviewerVisual" class="interviewer-portrait" [class.is-speaking]="interviewerPhase === 'speaking'">
-<svg viewBox="0 0 240 220" role="img" aria-label="Original fictional illustrated AI interviewer"><rect width="240" height="220" rx="14" fill="#e8eedf"/><path d="M22 220c9-44 43-64 98-64s89 20 98 64" fill="#315f47"/><path d="m89 163 31 28 31-28-10-17H99Z" fill="#f0c7a7"/><path d="m89 163 31 28-18 29H67l10-44Zm62 0-31 28 18 29h35l-10-44Z" fill="#f5f8f2"/><path d="M72 89c-2-36 16-57 48-57 34 0 51 24 48 60l-8 34c-4 26-23 44-40 44s-36-18-40-44Z" fill="#f0c7a7"/><path d="M72 94c-13-43 10-69 46-70 34-2 59 23 50 68-8-5-13-18-15-34-12 14-39 21-72 17l-1 20Z" fill="#283d32"/><path d="M91 101q8-5 15 0m28 0q8-5 15 0" fill="none" stroke="#283d32" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="111" r="3" fill="#283d32"/><circle cx="141" cy="111" r="3" fill="#283d32"/><path d="m119 112-4 19h10" fill="none" stroke="#b77e62" stroke-width="2" stroke-linecap="round"/><path class="interviewer-mouth-rest" d="M108 143q12 8 24 0" fill="none" stroke="#7a493a" stroke-width="3" stroke-linecap="round"/><ellipse class="interviewer-mouth-speaking" cx="120" cy="145" rx="11" ry="5" fill="#7a493a"/><path d="M25 25h27M25 25v27m190 143h-27m27 0v-27" fill="none" stroke="#aec19f" stroke-width="2"/></svg>
+<svg viewBox="0 0 240 220" role="img" aria-label="Original fictional illustrated AI interviewer">
+<rect width="240" height="220" rx="14" fill="#e8eedf"/>
+<path d="M22 220c9-44 43-64 98-64s89 20 98 64" fill="#315f47"/>
+<path d="m89 163 31 28 31-28-10-17H99Z" fill="#f0c7a7"/>
+<path d="m89 163 31 28-18 29H67l10-44Zm62 0-31 28 18 29h35l-10-44Z" fill="#f5f8f2"/>
+<path d="M72 89c-2-36 16-57 48-57 34 0 51 24 48 60l-8 34c-4 26-23 44-40 44s-36-18-40-44Z" fill="#f0c7a7"/>
+<path d="M72 94c-13-43 10-69 46-70 34-2 59 23 50 68-8-5-13-18-15-34-12 14-39 21-72 17l-1 20Z" fill="#283d32"/>
+<path d="M91 101q8-5 15 0m28 0q8-5 15 0" fill="none" stroke="#283d32" stroke-width="3" stroke-linecap="round"/>
+<circle cx="100" cy="111" r="3" fill="#283d32"/>
+<circle cx="141" cy="111" r="3" fill="#283d32"/>
+<path d="m119 112-4 19h10" fill="none" stroke="#b77e62" stroke-width="2" stroke-linecap="round"/>
+<path class="interviewer-mouth-rest" d="M108 143q12 8 24 0" fill="none" stroke="#7a493a" stroke-width="3" stroke-linecap="round"/>
+<ellipse class="interviewer-mouth-speaking" cx="120" cy="145" rx="11" ry="5" fill="#7a493a"/>
+<path d="M25 25h27M25 25v27m190 143h-27m27 0v-27" fill="none" stroke="#aec19f" stroke-width="2"/>
+</svg>
 </div>
 <p class="ai-disclosure">{{ interviewerVisual ? 'Fictional AI illustration. No human, likeness clone or video connection.' : 'Audio-only / text participation. The same questions and rubric apply.' }}</p>
-<p class="ai-state" role="status" aria-live="polite"><span [class.active]="interviewerPhase === 'speaking' || interviewerPhase === 'listening'"></span>{{ interviewerStateLabel }}</p>
+<p class="ai-state" role="status" aria-live="polite">
+<span [class.active]="interviewerPhase === 'speaking' || interviewerPhase === 'listening'">
+</span>{{ interviewerStateLabel }}</p>
 <div class="spoken-caption" aria-label="Interviewer and candidate captions" *ngIf="interviewerCaption">
 <strong>{{ spokenState.active && spokenState.speaker === 'candidate' ? 'You · provisional transcript' : 'Interviewer · question text' }}</strong>
-<p><ng-container *ngIf="spokenState.wordLength; else fullSpokenCaption">{{ captionBefore }}<mark>{{ captionWord }}</mark>{{ captionAfter }}</ng-container><ng-template #fullSpokenCaption>{{ interviewerCaption }}</ng-template></p>
+<p>
+<ng-container *ngIf="spokenState.wordLength; else fullSpokenCaption">{{ captionBefore }}<mark>{{ captionWord }}</mark>{{ captionAfter }}</ng-container>
+<ng-template #fullSpokenCaption>{{ interviewerCaption }}</ng-template>
+</p>
 <small>Question words highlight only when the device supplies speech-boundary events. Candidate captions arrive after each stopped clip.</small>
 </div>
 </section>
@@ -275,17 +1357,168 @@
 <button class="button secondary full-width" (click)="toggleCamera()">{{ cameraOn ? 'Turn camera off' : 'Enable camera preview' }}</button>
 <p class="field-note">Private preview only. Video is not recorded or analysed. Camera-off does not lower a competence score.</p>
 <p class="error-text" *ngIf="cameraError">{{ cameraError }}</p>
-<p class="draft-status" *ngIf="sessionSource === 'server'" role="status">{{ progressStatus }}</p>
-<button *ngIf="sessionSource === 'server' && !sessionComplete" class="button secondary full-width pause-button" (click)="pauseSession()" [disabled]="sessionBusy || pausing || progressSaving || speechTranscribing">{{ pausing ? 'Saving…' : 'Save & pause round' }}</button>
-<button class="finish-button" (click)="finishSession()" [disabled]="sessionBusy || finishing">{{ finishing ? 'Saving…' : 'Finish & save to vault' }}</button>
-</aside>
-</div>
+</details></aside>
+</div><footer class="interview-dock" aria-label="Round controls"><p class="draft-status" role="status">{{ progressStatus }}</p><div class="dock-actions"><button class="button secondary" (click)="interviewControl('wait')" [disabled]="controlBusy || sessionBusy || finishing || workSampleBusy">Thinking time</button><button class="button secondary" (click)="interviewControl('repeat')" [disabled]="controlBusy || sessionBusy || finishing || workSampleBusy">Repeat question</button><button class="button secondary pause-button" *ngIf="!sessionComplete" (click)="pauseSession()" [disabled]="sessionBusy || pausing || progressSaving || speechTranscribing">{{ pausing ? 'Saving…' : 'Pause & save' }}</button><button class="button danger" (click)="finishSession()" [disabled]="sessionBusy || finishing">{{ finishing ? 'Saving…' : 'End round' }}</button></div></footer>
 </ng-container>
   <ng-container *ngIf="sessionStage === 'live' || sessionStage === 'debrief'">
-<section class="local-answer-playback" aria-labelledby="playback-heading"><h3 id="playback-heading">Optional answer audio playback</h3><label><input type="checkbox" [ngModel]="retainAnswerAudio" (ngModelChange)="setAudioRetention($event)"> Keep my next candidate microphone clips in this tab for playback</label><p class="field-note">Off by default. Uses existing microphone capture only; camera is never retained. Clips may include silence or transcription failures and are grouped by question turn ID, including all split clips. Tab memory only: up to 30 minutes, 32 MB or 120 clips; cleared after two hours, on withdrawal, closing this round, sign-out or leaving the page. No durable recording is saved. Existing transcription still uses the companion. No emotion, accent or personality analysis.</p><div *ngFor="let clip of answerClips; let i=index"><label [for]="'answer-clip-'+i">Turn {{ clip.turnId }} · clip {{ i+1 }}</label><audio controls preload="none" [id]="'answer-clip-'+i" [src]="clip.url" [attr.aria-label]="'Candidate answer for turn '+clip.turnId+' clip '+(i+1)"></audio></div></section>
+<details class="playback-details" *ngIf="sessionStage === 'live' || answerClips.length"><summary>{{ sessionStage === 'live' ? 'Audio retention & playback (optional)' : 'Available temporary answer clips' }}</summary><section class="local-answer-playback" aria-labelledby="playback-heading">
+<h3 id="playback-heading">Optional answer audio playback</h3>
+<label>
+<input type="checkbox" [ngModel]="retainAnswerAudio" (ngModelChange)="setAudioRetention($event)"> Keep my next candidate microphone clips in this tab for playback</label>
+<p class="field-note">Off by default. Uses existing microphone capture only; camera is never retained. Clips may include silence or transcription failures and are grouped by question turn ID, including all split clips. Tab memory only: up to 30 minutes, 32 MB or 120 clips; cleared after two hours, on withdrawal, closing this round, sign-out or leaving the page. No durable recording is saved. Existing transcription still uses the companion. No emotion, accent or personality analysis.</p>
+<div *ngFor="let clip of answerClips; let i=index">
+<label [for]="'answer-clip-'+i">Turn {{ clip.turnId }} · clip {{ i+1 }}</label>
+<audio controls preload="none" [id]="'answer-clip-'+i" [src]="clip.url" [attr.aria-label]="'Candidate answer for turn '+clip.turnId+' clip '+(i+1)">
+</audio>
+</div>
+</section></details>
 </ng-container>
-  <ng-container *ngIf="sessionStage === 'debrief'"><div class="debrief-content"><h2 id="session-heading">Round complete</h2><p>Your submitted transcript is saved in the encrypted vault.</p><div class="debrief-stats"><span><strong>{{ lastSession?.minutes }}</strong>minutes practised</span><span><strong>{{ lastSession?.answers }}</strong>answers given</span></div><div class="debrief-assessment"><strong>{{ lastSession?.assessment?.status === 'assessed' ? 'Assessment received · ' + lastSession?.assessment?.score + '/100' : 'Not assessed' }}</strong><p>{{ lastSession?.assessment?.status === 'assessed' ? 'Round score is the mean of supported answer assessments. Review coverage and evidence; this is not a hiring prediction.' : (lastSession?.assessment?.reason || 'No supported answer assessment is available. Review the per-answer feedback and transcript below.') }}</p></div><div class="assessment-detail" *ngIf="lastSession?.assessment?.status === 'assessed'"><h3>Strengths</h3><p *ngFor="let strength of lastSession?.assessment?.strengths">{{ strength }}</p><h3>Work on next</h3><p *ngFor="let improvement of lastSession?.assessment?.improvements">{{ improvement }}</p><h3>Evidence from your answer</h3><blockquote *ngFor="let evidence of lastSession?.assessment?.evidence"><q>{{ evidence.quote }}</q><p>{{ evidence.observation }}</p></blockquote></div><ng-container *ngTemplateOutlet="reportDetails; context: { $implicit: lastSession }"></ng-container><details class="answer-history"><summary>Full interview transcript</summary><div class="transcript-turn" *ngFor="let turn of lastSession?.transcript"><strong>{{ turn.role === 'interviewer' ? 'Interviewer' : 'You' }}</strong><p>{{ turn.content }}</p></div></details><div class="debrief-actions"><button class="button secondary" (click)="closeSession(); go('Interviews'); selectedHistory = lastSession">View transcript</button><button class="button primary" (click)="closeSession(); go('Learning')">Keep learning</button></div></div></ng-container>
-</section></div>
-<div class="toast" role="status" *ngIf="toast"><span>✓</span>{{ toast }}<button (click)="toast = ''" aria-label="Dismiss notification">×</button></div>
+  <ng-container *ngIf="sessionStage === 'debrief'">
+<div class="debrief-content">
+<h2 id="session-heading">Round complete</h2>
+<p>Your submitted transcript is saved in the encrypted vault.</p>
+<ng-container *ngTemplateOutlet="reportDetails; context: { $implicit: lastSession }">
+</ng-container>
+<div class="debrief-stats">
+<span>
+<strong>{{ lastSession?.minutes }}</strong>minutes practised</span>
+<span>
+<strong>{{ lastSession?.answers }}</strong>answers given</span>
+</div>
+<div class="debrief-assessment">
+<strong>{{ lastSession?.assessment?.status === 'assessed' ? 'Assessment received · ' + lastSession?.assessment?.score + '/100' : 'Not assessed' }}</strong>
+<p>{{ lastSession?.assessment?.status === 'assessed' ? 'Round score is the mean of supported answer assessments. Review coverage and evidence; this is not a hiring prediction.' : (lastSession?.assessment?.reason || 'No supported answer assessment is available. Review the per-answer feedback and transcript below.') }}</p>
+</div>
+<div class="assessment-detail" *ngIf="lastSession?.assessment?.status === 'assessed'">
+<h3>Strengths</h3>
+<p *ngFor="let strength of lastSession?.assessment?.strengths">{{ strength }}</p>
+<h3>Work on next</h3>
+<p *ngFor="let improvement of lastSession?.assessment?.improvements">{{ improvement }}</p>
+<h3>Evidence from your answer</h3>
+<blockquote *ngFor="let evidence of lastSession?.assessment?.evidence">
+<q>{{ evidence.quote }}</q>
+<p>{{ evidence.observation }}</p>
+</blockquote>
+</div>
 
-<ng-template #reportDetails let-session><div class="report-details"><section class="priority-correction" *ngIf="priorityCorrectionTurn(session) as priority"><h3>One priority correction</h3><p><strong>Question:</strong> {{ priority.question }}</p><blockquote *ngIf="priority.assessment.evidence?.length"><q>{{ priority.assessment.evidence[0].quote }}</q><p>{{ priority.assessment.evidence[0].observation }}</p></blockquote><p><strong>Try next:</strong> {{ priority.assessment.improvements[0] }}</p><button class="button secondary" type="button" (click)="draftPriorityRedo(session)">Prepare a spoken redo with your tutor</button><p class="field-note">This opens a draft prompt in Learning. Use the tutor microphone to dictate or type your redo. The practice conversation is not an independent score; a separate no-help follow-up is still needed to check transfer.</p></section><section *ngIf="session?.source === 'server'"><h3>Optional delivery coaching</h3><p>Review observable transcript structure separately from technical knowledge. No emotion, personality, accent or camera score is inferred.</p><button class="button secondary" (click)="requestDelivery(session)" [disabled]="practiceBusy">Review answer structure</button><ng-container *ngIf="deliveryReview?.interviewId === session.id"><p>{{ deliveryReview.note }}</p><blockquote *ngFor="let item of deliveryReview.suggestions"><q>{{ $any(item).quote }}</q><p>{{ $any(item).observation }}</p><p><strong>Try:</strong> {{ item.drill }}</p></blockquote></ng-container><p class="error-text" role="alert" *ngIf="practiceError">{{ practiceError }}</p></section><p *ngIf="session?.assessment?.reason"><strong>Assessment coverage:</strong> {{ session.assessment.reason }}</p><p *ngIf="!session?.assessment"><strong>Not assessed:</strong> No supported assessment was returned. Your submitted transcript remains available for review.</p><section *ngIf="session?.assessment?.nextExercise"><h3>Your next exercise</h3><p>{{ session.assessment.nextExercise }}</p><button class="text-link" (click)="closeSession(); go('Learning')">Open learning plan ↗</button></section><details *ngFor="let turn of session?.turns; let i = index" class="answer-feedback"><summary>Question {{ i + 1 }} · {{ !turn.answer ? 'Unanswered' : turn.assessment?.status === 'assessed' ? turn.assessment.score + '/100' : 'Not assessed' }}</summary><h4>{{ turn.question }}</h4><section class="dimension-scores" *ngIf="turn.assessment?.dimensionScores?.length"><h5>Competency rubric</h5><article *ngFor="let dimension of turn.assessment.dimensionScores"><strong>{{ dimension.label }} · {{ dimension.level }}/3</strong><blockquote *ngFor="let item of dimension.evidence"><q>{{ $any(item).quote }}</q><p>{{ $any(item).observation }}</p></blockquote></article></section><p class="transcript-clock" *ngIf="turn.answerStartElapsedSeconds !== undefined && turn.answerEndElapsedSeconds !== undefined">Approximate detected speech span {{ transcriptClock(turn.answerStartElapsedSeconds) }}–{{ transcriptClock(turn.answerEndElapsedSeconds) }} on the interview clock. This is per-answer capture timing, not word-level alignment. Saved reports contain no audio; opted-in clips remain only in this round’s tab playback panel until cleared.</p><p class="field-note" *ngIf="turn.assessment?.status === 'assessed' && turn.answerStartElapsedSeconds !== undefined">This score relies on a locally transcribed answer. Transcript accuracy is not measured. If you opted in before capture, compare the available clips in this round’s tab playback panel; saved reports have no audio. Correct any words that do not match what you said; a correction invalidates this assessment.</p><ng-container *ngIf="!turn.assessment?.dimensionScores?.length"><blockquote *ngFor="let evidence of turn.assessment?.evidence"><q>{{ evidence.quote }}</q><p>{{ evidence.observation }}</p></blockquote></ng-container><p class="transcript-clock" *ngIf="turn.answerElapsedSeconds !== undefined">Answer received at {{ transcriptClock(turn.answerElapsedSeconds) }} on the interview clock.</p><p class="field-note" *ngIf="turn.answer">Saved reports contain transcripts only. Any opted-in audio clips are available only in this round’s tab playback panel until cleared; video is never retained.</p><p class="feedback-answer">{{ turn.answer || 'No answer submitted.' }}</p><details class="original-transcript" *ngIf="turn.originalAnswer !== undefined"><summary>Original transcript and earlier assessment</summary><p class="feedback-answer">{{ turn.originalAnswer }}</p><p class="field-note">This original wording is preserved for provenance. Its assessment is invalidated for the corrected answer.</p><ng-container *ngIf="turn.originalAssessment"><p>{{ turn.originalAssessment.status === 'assessed' ? 'Original assessment: ' + turn.originalAssessment.score + '/100' : 'Originally not assessed' }}</p><p>{{ turn.originalAssessment.reason }}</p><blockquote *ngFor="let evidence of turn.originalAssessment.evidence"><q>{{ evidence.quote }}</q><p>{{ evidence.observation }}</p></blockquote></ng-container></details><details *ngIf="turn.answer && session?.source === 'server'" class="transcript-correction"><summary>Correct a transcription misunderstanding</summary><label>Corrected wording<textarea [(ngModel)]="transcriptCorrection[turn.id]" rows="3" maxlength="18000" placeholder="Use your actual answer; do not add a new solution."></textarea></label><button class="button secondary" (click)="correctTranscript(session, turn)" [disabled]="practiceBusy || !transcriptCorrection[turn.id]?.trim()">Save transcript correction</button><p class="field-note">Corrections are preserved separately and invalidate assessment support for this wording; they do not earn a new score.</p></details><p *ngIf="turn.correctionId || hasTranscriptCorrection(turn.id)" class="field-note">A candidate correction is saved. The corrected wording is unassessed; the original transcript and earlier assessment remain available only as provenance.</p><p *ngIf="turn.assessment?.reason">{{ turn.assessment.reason }}</p><p *ngIf="turn.answer && !turn.assessment">No supported assessment was returned for this answer.</p><ng-container *ngIf="turn.assessment?.status === 'assessed'"><h4>Strengths</h4><p *ngFor="let item of turn.assessment.strengths">{{ item }}</p><h4>Improve next</h4><p *ngFor="let item of turn.assessment.improvements">{{ item }}</p><blockquote *ngFor="let item of turn.assessment.evidence"><q>{{ $any(item).quote }}</q><p>{{ $any(item).observation }}</p></blockquote><p *ngIf="turn.assessment.nextExercise"><strong>Next exercise:</strong> {{ turn.assessment.nextExercise }}</p></ng-container></details></div></ng-template>
+<details class="answer-history">
+<summary>Full interview transcript</summary>
+<div class="transcript-turn" *ngFor="let turn of lastSession?.transcript">
+<strong>{{ turn.role === 'interviewer' ? 'Interviewer' : 'You' }}</strong>
+<p>{{ turn.content }}</p>
+</div>
+</details>
+<div class="debrief-actions">
+<button class="button secondary" (click)="closeSession()">View saved report</button>
+<button class="button primary" *ngIf="lastSession && priorityCorrectionTurn(lastSession)" (click)="draftPriorityRedo(lastSession)" [disabled]="!learningSupportAllowed">Practise this correction</button>
+</div>
+</div>
+</ng-container>
+</section>
+</main>
+<div class="toast" role="status" *ngIf="toast">
+<span>✓</span>{{ toast }}<button (click)="toast = ''" aria-label="Dismiss notification">×</button>
+</div>
+
+<ng-template #reportDetails let-session>
+<div class="report-details">
+<section class="priority-correction" *ngIf="priorityCorrectionTurn(session) as priority">
+<h3>One priority correction</h3>
+<p>
+<strong>Question:</strong> {{ priority.question }}</p>
+<blockquote *ngIf="priority.assessment.evidence?.length">
+<q>{{ priority.assessment.evidence[0].quote }}</q>
+<p>{{ priority.assessment.evidence[0].observation }}</p>
+</blockquote>
+<p>
+<strong>Try next:</strong> {{ priority.assessment.improvements[0] }}</p>
+<div class="report-next-actions"><button class="button primary" type="button" (click)="draftPriorityRedo(session)" [disabled]="!learningSupportAllowed">Practise this correction</button><button class="button secondary" type="button" (click)="reviewTranscript()">Review / correct transcript</button><button class="text-link" *ngIf="hasIndependentFromReport(session)" (click)="openIndependentFromReport(session)">Check the original competency gap without help</button></div><div class="independent-check-limit" *ngIf="!hasIndependentFromReport(session)"><p class="field-note">This round has no eligible link to a new independent competency check. A redo is assisted practice. Use a separate diagnostic to choose a supported check; it does not validate this round’s score.</p><button class="text-link" (click)="openReportDiagnostic(session)" [disabled]="checkBusy || !learningSupportAllowed">Choose a separate starting check</button></div><p class="field-note">Coverage: answer-level finding · {{ priority.assessment.confidence || 'uncertainty not established' }} confidence. This does not establish round-wide mastery.</p>
+<p class="field-note">This opens a draft prompt in Learning. Use the tutor microphone to dictate or type your redo. The practice conversation is not an independent score; a separate no-help follow-up is still needed to check transfer.</p>
+</section>
+<details class="delivery-details" *ngIf="session?.source === 'server'"><summary>Optional delivery coaching</summary>
+
+<p>Review observable transcript structure separately from technical knowledge. No emotion, personality, accent or camera score is inferred.</p>
+<button class="button secondary" (click)="requestDelivery(session)" [disabled]="practiceBusy">Review answer structure</button>
+<ng-container *ngIf="deliveryReview?.interviewId === session.id">
+<p>{{ deliveryReview.note }}</p>
+<blockquote *ngFor="let item of deliveryReview.suggestions">
+<q>{{ $any(item).quote }}</q>
+<p>{{ $any(item).observation }}</p>
+<p>
+<strong>Try:</strong> {{ item.drill }}</p>
+</blockquote>
+</ng-container>
+<p class="error-text" role="alert" *ngIf="practiceError">{{ practiceError }}</p>
+</details>
+<p *ngIf="session?.assessment?.reason">
+<strong>Assessment coverage:</strong> {{ session.assessment.reason }}</p>
+<p *ngIf="!session?.assessment">
+<strong>Not assessed:</strong> No supported assessment was returned. Your submitted transcript remains available for review.</p>
+<section *ngIf="session?.assessment?.nextExercise">
+<h3>Your next exercise</h3>
+<p>{{ session.assessment.nextExercise }}</p>
+<button class="text-link" (click)="closeSession(); go('Learning')">Open learning plan ↗</button>
+</section>
+<details *ngFor="let turn of session?.turns; let i = index" class="answer-feedback">
+<summary>Question {{ i + 1 }} · {{ !turn.answer ? 'Unanswered' : turn.assessment?.status === 'assessed' ? turn.assessment.score + '/100' : 'Not assessed' }}</summary>
+<h4>{{ turn.question }}</h4>
+<section class="dimension-scores" *ngIf="turn.assessment?.dimensionScores?.length">
+<h5>Competency rubric</h5>
+<article *ngFor="let dimension of turn.assessment.dimensionScores">
+<strong>{{ dimension.label }} · {{ dimension.level }}/3</strong>
+<blockquote *ngFor="let item of dimension.evidence">
+<q>{{ $any(item).quote }}</q>
+<p>{{ $any(item).observation }}</p>
+</blockquote>
+</article>
+</section>
+<p class="transcript-clock" *ngIf="turn.answerStartElapsedSeconds !== undefined && turn.answerEndElapsedSeconds !== undefined">Approximate detected speech span {{ transcriptClock(turn.answerStartElapsedSeconds) }}–{{ transcriptClock(turn.answerEndElapsedSeconds) }} on the interview clock. This is per-answer capture timing, not word-level alignment. Saved reports contain no audio; opted-in clips remain only in this round’s tab playback panel until cleared.</p>
+<p class="field-note" *ngIf="turn.assessment?.status === 'assessed' && turn.answerStartElapsedSeconds !== undefined">This score relies on a locally transcribed answer. Transcript accuracy is not measured. If you opted in before capture, compare the available clips in this round’s tab playback panel; saved reports have no audio. Correct any words that do not match what you said; a correction invalidates this assessment.</p>
+<ng-container *ngIf="!turn.assessment?.dimensionScores?.length">
+<blockquote *ngFor="let evidence of turn.assessment?.evidence">
+<q>{{ evidence.quote }}</q>
+<p>{{ evidence.observation }}</p>
+</blockquote>
+</ng-container>
+<p class="transcript-clock" *ngIf="turn.answerElapsedSeconds !== undefined">Answer received at {{ transcriptClock(turn.answerElapsedSeconds) }} on the interview clock.</p>
+<p class="field-note" *ngIf="turn.answer">Saved reports contain transcripts only. Any opted-in audio clips are available only in this round’s tab playback panel until cleared; video is never retained.</p>
+<p class="feedback-answer">{{ turn.answer || 'No answer submitted.' }}</p>
+<details class="original-transcript" *ngIf="turn.originalAnswer !== undefined">
+<summary>Original transcript and earlier assessment</summary>
+<p class="feedback-answer">{{ turn.originalAnswer }}</p>
+<p class="field-note">This original wording is preserved for provenance. Its assessment is invalidated for the corrected answer.</p>
+<ng-container *ngIf="turn.originalAssessment">
+<p>{{ turn.originalAssessment.status === 'assessed' ? 'Original assessment: ' + turn.originalAssessment.score + '/100' : 'Originally not assessed' }}</p>
+<p>{{ turn.originalAssessment.reason }}</p>
+<blockquote *ngFor="let evidence of turn.originalAssessment.evidence">
+<q>{{ evidence.quote }}</q>
+<p>{{ evidence.observation }}</p>
+</blockquote>
+</ng-container>
+</details>
+<details *ngIf="turn.answer && session?.source === 'server'" class="transcript-correction">
+<summary>Correct a transcription misunderstanding</summary>
+<label>Corrected wording<textarea [(ngModel)]="transcriptCorrection[turn.id]" rows="3" maxlength="18000" placeholder="Use your actual answer; do not add a new solution.">
+</textarea>
+</label>
+<button class="button secondary" (click)="correctTranscript(session, turn)" [disabled]="practiceBusy || !transcriptCorrection[turn.id]?.trim()">Save transcript correction</button>
+<p class="field-note">Corrections are preserved separately and invalidate assessment support for this wording; they do not earn a new score.</p>
+</details>
+<p *ngIf="turn.correctionId || hasTranscriptCorrection(turn.id)" class="field-note">A candidate correction is saved. The corrected wording is unassessed; the original transcript and earlier assessment remain available only as provenance.</p>
+<p *ngIf="turn.assessment?.reason">{{ turn.assessment.reason }}</p>
+<p *ngIf="turn.answer && !turn.assessment">No supported assessment was returned for this answer.</p>
+<ng-container *ngIf="turn.assessment?.status === 'assessed'">
+<h4>Strengths</h4>
+<p *ngFor="let item of turn.assessment.strengths">{{ item }}</p>
+<h4>Improve next</h4>
+<p *ngFor="let item of turn.assessment.improvements">{{ item }}</p>
+<blockquote *ngFor="let item of turn.assessment.evidence">
+<q>{{ $any(item).quote }}</q>
+<p>{{ $any(item).observation }}</p>
+</blockquote>
+<p *ngIf="turn.assessment.nextExercise">
+<strong>Next exercise:</strong> {{ turn.assessment.nextExercise }}</p>
+</ng-container>
+</details>
+</div>
+</ng-template>

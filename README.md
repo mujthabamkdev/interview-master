@@ -204,3 +204,7 @@ Apache License 2.0. See [LICENSE](LICENSE).
 ## Design acknowledgement
 
 The interface refinement follows **Unslop**, created by **Damir Sokolovsky (@heydamir)** and licensed under **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**. The guidance was adapted to Interview Master’s existing Angular interface, with larger type, stronger contrast, simpler copy, and a responsive navigation menu. Source: https://github.com/heydamir/unslop . No Unslop runtime code or generated images are bundled.
+
+## P2 rehearsal and reflection tools
+
+After unlocking, open **Learning → Rehearsal and reflection** for panel records, English communication self-review, selected local review packets and post-interview reflections. These records participate in encrypted backup and owner deletion. Service quality shows redacted process-local counters. See [P2 scope and remaining acceptance gates](docs/p2-continuation.md); these tools do not establish evaluated language quality, live panel behavior or externally shared reviewer access.

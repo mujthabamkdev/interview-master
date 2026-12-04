@@ -29,6 +29,7 @@ interface Capture {
   chunks: Blob[];
   startedAt: number;
   lastVoiceAt: number;
+  lastPreviewAt: number;
   voicedMs: number;
   firstVoiceAt?: number;
   bytes: number;
@@ -53,6 +54,7 @@ export class LocalSpokenInterview {
   #playbackLimit?: ReturnType<typeof setTimeout>;
   #capture?: Capture;
   #operation?: AbortController;
+  #preview?: { controller: AbortController; pending: Promise<void> };
   #pending: Promise<void> = Promise.resolve();
   #draft = '';
   #failedClip?: Blob;
@@ -145,6 +147,7 @@ export class LocalSpokenInterview {
     this.#generation++;
     this.#hold = false;
     this.#cancelPlayback();
+    this.#preview?.controller.abort();
     this.#operation?.abort();
     this.#operation = undefined;
     this.#discardCapture();
@@ -161,7 +164,10 @@ export class LocalSpokenInterview {
     this.callbacks.change({ ...this.#state });
   }
 
-  async settle(): Promise<void> { await this.#pending.catch(() => undefined); }
+  async settle(): Promise<void> {
+    const pending = this.#pending, preview = this.#preview?.pending;
+    await Promise.all([pending.catch(() => undefined), preview?.catch(() => undefined)]);
+  }
   get hasUnsubmittedAudio(): boolean { return Boolean(this.#failedClip || this.#capture); }
 
   #scheduleSessionLimit(generation: number): void {
@@ -224,6 +230,8 @@ export class LocalSpokenInterview {
     } else if (now - capture.startedAt >= 55000 || capture.bytes > 4 * 1024 * 1024) {
       if (capture.voicedMs >= 250) this.#pending = this.#finishCapture(capture, generation, true);
       else { this.#discardCapture(); this.#listen(generation); }
+    } else if (capture.voicedMs >= 250 && now - capture.lastPreviewAt >= 5000) {
+      this.#previewCapture(capture, generation, now);
     }
   }
 
@@ -232,21 +240,43 @@ export class LocalSpokenInterview {
     try {
       let resolve!: () => void;
       const recorder = new MediaRecorder(this.#stream);
-      const capture: Capture = { retentionToken: this.callbacks.retentionToken?.() ?? -1, recorder, chunks: [], startedAt: performance.now(), lastVoiceAt: performance.now(), voicedMs: 0, bytes: 0, cancelled: false, ended: new Promise<void>(done => { resolve = done; }), resolve: () => resolve() };
+      const capture: Capture = { retentionToken: this.callbacks.retentionToken?.() ?? -1, recorder, chunks: [], startedAt: performance.now(), lastVoiceAt: performance.now(), lastPreviewAt: performance.now(), voicedMs: 0, bytes: 0, cancelled: false, ended: new Promise<void>(done => { resolve = done; }), resolve: () => resolve() };
       this.#capture = capture;
       recorder.ondataavailable = event => { if (!capture.cancelled && event.data.size) { capture.chunks.push(event.data); capture.bytes += event.data.size; } };
       recorder.onstop = () => capture.resolve();
       recorder.onerror = () => { capture.resolve(); if (this.#current(generation)) this.#fail('Audio capture failed. Your existing transcript is kept. Check the microphone and resume.'); };
       recorder.start(250);
-      this.#set({ phase: 'listening', detail: `Listening. A ${this.#silenceMs / 1000}-second quiet pause sends your answer. Use thinking time for a longer pause.`, wordStart: 0, wordLength: 0 });
+      this.#set({ phase: 'listening', detail: `Listening. A ${this.#silenceMs / 1000}-second quiet pause sends your answer. Use thinking time for a longer pause. Provisional local transcript snapshots update about every five seconds after transcription; this is not word streaming.`, caption: this.#draft, speaker: 'candidate', wordStart: 0, wordLength: 0 });
     } catch (error) { this.#fail(this.#message(error, 'Audio capture could not start. Use local dictation or typed answers.')); }
+  }
+
+  #previewCapture(capture: Capture, generation: number, at: number): void {
+    if (this.#preview || capture.cancelled || !capture.bytes || capture.bytes > 4 * 1024 * 1024) return;
+    capture.lastPreviewAt = at;
+    const clip = new Blob(capture.chunks, { type: capture.recorder.mimeType || 'audio/webm' });
+    if (!clip.size || clip.size > 4 * 1024 * 1024) return;
+    const controller = new AbortController();
+    const active = () => this.#current(generation) && this.#capture === capture && !capture.cancelled && !controller.signal.aborted && this.#state.phase === 'listening';
+    const preview = { controller, pending: Promise.resolve() };
+    this.#preview = preview;
+    // Cumulative container snapshots include the recording header. They are display-only:
+    // final transcription alone may update the answer draft, retained clip or submission.
+    preview.pending = Promise.resolve().then(async () => {
+      if (!active()) return;
+      try {
+        const text = (await this.callbacks.transcribe(clip, controller.signal)).trim().slice(0, 18000);
+        if (active() && text) this.#set({ caption: text, speaker: 'candidate', wordStart: 0, wordLength: 0, detail: 'Provisional local transcript snapshot. Updates are delayed by clip transcription, not streamed word by word. Keep speaking; the final transcript may change.' });
+      } catch {
+        if (active()) this.#set({ detail: 'Provisional local transcript unavailable for this snapshot. Keep speaking; the stopped clip will receive final local transcription.' });
+      }
+    }).finally(() => { if (this.#preview === preview) this.#preview = undefined; });
   }
 
   async #finishCapture(capture: Capture, generation: number, hold: boolean): Promise<void> {
     if (this.#capture !== capture || !this.#current(generation)) return;
     this.#capture = undefined;
     this.#audioSpan = { startedAt: this.#audioSpan?.startedAt ?? capture.firstVoiceAt ?? capture.startedAt, endedAt: capture.lastVoiceAt };
-    this.#set({ phase: 'thinking', detail: 'Transcribing a stopped clip on your local companion. No live transcript is available.' });
+    this.#set({ phase: 'thinking', detail: 'Finalizing the local clip transcript. Provisional snapshots may differ from this final transcription.' });
     try {
       if (capture.recorder.state !== 'inactive') capture.recorder.stop();
       await Promise.race([capture.ended, this.#delay(2000).then(() => { throw new Error('The browser recorder did not finish. The current clip was discarded.'); })]);
@@ -256,15 +286,19 @@ export class LocalSpokenInterview {
       capture.chunks = [];
       if (!clip.size) throw new Error('No audio was captured. Check the microphone and resume spoken mode.');
       this.callbacks.clip?.(clip, this.#turnId, performance.now() - capture.startedAt, capture.retentionToken);
+      await this.#preview?.pending;
+      if (!this.#current(generation) || capture.cancelled) return;
       await this.#processClip(clip, generation, hold);
     } catch (error) { if (this.#current(generation)) this.#fail(this.#message(error, 'The audio clip could not be completed. Your existing transcript is kept.')); }
   }
 
   async #processClip(clip: Blob, generation: number, hold: boolean): Promise<void> {
+    await this.#preview?.pending;
+    if (!this.#current(generation)) return;
     const operation = new AbortController();
     this.#operation = operation;
     this.#failedClip = clip;
-    this.#set({ phase: 'thinking', detail: 'Transcribing a stopped clip on your local companion. No live transcript is available.' });
+    this.#set({ phase: 'thinking', detail: 'Finalizing the local clip transcript. Provisional snapshots may differ from this final transcription.' });
     let text: string;
     try { text = (await this.callbacks.transcribe(clip, operation.signal)).trim(); }
     catch (error) {
@@ -381,6 +415,7 @@ export class LocalSpokenInterview {
     const capture = this.#capture;
     this.#capture = undefined;
     if (!capture) return;
+    this.#preview?.controller.abort();
     capture.cancelled = true;
     capture.chunks = [];
     if (capture.recorder.state !== 'inactive') { try { capture.recorder.stop(); } catch { capture.resolve(); } }
@@ -400,6 +435,7 @@ export class LocalSpokenInterview {
   #fail(detail: string): void {
     this.#generation++;
     this.#cancelPlayback();
+    this.#preview?.controller.abort();
     this.#operation?.abort();
     this.#operation = undefined;
     this.#discardCapture();

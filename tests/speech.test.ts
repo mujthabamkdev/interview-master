@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Fastify from 'fastify';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { registerSpeechRoutes, speechStatus, speechTesting } from '../server/speech.js';
@@ -120,4 +120,47 @@ test('audio process timeout and cancellation clean their isolated workspace', as
     assert.deepEqual(await readdir(root), []);
     assert.notEqual(directory, cancelledDirectory);
   } finally { controller.abort(); await rm(root, { recursive: true, force: true }); }
+});
+
+test('audio workspaces canonicalize aliased parents and clean files after success and failure', {skip:process.platform==='win32'}, async () => {
+  const root=await mkdtemp(join(tmpdir(),'audio-alias-test-'));
+  try {
+    const actual=join(root,'actual'),alias=join(root,'alias');
+    await mkdir(actual);await symlink(actual,alias,'dir');
+    for(const fail of [false,true]){
+      const operation=speechTesting.withAudioWorkspace(async directory=>{
+        assert.equal(directory,await realpath(directory),'Sandbox paths must have no symlink aliases.');
+        assert.equal(directory.startsWith(await realpath(actual)),true);
+        await writeFile(join(directory,'synthetic-audio'),'fixture');
+        if(fail)throw new Error('fixture failure');
+      },alias);
+      if(fail)await assert.rejects(operation,/fixture failure/);else await operation;
+      assert.deepEqual(await readdir(actual),[]);
+    }
+  }finally{await rm(root,{recursive:true,force:true});}
+});
+
+test('installed macOS sandbox transcribes synthetic silence while denying unrelated private files', {
+  skip:process.platform!=='darwin'||process.env.INTERVIEW_NATIVE_SPEECH_INTEGRATION!=='1',timeout:120_000,
+},async()=>{
+  const status=await speechStatus({});assert.equal(status.ready,true,'Install local Whisper, ffmpeg and the model before opting into native speech verification.');
+  const before=new Set(await readdir(tmpdir()));
+  const app=Fastify();await registerSpeechRoutes(app,async()=>status);
+  const samples=16000,silence=Buffer.alloc(44+samples*2);
+  silence.write('RIFF',0);silence.writeUInt32LE(silence.length-8,4);silence.write('WAVEfmt ',8);
+  silence.writeUInt32LE(16,16);silence.writeUInt16LE(1,20);silence.writeUInt16LE(1,22);
+  silence.writeUInt32LE(16000,24);silence.writeUInt32LE(32000,28);silence.writeUInt16LE(2,32);silence.writeUInt16LE(16,34);
+  silence.write('data',36);silence.writeUInt32LE(samples*2,40);
+  const root=await mkdtemp(join(tmpdir(),'audio-private-test-'));
+  try {
+    const response=await app.inject({method:'POST',url:'/api/speech/transcribe',payload:{base64:silence.toString('base64')}});
+    assert.equal(response.statusCode,200,response.body);
+    assert.equal(typeof response.json().text,'string','Silence output tests execution, not recognition accuracy.');
+    const sentinel=join(await realpath(root),'private-fixture');await writeFile(sentinel,'PRIVATE-NATIVE-SENTINEL');
+    await speechTesting.withAudioWorkspace(async directory=>{
+      const denied=await speechTesting.runAudioProcess({...speechTesting.sandboxCommand(status.sandbox!,'/bin/cat',[sentinel],directory,status.model),env:speechTesting.parserEnvironment(directory),signal:new AbortController().signal,timeoutMs:5000});
+      assert.notEqual(denied.code,0);assert.ok(!denied.stdout.includes('PRIVATE-NATIVE-SENTINEL'));
+    });
+    assert.deepEqual((await readdir(tmpdir())).filter(name=>name.startsWith('interview-audio-')&&!before.has(name)),[]);
+  }finally{await app.close();await rm(root,{recursive:true,force:true});}
 });

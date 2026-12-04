@@ -23,8 +23,12 @@ const wait = async (fn, timeout = 15_000) => {
 };
 const nav = async label => {
   if (await page.getByRole('button', { name: 'Open navigation', exact: true }).isVisible()) await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
-  await page.locator('.sidebar nav').getByRole('button', { name: label, exact: true }).click();
+  if (['Profile', 'Connections'].includes(label)) {
+    await page.locator('.sidebar .settings-link').click();
+    await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: label === 'Profile' ? 'Profile & goals' : label, exact: true }).click();
+  } else await page.locator('.sidebar nav').getByRole('button', { name: label, exact: true }).click();
 };
+const learningTab = async name => page.getByRole('navigation', { name: 'Learning activities' }).getByRole('button', { name, exact: true }).click();
 const privateGet = async path => {
   const token = await page.evaluate(() => sessionStorage.getItem('im-access-token'));
   const response = await page.request.get(base + path, { headers: { authorization: `Bearer ${token}` } });
@@ -32,6 +36,7 @@ const privateGet = async path => {
   return response.json();
 };
 const sendTutor = async message => {
+  await learningTab('Ask tutor');
   await page.locator('#coach-message').fill(message);
   const response = page.waitForResponse(item => item.url() === `${base}/api/coach` && item.request().method() === 'POST');
   await page.getByRole('button', { name: 'Send to tutor', exact: true }).click();
@@ -59,14 +64,17 @@ try {
   assert.equal(await page.locator('input[name=name]').inputValue(), '');
   assert.equal(await page.locator('input[name=role]').inputValue(), '');
   assert.equal(await page.locator('input[name=hours]').inputValue(), '', 'New accounts have no preset weekly goal.');
+  await page.getByRole('button', { name: 'Add experience, CV & preferences', exact: false }).click();
   assert.equal(await page.locator('textarea[name=stack]').inputValue(), '');
   await nav('Today');
   await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
+  await page.getByRole('button', { name: 'Check my setup', exact: true }).click();
   assert.equal(await page.getByRole('button', { name: 'Begin AI interview', exact: false }).isDisabled(), true);
   assert.equal(await page.getByRole('button', { name: 'Begin browser practice', exact: true }).count(), 0, 'Fixed sample practice is unavailable.');
-  await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();
 
   await nav('Learning');
+  await learningTab('My practice');
   await page.getByRole('heading', { name: 'No tasks yet', exact: true }).waitFor();
   assert.equal(await page.locator('.learning-task').count(), 0);
   assert.deepEqual((await privateGet('/api/learning-plan')).schedule, []);
@@ -79,6 +87,7 @@ try {
   await page.reload();
   await page.getByRole('heading', { name: 'Profile & goals', exact: true }).waitFor();
   await nav('Learning');
+  await learningTab('Ask tutor');
   await page.getByRole('heading', { name: 'Review suggested profile details', exact: true }).waitFor();
   await wait(async () => assert.equal(await page.locator('.coach-message').count(), 2));
   assert.ok((await page.locator('.coach-suggestions').innerText()).includes(pendingProposals.role), 'Pending profile proposals remain reviewable after reload.');
@@ -107,18 +116,22 @@ try {
   await page.screenshot({ path: 'output/qa/adaptive-profile-desktop.png', fullPage: true });
 
   await nav('Learning');
+  await learningTab('Ask tutor');
   assert.equal(await page.locator('.coach-suggestions').count(), 0, 'Confirmed profile saves dismiss stale pending proposals.');
   const beforeFailure = await privateGet('/api/learning-plan');
   assert.ok((await sendTutor('Please trigger deterministic failure once.')).status() >= 400);
   await page.getByRole('button', { name: 'Retry tutor message', exact: true }).waitFor();
   assert.deepEqual((await privateGet('/api/learning-plan')).coachMessages, beforeFailure.coachMessages);
+  await learningTab('My practice');
   assert.equal(await page.locator('.learning-task').count(), 1);
+  await learningTab('Ask tutor');
   const retry = page.waitForResponse(response => response.url() === `${base}/api/coach` && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Retry tutor message', exact: true }).click();
   assert.equal((await retry).status(), 200);
   await wait(async () => assert.equal((await privateGet('/api/learning-plan')).coachMessages.length, 4));
   assert.equal(await page.getByRole('button', { name: 'Retry tutor message', exact: true }).count(), 0);
 
+  await learningTab('My practice');
   const assigned = page.locator('.learning-task').filter({ hasText: 'Deterministic cancellation drill' }).first();
   await assigned.locator('.task-open').click();
   await assigned.getByRole('button', { name: 'Work on this exercise', exact: true }).click();
@@ -140,6 +153,9 @@ try {
 
   await nav('Today');
   await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
+  await page.getByRole('radio', { name: 'Strict mock', exact: false }).check();
+  await page.getByRole('radio', { name: 'Type & review', exact: false }).check();
+  await page.getByRole('button', { name: 'Check my setup', exact: true }).click();
   await page.getByRole('button', { name: 'Begin AI interview', exact: false }).click();
   await page.getByRole('heading', { name: 'Deterministic fixture: as a Platform engineer using Rust, PostgreSQL, how would you verify cancellation?', exact: true }).waitFor();
   const firstAnswer = 'I cancel the previous request and release an old response after the newest response.';
@@ -151,19 +167,19 @@ try {
   await page.locator('#answer').fill(secondAnswer);
   await page.getByRole('button', { name: 'Send answer', exact: false }).click();
   await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
-  await page.getByText('Not assessed', { exact: true }).waitFor();
+  await page.locator('.debrief-assessment').getByText('Not assessed', { exact: true }).waitFor();
   assert.match(await page.locator('.debrief-assessment').innerText(), /do not share one anchored competency rubric/, 'Unrelated answers receive no aggregate score.');
   assert.equal(await page.locator('.answer-feedback').count(), 2);
   await page.locator('.answer-feedback').first().locator(':scope > summary').click();
   assert.equal(await page.locator('.answer-feedback').first().locator('.feedback-answer').innerText(), firstAnswer);
   assert.ok((await page.locator('.answer-feedback').first().innerText()).includes('Exact saved answer'));
   await page.screenshot({ path: 'output/qa/adaptive-report-desktop.png', fullPage: true });
-  await page.getByRole('button', { name: 'View transcript', exact: true }).click();
+  await page.getByRole('button', { name: 'View saved report', exact: true }).click();
   await page.locator('.transcript-card').waitFor();
   assert.ok((await page.locator('.transcript-card').innerText()).includes('report'));
   assert.equal(await page.locator('.history-row').count(), 1);
   const messagesBeforeRedo = (await privateGet('/api/learning-plan')).coachMessages.length;
-  await page.getByRole('button', { name: 'Prepare a spoken redo with your tutor', exact: true }).click();
+  await page.getByRole('button', { name: 'Practise this correction', exact: true }).click();
   await page.getByRole('heading', { name: 'Your learning plan', exact: true }).waitFor();
   const redoDraft = await page.locator('#coach-message').inputValue();
   assert.match(redoDraft, /one spoken correction exercise/i);
@@ -178,8 +194,8 @@ try {
   assert.ok((await page.locator('.coach-message').last().innerText()).includes(secondAnswer));
   const expectedMessages = (await privateGet('/api/learning-plan')).coachMessages.length;
   await page.reload();
-  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
-  await nav('Learning');
+  await page.getByRole('heading', { name: 'Your learning plan', exact: true }).waitFor();
+  await learningTab('Ask tutor');
   await wait(async () => assert.equal(await page.locator('.coach-message').count(), expectedMessages));
   assert.ok((await privateGet('/api/tasks')).some(task => task.answer?.includes(savedTaskAnswer)));
   await page.setViewportSize({ width: 390, height: 844 });

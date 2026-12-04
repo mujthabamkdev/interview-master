@@ -1,0 +1,15 @@
+import { randomUUID } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { Interview } from '../shared/types.js';
+import type { VaultStore } from './store.js';
+const reviewSchema=z.object({id:z.string().uuid(),interviewId:z.string().max(100),turnId:z.string().max(100),language:z.literal('en'),correctedTranscript:z.string().trim().min(1).max(18000),vocabulary:z.string().max(2000),clarity:z.enum(['needs-practice','comfortable','unsure']),at:z.string().datetime()}).strict();
+export const communicationStateSchema=z.object({reviews:z.array(reviewSchema).max(500)}).strict();
+export const communicationCoverage={languages:[{id:'en',name:'English',recognition:'Whisper English transcription; accuracy unmeasured on real devices.',tts:'Requires an installed local English browser voice; check this device.',evaluation:'Candidate review only; language/fluency quality has not been evaluated with users.'}],unsupported:'Other languages and code-switch recognition are unverified. Technical understanding is assessed separately; fluency self-reports do not change mastery.'};
+export const exportCommunicationState=(store:VaultStore,owner:string)=>({reviews:store.list<z.infer<typeof reviewSchema>>(owner,'communication')});
+export function importCommunicationState(store:VaultStore,owner:string,raw:unknown){const state=communicationStateSchema.parse(raw);const current=exportCommunicationState(store,owner);communicationStateSchema.parse({reviews:[...current.reviews.filter(item=>!state.reviews.some(incoming=>incoming.id===item.id)),...state.reviews]});for(const item of state.reviews){const interview=store.get<Interview>(owner,'interviews',item.interviewId);if(!interview?.turns.some(turn=>turn.id===item.turnId&&turn.answer)||interview.status!=='completed')throw Object.assign(new Error('Communication source is unavailable.'),{statusCode:400});}for(const item of state.reviews)store.put(owner,'communication',item.id,item);}
+export async function registerCommunicationRoutes(app:FastifyInstance,store:VaultStore){
+ app.get('/api/communication',async request=>({...exportCommunicationState(store,request.ownerId),coverage:communicationCoverage}));
+ app.post('/api/communication',async(request,reply)=>{const input=reviewSchema.omit({id:true,at:true}).extend({consent:z.literal(true)}).parse(request.body);const session=store.get<Interview>(request.ownerId,'interviews',input.interviewId);if(!session||session.status!=='completed'||!session.turns.some(turn=>turn.id===input.turnId&&turn.answer))return reply.code(404).send({error:'Choose an answered turn from a completed interview.'});if(store.list(request.ownerId,'communication').length>=500)return reply.code(409).send({error:'Remove an earlier review before adding another.'});const {consent,...fields}=input;const review={...fields,id:randomUUID(),at:new Date().toISOString()};store.put(request.ownerId,'communication',review.id,review);return review;});
+ app.delete('/api/communication/:id',async request=>{const {id}=z.object({id:z.string().uuid()}).parse(request.params);store.delete(request.ownerId,'communication',id);return {ok:true};});
+}

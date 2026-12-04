@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { spawn } from 'node:child_process';
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { existsSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
@@ -135,7 +135,9 @@ function sandboxCommand(sandbox: string, executable: string, args: string[], dir
   }
   if (process.platform === 'darwin') {
     const quote = (value: string) => JSON.stringify(value);
-    const profile = `(version 1)(deny default)(allow process*)(allow sysctl-read)(allow mach-lookup)(deny network*)(allow file-read* (subpath "/System") (subpath "/usr") (subpath "/usr/local") (subpath "/opt/homebrew") (subpath "/Library") (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal ${quote(executable)}) (literal ${quote(model)}))(allow file-read* file-write* (subpath ${quote(directory)}))`;
+    // Recent dyld versions read the root directory during startup. This literal
+    // permits that directory only, without granting reads of arbitrary children.
+    const profile = `(version 1)(deny default)(allow process*)(allow sysctl-read)(allow mach-lookup)(deny network*)(allow file-read-data (literal "/"))(allow file-read* (subpath "/System") (subpath "/usr") (subpath "/usr/local") (subpath "/opt/homebrew") (subpath "/Library") (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal ${quote(executable)}) (literal ${quote(model)}))(allow file-read* file-write* (subpath ${quote(directory)}))`;
     return { binary: sandbox, cwd: directory, args: ['-p', profile, executable, ...args] };
   }
   throw new Error('No supported audio parser sandbox is available.');
@@ -143,7 +145,8 @@ function sandboxCommand(sandbox: string, executable: string, args: string[], dir
 
 async function withAudioWorkspace<T>(operation: (directory: string) => Promise<T>, baseDirectory = tmpdir()): Promise<T> {
   const directory = await mkdtemp(join(baseDirectory, 'interview-audio-'));
-  try { return await operation(directory); }
+  // macOS /var is an alias for /private/var; Seatbelt checks the canonical path.
+  try { return await operation(await realpath(directory)); }
   finally { await rm(directory, { recursive: true, force: true }); }
 }
 
@@ -170,7 +173,9 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
         const ffmpegCommand = sandboxCommand(status.sandbox!, status.ffmpeg!, ffmpegArgs, directory, status.model);
         const ffmpeg = await runAudioProcess({ ...ffmpegCommand, env, signal: controller.signal, timeoutMs: FFMPEG_TIMEOUT_MS });
         if (ffmpeg.code !== 0) throw new Error('ffmpeg failed');
-        const whisperArgs = ['-m', status.model, '-f', wav, '-l', 'en', '-nt', '-otxt', '-of', out, '-t', '1', '-d', '90000'];
+        // Metal allocation requires permissions outside the private parser
+        // sandbox. Use CPU on macOS instead of expanding device access.
+        const whisperArgs = [...(process.platform === 'darwin' ? ['-ng'] : []), '-m', status.model, '-f', wav, '-l', 'en', '-nt', '-otxt', '-of', out, '-t', '1', '-d', '90000'];
         const whisperCommand = sandboxCommand(status.sandbox!, status.whisper!, whisperArgs, directory, status.model);
         const whisper = await runAudioProcess({ ...whisperCommand, env, signal: controller.signal, timeoutMs: WHISPER_TIMEOUT_MS });
         if (whisper.code !== 0) throw new Error('whisper failed');

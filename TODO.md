@@ -2,6 +2,27 @@
 
 Last checked: 2026-12-04
 
+## UI/UX redesign implementation
+
+Source: [redesign research](docs/ui-ux-redesign-research.md). Scope: implement all ten interface findings and modern form controls in the existing Angular app. Preserve confirmed facts, exam isolation, draft/retry identity, source evidence, media consent and owner-scoped storage. No paid services or cloud changes.
+
+- [x] **UX-01** Stage profile onboarding around the four required values; disclose optional details and preserve drafts during setup repairs.
+- [x] **UX-02** Split interview preparation into practice choices and readiness, with visible blockers and return-to-setup recovery.
+- [x] **UX-03** Build a dedicated responsive interview workspace with named, reachable thinking/pause/end controls and honest capture state.
+- [x] **UX-04** Separate Learning into My practice, Ask tutor and Library; keep tasks, source reports and support connected.
+- [x] **UX-05** Offer explicit Guided practice and Strict mock choices, recommend guided for new rounds, and preserve exam restrictions.
+- [x] **UX-06** Separate Type/reviewed dictation from local automatic Speak; disclose sending, destination, retention and readiness.
+- [x] **UX-07** Lead reports with a supported correction and exact evidence, then linked practice and a distinct eligible independent check.
+- [x] **UX-08** Prioritize saved rounds, due checks and source-linked practice on Today.
+- [x] **UX-09** Lead Progress with comparable competency evidence; label activity totals and time estimates honestly.
+- [x] **UX-10** Move profile, connections, privacy/export/deletion and diagnostics into Settings; contextualize panel/review/reflection tools and replace candidate JSON.
+- [x] **UX-11** Add modern dropdown items, calendar date selection, participation choices and consistent accessible control styling.
+- [x] **UX-12** Add stable browser URLs/history, focus/reflow/keyboard checks and local synthetic regression evidence.
+
+**Implemented and locally verified:** build and backend type check pass; 252 unit tests pass (3 environment-specific skips); eight local browser suites pass, including the new UX and shared-control checks. Independent source review has no unresolved findings.
+
+Candidate study and real-device screen-reader/virtual-keyboard evaluation remain validation work; interface implementation does not prove learning outcomes or WCAG conformance. See [implementation notes](docs/ui-ux-redesign-implementation.md).
+
 ## AI interview masterclass gaps — research-backed product backlog
 
 Research and current-code evidence: [AI interview masterclass audit](docs/ai-interview-masterclass-research.md), December 1, 2026. It covers four comparable products, two public interview projects, media frameworks, and learning research/standards. Vendor claims, research results, proposed designs, and locally verified behavior are distinguished there.
@@ -120,6 +141,8 @@ Unchecked MC items remain **open**, including partially implemented items with l
 
 ### P2 — Expand once the core loop is proven
 
+**December 4 local implementation:** panel rehearsal records/handoffs, English communication self-review, local consented review packets/comments/revocation, redacted operations counters, and candidate reflection/practice proposals are implemented with encrypted backup integration. See [P2 implementation and acceptance checkpoint](docs/p2-continuation.md) for precise scope, checks and remaining gates. All five items remain open: continuous panels, evaluated multilingual/audio quality, authorized external reviewer access and real-candidate usefulness are not established by local fixtures.
+
 - [ ] **MC-26 — Rehearse complete interview loops and panels.** Chain relevant recruiter, behavioral, technical and work-sample stages, with interviewer handoffs and appropriate time pressure. **Accept:** one coherent evidence record survives stage changes; the final debrief identifies cross-stage patterns and fatigue/time-management issues without inventing a hiring probability. Depends on P0 and supported role packs.
 
 - [ ] **MC-27 — Add evaluated language and communication tracks.** Support selected languages, technical vocabulary/code-switching and interview-language rehearsal with declared recognition/TTS coverage. **Accept:** language quality is evaluated with relevant users and realistic audio; technical understanding remains distinct from fluency; captions and correction work; unsupported languages are disclosed. Do not advertise universal multilingual capability based only on a model setting.
@@ -163,7 +186,7 @@ Local verification: `npm test` passed (54 passed, 2 platform/opt-in tests skippe
 
 ## Remaining release and environment work
 
-- [ ] **P1 — Finish the hosted API and connect Vercel.** The Oracle API is publicly reachable over verified HTTPS, Supabase GitHub sign-in is enabled, exact production redirect settings are saved, and Vercel Production is connected and redeployed. Public health, access boundaries, CORS, frontend shell, and runtime configuration pass. The remaining release gate is GitHub account consent followed by authenticated callback, verified-email allowlist, and vault-persistence checks. Port 4317 remains private. Do not put secrets in Vercel frontend variables.
+- [ ] **P1 — Finish the hosted API and connect Vercel.** The Oracle API is publicly reachable over verified HTTPS, Supabase GitHub sign-in is enabled, exact production redirect settings are saved, and Vercel Production is connected and redeployed. Public health, access boundaries, CORS, frontend shell, and runtime configuration pass. December 4: a fresh GitHub sign-in in a separate production tab completed the callback, connected the authenticated private API, and survived reload. The profile was blank; saved-record persistence across relock and remaining allowlist checks are still open. Port 4317 remains private. Do not put secrets in Vercel frontend variables.
 - [x] **P2 — Publish and verify the current changes.** Changes are pushed to `codex/ignore-sensitive-files` in PR #1. Vercel Production is Ready at https://interview-master-six.vercel.app with Node 22.x and `INTERVIEW_API_BASE_URL=https://interview-master.129.154.40.71.sslip.io`. The stable production shell and runtime configuration pass public checks. Temporary verification access was revoked.
 - [x] **P2 — Require CI on protected branches.** Protect `main` with strict required GitHub Actions checks: `Node 22 checks`, `Windows provider process cleanup`, and `npm audit (high and critical)`. Apply protection to administrators, prevent force pushes and deletion, and require pull requests for future changes.
 - [x] **P2 — Run the native Docker integration.** Rebuilt `interview-master-lab:local` and ran `INTERVIEW_NATIVE_LABS_INTEGRATION=1 node --import tsx --test tests/native-labs.test.ts`: all 3 tests passed, including real Angular and RxJS fixtures through the API's isolated container arguments. The Docker socket requires sandbox escalation; the daemon itself works.
