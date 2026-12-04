@@ -25,7 +25,8 @@
     "audit:dependencies": "npm audit --audit-level=high",
     "test:adaptive": "node tests/adaptive-browser.mjs",
     "test:ai": "node --env-file-if-exists=.env --import tsx scripts/verify-live-ai.ts",
-    "test:media-spike": "node --import tsx --test tests/live-media-spike.test.ts"
+    "test:media-spike": "node --import tsx --test tests/live-media-spike.test.ts",
+    "evaluate:p1": "node --import tsx scripts/evaluate-p1.ts"
   },
   "dependencies": {
     "@angular/animations": "^22.3.0",

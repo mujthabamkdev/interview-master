@@ -268,7 +268,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     try {
       const recentHistory=store.list<Interview>(request.ownerId,'interviews').sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,8).map(session=>({round:session.round,questions:session.turns.slice(-6).map(turn=>turn.question),improvements:session.status==='completed'?session.assessment?.improvements??[]:[]}));
       const learnerMemory=memoryFor(request.ownerId),learnerMemorySnapshot=JSON.stringify(learnerMemory),learningTarget=learningTargetFor(request.ownerId,learnerMemory);
-      const raw=await(options.generate??generateTurn)({...interviewInput,interviewerSettings:input.settings,profile,workSample,learnerMemory,assessmentContext:targetContext(profile,learningTarget,input.mode),turns:[],recentHistory,signal:controller.signal});
+      const raw=await(options.generate??generateTurn)({...interviewInput,interviewerSettings:input.settings,timing:{durationMinutes:input.durationMinutes,elapsedSeconds:0},profile,workSample,learnerMemory,assessmentContext:targetContext(profile,learningTarget,input.mode),turns:[],recentHistory,signal:controller.signal});
       if(controller.signal.aborted)throw new ProviderError('CANCELLED','Interview preparation was cancelled. Try again.');
       const result=z.object({question:text(6000).trim().min(1),done:z.literal(false),interviewerAction:z.enum(['ask','clarify','repeat','wait','probe','constraint_change','candidate_question','finish']).optional(),assessment:assessmentSchema}).safeParse(raw);
       if(!result.success||result.data.assessment.status!=='not_assessed'||!result.data.assessment.reason?.trim()||result.data.assessment.confidence!==undefined||result.data.assessment.evidence.length||result.data.assessment.strengths.length||result.data.assessment.improvements.length||result.data.assessment.dimensionScores?.length)throw new ProviderError('INVALID_RESPONSE','The provider could not generate a valid opening question. No interview was created. Try again.');
@@ -346,7 +346,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
         return reply.code(409).send({error:'Your target profile changed after this interview started. The answer is saved without an assessment; start a new interview with the updated profile.'});
       }
       const learnerMemory=memoryFor(request.ownerId),learnerMemorySnapshot=JSON.stringify(learnerMemory);
-      const raw = await (options.generate ?? generateTurn)({ provider: interview.provider, model: interview.model, profile: interview.profileSnapshot, round: interview.round, mode: interview.mode,settings:interview.settings,interviewerSettings:interview.settings,workSample:interview.workSample,learnerMemory,assessmentContext:targetContext(interview.profileSnapshot,interview.learningTarget,interview.mode),turns: interview.turns, signal: controller.signal });
+      const raw = await (options.generate ?? generateTurn)({ provider: interview.provider, model: interview.model, profile: interview.profileSnapshot, round: interview.round, mode: interview.mode,settings:interview.settings,interviewerSettings:interview.settings,timing:{durationMinutes:interview.durationMinutes,elapsedSeconds:interview.elapsedSeconds??0},workSample:interview.workSample,learnerMemory,assessmentContext:targetContext(interview.profileSnapshot,interview.learningTarget,interview.mode),turns: interview.turns, signal: controller.signal });
       if (controller.signal.aborted) throw new ProviderError('CANCELLED', 'Assessment cancelled.');
       if(JSON.stringify(profileFor(request.ownerId))!==JSON.stringify(interview.profileSnapshot)){
         turn.assessment=notAssessed('Target profile changed while this answer was being assessed. The saved answer remains available; restart with the updated profile.');
@@ -374,12 +374,13 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       if(result.interviewerAction&&['repeat','wait','clarify','candidate_question'].includes(result.interviewerAction)&& (result.assessment.status!=='not_assessed'||result.assessment.nextExercise.trim()))throw new Error('Clarification, candidate questions and thinking time cannot be scored or reveal a teaching exercise.');
       if (result.assessment.status==='assessed' && (!result.assessment.evidence.length||!result.assessment.confidence||result.assessment.confidence==='low'||result.assessment.evidence.some(item => item.quote.trim().length<3 || !answer.includes(item.quote)))) throw new Error('Assessment evidence did not match the saved answer.');
       if(result.assessment.status==='not_assessed'&&(result.assessment.confidence!==undefined||!result.assessment.reason?.trim()||result.assessment.evidence.length||result.assessment.strengths.length||result.assessment.improvements.length))throw new Error('An unassessed answer cannot contain unsupported feedback.');
+      const timeboxExpired=interview.settings?.pressure==='timeboxed'&&(interview.elapsedSeconds??0)>=interview.durationMinutes*60;
       turn.assessment = result.assessment;
-      turn.interviewerAction = result.interviewerAction;
+      turn.interviewerAction = timeboxExpired?'finish':result.interviewerAction;
       interview.assessment = result.assessment;
       interview.integrity = getInterview(request.ownerId, id)?.integrity ?? interview.integrity;
       const answered = interview.turns.filter(t => t.answer !== undefined).length;
-      if (result.done || answered >= 20 || !result.question.trim()) interview.status = 'completed';
+      if (result.done || timeboxExpired || answered >= 20 || !result.question.trim()) interview.status = 'completed';
       else interview.turns.push({ id: randomUUID(), question: result.question, interviewerAction: result.interviewerAction, at: new Date().toISOString() });
       interview.updatedAt = new Date().toISOString();
       if (interview.status === 'completed') {

@@ -9,6 +9,7 @@ import type { GenerateTurnInput } from './providers.js';
 import { rolePacks, selectRolePacks, type Competency } from '../shared/role-packs.js';
 import { assessmentDimensionScoresSchema, normalizeAnchoredAssessment } from '../shared/assessment.js';
 import { goalFingerprint } from './learner-identity.js';
+import { workbenchCompetencyIds } from '../shared/workbench.js';
 import { buildLearnerMemory } from './learning.js';
 import {
   appendLearnerAttempt,
@@ -187,6 +188,8 @@ export async function registerDiagnosticRoutes(app:FastifyInstance,store:VaultSt
   const task=store.get<LearningTask>(owner,'tasks',artifact.taskId),library=curriculum.find(item=>item.id===artifact.taskId);
   if(!task&&!library)return reply.code(404).send({error:'The source task is unavailable. Your saved revision remains in the vault.'});
   if(task?.competencyId&&task.competencyId!==competency.id)return reply.code(409).send({error:'Choose the saved task’s competency before reviewing this revision.'});
+  const mappedCompetencies=workbenchCompetencyIds(artifact.taskId,task?[task]:[],selectRolePacks(profile));
+  if(mappedCompetencies.length&&!mappedCompetencies.includes(competency.id))return reply.code(409).send({error:'Choose a competency mapped to this work sample before reviewing this revision.'});
   const response=artifactAnswer(artifact);
   if(response.length>18000)return reply.code(413).send({error:'This revision is too long for a supported assessment. Save a focused revision of at most 18,000 characters; the original remains saved.'});
   const id=`recall-${hash(['practice',input.requestId]).slice(0,48)}`,existing=store.get<RecallCheck>(owner,'recall-checks',id),fingerprint=goalFingerprint(profile);
