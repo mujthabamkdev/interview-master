@@ -1,3 +1,4 @@
+import type { LiveVoiceStatus } from '../shared/live-voice.js';
 import type { FastifyInstance } from 'fastify';
 import { spawn } from 'node:child_process';
 import { access, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
@@ -150,8 +151,8 @@ async function withAudioWorkspace<T>(operation: (directory: string) => Promise<T
   finally { await rm(directory, { recursive: true, force: true }); }
 }
 
-export async function registerSpeechRoutes(app: FastifyInstance, statusFor: typeof speechStatus = speechStatus) {
-  app.get('/api/speech', async () => { const status = await statusFor(); return { ready: status.ready, engine: status.engine, destination: status.destination, retention: status.retention, message: status.message }; });
+export async function registerSpeechRoutes(app: FastifyInstance, statusFor: typeof speechStatus = speechStatus, _env?: NodeJS.ProcessEnv, liveVoiceStatus?: () => LiveVoiceStatus) {
+  app.get('/api/speech', async () => { const status = await statusFor(); return { ready: status.ready, engine: status.engine, destination: status.destination, retention: status.retention, message: status.message, ...(liveVoiceStatus && { liveVoice: liveVoiceStatus() }) }; });
   app.post('/api/speech/transcribe', async (request, reply) => {
     const parsed = z.object({ base64: z.string().min(1).max(7 * 1024 * 1024) }).parse(request.body);
     if (!/^[A-Za-z\d+/]*={0,2}$/.test(parsed.base64)) return reply.code(400).send({ error: 'Invalid audio encoding.' });

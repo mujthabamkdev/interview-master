@@ -1,0 +1,12 @@
+import type { Interview, Turn } from './types.js';
+
+/** An answered conversation control is retained without becoming answer evidence. */
+export const isConversationTurn = (turn: Pick<Turn, 'skipped' | 'interviewerAction'>): boolean =>
+  !turn.skipped && turn.interviewerAction !== undefined && ['repeat', 'wait', 'clarify', 'candidate_question'].includes(turn.interviewerAction);
+
+export const hasReviewableAnswer = (turn: Pick<Turn, 'question' | 'answer' | 'skipped' | 'interviewerAction'>): boolean =>
+  !turn.skipped && !isConversationTurn(turn) && Boolean(turn.question.trim() && turn.answer?.trim());
+
+/** Explicit skips still consume an interview question; conversation controls do not. */
+export const substantiveAnswerCount = (interview: Pick<Interview, 'turns'>): number =>
+  interview.turns.filter(turn => turn.answer !== undefined && !isConversationTurn(turn)).length;

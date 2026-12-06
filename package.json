@@ -15,6 +15,7 @@
     "start": "node dist/server/server/index.js",
     "test": "node --import tsx --test tests/*.test.ts",
     "check": "tsc --noEmit -p tsconfig.server.json && ng build",
+    "setup:live-voice": "node --env-file-if-exists=.env scripts/setup-live-voice.mjs",
     "setup:speech": "node scripts/setup-speech.mjs",
     "setup:labs": "docker build -t interview-master-lab:local labs",
     "test:e2e": "node tests/browser-smoke.mjs",
@@ -40,6 +41,7 @@
     "@angular/core": "^22.3.0",
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
+    "@fastify/websocket": "11.2.0",
     "@fastify/static": "^11.0.0",
     "@supabase/supabase-js": "^2.89.0",
     "fastify": "^5.6.0",
@@ -52,6 +54,7 @@
   "devDependencies": {
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
+    "@types/ws": "8.18.1",
     "@types/node": "^22.19.0",
     "concurrently": "^9.2.1",
     "playwright": "^1.62.1",

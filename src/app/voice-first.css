@@ -187,3 +187,52 @@
 @media (max-height: 700px) {
   .workspace-session .live-room-content .text-interview-layout { padding-block: 12px; }
 }
+
+/* Startup feedback stays beside the action, including the mobile footer. */
+.workspace-session .session-start-progress { display: flex; align-items: flex-start; gap: 12px; max-width: 540px; }
+.workspace-session .session-start-progress strong { display: block; color: var(--text); }
+.workspace-session .session-start-progress p { margin: 4px 0; font-size: 14px; line-height: 1.5; }
+.workspace-session .session-start-progress small { color: var(--muted); }
+
+/* Live call: two caption lanes and three familiar call controls. */
+.duplex-stage h3 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.3; }
+.duplex-stage .orb-wave i { background: var(--ink); }
+.duplex-captions { display: grid; gap: 8px; width: min(100%, 480px); margin-top: 20px; text-align: left; }
+.call-caption { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: start; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-soft); font-size: 16px; line-height: 1.5; }
+.call-caption.candidate-caption { background: var(--accent-soft); }
+.call-caption p { margin: 0; max-height: 5lh; overflow: auto; overflow-wrap: anywhere; }
+.call-speaker { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 650; line-height: 24px; }
+.mic-wave { display: inline-flex; align-items: center; gap: 2px; height: 12px; color: var(--accent-ink); }
+.mic-wave > i { width: 2px; height: 8px; border-radius: 2px; background: currentColor; transform: scaleY(.4); }
+.candidate-caption.is-speaking .mic-wave > i { animation: voice-wave 420ms ease-in-out infinite alternate; }
+.candidate-caption.is-speaking .mic-wave > i:nth-child(2) { height: 11px; animation-delay: -270ms; }
+.candidate-caption.is-speaking .mic-wave > i:nth-child(3) { animation-delay: -160ms; }
+
+.workspace-session.live-modal .call-dock { position: relative; overflow: visible; padding-block: 12px max(12px, env(safe-area-inset-bottom)); }
+.call-controls { display: flex; justify-content: center; align-items: center; gap: 12px; }
+.call-compose { display: flex; gap: 10px; align-items: end; padding-bottom: 12px; }
+.call-compose .answer-input { display: block; width: 100%; }
+.call-save-status { margin: 0 0 8px; color: var(--secondary); font-size: 14px; text-align: center; }
+.workspace-session.live-modal .call-control { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--surface-soft); color: var(--ink); }
+.workspace-session.live-modal .call-control:hover:not(:disabled), .workspace-session.live-modal .call-options[open] > .call-control { background: var(--accent-soft); }
+.workspace-session.live-modal .call-options > .call-control::after { display: none; }
+.call-control svg { display: block; width: 24px; height: 24px; }
+.call-control:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.workspace-session.live-modal .call-mic.is-muted { background: var(--danger-soft); color: var(--danger-ink); }
+.workspace-session.live-modal .call-mic.is-speaking { border-color: var(--accent-border); background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.workspace-session.live-modal .call-hangup { background: var(--danger-ink); color: #fff; border-color: transparent; }
+.workspace-session.live-modal .call-hangup:hover:not(:disabled) { background: color-mix(in srgb, var(--danger-ink) 87%, #000); }
+.call-options .room-options-panel { inset: auto 0 calc(100% + 6px) auto; width: min(338px, 100%); max-height: min(45dvh, 400px); padding: 8px; }
+.call-options .room-options-panel > button { display: block; width: 100%; min-height: 44px; padding: 9px 12px; border-radius: 8px; background: transparent; color: var(--ink); text-align: left; font-size: 15px; }
+.call-options .room-options-panel > button:hover:not(:disabled) { background: var(--surface-soft); }
+.call-options .room-options-panel > button:last-child { color: var(--danger-ink); }
+@media (max-width: 500px) {
+  .duplex-captions { margin-top: 12px; }
+  .call-caption { font-size: 15px; }
+  .call-compose { align-items: stretch; flex-direction: column; gap: 6px; }
+  .call-compose .answer-compose { flex: 0 0 auto !important; }
+  .call-compose > .button { align-self: end; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .candidate-caption.is-speaking .mic-wave > i { animation: none; transform: none; }
+}

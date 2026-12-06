@@ -20,6 +20,8 @@ export type InterviewerAction = 'ask'|'clarify'|'repeat'|'wait'|'probe'|'constra
 export interface Turn { id: string; question: string; answer?: string; skipped?:boolean; at: string; answeredAt?:string; answerElapsedSeconds?:number; answerStartElapsedSeconds?:number; answerEndElapsedSeconds?:number; assessment?: Assessment; interviewerAction?:InterviewerAction; originalAnswer?:string;originalAssessment?:Assessment;correctionId?:string; workSample?: Interview['workSample'] }
 export interface IntegrityEvent { type: string; at: string; detail?: string }
 export interface Interview {
+  liveVoice?: boolean;
+  liveTranscriptMissing?: boolean;
   id: string; provider: ProviderId; model?: string; round: RoundType; mode: 'learn' | 'exam';
   panelId?: string;
   interviewerSettings?:InterviewerSettings;

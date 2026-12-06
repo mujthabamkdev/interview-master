@@ -3,8 +3,9 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { VaultStore } from './store.js';
+import { LIVE_VOICE_PROTOCOL } from '../shared/live-voice.js';
 
-declare module 'fastify' { interface FastifyRequest { ownerId: string } }
+declare module 'fastify' { interface FastifyRequest { ownerId: string; liveVoiceAuthorized?: () => boolean } }
 type Owner = { id: string; githubId?: string; email?: string };
 type Session = { ownerId: string; expiresAt: number };
 export interface VerifiedSupabaseIdentity { id: string; email?: string; emailConfirmed: boolean; provider?: string; name?: string }
@@ -58,11 +59,19 @@ export function configureAuth(app: FastifyInstance, store: VaultStore, env: Node
     return { accessToken, user: { id: user.id, name: 'Local owner' }, expiresAt: new Date(expiresAt).toISOString() };
   };
   app.decorateRequest('ownerId', '');
+  app.decorateRequest('liveVoiceAuthorized');
   app.addHook('onRequest', async (request, reply) => {
     if (request.method === 'OPTIONS') return;
     const path = normalizedRequestPath(request);
     if (!path.startsWith('/api/') || path === '/api/config' || path === '/api/health' || path === '/api/auth/local' || path === '/api/auth/github') return;
-    const token = /^Bearer\s+([A-Za-z\d._~-]+)$/.exec(request.headers.authorization || '')?.[1];
+    const bearer = /^Bearer\s+([A-Za-z\d._~-]+)$/.exec(request.headers.authorization || '')?.[1];
+    // Browser WebSockets cannot set Authorization. Accept the local token as a
+    // subprotocol offer on this upgrade only; the server selects the fixed protocol.
+    const liveUpgrade = !remote && request.ws && request.routeOptions.url === '/api/interviews/:id/live-voice';
+    const voiceToken = liveUpgrade
+      ? new RegExp(`^${LIVE_VOICE_PROTOCOL},\\s*auth\\.([A-Za-z0-9_-]{43})$`).exec(request.headers['sec-websocket-protocol'] || '')?.[1]
+      : undefined;
+    const token = bearer || voiceToken;
     if (remote) {
       if (!token || !supabase) return reply.code(401).send({ error: 'Sign in with GitHub to use the hosted workspace.' });
       const user = await verifiedIdentity(token);
@@ -74,6 +83,7 @@ export function configureAuth(app: FastifyInstance, store: VaultStore, env: Node
     const session = token && sessions.get(token);
     if (!session || session.expiresAt < Date.now()) return reply.code(401).send({ error: 'Sign in to your local companion first.' });
     request.ownerId = session.ownerId;
+    if (liveUpgrade && token) request.liveVoiceAuthorized = () => sessions.has(token) && session.expiresAt >= Date.now();
   });
   app.get('/api/config', async () => ({ deployment: remote ? 'remote' : 'local', localAuth: !remote, supabase: configured ? { url: supabaseUrl, anonKey } : null, githubEnabled: configured }));
   app.post('/api/auth/local', async (_request, reply) => remote ? reply.code(404).send({ error: 'Local owner sign-in is unavailable on the hosted service.' }) : sessionFor(owner()));
