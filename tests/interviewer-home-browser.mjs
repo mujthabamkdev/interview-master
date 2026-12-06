@@ -15,7 +15,7 @@ let logs = '', browser, page;
 server.stdout.on('data', data => logs += data);
 server.stderr.on('data', data => logs += data);
 try {
-  await mkdir('output/interviewer-home', { recursive: true });
+  await mkdir('output/simple-experience/existing-home', { recursive: true });
   for (let attempt = 0; ; attempt++) {
     try { assert.equal((await fetch(base + '/api/health')).status, 200); break; }
     catch (error) {
@@ -23,7 +23,7 @@ try {
       await new Promise(resolve => setTimeout(resolve, 100));
     }
   }
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
   page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' });
   page.setDefaultTimeout(12000);
   const errors = [], external = [], saves = [], interviewStarts = [], interviewTurns = [], coachRequests = [], deviceRequests = [];
@@ -79,12 +79,21 @@ try {
   const fits = async width => {
     await page.setViewportSize({ width, height: 844 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Home fits ${width}px without horizontal overflow.`);
-    const box = await input.boundingBox();
-    assert.ok(box && box.width > 0 && box.x >= 0 && box.x + box.width <= width + 1, `Composer fits ${width}px.`);
+    const launch = home.getByRole('button', { name: /^(Start an interview|Continue round)$/ }).first();
+    const box = await launch.boundingBox();
+    assert.ok(box && box.width > 0 && box.x >= 0 && box.x + box.width <= width + 1, `Voice interview launch fits ${width}px.`);
+  };
+  const voiceHome = async () => {
+    assert.equal(await home.locator('textarea').count(), 0, 'Confirmed home is a voice interview launch surface, without a typing composer.');
+    assert.equal(await home.getByRole('button', { name: 'Send message', exact: true }).count(), 0);
+    assert.equal(await home.getByRole('button', { name: /^(Start an interview|Continue round)$/ }).count(), 1, 'Home offers one primary interview launch or resume action.');
+    await home.getByRole('button', { name: 'Open voice tutor', exact: true }).waitFor();
   };
   await page.goto(base);
   await button('Unlock local workspace').click();
   await home.waitFor();
+  assert.equal(new URL(page.url()).pathname, '/today');
+  assert.equal(new URL(page.url()).hash, '', 'Application routes use clean paths without a hash.');
   await dismissToast();
   await page.getByRole('heading', { name: 'Let’s get to know you', exact: true }).waitFor();
   assert.equal(await page.locator('input[name=name]').count(), 0, 'Unlock leads into conversation, without forcing the profile form.');
@@ -102,11 +111,15 @@ try {
   await home.waitFor();
   assert.equal(await input.inputValue(), roleDraft, 'Navigation keeps the unfinished answer.');
   await navigate('Learning');
+  assert.equal(new URL(page.url()).pathname, '/learning/tutor');
   const tutorInput = page.locator('#coach-message');
   await tutorInput.waitFor();
+  assert.equal(await page.locator('#coach-provider').count(), 0, 'Provider setup lives only in Settings.');
+  await button('AI settings').waitFor();
   assert.equal(await tutorInput.inputValue(), '', 'Introduction draft must not leak into the tutor composer.');
   await tutorInput.fill(tutorDraft);
   await navigate('Today');
+  assert.equal(new URL(page.url()).pathname, '/today');
   assert.equal(await input.inputValue(), roleDraft, 'Tutor edits must not overwrite the pending introduction answer.');
   await button('Continue').click();
   await home.getByText(/When would you like to be interview-ready/).last().waitFor();
@@ -143,7 +156,7 @@ try {
   assert.match(summary, /Platform engineer/);
   assert.match(summary, /2027-05-10|May 10, 2027|10 May 2027/);
   assert.match(summary, /8/);
-  await page.screenshot({ path: 'output/interviewer-home/introduction.png', fullPage: true });
+  await page.screenshot({ path: 'output/simple-experience/existing-home/introduction.png', fullPage: true });
   await button('Confirm & start interview').click();
   await page.getByRole('heading', { name: 'Check your setup', exact: true }).waitFor();
   assert.equal(saves.length, 1);
@@ -157,38 +170,51 @@ try {
   assert.deepEqual(await stored.json(), saves[0], 'Confirmation reaches the fixture vault, not only local UI state.');
   noAI();
   await button('Start interview').click();
-  await page.locator('[data-testid="live-interview-chat"]').waitFor();
+  await page.locator('.voice-stage').waitFor();
   await page.locator('#answer').waitFor({ state: 'visible' });
   assert.equal(interviewStarts.length, 1, 'Only explicit Start creates the fixture interview.');
-  assert.equal(await page.getByRole('button', { name: /microphone/i }).count(), 0, 'The interview room exposes no microphone actions.');
-  assert.equal(await page.getByRole('button', { name: /read.*aloud/i }).count(), 0, 'The interview room exposes no spoken playback actions.');
+  assert.equal(await page.getByRole('button', { name: 'Turn microphone on', exact: true }).count(), 1, 'The voice call offers a clear microphone control when local speech is unavailable.');
+  assert.equal(await page.getByRole('button', { name: /read.*aloud/i }).count(), 0, 'The interview room does not expose a separate read-aloud control.');
   assert.equal(await page.getByRole('heading', { name: 'For your Platform engineer goal, explain a request boundary you owned.', exact: true }).count(), 1);
-  assert.deepEqual(await page.evaluate(() => window.fixtureDeviceRequests), [], 'Starting a round does not request device access or browser speech.');
+  assert.deepEqual(await page.evaluate(() => window.fixtureDeviceRequests), [], 'Unavailable local speech does not request a microphone or browser speech.');
+  await page.screenshot({ path: 'output/simple-experience/existing-home/live.png', fullPage: true });
   const firstTranscript = 'I cancel the previous request and make sure a stale response cannot replace the latest result.';
   await page.locator('#answer').fill(firstTranscript);
-  assert.equal(interviewTurns.length, 0, 'Typing a transcript keeps it as an unsent draft.');
+  assert.equal(interviewTurns.length, 0, 'Typing keeps the answer as an unsent draft.');
   const firstTurn = page.waitForResponse(response => /\/api\/interviews\/[^/]+\/turn$/.test(new URL(response.url()).pathname) && response.request().method() === 'POST');
-  await button('Send answer').click();
+  await button('Send typed answer').click();
   assert.equal((await firstTurn).status(), 200);
   assert.equal(interviewTurns[0].answer, firstTranscript);
   await page.getByRole('heading', { name: 'What failure case would you test first?', exact: true }).waitFor();
-  assert.equal(await page.locator('.live-text-message.from-candidate').filter({ hasText: firstTranscript }).count(), 1, 'Sent transcripts remain visible in the live chat history.');
+  await page.locator('.room-options > summary').click();
+  await page.locator('.voice-transcript summary').click();
+  assert.equal(await page.locator('.voice-transcript .transcript-turn').filter({ hasText: firstTranscript }).count(), 1, 'A sent answer remains available in optional captions.');
   await page.locator('#answer').fill('I delay the first response, submit a second request, and verify only the latest result appears.');
-  await button('Send answer').click();
+  await button('Send typed answer').click();
   await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
   assert.equal(interviewTurns.length, 2, 'Each follow-up waits for a separate explicit send.');
   await button('View saved report').click();
   await navigate('Today');
   await home.waitFor();
   await page.getByRole('heading', { name: 'Ready for your next interview?', exact: true }).waitFor();
-  assert.equal(await input.inputValue(), tutorDraft, 'After confirmation home shares the tutor composer, without using the completed introduction answer.');
-  await input.fill('');
+  await voiceHome();
+  await home.getByRole('button', { name: 'Open voice tutor', exact: true }).click();
+  await tutorInput.waitFor();
+  assert.equal(await tutorInput.inputValue(), tutorDraft, 'After confirmation Learning preserves the separate tutor draft, without using the completed introduction answer.');
+  await tutorInput.fill('');
+  await navigate('Today');
+  await voiceHome();
   await dismissToast();
-  await page.screenshot({ path: 'output/interviewer-home/desktop.png', fullPage: true });
+  await page.screenshot({ path: 'output/simple-experience/existing-home/desktop.png', fullPage: true });
   await fits(390);
-  await page.screenshot({ path: 'output/interviewer-home/mobile.png', fullPage: true });
+  await page.screenshot({ path: 'output/simple-experience/existing-home/mobile.png', fullPage: true });
   await fits(320);
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await home.getByRole('button', { name: 'Start an interview', exact: true }).click();
+  await page.getByRole('heading', { name: 'Check your setup', exact: true }).waitFor();
+  assert.equal(interviewStarts.length, 1, 'The primary home launch opens setup without silently creating a session.');
+  await button('Back to workspace').click();
+  await voiceHome();
   for (const [label, round] of [['Technical interview', 'Technical interview'], ['Behavioral interview', 'Leading an engineering team'], ['Project deep dive', 'Project deep dive']]) {
     await page.locator('.interviewer-prompts').getByRole('button', { name: label, exact: true }).click();
     await page.getByRole('heading', { name: 'Check your setup', exact: true }).waitFor();
@@ -197,13 +223,15 @@ try {
     await button('Back to workspace').click();
     await home.waitFor();
   }
-  await input.fill('Help me explain cancellation boundaries.');
-  await page.locator('.interviewer-compose button[type=submit]').click();
-  await home.getByText('Let us practise a cancellation boundary, then use your answer to adapt the next task.', { exact: true }).waitFor();
+  await home.getByRole('button', { name: 'Open voice tutor', exact: true }).click();
+  await tutorInput.fill('Help me explain cancellation boundaries.');
+  await button('Send to tutor').click();
+  if (!await page.locator('.coach-panel details.voice-transcript').evaluate(element => element.open)) await page.getByText('Tutor captions and conversation', { exact: true }).click();
+  await page.locator('.coach-conversation').getByText('Let us practise a cancellation boundary, then use your answer to adapt the next task.', { exact: true }).waitFor();
   assert.equal(coachRequests.length, 1);
   assert.equal(coachRequests[0].message, 'Help me explain cancellation boundaries.');
-  assert.equal(await input.inputValue(), '');
-  await input.fill('Private unsent coach draft');
+  assert.equal(await tutorInput.inputValue(), '');
+  await tutorInput.fill('Private unsent coach draft');
   await page.getByRole('button', { name: 'Sign out of local workspace', exact: true }).click();
   await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.equal(await home.count(), 0);
@@ -211,8 +239,12 @@ try {
   assert.doesNotMatch(await page.locator('body').innerText(), /QA Amended Candidate|Private unsent coach draft|cancellation boundar/);
   await button('Unlock local workspace').click();
   await page.getByRole('heading', { name: 'Ready for your next interview?', exact: true }).waitFor();
-  assert.equal(await input.inputValue(), '', 'Sign-out clears the private unsent draft.');
+  await voiceHome();
   assert.equal(await home.getByText('Private unsent coach draft', { exact: true }).count(), 0);
+  await home.getByRole('button', { name: 'Open voice tutor', exact: true }).click();
+  await tutorInput.waitFor();
+  assert.equal(await tutorInput.inputValue(), '', 'Sign-out clears the private unsent tutor draft.');
+  await navigate('Today');
   // Hold a successful confirmation response until after sign-out: stale work must not reopen setup.
   const unconfirmed = await page.request.put(base + '/api/profile', { headers: { authorization: profileAuthorization }, data: { ...saves[0], confirmed: false } });
   assert.equal(unconfirmed.status(), 200);
@@ -235,9 +267,9 @@ try {
   assert.deepEqual(deviceRequests, []);
   assert.deepEqual(external, [], 'All browser requests remain inside the no-provider loopback fixture.');
   assert.deepEqual(errors, []);
-  console.log('Interviewer home fixture passed: conversational unlock, validated four-answer introduction, separate introduction/tutor drafts, draft navigation, amend/review/confirm with vault persistence, explicit setup and text fallback, all three round shortcuts, coach composer, sign-out privacy/reset, stale confirmation isolation, 390/320px layout. No real providers or devices used. Screenshots: output/interviewer-home/{desktop,mobile,introduction}.png.');
+  console.log('Interviewer home fixture passed: conversational unlock, validated introduction, separate drafts, voice-only home launch, voice-call interview with typed fallback, optional captions, all round shortcuts, dedicated Learning tutor, sign-out privacy/reset, stale confirmation isolation, and 390/320px layout. No real providers or devices used.');
 } catch (error) {
-  await page?.screenshot({ path: 'output/interviewer-home/failure.png', fullPage: true }).catch(() => {});
+  await page?.screenshot({ path: 'output/simple-experience/existing-home/failure.png', fullPage: true }).catch(() => {});
   console.error('Page:', (await page?.locator('body').innerText().catch(() => '') || '').slice(-4500));
   console.error(logs.slice(-2000));
   throw error;

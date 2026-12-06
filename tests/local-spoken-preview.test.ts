@@ -26,15 +26,41 @@ function device(){
  return {recorders,stream,get microphoneRequests(){return microphoneRequests;},get utterance(){return utterance;},flush,advance:async(ms:number)=>{for(let n=0;n<ms;n+=50){time+=50;for(const [key,timer] of [...timers])if(timer.at<=time){timers.delete(key);timer.run();}monitor?.();await flush();}},restore:()=>{for(const [key,descriptor]of saved)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else Reflect.deleteProperty(globalThis,key);}};
 }
 
-test('first-click microphone stream is reused and the most natural local English voice is selected',async()=>{
- const d=device();let loop:LocalSpokenInterview|undefined;try{
- loop=new LocalSpokenInterview({transcribe:async()=>'',draft(){},submit:async()=>({question:'',turnId:'',complete:true}),change(){}});
- await loop.start('Tell me about a project you owned.','turn','',3000,d.stream as unknown as MediaStream);
+test('first-click microphone stream is reused and local English speech backs up neural playback',async()=>{
+  const d=device();let loop:LocalSpokenInterview|undefined;try{
+  loop=new LocalSpokenInterview({synthesize:async()=>{throw new Error('Voice unavailable');},transcribe:async()=>'',draft(){},submit:async()=>({question:'',turnId:'',complete:true}),change(){}});
+  await loop.start('Tell me about a project you owned.','turn','',3000,d.stream as unknown as MediaStream);
+  await d.flush();
  assert.equal(d.microphoneRequests,0,'The browser grant from the Start interview click is reused.');
  assert.equal(d.utterance.voice.name,'Natural Enhanced English');
  assert.equal(d.utterance.rate,.9);
- assert.equal(d.utterance.pitch,1.04);
+ assert.equal(d.utterance.pitch,1);
  }finally{loop?.stop();d.restore();}
+});
+
+test('interrupting pending neural speech discards late audio and opens the microphone once', async () => {
+  const d = device();
+  let signal: AbortSignal | undefined;
+  let resolveAudio!: (audio: Blob) => void;
+  const loop = new LocalSpokenInterview({
+    synthesize: (_text, current) => { signal = current; return new Promise(resolve => { resolveAudio = resolve; }); },
+    transcribe: async () => '',
+    submit: async () => ({ question: '', turnId: '', complete: true }),
+    draft() {}, change() {},
+  });
+  try {
+    await loop.start('Tell me about a project you owned.', 'turn');
+    assert.equal(loop.state.phase, 'preparing');
+    assert.equal(d.recorders.length, 0);
+    loop.interrupt();
+    assert.equal(signal?.aborted, true);
+    await d.advance(250);
+    resolveAudio(new Blob(['late audio'], { type: 'audio/wav' }));
+    await d.flush();
+    assert.equal(loop.state.phase, 'listening');
+    assert.equal(d.recorders.length, 1);
+    assert.equal(d.utterance, undefined);
+  } finally { loop.stop(); d.restore(); }
 });
 
 test('cumulative local previews stay display-only and final transcription waits for the in-flight snapshot',async()=>{

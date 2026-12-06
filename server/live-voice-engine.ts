@@ -22,12 +22,14 @@ export class LiveVoiceEngine {
   private readonly supported: boolean;
   private onRelease?: (flushed: boolean) => void;
   private readonly assets: string;
+  private readonly voice: string;
 
   constructor(env: NodeJS.ProcessEnv, private readonly logFailure: () => void) {
     this.assets = resolve(env.INTERVIEW_DATA_DIR || '.data', 'live-voice');
+    this.voice = env.INTERVIEW_LIVE_VOICE?.trim() || 'NATF1';
     this.supported = !isRemoteDeployment(env) && env.NODE_ENV !== 'test' && process.platform === 'darwin' && process.arch === 'arm64';
     if (!this.supported) return;
-    if (!existsSync(resolve(this.assets, 'installed'))) return;
+    if (!this.hasVoiceAssets()) return;
     this.startup = this.warm();
   }
 
@@ -39,7 +41,7 @@ export class LiveVoiceEngine {
   async available(): Promise<boolean> {
     // A stopped worker must not leave the companion unavailable until restart.
     // Retry once per request; concurrent callers share the same warm-up.
-    if (!this.process && this.supported && existsSync(resolve(this.assets, 'installed'))) {
+    if (!this.process && this.supported && this.hasVoiceAssets()) {
       this.startup = this.warm();
     }
     return !!(await this.startup) && !!this.process;
@@ -85,10 +87,14 @@ export class LiveVoiceEngine {
     this.onRelease?.(false);
   }
 
+  private hasVoiceAssets(): boolean {
+    return /^(?:NAT[FM][0-3])$/.test(this.voice) && existsSync(resolve(this.assets, 'installed')) && existsSync(resolve(this.assets, 'voices', `${this.voice}.npz`));
+  }
+
   private warm(): Promise<boolean> {
     const child = this.process = spawn('/usr/bin/sandbox-exec', [
       '-p', '(version 1)(allow default)(deny network*)',
-      resolve(this.assets, 'venv/bin/python'), '-I', 'server/live-voice-worker.py', this.assets,
+      resolve(this.assets, 'venv/bin/python'), '-I', 'server/live-voice-worker.py', this.assets, this.voice,
     ], { env: { PATH: '/usr/bin:/bin', HOME: this.assets, HF_HUB_OFFLINE: '1' } });
     return new Promise(resolveStartup => {
       const timeout = setTimeout(() => failed(), 60_000);

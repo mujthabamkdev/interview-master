@@ -43,8 +43,13 @@ try {
   await page.getByText('The interview service is unavailable. Try again when it is online.', { exact: true }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).count(), 1);
   assert.equal(await page.locator('.app-shell').count(), 0, 'An HTML fallback cannot unlock the workspace.');
+  await page.getByRole('button', { name: 'Continue as guest', exact: true }).click();
+  await page.getByRole('heading', { name: 'Try a default interview', exact: true }).waitFor();
+  assert.equal(await page.locator('.app-shell,.sidebar').count(), 0);
+  await page.getByRole('button', { name: 'Exit and sign in', exact: true }).click();
+  await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.deepEqual(errors, []);
-  console.log('Static preview passed: built assets load, HTML API fallback stays offline, login is the only screen, and no sample-practice or private-workspace fallback is exposed.');
+  console.log('Static preview passed: built assets load, HTML API fallback stays offline, guest entry works without an API, and the private workspace stays locked.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

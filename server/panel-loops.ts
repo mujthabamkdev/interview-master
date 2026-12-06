@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { panelContextSchema, panelRecordSchema, panelStagesSchema, panelStateSchema, type PanelRecord, type PanelLoop, type PanelEvidence, type PanelStage } from '../shared/panel-contract.js';
 import type { Interview, Profile } from '../shared/types.js';
 import type { VaultStore } from './store.js';
+import { selectRolePacks } from '../shared/role-packs.js';
 export { panelStateSchema } from '../shared/panel-contract.js';
 const fail=(message:string,statusCode=409):never=>{throw Object.assign(new Error(message),{statusCode});};
 const contextFor=(profile:Profile)=>panelContextSchema.parse({role:profile.role,goal:profile.goal,company:profile.company??null});
@@ -45,7 +46,11 @@ export function preparePanelInterview(store:VaultStore,owner:string,panelId:stri
   const view=panelView(store,owner,panel);
   // Do not pass prior answers, questions, free-text reflections or evaluator prose into an exam.
   // Dimension names are included only when backed by current, uncorrected answer evidence.
-  const previousStages=view.handoffs.map((handoff,index)=>({stage:handoff.stage,supportedDimensions:[...new Set(handoff.evidence.flatMap(item=>item.dimensionId&&/^[a-zA-Z0-9_-]{1,60}$/.test(item.dimensionId)?[item.dimensionId]:[]))].slice(0,12),candidateReportedFatigue:handoff.fatigue,timeManagementReflectionRecorded:true,plannedMinutes:sessions[index]!.durationMinutes,elapsedSeconds:sessions[index]!.elapsedSeconds??null}));
+  const previousStages=view.handoffs.map((handoff,index)=>{
+    const session=sessions[index]!;
+    const dimensions=new Set(selectRolePacks(session.profileSnapshot).flatMap(pack=>pack.competencies).filter(competency=>!session.learningTarget||competency.id===session.learningTarget.competencyId).flatMap(competency=>competency.rubric.dimensions.map(dimension=>dimension.id)));
+    return {stage:handoff.stage,supportedDimensions:[...new Set(handoff.evidence.flatMap(item=>item.dimensionId&&dimensions.has(item.dimensionId)?[item.dimensionId]:[]))].slice(0,12),candidateReportedFatigue:handoff.fatigue,timeManagementReflectionRecorded:true,plannedMinutes:session.durationMinutes,elapsedSeconds:session.elapsedSeconds??null};
+  });
   return {stage:stage!,existingSession:boundSession(store,owner,panel),handoffContext:JSON.stringify({purpose:'Panel continuity only. Prior-stage topics and candidate self-reports are not evidence for the next answer, hiring probability or independent mastery. Do not reveal previous solutions or infer traits.',nextStage:stage,previousStages}).slice(0,6000)};
 }
 

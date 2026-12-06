@@ -84,7 +84,8 @@ async function pending(page, title) {
 }
 async function noFlash(page) { assert.deepEqual(await page.evaluate(() => window.__authControlFlashes), [], 'Pending automatic restoration must never flash sign-in controls'); }
 async function workspace(page) {
-  await page.getByRole('heading', { name: 'Profile & goals', exact: true }).waitFor();
+  await page.locator('.app-shell').waitFor();
+  await page.getByRole('heading', { name: /Let’s get to know you|Ready for your next interview\?/ }).waitFor();
   assert.equal(await page.locator('.login-screen').count(), 0);
 }
 async function localToken() {

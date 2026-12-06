@@ -11,7 +11,7 @@
       "name": "profile-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1024,
+      "pageHeight": 1000,
       "overflow": false,
       "visibleControls": 4
     },
@@ -19,7 +19,7 @@
       "name": "ai-voice-settings",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1024,
+      "pageHeight": 1075,
       "overflow": false,
       "visibleControls": 0
     },
@@ -27,9 +27,9 @@
       "name": "today-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1024,
+      "pageHeight": 1159,
       "overflow": false,
-      "visibleControls": 1
+      "visibleControls": 0
     },
     {
       "name": "panels-390",
@@ -51,7 +51,7 @@
       "name": "toolkit-390",
       "width": 390,
       "height": 844,
-      "pageHeight": 1167,
+      "pageHeight": 1253,
       "overflow": false,
       "visibleControls": 1
     },
@@ -59,7 +59,7 @@
       "name": "toolkit-320",
       "width": 320,
       "height": 844,
-      "pageHeight": 1308,
+      "pageHeight": 1389,
       "overflow": false,
       "visibleControls": 1
     },
@@ -67,7 +67,7 @@
       "name": "library-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1569,
+      "pageHeight": 1632,
       "overflow": false,
       "visibleControls": 0
     },
@@ -83,7 +83,7 @@
       "name": "setup-mobile",
       "width": 390,
       "height": 844,
-      "pageHeight": 855,
+      "pageHeight": 1025,
       "overflow": false,
       "visibleControls": 0
     },
@@ -115,15 +115,15 @@
       "name": "report-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 2563,
+      "pageHeight": 3071,
       "overflow": false,
-      "visibleControls": 2
+      "visibleControls": 1
     },
     {
       "name": "privacy-settings",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1024,
+      "pageHeight": 1000,
       "overflow": false,
       "visibleControls": 3
     },
@@ -131,7 +131,7 @@
       "name": "profile-390",
       "width": 390,
       "height": 844,
-      "pageHeight": 970,
+      "pageHeight": 953,
       "overflow": false,
       "visibleControls": 4
     },
@@ -139,7 +139,7 @@
       "name": "profile-320",
       "width": 320,
       "height": 844,
-      "pageHeight": 970,
+      "pageHeight": 969,
       "overflow": false,
       "visibleControls": 4
     }

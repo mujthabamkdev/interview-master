@@ -1,17 +1,20 @@
-import type { LiveVoiceStatus } from '../shared/live-voice.js';
 import type { FastifyInstance } from 'fastify';
 import { spawn } from 'node:child_process';
-import { access, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { existsSync } from 'node:fs';
-import { delimiter, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { StringDecoder } from 'node:string_decoder';
 import { z } from 'zod';
+import type { LiveVoiceStatus } from '../shared/live-voice.js';
 
 const AUDIO_MAX_OUTPUT = 1024 * 1024;
 const FFMPEG_TIMEOUT_MS = 20_000;
 const WHISPER_TIMEOUT_MS = 90_000;
+const PIPER_TIMEOUT_MS = 15_000;
+const SPEECH_WAV_LIMIT = 12 * 1024 * 1024;
+const synthesisInput = z.object({ text: z.string().trim().min(1).max(3000) });
 const AUDIO_KILL_GRACE_MS = 400;
 let transcribing = false;
 
@@ -45,6 +48,32 @@ async function sandboxBinary() {
   if (process.platform === 'linux') return binary('bwrap');
   if (process.platform === 'darwin') return binary('sandbox-exec');
   return undefined;
+}
+
+function piperModelPath(env: NodeJS.ProcessEnv): string {
+  return env.INTERVIEW_PIPER_MODEL?.trim()
+    ? resolve(env.INTERVIEW_PIPER_MODEL.trim())
+    : resolve(env.INTERVIEW_DATA_DIR || '.data', 'models', 'en_US-lessac-medium.onnx');
+}
+
+async function piperVoice(env: NodeJS.ProcessEnv) {
+  if (speechDestination(env) !== 'companion') return;
+  const modelPath = piperModelPath(env);
+  try {
+    const [model, config] = await Promise.all([realpath(modelPath), realpath(modelPath + '.json')]);
+    await Promise.all([access(model, constants.R_OK), access(config, constants.R_OK)]);
+    const [piper, sandbox] = await Promise.all([binary('piper'), sandboxBinary()]);
+    if (!piper || !sandbox) return;
+    const executable = await realpath(piper);
+    const toolRoot = dirname(dirname(executable));
+    // uv/pipx installations keep Piper and possibly Python outside the system paths.
+    const runtime: string[] = [];
+    if (existsSync(join(toolRoot, 'pyvenv.cfg'))) {
+      const python = await realpath(join(dirname(executable), 'python'));
+      runtime.push(toolRoot, dirname(dirname(python)));
+    }
+    return { model, config, sandbox, executable, runtime };
+  } catch { /* A missing voice or executable leaves browser speech available. */ }
 }
 
 export async function speechStatus(env: NodeJS.ProcessEnv = process.env): Promise<SpeechStatus> {
@@ -127,18 +156,20 @@ function parserEnvironment(directory: string): NodeJS.ProcessEnv {
   return { PATH: path.join(delimiter), HOME: directory, USERPROFILE: directory, TMPDIR: directory, XDG_CONFIG_HOME: join(directory, '.config'), XDG_CACHE_HOME: join(directory, '.cache'), LANG: 'C', LC_ALL: 'C', NO_COLOR: '1', OMP_NUM_THREADS: '1', OPENBLAS_NUM_THREADS: '1' };
 }
 
-function sandboxCommand(sandbox: string, executable: string, args: string[], directory: string, model: string): { binary: string; args: string[]; cwd: string } {
+function sandboxCommand(sandbox: string, executable: string, args: string[], directory: string, model: string, voice?: { config: string; runtime: string[] }): { binary: string; args: string[]; cwd: string } {
   if (process.platform === 'linux') {
-    const argsInSandbox = args.map(arg => arg === directory ? '/work' : arg.startsWith(directory + '/') ? '/work/' + arg.slice(directory.length + 1) : arg === model ? '/model' : arg);
+    const argsInSandbox = args.map(arg => arg === directory ? '/work' : arg.startsWith(directory + '/') ? '/work/' + arg.slice(directory.length + 1) : arg === model ? '/model' : arg === voice?.config ? '/model.json' : arg);
     const mounts: string[] = [];
     for (const path of ['/usr', '/usr/local', '/opt', '/bin', '/sbin', '/lib', '/lib64', '/etc']) if (existsSync(path)) mounts.push('--ro-bind', path, path);
-    return { binary: sandbox, cwd: directory, args: ['--die-with-parent', '--new-session', '--unshare-all', '--proc', '/proc', '--dev', '/dev', ...mounts, '--tmpfs', '/tmp', '--bind', directory, '/work', '--ro-bind', model, '/model', '--chdir', '/work', '--', executable, ...argsInSandbox] };
+    const voiceMounts = voice ? ['--ro-bind', voice.config, '/model.json', ...voice.runtime.flatMap(path => ['--ro-bind', path, path])] : [];
+    return { binary: sandbox, cwd: directory, args: ['--die-with-parent', '--new-session', '--unshare-all', '--proc', '/proc', '--dev', '/dev', ...mounts, '--tmpfs', '/tmp', '--bind', directory, '/work', '--ro-bind', model, '/model', ...voiceMounts, '--chdir', '/work', '--', executable, ...argsInSandbox] };
   }
   if (process.platform === 'darwin') {
     const quote = (value: string) => JSON.stringify(value);
     // Recent dyld versions read the root directory during startup. This literal
     // permits that directory only, without granting reads of arbitrary children.
-    const profile = `(version 1)(deny default)(allow process*)(allow sysctl-read)(allow mach-lookup)(deny network*)(allow file-read-data (literal "/"))(allow file-read* (subpath "/System") (subpath "/usr") (subpath "/usr/local") (subpath "/opt/homebrew") (subpath "/Library") (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal ${quote(executable)}) (literal ${quote(model)}))(allow file-read* file-write* (subpath ${quote(directory)}))`;
+    const voicePaths = voice ? [`(literal ${quote(voice.config)})`, ...voice.runtime.map(path => `(subpath ${quote(path)})`)].join(' ') : '';
+    const profile = `(version 1)(deny default)(allow process*)(allow sysctl-read)(allow mach-lookup)(deny network*)(allow file-read-data (literal "/"))(allow file-read* (subpath "/System") (subpath "/usr") (subpath "/usr/local") (subpath "/opt/homebrew") (subpath "/Library") (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal ${quote(executable)}) (literal ${quote(model)}) ${voicePaths})(allow file-read* file-write* (subpath ${quote(directory)}))`;
     return { binary: sandbox, cwd: directory, args: ['-p', profile, executable, ...args] };
   }
   throw new Error('No supported audio parser sandbox is available.');
@@ -151,8 +182,53 @@ async function withAudioWorkspace<T>(operation: (directory: string) => Promise<T
   finally { await rm(directory, { recursive: true, force: true }); }
 }
 
-export async function registerSpeechRoutes(app: FastifyInstance, statusFor: typeof speechStatus = speechStatus, _env?: NodeJS.ProcessEnv, liveVoiceStatus?: () => LiveVoiceStatus) {
-  app.get('/api/speech', async () => { const status = await statusFor(); return { ready: status.ready, engine: status.engine, destination: status.destination, retention: status.retention, message: status.message, ...(liveVoiceStatus && { liveVoice: liveVoiceStatus() }) }; });
+/** Remove only whole non-speech marker lines; bracketed candidate prose stays intact. */
+function sanitizeTranscript(transcript: string): string {
+  return transcript.split(/\r?\n/).filter(line => !/^\s*(?:\[(?:BLANK_AUDIO|SILENCE|NO_SPEECH|no audio)\]\s*)+$/.test(line)).join('\n').trim();
+}
+
+export async function registerSpeechRoutes(app: FastifyInstance, statusFor: typeof speechStatus = speechStatus, env?: NodeJS.ProcessEnv, liveVoiceStatus?: () => LiveVoiceStatus) {
+  let synthesizing = false;
+  app.get('/api/speech', async () => {
+    const [status, voice] = await Promise.all([statusFor(), env && piperVoice(env)]);
+    const liveVoice = liveVoiceStatus?.();
+    return { ready: status.ready, engine: status.engine, destination: status.destination, retention: status.retention, message: status.message, ...(voice && { playback: 'piper' }), ...(liveVoice && liveVoice !== 'unavailable' && { liveVoice }) };
+  });
+  app.post('/api/speech/synthesize', { bodyLimit: 32 * 1024 }, async (request, reply) => {
+    const parsed = synthesisInput.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'Voice playback requires 1 to 3000 characters of text.' });
+    if (synthesizing) return reply.code(409).send({ error: 'The local voice is busy.' });
+    synthesizing = true;
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    const onClose = () => { if (!reply.raw.writableEnded) cancel(); };
+    request.raw.once('aborted', cancel);
+    reply.raw.once('close', onClose);
+    try {
+      const voice = env && await piperVoice(env);
+      if (!voice) return reply.code(503).send({ error: 'The configured local voice is unavailable.' });
+      const audio = await withAudioWorkspace(async directory => {
+        const input = join(directory, 'prompt.txt');
+        const output = join(directory, 'prompt.wav');
+        await writeFile(input, parsed.data.text, { mode: 0o600 });
+        const args = ['--model', voice.model, '--config', voice.config, '--input-file', input, '--output-file', output, '--sentence-silence', '0.24'];
+        const command = sandboxCommand(voice.sandbox, voice.executable, args, directory, voice.model, voice);
+        const result = await runAudioProcess({ ...command, env: parserEnvironment(directory), signal: controller.signal, timeoutMs: PIPER_TIMEOUT_MS });
+        if (result.code !== 0 || (await stat(output)).size > SPEECH_WAV_LIMIT) throw new Error('Synthesis failed');
+        const wav = await readFile(output);
+        if (wav.length <= 44 || wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') throw new Error('Invalid speech audio');
+        return wav;
+      });
+      return reply.type('audio/wav').send(audio);
+    } catch (error) {
+      if (error instanceof AudioProcessError && error.code === 'CANCELLED') return reply.code(499).send({ error: 'Voice playback was cancelled.' });
+      return reply.code(503).send({ error: 'The configured local voice could not synthesize this prompt.' });
+    } finally {
+      request.raw.removeListener('aborted', cancel);
+      reply.raw.removeListener('close', onClose);
+      synthesizing = false;
+    }
+  });
   app.post('/api/speech/transcribe', async (request, reply) => {
     const parsed = z.object({ base64: z.string().min(1).max(7 * 1024 * 1024) }).parse(request.body);
     if (!/^[A-Za-z\d+/]*={0,2}$/.test(parsed.base64)) return reply.code(400).send({ error: 'Invalid audio encoding.' });
@@ -180,7 +256,7 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
         const whisperCommand = sandboxCommand(status.sandbox!, status.whisper!, whisperArgs, directory, status.model);
         const whisper = await runAudioProcess({ ...whisperCommand, env, signal: controller.signal, timeoutMs: WHISPER_TIMEOUT_MS });
         if (whisper.code !== 0) throw new Error('whisper failed');
-        const text = (await readFile(out + '.txt', 'utf8')).trim().slice(0, 18_000);
+        const text = sanitizeTranscript(await readFile(out + '.txt', 'utf8')).slice(0, 18_000);
         return { text, engine: 'whisper.cpp', local: status.destination === 'companion', destination: status.destination, retention: status.retention };
       });
     } catch (error) {
@@ -193,4 +269,4 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
   });
 }
 
-export const speechTesting = { runAudioProcess, parserEnvironment, sandboxCommand, withAudioWorkspace, limits: { ffmpegMs: FFMPEG_TIMEOUT_MS, whisperMs: WHISPER_TIMEOUT_MS } };
+export const speechTesting = { piperModelPath, sanitizeTranscript, runAudioProcess, parserEnvironment, sandboxCommand, withAudioWorkspace, limits: { ffmpegMs: FFMPEG_TIMEOUT_MS, whisperMs: WHISPER_TIMEOUT_MS } };

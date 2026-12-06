@@ -7,10 +7,10 @@
 .sidebar nav { gap: 8px; }
 .sidebar nav button { min-height: 48px; padding: 12px 16px; border-radius: 12px; font-size: 18px; }
 .sidebar nav svg { width: 19px; height: 19px; }
-.sidebar nav button.active { background: #dfe9d9; color: #294f38; }
+.sidebar nav button.active { background: #dfe9d9; color: var(--accent-ink, var(--accent)); }
 .user-switch { padding: 22px 0; gap: 11px; }
 .user-switch strong { max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.avatar, .small-avatar { background: #e2ebda; color: #36533d; }
+.avatar, .small-avatar { background: #e2ebda; color: var(--accent-ink, var(--accent)); }
 .small-avatar { border: 3px solid #fff; box-shadow: 0 0 0 1px #e7ebdf; }
 .topbar { height: 64px; background: transparent; padding: 0 36px; justify-content: flex-end; border-bottom: 0; }
 .topbar-right { gap: 20px; }
@@ -37,9 +37,9 @@
 .practice-hero { position: relative; min-height: 306px; overflow: hidden; isolation: isolate; border-radius: 18px; background: #e8eedf; padding: 32px; }
 .hero-scene { position: absolute; width: 62%; height: 100%; right: -7%; bottom: 0; object-fit: cover; object-position: 60% 50%; z-index: -1; }
 .hero-copy { max-width: 60%; }
-.practice-hero h2 { margin: 0; font-size: clamp(31px, 2.6vw, 40px); font-weight: 550; line-height: 1.17; letter-spacing: -1.3px; text-wrap: initial; color: #273d2c; }
-.hero-copy > p { max-width: 27ch; margin-top: 14px; color: #52654e; font-size: 18px; line-height: 1.6; }
-.hero-meta { display: flex; gap: 12px; align-items: center; margin-top: 17px; font-size: 17px; color: #52654e; }
+.practice-hero h2 { margin: 0; font-size: clamp(31px, 2.6vw, 40px); font-weight: 550; line-height: 1.17; letter-spacing: -1.3px; text-wrap: initial; color: var(--ink); }
+.hero-copy > p { max-width: 27ch; margin-top: 14px; color: var(--secondary); font-size: 18px; line-height: 1.6; }
+.hero-meta { display: flex; gap: 12px; align-items: center; margin-top: 17px; font-size: 17px; color: var(--secondary); }
 .hero-meta > span + span { border-left: 1px solid #acbba4; padding-left: 12px; }
 .practice-hero .button { min-height: 46px; padding: 11px 19px; margin-top: 23px; border-radius: 24px; font-size: 18px; font-weight: 500; background: #315f47; color: #fff; }
 .practice-hero .button:hover { background: #244c37; }
@@ -74,7 +74,7 @@
 .progress-card .weekly-time strong { display: block; font-size: 26px; font-weight: 550; letter-spacing: -.5px; line-height: 1.4; }
 .progress-card .weekly-time strong > span { font-size: 17px; letter-spacing: 0; }
 .weekly-time > p { font-size: 17px; line-height: 1.5; color: var(--muted); margin-top: 3px; }
-.progress-explainer { border-top: 1px solid #dee7d7; padding-top: 13px; font-size: 17px; line-height: 1.6; color: #63745a; }
+.progress-explainer { border-top: 1px solid #dee7d7; padding-top: 13px; font-size: 17px; line-height: 1.6; color: var(--secondary); }
 .focus-panel { padding: 4px 2px 0; }
 .focus-list { margin-top: 6px; }
 .focus-list > button { display: flex; align-items: flex-start; gap: 11px; width: 100%; padding: 14px 4px; border-radius: 8px; background: none; text-align: left; }
@@ -83,7 +83,7 @@
 .focus-list strong { display: block; font-size: 17px; font-weight: 500; line-height: 1.5; }
 .focus-list small { display: block; margin-top: 4px; font-size: 17px; color: var(--muted); }
 .focus-dot { width: 7px; height: 7px; flex: 0 0 7px; margin-top: 7px; border-radius: 50%; background: #99b482; }
-.focus-dot.done { width: 18px; height: 18px; flex-basis: 18px; margin-top: 2px; background: #e4edde; color: #365a3a; font-size: 17px; line-height: 18px; text-align: center; }
+.focus-dot.done { width: 18px; height: 18px; flex-basis: 18px; margin-top: 2px; background: #e4edde; color: var(--accent-ink, var(--accent)); font-size: 17px; line-height: 18px; text-align: center; }
 
 /* Supporting screens: information appears once, beside its relevant action. */
 .section-heading { margin-top: 28px; margin-bottom: 16px; }

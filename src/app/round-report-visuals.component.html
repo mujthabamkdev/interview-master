@@ -1,0 +1,30 @@
+<section class="round-visuals" *ngIf="data as report" aria-label="Round results at a glance">
+  <div class="result-overview">
+    <div class="round-score" *ngIf="report.score !== undefined; else unscored">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="50"/><circle class="ring-value" cx="60" cy="60" r="50" pathLength="100" [attr.stroke-dasharray]="report.score + ' 100'"/></svg>
+      <div class="score-value"><strong>{{ report.score }}</strong><span>/100</span></div>
+      <p>Saved round score</p>
+    </div>
+    <ng-template #unscored><div class="unscored"><span aria-hidden="true">—</span><strong>No round score</strong><p>{{ report.scored ? 'Answer feedback is available below.' : 'This round is unscored.' }}</p></div></ng-template>
+    <div class="coverage">
+      <h3>Answer coverage</h3>
+      <p class="coverage-total"><strong>{{ report.answered }}</strong> / {{ report.total }} answered</p>
+      <svg class="coverage-bar" viewBox="0 0 100 5" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="5" rx="2.5" class="bar-track"/><rect [attr.width]="report.total ? report.answered / report.total * 100 : 0" height="5" rx="2.5" class="bar-value"/></svg>
+      <p>{{ report.scored }} scored<span *ngIf="report.skipped"> · {{ report.skipped }} skipped</span><span *ngIf="report.corrected"> · {{ report.corrected }} corrected</span></p>
+      <p class="note">Conversation turns are excluded. Coverage is activity, not performance.</p>
+    </div>
+  </div>
+  <section class="skill-chart" *ngIf="report.skills.length" aria-label="Saved competency rubric levels">
+    <h3>Skills in this round</h3><p class="note">Saved rubric levels · 0–3{{ report.roundSkills ? '' : ' · shown separately for each answer' }}</p>
+    <div class="skill-row" *ngFor="let skill of report.skills">
+      <div><span>{{ skill.label }}</span><small *ngIf="!report.roundSkills">{{ skill.source }}</small></div>
+      <svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="8" rx="4" class="bar-track"/><rect [attr.width]="skill.level / 3 * 100" height="8" rx="4" class="bar-value"/></svg>
+      <strong>{{ skill.level }}/3</strong>
+    </div>
+  </section>
+  <section class="answer-chart" *ngIf="report.answers.length" aria-label="Saved answer results">
+    <h3>Answer by answer</h3>
+    <ol><li *ngFor="let item of report.answers"><span class="answer-number">{{ item.number }}</span><div class="answer-result"><span>{{ item.label }}</span><svg *ngIf="item.score !== undefined" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="4" rx="2" class="bar-track"/><rect [attr.width]="item.score" height="4" rx="2" class="bar-value"/></svg></div></li></ol>
+  </section>
+  <p class="note">Coaching feedback only; not a hiring prediction or proof of lasting mastery.</p>
+</section>

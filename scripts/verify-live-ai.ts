@@ -19,7 +19,7 @@ try {
     return response.json();
   };
   const blank=await request('GET','/api/profile');
-  await request('PUT','/api/profile',{...blank,name:'Synthetic Test Candidate',role:'Backend Engineer',experience:'3 years',stack:['TypeScript','Node.js'],goal:'Explain request retries and idempotency',gaps:['idempotency'],projects:['Notification delivery service'],targetDate:'2027-04-01',confirmed:true});
+  await request('PUT','/api/profile',{...blank,name:'Synthetic Test Candidate',role:'Backend Engineer',experience:'3 years',stack:['TypeScript','Node.js'],goal:'Explain request retries and idempotency',weeklyHours:3,gaps:['idempotency'],projects:['Notification delivery service'],targetDate:'2027-04-01',confirmed:true});
   console.log('Generating a real interview opening with synthetic data…');
   const session=await request('POST','/api/interviews',{provider,round:'technical',mode:'learn',durationMinutes:30});
   console.log(JSON.stringify({stage:'opening',question:session.turns[0].question}));

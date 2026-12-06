@@ -25,7 +25,7 @@ const nav = async label => {
   if (await page.getByRole('button', { name: 'Open navigation', exact: true }).isVisible()) await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
   if (['Profile', 'Connections'].includes(label)) {
     await page.locator('.sidebar .settings-link').click();
-    await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: label === 'Profile' ? 'Profile & goals' : label, exact: true }).click();
+    await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: label === 'Profile' ? 'Your profile' : label === 'Connections' ? 'AI & voice' : label, exact: true }).click();
   } else await page.locator('.sidebar nav').getByRole('button', { name: label, exact: true }).click();
 };
 const learningTab = async name => page.getByRole('navigation', { name: 'Learning activities' }).getByRole('button', { name, exact: true }).click();
@@ -46,18 +46,19 @@ const closeToast = async () => { if (await page.getByRole('button', { name: 'Dis
 
 try {
   await wait(async () => assert.equal((await fetch(`${base}/api/health`)).status, 200));
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
   page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.setDefaultTimeout(15_000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await mkdir('output/qa', { recursive: true });
+  await page.route('**/api/speech', route => route.fulfill({json:{ready:false,destination:'companion',message:'Speech unavailable in this fixture; use typing fallback.'}}));
   await page.goto(base);
   await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.equal(await page.locator('.sidebar').count(), 0, 'Only the login screen is exposed before authentication.');
   await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
   await page.getByRole('button', { name: 'Open profile', exact: true }).click();
-  await page.getByRole('heading', { name: 'Profile & goals', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Your profile', exact: true }).waitFor();
   assert.equal((await privateGet('/api/profile')).name, '');
   assert.deepEqual(await privateGet('/api/tasks'), []);
 
@@ -65,12 +66,14 @@ try {
   assert.equal(await page.locator('input[name=name]').inputValue(), '');
   assert.equal(await page.locator('input[name=role]').inputValue(), '');
   assert.equal(await page.locator('input[name=hours]').inputValue(), '', 'New accounts have no preset weekly goal.');
-  await page.getByRole('button', { name: 'Add experience, CV & preferences', exact: false }).click();
+  await page.getByRole('button', { name: 'Experience, CV & practice schedule', exact: true }).click();
   assert.equal(await page.locator('textarea[name=stack]').inputValue(), '');
   await nav('Interviews');
   await page.getByRole('navigation', { name: 'Interview sections' }).getByRole('button', { name: 'Practice rounds', exact: true }).click();
-  await page.getByRole('button', { name: 'Practise this round', exact: true }).first().click();
-  assert.equal(await page.getByRole('button', { name: 'Begin AI interview', exact: false }).isDisabled(), true);
+  const startRound = page.locator('.round-card').first().locator('.round-card-footer button');
+  assert.equal((await startRound.innerText()).trim(), 'Start round', 'The available practice card opens its setup flow.');
+  await startRound.click();
+  assert.equal(await page.getByRole('button', { name: 'Start interview', exact: true }).isDisabled(), true, 'Unconfirmed profiles cannot begin an interview.');
   assert.equal(await page.getByRole('button', { name: 'Begin browser practice', exact: true }).count(), 0, 'Fixed sample practice is unavailable.');
   await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();
 
@@ -87,7 +90,7 @@ try {
   const pendingProposals = (await privateGet('/api/learning-plan')).profileSuggestions;
   await page.reload();
   await nav('Profile');
-  await page.getByRole('heading', { name: 'Profile & goals', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Your profile', exact: true }).waitFor();
   await nav('Learning');
   await learningTab('Ask tutor');
   await page.getByRole('heading', { name: 'Review suggested profile details', exact: true }).waitFor();
@@ -96,7 +99,7 @@ try {
   assert.ok((await page.locator('.coach-suggestions').innerText()).includes(pendingProposals.stack.join(', ')));
   assert.equal((await privateGet('/api/profile')).role, '');
   await page.getByRole('button', { name: 'Apply suggestions to profile draft', exact: true }).click();
-  await page.getByRole('heading', { name: 'Profile & goals', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Your profile', exact: true }).waitFor();
   assert.equal(await page.locator('input[name=role]').inputValue(), 'Platform engineer');
   assert.equal(await page.locator('textarea[name=stack]').inputValue(), 'Rust\nPostgreSQL');
   assert.equal((await privateGet('/api/profile')).confirmed, false, 'Applying a draft must not confirm it.');
@@ -154,23 +157,22 @@ try {
   await page.screenshot({ path: 'output/qa/adaptive-tutor-desktop.png', fullPage: true });
 
   await nav('Today');
-  await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
-  await page.getByRole('button', { name: 'Back to choices', exact: true }).click();
+  await page.getByRole('button', { name: 'Start an interview', exact: true }).click();
+  await page.getByRole('button', { name: 'Interview options', exact: true }).click();
   await page.getByRole('radio', { name: 'Strict mock', exact: false }).check();
-  await page.getByRole('radio', { name: 'Type & review', exact: false }).check();
-  await page.getByRole('button', { name: 'Check my setup', exact: true }).click();
-  await page.getByRole('button', { name: 'Begin AI interview', exact: false }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Start interview', exact: true }).click();
   await page.getByRole('heading', { name: 'Deterministic fixture: as a Platform engineer using Rust, PostgreSQL, how would you verify cancellation?', exact: true }).waitFor();
   const firstAnswer = 'I cancel the previous request and release an old response after the newest response.';
   await page.locator('#answer').fill(firstAnswer);
-  await page.getByRole('button', { name: 'Send answer', exact: false }).click();
+  await page.getByRole('button', { name: 'Send typed answer', exact: true }).click();
   await page.getByRole('heading', { name: 'Deterministic fixture: which delayed-response failure would you test next?', exact: true }).waitFor();
   assert.equal(await page.getByText('82/100', { exact: true }).count(), 0, 'Strict-mode feedback stays hidden during the round.');
   const secondAnswer = 'I would test that cancellation does not imply that server work has already stopped.';
   await page.locator('#answer').fill(secondAnswer);
-  await page.getByRole('button', { name: 'Send answer', exact: false }).click();
+  await page.getByRole('button', { name: 'Send typed answer', exact: true }).click();
   await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
-  await page.locator('.debrief-assessment').getByText('Not assessed', { exact: true }).waitFor();
+  await page.locator('.debrief-assessment').getByText('Answer feedback available', { exact: true }).waitFor();
   assert.match(await page.locator('.debrief-assessment').innerText(), /do not share one anchored competency rubric/, 'Unrelated answers receive no aggregate score.');
   assert.equal(await page.locator('.answer-feedback').count(), 2);
   await page.locator('.answer-feedback').first().getByRole('heading', { name: /Question 1/ }).waitFor();
@@ -209,7 +211,7 @@ try {
   assert.equal(leaked, false, 'Private profile and task work are not copied into localStorage.');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await nav('Connections');
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign out of local workspace', exact: true }).click();
   await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.equal(await page.locator('.sidebar').count(), 0, 'Sign-out hides private workspace navigation.');
   assert.equal(await page.locator('.coach-message').count(), 0, 'Sign-out clears private tutor dialogue.');

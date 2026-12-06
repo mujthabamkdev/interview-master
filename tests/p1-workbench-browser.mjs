@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const port = Number(process.env.P1_WORKBENCH_PORT || 4563), base = `http://127.0.0.1:${port}`;
@@ -23,6 +22,9 @@ try {
     if (new URL(route.request().url()).origin !== base) { outside.push(route.request().url()); await route.abort(); return; }
     await route.fallback();
   });
+  await page.route('**/api/speech', route => route.fulfill({ json: {
+    ready: false, destination: 'companion', message: 'Local speech is unavailable in this browser fixture.', retention: 'temporary',
+  } }));
   await page.route('**/api/native-labs', route => route.fulfill({ json: { ready: false, exercises: {}, message: 'No runner in this fixture.' } }));
   await page.route('**/api/practice/artifacts/*/review', async route => { reviews.push(route.request().postDataJSON()); await route.continue(); });
   const nav = name => page.locator('.sidebar nav').getByRole('button', { name, exact: true }).click();
@@ -32,8 +34,10 @@ try {
     assert.equal(response.status(), 200, await response.text()); return response.json();
   };
   const openTask = async () => {
-    await page.locator('.task-title').filter({ hasText: 'Design an overload boundary' }).waitFor();
-    await page.getByRole('button', { name: 'Work on this exercise', exact: true }).click();
+    await page.getByRole('button', { name: 'My practice', exact: true }).click();
+    const generatedTask = page.locator('.learning-task').filter({ hasText: 'Design an overload boundary' });
+    await generatedTask.waitFor();
+    await generatedTask.getByRole('button', { name: 'Work on this exercise', exact: true }).click();
   };
   const workbench = page.locator('.exercise-workbench');
   const save = async () => {
@@ -48,16 +52,16 @@ try {
   };
   await page.goto(base);
   await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
+  await page.locator('.sidebar .settings-link').click();
   await page.locator('input[name=name]').fill('Workbench Fixture Candidate');
   await page.locator('input[name=role]').fill('Platform engineer');
   await page.locator('input[name=target]').fill('2027-06-01');
   await page.locator('input[name=hours]').fill('5');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
-  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Ready for your next interview?', exact: true }).waitFor();
   await nav('Learning');
   await page.locator('#coach-message').fill('Add a focused overload drill.');
   await page.getByRole('button', { name: 'Send to tutor', exact: true }).click();
-  await page.locator('.task-title').filter({ hasText: 'Design an overload boundary' }).waitFor();
   await openTask();
   await page.getByLabel('Work sample format').selectOption('code');
   await page.getByLabel('Exercise code', { exact: true }).fill('const queueLimit = 8;');
@@ -91,6 +95,7 @@ try {
   await page.getByRole('button', { name: 'Close exercise', exact: true }).click();
 
   // A library system-design task can save prose without an empty diagram error.
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
   await page.locator('.curriculum-grid').getByRole('button', { name: /Handle an overloaded service/ }).click();
   await page.getByLabel('Your answer and reasoning').fill('Bound each queue and give requests a deadline.');
   await page.getByLabel('Architecture notes').fill('Notes remain a draft until components are added.');
@@ -102,6 +107,7 @@ try {
   await page.getByLabel('Architecture notes').fill('Gateway bounds admitted work.');
   await save();
   await page.reload(); await nav('Learning');
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
   await page.locator('.curriculum-grid').getByRole('button', { name: /Handle an overloaded service/ }).click();
   assert.equal(await page.getByLabel('Architecture notes').inputValue(), 'Gateway bounds admitted work.');
   await workbench.locator('.artifact-revisions summary').click();
@@ -113,6 +119,7 @@ try {
   assert.ok(checks.some(item => item.artifactKind === 'diagram' && item.status === 'assessed'));
   assert.ok(await workbench.getByRole('button', { name: 'Assess this saved revision', exact: true }).count(), 'Library mapping survives the task refresh after assessment.');
   await page.getByRole('button', { name: 'Close exercise', exact: true }).click();
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
   await page.locator('.curriculum-grid').getByRole('button', { name: /Roll out a risky change/ }).click();
   await page.getByLabel('Your answer and reasoning').fill('Retain the old reader until rollback is verified.');
   await save();
@@ -124,23 +131,32 @@ try {
   assert.equal(reviews.at(-1).competencyId, 'platform.rollout.v1');
   checks = (await get('/api/diagnostics')).checks;
   assert.ok(checks.some(item => item.artifactKind === 'text' && item.status === 'assessed'));
-  await mkdir('output/qa', { recursive: true });
-  await page.screenshot({ path: 'output/qa/p1-workbench-types.png', fullPage: true });
+  await page.screenshot({ path: '/private/tmp/p1-workbench-types.png', fullPage: true });
   await nav('Today');
   await page.getByRole('button', { name: 'Start an interview', exact: true }).click();
-  await page.getByLabel('Audio only / text', { exact: true }).check();
-  await page.getByLabel('Interview stage', { exact: false }).selectOption('work_sample');
-  await page.getByLabel('Attach saved work sample', { exact: false }).selectOption(revised.id);
-  await page.getByRole('button', { name: 'Begin AI interview', exact: true }).click();
+  await page.getByRole('heading', { name: 'Check your setup', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Interview options', exact: true }).click();
+  await page.getByRole('heading', { name: 'Choose your practice', exact: true }).waitFor();
+  await page.locator('.advanced-setup > summary').click();
+  await page.locator('.advanced-setup .interviewer-settings label').filter({ hasText: 'Interview stage' }).locator('select').selectOption('work_sample');
+  await page.locator('.advanced-setup .interviewer-settings label').filter({ hasText: 'Attach saved work sample' }).locator('select').selectOption(revised.id);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('heading', { name: 'Check your setup', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Start interview', exact: true }).click();
   await page.locator('#answer').waitFor();
-  await page.getByText('Attached work sample', { exact: false }).click();
+  await page.locator('.speech-error[role="alert"]').waitFor();
+  await page.locator('.room-options > summary').click();
+  await page.locator('.answer-history > summary').filter({ hasText: 'Attached work sample' }).click();
   const sample = page.locator('.answer-history').filter({ hasText: 'Attached work sample' });
   await sample.getByText(revised.content.note, { exact: false }).waitFor();
   assert.ok((await sample.innerText()).includes('Client → Queue'));
   assert.ok((await sample.innerText()).includes(revised.contentHash));
   await sample.getByText(revised.content.note, { exact: false }).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: 'output/qa/p1-workbench-shared-diagram.png', fullPage: true });
-  await page.evaluate(() => document.querySelector('.workspace-auth').click());
+  await page.screenshot({ path: '/private/tmp/p1-workbench-shared-diagram.png', fullPage: true });
+  await page.locator('.room-options > summary').click();
+  await page.getByRole('button', { name: 'End interview', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard session', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign out of local workspace', exact: true }).click();
   await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.equal(await page.getByLabel('Exercise code', { exact: true }).count(), 0);
   assert.deepEqual(errors, []); assert.deepEqual(outside, []);

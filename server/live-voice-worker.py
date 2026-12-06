@@ -145,12 +145,104 @@ def await_codec(result):
         time.sleep(0.0005)
 
 
+def bound_interview_prompt(prompt, tokenizer, max_tokens=1800):
+    """Keep trusted policy whole; budget serialized untrusted data in real tokens."""
+    marker = "\nUNTRUSTED_INTERVIEW_BRIEF="
+    policy, separator, payload = prompt.partition(marker)
+    encode = lambda text: tokenizer.encode(wrap_with_system_tags(text))
+    if len(encode(policy)) > max_tokens:
+        raise ValueError("Interviewer policy exceeds the live prompt token budget")
+    if not separator:
+        return encode(policy)
+    brief = json.loads(payload)
+    if not isinstance(brief, dict):
+        raise ValueError("Interview briefing must be an object")
+    brief["contextMayBeTruncated"] = True
+    render = lambda: encode(policy + marker + json.dumps(brief, ensure_ascii=False, separators=(",", ":")))
+    tokens = render()
+    if len(tokens) <= max_tokens:
+        return tokens
+    profile = brief.get("profile", {})
+    session = brief.get("session", {})
+    knowledge = brief.get("candidateKnowledge", {})
+    # Drop optional evidence before shortening the current question or answer.
+    optional = [(profile, "resumeExcerpt"), (profile, "jobDescription"),
+                (session, "earlierQuestions"), (knowledge, "unresolved")]
+    for owner, key in optional:
+        if isinstance(owner, dict) and key in owner:
+            del owner[key]
+            tokens = render()
+            if len(tokens) <= max_tokens:
+                return tokens
+    recent = session.get("recentTurns", []) if isinstance(session, dict) else []
+    while isinstance(recent, list) and len(recent) > 1:
+        recent.pop(0)
+        tokens = render()
+        if len(tokens) <= max_tokens:
+            return tokens
+
+    # Keep one source of prior demonstrated knowledge when space permits.
+    for owner, key in [(brief, "previousSessions"), (knowledge, "observations")]:
+        entries = owner.get(key, []) if isinstance(owner, dict) else []
+        while isinstance(entries, list) and len(entries) > 1:
+            entries.pop()
+            tokens = render()
+            if len(tokens) <= max_tokens:
+                return tokens
+
+    def strings(value, path=()):
+        result = []
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if isinstance(item, str) and item:
+                    result.append((value, key, item, path + (key,)))
+                else:
+                    result.extend(strings(item, path + (key,)))
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                if isinstance(item, str) and item:
+                    result.append((value, index, item, path + (index,)))
+                else:
+                    result.extend(strings(item, path + (index,)))
+        return result
+
+    # Prefer profile/list text first, then reduce latest-turn strings only as needed.
+    while len(tokens) > max_tokens:
+        candidates = strings(brief)
+        if not candidates:
+            break
+        # Reserve short evidence excerpts and the latest turn until bulky profile
+        # text is gone; then shorten all remaining text only if still necessary.
+        other = [item for item in candidates if "recentTurns" not in item[3]
+                 and (not any(key in item[3] for key in ("previousSessions", "observations")) or len(item[2]) > 80)]
+        substantial = [item for item in candidates if len(item[2]) > 80]
+        owner, key, text, _ = max(other or substantial or candidates, key=lambda item: len(item[2]))
+        owner[key] = text[:len(text) // 2]
+        tokens = render()  # Escapes and multilingual text must be measured exactly.
+    if len(tokens) <= max_tokens:
+        return tokens
+    # Even structural metadata may be oversized. Retain the last turn if possible.
+    minimal = {"contextMayBeTruncated": True}
+    if isinstance(recent, list) and recent:
+        minimal["session"] = {"recentTurns": recent[-1:]}
+    brief.clear()
+    brief.update(minimal)
+    tokens = render()
+    if len(tokens) > max_tokens:
+        brief.clear()
+        brief["contextMayBeTruncated"] = True
+        tokens = render()
+    if len(tokens) > max_tokens:
+        raise ValueError("Interview briefing cannot fit the live prompt token budget")
+    return tokens
+
+
 class LiveVoice:
-    def __init__(self, assets):
+    def __init__(self, assets, voice_name="NATF1"):
         config = models.config_personaplex_7b_v1()
         # Attention trims to context + the current frame by physical slot, but
         # the KV cache rotates. A larger ring excludes newly written slots after
-        # wraparound, so Jack can miss the newest microphone audio.
+        # wraparound, so the interviewer can miss the newest microphone audio.
         # Match the ring to the attended window: preserve all 3000 history
         # frames plus the current frame, with no trimming or hidden writes.
         config.transformer.max_seq_len = config.transformer.context + 1
@@ -170,7 +262,7 @@ class LiveVoice:
             model_file=str(assets / "tokenizer_spm_32k_3.model")
         )
         self.codec_path = str(assets / "tokenizer-e351c8d8-checkpoint125.safetensors")
-        with np.load(assets / "voices" / "NATM1.npz", allow_pickle=False) as voice:
+        with np.load(assets / "voices" / f"{voice_name}.npz", allow_pickle=False) as voice:
             self.generator.voice_prompt_embeddings = [
                 mx.array(embedding).astype(mx.bfloat16) for embedding in voice["embeddings"]
             ]
@@ -178,6 +270,7 @@ class LiveVoice:
         self.codec = None
 
     def start(self, prompt):
+        prompt_tokens = bound_interview_prompt(prompt, self.text)
         # Mimi's transformer runs at 25 Hz: two positions per 80 ms voice frame.
         # Its default 8192-position table ends an otherwise healthy call at
         # 5m28s. Allocate for our existing call limit without resetting the codec
@@ -190,7 +283,7 @@ class LiveVoice:
         self.reply_text = ""
         self.was_listening = False
         self.generator.reset_streaming()
-        self.generator.text_prompt_tokens = self.text.encode(wrap_with_system_tags(prompt))
+        self.generator.text_prompt_tokens = prompt_tokens
         self.generator.step_system_prompts()
         mx.eval(self.generator.cache)
 
@@ -244,7 +337,7 @@ class LiveVoice:
 def main():
     incoming, outgoing = sys.stdin.buffer, sys.stdout.buffer
     assets = Path(sys.argv[1])
-    voice = LiveVoice(assets)
+    voice = LiveVoice(assets, sys.argv[2] if len(sys.argv) > 2 else "NATF1")
     captions = CandidateCaptions(assets)
     speech = CandidateSpeech(assets)
     voice.start("You are a friendly interviewer.")

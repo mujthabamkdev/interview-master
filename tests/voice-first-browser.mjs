@@ -25,8 +25,10 @@ try {
     if (url.origin !== base) { outside.push(url.origin); await route.abort(); return; }
     await route.fallback();
   });
-  await page.route(base + '/api/speech', route => route.fulfill({ json: { ready: true, destination: 'companion', message: 'Deterministic local speech fixture.', retention: 'temporary' } }));
-  await page.route(base + '/api/speech/transcribe', route => route.fulfill({ json: { text: 'I delayed the stale response and verified cancellation preserves the newest answer.' } }));
+  let speechDestination = 'companion';
+  await page.route(base + '/api/speech', route => route.fulfill({ json: { ready: true, destination: speechDestination, message: 'Deterministic speech fixture.', retention: 'temporary' } }));
+  const transcriptionReplies = [];
+  await page.route(base + '/api/speech/transcribe', route => route.fulfill({ json: { text: transcriptionReplies.shift() || 'I delayed the stale response and verified cancellation preserves the newest answer.' } }));
   await page.route(base + '/api/interviews/*/turn', async route => { submitted.push(route.request().postDataJSON()); await route.fallback(); });
   await page.addInitScript(() => {
     const fixture = window.mediaFixture = { level: 0, tracks: [], recorders: [], voices: [], browserRecognition: 0, cameraDenied: false, microphoneDenied: false, cameraRequests: 0, microphoneRequests: 0, currentSpeech: null, cancels: 0, heldPermission: false, releasePermission: null };
@@ -101,24 +103,39 @@ try {
   };
   await page.goto(base);
   await button('Unlock local workspace').click();
-  await page.locator('.sidebar .settings-link').click();
-  await page.locator('input[name=name]').fill('Voice Fixture Candidate');
-  await page.locator('input[name=role]').fill('Backend engineer');
-  await page.locator('input[name=target]').fill('2027-04-01');
-  await page.locator('input[name=hours]').fill('5');
-  await button('Save profile').click();
-  await page.getByRole('heading', { name: 'Ready for your next interview?', exact: true }).waitFor();
-  await button('Start an interview').click();
+  // First-use profile can be completed aloud, including spoken dates and hours.
+  transcriptionReplies.push('Voice Fixture Candidate', 'Backend engineer', 'March fifteenth twenty twenty seven', 'Five.');
+  assert.equal(await page.locator('#home-message').count(), 0, 'Healthy onboarding starts without a typing composer.');
+  await button('Start voice introduction').click();
+  for(let index = 0; index < 4; index++) {
+    await startPlayback(); await endPlayback();
+    await page.evaluate(() => window.mediaFixture.level = .12);
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.mediaFixture.level = 0);
+    if(index < 3) await page.waitForFunction(() => !!window.mediaFixture.currentSpeech);
+  }
+  await page.getByRole('heading', {name:'Does this sound right?',exact:true}).waitFor();
+  assert.ok((await page.locator('.introduction-review').innerText()).includes('2027-03-15'));
+  assert.ok((await page.locator('.introduction-review').innerText()).includes('5 hours a week'));
+  await button('Confirm & start interview').click();
+  await page.getByRole('heading', {name:'Check your setup',exact:true}).waitFor();
+  // Work-sample discussions intentionally use the guided clip voice engine.
+  // Ordinary rounds now use the separate native duplex call, not this fixture.
+  await button('Interview options').click();
+  await page.locator('.advanced-setup > summary').click();
+  await page.locator('.interviewer-settings select').first().selectOption('work_sample');
+  await button('Continue').click();
+  const microphoneRequestsAtSetup = await page.evaluate(() => window.mediaFixture.microphoneRequests);
   await button('Start interview').click();
-  await page.locator('#answer').waitFor({ state: 'attached' });
+  await page.locator('.voice-stage').waitFor();
   assert.equal(await page.locator('.voice-stage').isVisible(), true);
   assert.equal(await page.locator('.voice-transcript').evaluate(el => el.tagName), 'DETAILS');
   assert.equal(await page.locator('.voice-transcript').getAttribute('open'), null, 'Captions are available on demand.');
-  assert.equal(await page.locator('#answer').isVisible(), true, 'Typing remains available at the bottom of the voice interview.');
+  assert.equal(await page.locator('#answer').count(), 0, 'A working voice interview has no text composer.');
   assert.equal(await page.locator('.room-options').getAttribute('open'), null, 'Optional room tools are collapsed.');
   assert.equal(await page.locator('.live-room-content details').count(), 0, 'The conversation is not split into optional sections.');
   assert.equal(await page.locator('.current-question').isVisible(), true, 'The current question is available without opening a transcript.');
-  assert.equal(await page.evaluate(() => window.mediaFixture.microphoneRequests), 1, 'The first Start interview click requests microphone permission.');
+  assert.equal(await page.evaluate(() => window.mediaFixture.microphoneRequests), microphoneRequestsAtSetup + 1, 'The first Start interview click requests microphone permission.');
   assert.equal(await page.getByRole('button', { name: 'Turn microphone off', exact: true }).count(), 0, 'Microphone controls appear after the opening question begins.');
   assert.equal(await page.locator('.answer-mode-tabs').count(), 0, 'Voice is the only interview mode.');
   assert.equal(await page.locator('.toast').count(), 0, 'Notifications are integrated into the room rather than floating over controls.');
@@ -140,11 +157,9 @@ try {
   assert.ok(optionsBounds.x >= 0 && optionsBounds.y >= 0 && optionsBounds.x + optionsBounds.width <= 845 && optionsBounds.y + optionsBounds.height <= 391, 'Options stay within a short landscape viewport.');
   await page.locator('.room-options > summary').click();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.locator('.room-options > summary').click();
-  await page.locator('.voice-settings select').selectOption({ label: '1.5 seconds' });
-  await page.locator('.room-options > summary').click();
+  assert.equal(await page.locator('.voice-settings select').isDisabled(), true, 'Pause detection settings cannot silently change during a running call.');
   await startPlayback();
-  assert.equal(await page.evaluate(() => window.mediaFixture.recorders.length), 0, 'Interviewer playback never records a candidate answer.');
+  assert.equal(await page.evaluate(() => window.mediaFixture.recorders.filter(recorder => recorder.state === 'recording').length), 0, 'Interviewer playback never records a candidate answer.');
   await page.screenshot({ path: 'output/voice-first/speaking.png', fullPage: true });
   await page.locator('.room-options > summary').click();
   await page.locator('.voice-transcript summary').click();
@@ -156,6 +171,22 @@ try {
   assert.ok(animations.every(name => name === 'none'), `Reduced motion disables every orb animation: ${animations.join(', ')}`);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await endPlayback();
+  await page.locator('.room-options > summary').click();
+  const turnsBeforeRepeat = submitted.length;
+  let releaseRepeat, repeatStarted;
+  const pendingRepeat = new Promise(resolve => repeatStarted = resolve);
+  await page.route(base + '/api/interviews/*/control', async route => {
+    await new Promise(resolve => {releaseRepeat = resolve; repeatStarted();});
+    await route.fallback();
+  });
+  await button('Repeat question').click();
+  await pendingRepeat;
+  assert.equal(await button('Pause interview').isDisabled(), true, 'Pause cannot race a pending question repeat.');
+  releaseRepeat();
+  await page.unroute(base + '/api/interviews/*/control');
+  await page.locator('.room-options > summary').click();
+  await startPlayback(); await endPlayback();
+  assert.equal(submitted.length, turnsBeforeRepeat, 'Repeating a question never submits or scores an answer.');
   await page.evaluate(() => window.mediaFixture.level = .12);
   await page.waitForTimeout(500);
   await page.evaluate(() => window.mediaFixture.level = 0);
@@ -173,20 +204,27 @@ try {
   await noOverflow(320, 568);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: 'output/voice-first/typed-desktop.png', fullPage: true });
+  assert.equal(await page.locator('#answer').count(), 0, 'Pausing the microphone does not turn a voice interview into chat.');
+  await button('Voice isn’t working').click();
+  await page.locator('#answer').waitFor();
   const draft = 'I would test how cancellation prevents an old request from updating the view.';
   await page.locator('#answer').fill(draft);
   await button('Pause interview').click();
   await button('Resume interview').waitFor();
   const microphonesBeforeResume = await page.evaluate(() => window.mediaFixture.microphoneRequests);
   await button('Resume interview').click();
-  await page.locator('#answer').waitFor({ state: 'attached' });
-  await phase('listening');
-  assert.equal(await page.locator('#answer').inputValue(), draft, 'Resume preserves the saved typed draft.');
+  await page.locator('.voice-stage').waitFor();
+  await page.waitForFunction(() => document.querySelector('.voice-orb')?.getAttribute('data-state') === 'listening' || !!window.mediaFixture.currentSpeech);
+  if (await page.evaluate(() => !!window.mediaFixture.currentSpeech)) { await startPlayback(); await endPlayback(); }
+  else await phase('listening');
+  assert.equal(await page.locator('#answer').count(), 0, 'Resuming working voice hides the fallback composer.');
   assert.ok(await page.evaluate(() => window.mediaFixture.microphoneRequests) > microphonesBeforeResume, 'Resume requests microphone access again.');
   await page.evaluate(() => window.mediaFixture.microphoneDenied = true);
   await button('Turn microphone off').click();
   await button('Turn microphone on').click();
   await phase('error');
+  assert.equal(await page.locator('#answer').inputValue(), draft, 'Permission failure exposes typing and preserves the draft.');
+  await page.getByRole('alert').filter({ hasText: 'Permission denied' }).waitFor();
   assert.equal(await page.locator('.voice-orb.is-speaking').count(), 0, 'Permission denial cannot show speaking animation.');
   await page.evaluate(() => window.mediaFixture.microphoneDenied = false);
   await button('Turn microphone on').click();
@@ -194,10 +232,68 @@ try {
   await button('Turn microphone off').click();
   await phase('paused');
   assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true);
+  // Hosted transcription must remain inert until consent, then stop on withdrawal.
+  await button('End interview').click();
+  await button('Discard session').click();
+  speechDestination = 'hosted';
+  await button('Start an interview').click();
+  await button('Interview options').click();
+  await page.locator('.advanced-setup > summary').click();
+  await page.locator('.interviewer-settings select').first().selectOption('work_sample');
+  await button('Continue').click();
+  const beforeHosted = await page.evaluate(() => window.mediaFixture.microphoneRequests);
+  await button('Start interview').click();
+  await page.locator('.speech-error').waitFor();
+  assert.equal(await page.evaluate(() => window.mediaFixture.microphoneRequests), beforeHosted, 'Hosted audio consent is required before a device request.');
+  const consent = page.getByRole('checkbox', {name:'Allow audio transcription by my hosted companion',exact:true});
+  assert.equal(await consent.isChecked(), false);
+  await consent.check();
+  assert.equal(await page.evaluate(() => window.mediaFixture.microphoneRequests), beforeHosted, 'Consent alone does not start a microphone.');
+  await button('Turn microphone on').click();
+  await startPlayback(); await endPlayback();
+  await consent.uncheck();
+  assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true, 'Withdrawing hosted consent releases every microphone track.');
+  await page.locator('#answer').waitFor();
+  await consent.check();
+  await button('Turn microphone on').click();
+  await startPlayback(); await endPlayback();
+
+  // The pause save window cannot race a new microphone start.
+  let releasePause, pauseStarted;
+  const pendingPause = new Promise(resolve => pauseStarted = resolve);
+  await page.route(base + '/api/interviews/*/save-progress', async route => {
+    await new Promise(resolve => {releasePause = resolve; pauseStarted();});
+    await route.fallback();
+  });
+  await button('Pause interview').click();
+  await pendingPause;
+  const beforePaused = await page.evaluate(() => window.mediaFixture.microphoneRequests);
+  assert.equal(await button('Turn microphone on').isDisabled(), true, 'A pending pause save disables microphone restart.');
+  releasePause();
+  await button('Resume interview').waitFor();
+  await page.unroute(base + '/api/interviews/*/save-progress');
+  assert.equal(await page.evaluate(() => window.mediaFixture.microphoneRequests), beforePaused);
+  await button('Resume interview').click();
+  await startPlayback(); await endPlayback();
+  await button('Skip · I don’t know').click();
+  await startPlayback(); await endPlayback();
+  assert.equal(submitted.at(-1).skip, true, 'Skip is an explicit marker and resumes the spoken next question.');
+  await button('End interview').click();
+  await button('Discard session').click();
+  await button('Open voice tutor').click();
+  const afterHosted = await page.evaluate(() => window.mediaFixture.microphoneRequests);
+  await button('Start voice tutor').click();
+  await page.locator('.tutor-voice-stage').getByText(/Allow audio transcription/).waitFor();
+  assert.equal(await page.evaluate(() => window.mediaFixture.microphoneRequests), afterHosted, 'Voice tutor also requires hosted audio consent.');
+  await consent.check();
+  await button('Start voice tutor').click();
+  await page.waitForFunction(() => !!window.mediaFixture.currentSpeech);
+  await consent.uncheck();
+  assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true, 'Withdrawal also stops the voice tutor.');
   assert.equal(await page.evaluate(() => window.mediaFixture.browserRecognition), 0);
   assert.deepEqual(outside, [], 'All browser traffic stays within the synthetic fixture.');
   assert.deepEqual(errors, []);
-  console.log('Voice interview fixture passed: one voice-led mode, microphone permission on first start, same-screen typing, generated follow-ups, question speech, pause/resume, permission recovery, reduced motion and responsive layout. Synthetic evidence only; no real devices or providers used.');
+   console.log('Guided voice interview fixture passed: voice-only work-sample flow, microphone permission on first start, explicit typing recovery, generated follow-ups, question speech, pause/resume, permission recovery, consented hosted transcription, withdrawal, pause-save race, spoken skip, reduced motion and responsive layout. Synthetic evidence only; no native duplex call, real devices or providers used.');
 } catch (error) {
   if (page) await page.screenshot({ path: 'output/voice-first/failure.png', fullPage: true }).catch(() => {});
   console.error(logs.slice(-2000)); throw error;

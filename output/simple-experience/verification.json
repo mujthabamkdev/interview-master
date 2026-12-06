@@ -1,0 +1,113 @@
+{
+  "passed": true,
+  "completed": [
+    "Disconnected guest: three details, five fixed questions, completion-only review, mobile, restart/exit/reload, no API calls or persisted private data",
+    "Private sign-in/profile, one provider selector in settings, fixture checks and persistence, no selector in tutor/setup, setup repair retains round and mode",
+    "Synthetic round resume preserves default provider, completion, graphical saved scores and coverage, explicit synthetic zero-score/rubric fixture, accessible chart sections, keyboard example disclosure, report reload, 320/390 widths, sign-out"
+  ],
+  "observations": [
+    {
+      "name": "login-disconnected",
+      "width": 1440,
+      "scrollWidth": 1440
+    },
+    {
+      "name": "guest-details-390",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "name": "guest-details-320",
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "name": "guest-question-390",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "name": "guest-question-320",
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "name": "guest-review-390",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "name": "guest-review-320",
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "name": "ai-settings-390",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "name": "ai-settings-320",
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "name": "private-setup-390",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "name": "private-setup-320",
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "name": "report-default-desktop",
+      "width": 1440,
+      "scrollWidth": 1440
+    },
+    {
+      "name": "report-default-390",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "name": "report-default-320",
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "name": "report-desktop",
+      "width": 1440,
+      "scrollWidth": 1440
+    },
+    {
+      "name": "report-390",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "name": "report-320",
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "name": "synthetic-round-score-desktop",
+      "width": 1440,
+      "scrollWidth": 1440
+    },
+    {
+      "name": "synthetic-round-score-390",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "name": "synthetic-round-score-320",
+      "width": 320,
+      "scrollWidth": 320
+    }
+  ],
+  "runtimeErrors": [],
+  "externalRequests": [],
+  "scope": "Synthetic in-memory fixture only. No AI/provider calls, external network, private vault, physical microphone or screen-reader conformance test."
+}

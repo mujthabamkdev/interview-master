@@ -10,8 +10,8 @@
 .spoken-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 13px 0; }
 .spoken-actions label { display: grid; gap: 6px; font-size: 17px; color: var(--secondary); }
 .spoken-actions select { min-height: 43px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 28px 8px 10px; background: var(--surface); color: inherit; font: inherit; }
-.spoken-controls .spoken-state { border-left: 3px solid #709561; padding: 8px 12px; background: #f0f5ed; color: #294f38; }
-.spoken-controls .spoken-state[data-spoken-phase="error"] { border-left-color: #9b583c; background: #fff4ee; color: #79432f; }
+.spoken-controls .spoken-state { border-left: 3px solid #709561; padding: 8px 12px; background: #f0f5ed; color: var(--accent-ink, var(--accent)); }
+.spoken-controls .spoken-state[data-spoken-phase="error"] { border-left-color: #9b583c; background: #fff4ee; color: var(--danger-ink, var(--danger)); }
 .spoken-controls .field-note { margin-top: 11px; font-size: 17px; }
 .ai-participant { margin-bottom: 22px; }
 .ai-participant-title { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 12px; }
@@ -24,14 +24,14 @@
 .is-speaking .interviewer-mouth-speaking { display: block; animation: interviewer-articulation .3s steps(2, end) infinite alternate; }
 @keyframes interviewer-articulation { from { transform: scaleY(.4); } to { transform: scaleY(1.35); } }
 .ai-participant .ai-disclosure { font-size: 17px; line-height: 1.55; color: var(--muted); margin-top: 9px; }
-.ai-state { display: flex; align-items: center; gap: 7px; margin: 11px 0; font-size: 17px; font-weight: 600; color: #315f47; }
+.ai-state { display: flex; align-items: center; gap: 7px; margin: 11px 0; font-size: 17px; font-weight: 600; color: var(--accent-ink, var(--accent)); }
 .ai-state > span { width: 7px; height: 7px; border-radius: 50%; background: #a1aa9d; }
 .ai-state > span.active { background: #315f47; }
 .spoken-caption { padding: 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); overflow-wrap: anywhere; }
 .spoken-caption strong { font-size: 17px; color: var(--muted); font-weight: 500; }
 .spoken-caption p { font-size: 17px; line-height: 1.6; margin-top: 7px; max-height: 180px; overflow-y: auto; }
 .spoken-caption small { display: block; font-size: 17px; line-height: 1.5; color: var(--muted); margin-top: 10px; }
-.spoken-caption mark { background: #dfe9d9; color: #203e2c; border-radius: 2px; }
+.spoken-caption mark { background: #dfe9d9; color: var(--accent-ink, var(--accent)); border-radius: 2px; }
 .answer-label > span { font-size: 17px; font-weight: 400; color: var(--muted); }
 .transcript-clock { font-size: 17px; color: var(--muted); margin: 8px 0; }
 @media (prefers-reduced-motion: reduce) { .is-speaking .interviewer-mouth-speaking { animation: none; } }

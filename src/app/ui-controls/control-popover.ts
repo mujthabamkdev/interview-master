@@ -16,7 +16,7 @@ export class ControlPopover {
     const root = this.anchor.closest('dialog,[role="dialog"]') || this.document.body;
     // The popup is portaled out of the field's subtree; carry its theme with it.
     const theme = this.window.getComputedStyle(this.anchor);
-    for (const token of ['--surface', '--surface-soft', '--ink', '--border', '--accent', '--accent-soft', '--secondary', '--muted']) {
+    for (const token of ['--surface', '--surface-soft', '--ink', '--border', '--accent', '--accent-ink', '--accent-soft', '--secondary', '--muted']) {
       const value = theme.getPropertyValue(token);
       if (value.trim()) this.element.style.setProperty(token, value);
     }

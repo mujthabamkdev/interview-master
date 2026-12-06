@@ -1,9 +1,10 @@
 import type { Assessment, AssessmentDimensionScore, Interview } from '../shared/types.js';
+import { isConversationTurn, substantiveAnswerCount } from '../shared/interview-turns.js';
 
 /** Summarize only comparable answers; never average unrelated interview items. */
 export function summarizeInterview(interview:Interview):Assessment {
- const assessed=interview.turns.filter(turn=>turn.assessment?.status==='assessed'&&typeof turn.assessment.score==='number');
- const missing=interview.turns.filter(turn=>turn.answer!==undefined).length-assessed.length;
+ const assessed=interview.turns.filter(turn=>turn.answer!==undefined&&!isConversationTurn(turn)&&turn.assessment?.status==='assessed'&&typeof turn.assessment.score==='number');
+ const missing=substantiveAnswerCount(interview)-assessed.length;
  if(!assessed.length)return {status:'not_assessed',strengths:[],improvements:[],evidence:[],nextExercise:'',rubricVersion:'interview-v1',reason:'No answers have a supported assessment. Saved answers can still be reviewed manually.'};
  if(assessed.length===1){
   const only=assessed[0]!.assessment!;

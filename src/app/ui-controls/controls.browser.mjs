@@ -91,7 +91,7 @@ try {
       });
       assert.notEqual(arrow.image, 'none', `${location}: page background must not erase the arrow`);
       assert.equal(arrow.position, 'calc(100% - 12px) 50%', `${location}: arrow stays vertically centered with a consistent inset`);
-      assert.equal(arrow.size, '20px');
+      assert.match(arrow.size, /^20px(?: auto)?$/, `${location}: arrow keeps its 20px width across browser serialization`);
       assert.equal(arrow.repeat, 'no-repeat');
       assert.equal(arrow.padding, '44px', `${location}: text reserves space for the arrow`);
     }
@@ -113,8 +113,12 @@ try {
     assert.equal(await themedMenu.evaluate(element => getComputedStyle(element).color), 'rgb(237, 245, 239)');
     assert.equal(await themedMenu.evaluate(element => getComputedStyle(element).fontFamily), 'monospace');
     assert.equal(await themedMenu.locator('[aria-selected="true"]').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(48, 77, 59)');
+    assert.equal(await themedMenu.locator('[aria-selected="true"]').evaluate(element => getComputedStyle(element).color), 'rgb(237, 245, 239)', 'Selected option text follows the readable foreground on the selected surface.');
     await page.keyboard.press('ArrowDown');
     assert.equal(await themedMenu.locator('.is-active').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(36, 61, 46)');
+    assert.equal(await themedMenu.locator('.is-active').evaluate(element => getComputedStyle(element).color), 'rgb(237, 245, 239)', 'Active and hovered option text remains readable.');
+    await themedMenu.getByRole('option', { name: 'Behavioral', exact: true }).hover();
+    assert.equal(await themedMenu.getByRole('option', { name: 'Behavioral', exact: true }).evaluate(element => getComputedStyle(element).color), 'rgb(237, 245, 239)', 'Pointer hover keeps option text readable.');
     await page.keyboard.press('Escape');
     await page.locator('controls-proof').evaluate(element => element.removeAttribute('style'));
     await page.getByLabel('Interview stage').selectOption('technical');

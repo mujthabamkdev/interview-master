@@ -3,44 +3,11 @@ import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { LIVE_VOICE_FRAME_BYTES, LIVE_VOICE_FRAME_MS, LIVE_VOICE_INPUT_BYTES, LIVE_VOICE_MAX_SECONDS, type LiveVoiceEvent } from '../shared/live-voice.js';
 import type { Interview, Turn } from '../shared/types.js';
-import { rounds } from '../shared/seed.js';
 import type { CandidateCaption, LiveVoiceEngine } from './live-voice-engine.js';
+import { liveInterviewPrompt, type LiveInterviewContext } from './live-interview-prompt.js';
 
 const frameLimit = LIVE_VOICE_MAX_SECONDS * 1000 / LIVE_VOICE_FRAME_MS;
 const turnLimit = 1000;
-
-const roundFocus: Record<Interview['round'], string> = {
-  project: 'Ask about a real project, what they owned, and one decision they made.',
-  technical: 'Ask about a concrete debugging or engineering problem, then probe their reasoning.',
-  coding: 'Give a small coding problem. Ask them to explain their approach and how they would test it.',
-  writing: 'Give a short technical writing scenario. Ask about the audience or a decision they would document.',
-  design: 'Give a system design scenario. Start with requirements, then probe one trade-off at a time.',
-  behavioral: 'Ask for a real example, then probe what they did and what changed.',
-  hr: 'Ask about their experience, motivation, or what they want in their next role.',
-};
-
-const interviewTone = {
-  supportive: 'Be warm and patient. Give them thinking time.',
-  neutral: 'Be calm, direct, and curious.',
-  probing: 'Be respectful and ask for concrete evidence behind vague claims.',
-};
-
-function interviewPrompt(interview: Interview): string {
-  const bound = (text: string, length: number) => text.replace(/[<>\[\]\s]+/g, ' ').trim().slice(0, length);
-  const role = bound(interview.profileSnapshot.role, 100);
-  const previous = interview.turns.filter(turn => turn.answer?.trim() && !turn.skipped).at(-1)?.answer;
-  return [
-    'You are Jack, a mock job interviewer. Address the candidate as “you”; never use a name.',
-    `Round: ${rounds[interview.round].title}. ${roundFocus[interview.round]}`,
-    interviewTone[interview.settings?.persona ?? 'neutral'],
-    'Speak at a calm, conversational pace. Ask one short question, then wait quietly for a full answer. Do not repeat or summarize their answer. If you missed a word, ask “Could you say that part again?” Never teach or score.',
-    role ? `Target role: ${JSON.stringify(role)}.` : '',
-    previous
-      ? `Ask a follow-up without a greeting. Use this approximate caption only to choose a topic: ${JSON.stringify(bound(previous, 220))}.`
-      : 'Start with one opening question. Skip small talk.',
-    'Ask a question; do not claim what the candidate said or did.',
-  ].filter(Boolean).join(' ');
-}
 
 type Caption = { start: number; text: string };
 
@@ -77,6 +44,7 @@ export function registerLiveInterview(
   load: (owner: string, id: string) => Interview | undefined,
   save: (owner: string, interview: Interview) => void,
   canConnect: (owner: string, id: string) => boolean,
+  contextFor: (owner: string, interview: Interview) => LiveInterviewContext = () => ({}),
 ) {
   let call: { owner: string; id: string; end: (keep: boolean) => Promise<void> } | undefined;
   app.addHook('preClose', async () => {
@@ -140,7 +108,7 @@ export function registerLiveInterview(
       if (inFlight) engine.send(inFlight.input, inFlight.start);
     };
 
-    if (!engine.open(interviewPrompt(interview), {
+    if (!engine.open(liveInterviewPrompt(interview, contextFor(owner, interview)), {
       ready() {
         if (done) return;
         ready = true;

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildApp, type AppOptions } from '../server/index.js';
 import { VaultStore } from '../server/store.js';
-import type { ModelResult } from '../shared/types.js';
+import type { Interview, ModelResult } from '../shared/types.js';
 import { encryptBackup, decryptBackup } from '../server/store.js';
 import type { GenerateTurnInput } from '../server/providers.js';
 
@@ -19,6 +19,88 @@ async function fixture(generate: AppOptions['generate'] = async () => structured
   return { app, headers, store, generatedInputs, close: async () => { await app.close(); store.close(); } };
 }
 const newInterview = { provider: 'codex', round: 'technical', mode: 'learn', durationMinutes: 30 };
+
+test('explicit typing startup recovers unavailable live voice without silently changing normal startup', async () => {
+  const f = await fixture();
+  try {
+    const failedVoice = await f.app.inject({ method: 'POST', url: '/api/interviews', headers: f.headers, payload: { ...newInterview, liveVoice: true } });
+    assert.equal(failedVoice.statusCode, 503, failedVoice.body);
+    assert.equal(f.generatedInputs.length, 0, 'Failed voice must not silently request a text interview.');
+    const recovered = await f.app.inject({ method: 'POST', url: '/api/interviews', headers: f.headers, payload: { ...newInterview, liveVoice: false } });
+    assert.equal(recovered.statusCode, 200, recovered.body);
+    const saved = recovered.json();
+    assert.equal(saved.liveVoice, false);
+    assert.equal(saved.round, newInterview.round);
+    assert.ok(saved.turns[0].question);
+    const answer = await f.app.inject({ method: 'POST', url: `/api/interviews/${saved.id}/turn`, headers: f.headers, payload: { answer: 'I use switchMap to cancel stale requests.', turnId: saved.turns[0].id } });
+    assert.equal(answer.statusCode, 200, answer.body);
+    assert.equal(answer.json().interview.turns[0].answer, 'I use switchMap to cancel stale requests.');
+    const guided = await f.app.inject({ method: 'POST', url: '/api/interviews', headers: f.headers, payload: newInterview });
+    assert.equal(guided.statusCode, 200, guided.body);
+    assert.equal(guided.json().liveVoice, undefined, 'Existing guided voice startup keeps its mode.');
+  } finally { await f.close(); }
+});
+
+test('a completed interview recap uses quoted evidence, persists, and is invalidated by transcript corrections', async () => {
+  const store = new VaultStore(':memory:', Buffer.alloc(32, 5));
+  let calls = 0;
+  let afterStart: (() => Promise<unknown>) | undefined;
+  const app = await buildApp({
+    store, staticRoot: false, env: { NODE_ENV: 'test', INTERVIEW_ANTIGRAVITY_MODEL: 'gemini-4-hydrogen-low' },
+    recap: async ({ model, turns }) => {
+      assert.equal(model, 'gemini-4-hydrogen-low');
+      assert.equal(turns.length, 1, 'Skips are not answer evidence');
+      await afterStart?.();
+      return { turnId: turns[0]!.turnId, quote: ++calls === 1 ? 'invented evidence' : turns[0]!.answer,
+        strength: 'Identifies stale responses.', gap: 'Describe how you test an out-of-order response.',
+        example: 'Resolve the newer response first, then resolve the older one. Confirm that the displayed result stays unchanged.' };
+    },
+  });
+  try {
+    const login = (await app.inject({ method: 'POST', url: '/api/auth/local' })).json();
+    const headers = { authorization: `Bearer ${login.accessToken}` };
+    const profile = (await app.inject({ url: '/api/profile', headers })).json();
+    const at = new Date().toISOString();
+    const round: Interview = {
+      id: 'recap-round', round: 'technical', provider: 'codex', mode: 'exam', liveVoice: true, durationMinutes: 30,
+      status: 'active', createdAt: at, updatedAt: at, profileSnapshot: profile, integrity: [],
+      turns: [{ id: 'answer-one', at, question: 'How would you prevent stale responses?', answer: 'I would cancel the previous request.' },
+        { id: 'skip', at, question: 'How would you measure it?', answer: 'I do not know yet.', skipped: true }],
+    };
+    const save = () => store.put(login.user.id, 'interviews', round.id, round);
+    const url = `/api/interviews/${round.id}`;
+    const recap = () => app.inject({ method: 'POST', url: `${url}/recap`, headers });
+    const get = () => app.inject({ url, headers });
+    const correct = (text: string) => app.inject({ method: 'PUT', url: '/api/practice/corrections', headers, payload: { interviewId: round.id, turnId: 'answer-one', text } });
+    save();
+    assert.equal((await recap()).statusCode, 409);
+    assert.equal(calls, 0);
+    round.status = 'completed'; save();
+    assert.equal((await recap()).statusCode, 422);
+    assert.equal((await get()).json().recap, undefined);
+    const generated = await recap();
+    assert.equal(generated.statusCode, 200, generated.body);
+    assert.equal(generated.json().recap.quote, round.turns[0]!.answer);
+    assert.equal(generated.json().assessment, undefined, 'A recap does not create a score');
+    assert.deepEqual((await recap()).json().recap, (await get()).json().recap);
+    assert.equal(calls, 2, 'Cached feedback is reused');
+    const passphrase = 'offline-recap-fixture';
+    const backup = await app.inject({ method: 'POST', url: '/api/export', headers, payload: { passphrase } });
+    assert.equal(backup.statusCode, 200, backup.body);
+    assert.deepEqual((await decryptBackup(backup.json(), passphrase) as { interviews: Interview[] }).interviews[0]?.recap, generated.json().recap);
+    assert.equal((await correct('I ignored stale responses by checking the request ID.')).statusCode, 200);
+    assert.equal((await get()).json().recap, undefined);
+    afterStart = async () => {
+      assert.equal((await recap()).statusCode, 409, 'Concurrent requests cannot duplicate the model call');
+      assert.equal((await correct('I discard results when a newer request ID exists.')).statusCode, 200);
+    };
+    assert.equal((await recap()).statusCode, 409, 'An edited transcript cannot receive feedback based on stale wording');
+    afterStart = undefined;
+    const regenerated = await recap();
+    assert.equal(regenerated.statusCode, 200, regenerated.body);
+    assert.equal(regenerated.json().recap.quote, 'I discard results when a newer request ID exists.');
+  } finally { await app.close(); store.close(); }
+});
 
 test('first profile read is blank and does not create a preset vault record', async () => {
   const store = new VaultStore(':memory:', Buffer.alloc(32, 9));
@@ -174,6 +256,93 @@ test('interviewer actions preserve clarifications, evidence and deliberate stage
   } finally { await f.close(); }
 });
 
+for (const mode of ['learn', 'exam'] as const) {
+  test(`${mode} conversational turns preserve history without consuming answer quota or creating evidence`, async () => {
+    let calls = 0;
+    const actions = ['repeat', 'wait', 'clarify', 'candidate_question'] as const;
+    const f = await fixture(async input => {
+      calls++;
+      if (calls <= 24) return { question: 'Take your time. What would you like clarified?', done: false, interviewerAction: actions[(calls - 1) % actions.length], assessment: { status: 'not_assessed', strengths: [], improvements: [], evidence: [], nextExercise: '', rubricVersion: 'v1', reason: 'Conversational request.' } };
+      return structuredClone(assessment);
+    });
+    try {
+      const created = (await f.app.inject({ method: 'POST', url: '/api/interviews', headers: f.headers, payload: { ...newInterview, mode } })).json();
+      let interview = created;
+      for (let i = 0; i < 24; i++) {
+        const turnId = interview.turns.at(-1).id;
+        const payload = { answer: `Please clarify the prompt ${i}.`, turnId };
+        const response = await f.app.inject({ method: 'POST', url: `/api/interviews/${created.id}/turn`, headers: f.headers, payload });
+        assert.equal(response.statusCode, 200, response.body);
+        interview = response.json().interview;
+        assert.equal(interview.status, 'active', `Conversation ${i + 1} must not exhaust substantive answers.`);
+        const replay = await f.app.inject({ method: 'POST', url: `/api/interviews/${created.id}/turn`, headers: f.headers, payload });
+        assert.equal(replay.statusCode, 200);
+        assert.equal(calls, i + 1, 'A keyed conversational replay must not call the provider again.');
+      }
+      assert.equal(interview.turns.length, 25);
+      assert.equal(interview.turns[0].answer, 'Please clarify the prompt 0.');
+      const evidence = (await f.app.inject({ url: '/api/learner-evidence', headers: f.headers })).json().backup;
+      assert.equal(evidence.attempts.length, 0);
+      assert.equal(evidence.observations.length, 0);
+      for (let i = 0; i < 20; i++) {
+        const response = await f.app.inject({ method: 'POST', url: `/api/interviews/${created.id}/turn`, headers: f.headers, payload: { answer: `I use switchMap to cancel work ${i}.`, turnId: interview.turns.at(-1).id } });
+        assert.equal(response.statusCode, 200, response.body);
+        interview = response.json().interview;
+        assert.equal(interview.status, i === 19 ? 'completed' : 'active');
+      }
+      assert.equal(interview.turns.length, 44);
+      // Longer conversational transcripts must remain portable through backup validation.
+      const passphrase = 'conversation-backup-passphrase';
+      const backup = await f.app.inject({ method: 'POST', url: '/api/export', headers: f.headers, payload: { passphrase } });
+      assert.equal(backup.statusCode, 200, backup.body);
+      const restored = await f.app.inject({ method: 'POST', url: '/api/import', headers: f.headers, payload: { passphrase, backup: backup.json() } });
+      assert.equal(restored.statusCode, 200, restored.body);
+
+      const finalEvidence = (await f.app.inject({ url: '/api/learner-evidence', headers: f.headers })).json().backup;
+      assert.equal(finalEvidence.observations.length, 20);
+      assert.equal(finalEvidence.attempts.length, 20);
+      assert.ok(finalEvidence.attempts.every((item: any) => item.candidateResponse.includes('switchMap')));
+    } finally { await f.close(); }
+  });
+}
+
+test('timebox completion retains a conversational classification without learner evidence', async () => {
+  const f = await fixture(async () => ({ question: 'Take a moment to think.', done: false, interviewerAction: 'wait', assessment: { status: 'not_assessed', strengths: [], improvements: [], evidence: [], nextExercise: '', rubricVersion: 'v1', reason: 'Thinking time requested.' } }));
+  try {
+    const created = (await f.app.inject({ method: 'POST', url: '/api/interviews', headers: f.headers, payload: { ...newInterview, durationMinutes: 5, settings: { stage: 'technical', persona: 'neutral', pressure: 'timeboxed' } } })).json();
+    const response = await f.app.inject({ method: 'POST', url: `/api/interviews/${created.id}/turn`, headers: f.headers, payload: { answer: 'Give me a moment.', elapsedSeconds: 300 } });
+    assert.equal(response.statusCode, 200, response.body);
+    assert.equal(response.json().interview.status, 'completed');
+    assert.equal(response.json().interview.turns[0].interviewerAction, 'wait');
+    const evidence = (await f.app.inject({ url: '/api/learner-evidence', headers: f.headers })).json().backup;
+    assert.equal(evidence.attempts.length, 0);
+    assert.equal(evidence.observations.length, 0);
+  } finally { await f.close(); }
+});
+
+test('a failed substantive answer after clarification stays retryable and remains evidence on completion', async () => {
+  let calls = 0;
+  const f = await fixture(async () => {
+    calls++;
+    if (calls === 1) return { question: 'Please explain your cancellation choice.', done: false, interviewerAction: 'clarify', assessment: { status: 'not_assessed', strengths: [], improvements: [], evidence: [], nextExercise: '', rubricVersion: 'v1', reason: 'Clarification requested.' } };
+    if (calls === 2) throw new Error('Fixture failure');
+    return { ...structuredClone(assessment), question: '', done: true, interviewerAction: 'finish' };
+  });
+  try {
+    const created = (await f.app.inject({ method: 'POST', url: '/api/interviews', headers: f.headers, payload: newInterview })).json();
+    const clarification = (await f.app.inject({ method: 'POST', url: `/api/interviews/${created.id}/turn`, headers: f.headers, payload: { answer: 'Please clarify.' } })).json().interview;
+    const payload = { answer: 'I use switchMap for cancellation.', turnId: clarification.turns.at(-1).id };
+    const failed = await f.app.inject({ method: 'POST', url: `/api/interviews/${created.id}/turn`, headers: f.headers, payload });
+    assert.ok(failed.json().recoverableError);
+    assert.equal(failed.json().interview.turns.at(-1).interviewerAction, undefined, 'A failed answer must not inherit the prior clarification classification.');
+    const retried = await f.app.inject({ method: 'POST', url: `/api/interviews/${created.id}/turn`, headers: f.headers, payload });
+    assert.equal(retried.json().interview.status, 'completed');
+    const evidence = (await f.app.inject({ url: '/api/learner-evidence', headers: f.headers })).json().backup;
+    assert.equal(evidence.attempts.length, 1);
+    assert.equal(evidence.attempts[0].candidateResponse, payload.answer);
+  } finally { await f.close(); }
+});
+
 test('skipping a question is saved as not knowing, never scored, and advances with a dynamic follow-up', async () => {
   const f=await fixture(async input=>{
     assert.equal(input.skippedTurn,true);
@@ -197,10 +366,14 @@ test('discarding an interview removes its saved session and associated interview
  const f=await fixture();
  try{
   const created=(await f.app.inject({method:'POST',url:'/api/interviews',headers:f.headers,payload:newInterview})).json();
-  const discarded=await f.app.inject({method:'DELETE',url:`/api/interviews/${created.id}`,headers:f.headers});
+  const discarded=await f.app.inject({method:'POST',url:`/api/interviews/${created.id}/discard`,headers:f.headers,payload:{}});
   assert.equal(discarded.statusCode,200,discarded.body);
   assert.deepEqual((await f.app.inject({url:'/api/interviews',headers:f.headers})).json(),[]);
   assert.equal((await f.app.inject({method:'GET',url:`/api/interviews/${created.id}`,headers:f.headers})).statusCode,404);
+  const second=(await f.app.inject({method:'POST',url:'/api/interviews',headers:f.headers,payload:newInterview})).json();
+  const deleted=await f.app.inject({method:'DELETE',url:`/api/interviews/${second.id}`,headers:f.headers});
+  assert.equal(deleted.statusCode,200,deleted.body);
+  assert.deepEqual((await f.app.inject({url:'/api/interviews',headers:f.headers})).json(),[]);
  }finally{await f.close();}
 });
 
@@ -493,6 +666,25 @@ test('later interviews receive bounded unresolved learner evidence from earlier 
     assert.ok(memory?.unresolved.some(item=>item.text==='Explain trade-offs'));
     assert.ok(memory?.observations.some(item=>item.quote==='switchMap'));
     assert.ok(memory?.context.estimatedCharacters<10_000,'Only bounded context is passed to the interviewer.');
+    const history=f.generatedInputs.at(-1)!.recentHistory!;
+    assert.equal(history[0]!.sessionId,first.id);
+    assert.equal(history[0]!.answers![0]!.answer,answer);
+    assert.equal(history[0]!.answers![0]!.assessed,true);
+    const secondId=second.json().id;
+    for(let i=0;i<2;i++){
+      const followup=await f.app.inject({method:'POST',url:`/api/interviews/${secondId}/turn`,headers:f.headers,payload:{answer}});
+      assert.equal(followup.statusCode,200,followup.body);
+      assert.equal(f.generatedInputs.at(-1)!.recentHistory![0]!.sessionId,first.id,'History persists past the opening.');
+      assert.ok(f.generatedInputs.at(-1)!.recentHistory!.every(item=>item.sessionId!==secondId));
+    }
+    const corrected='I cancelled the request using an abort signal.';
+    const correction=await f.app.inject({method:'PUT',url:'/api/practice/corrections',headers:f.headers,payload:{interviewId:first.id,turnId:first.turns[0].id,text:corrected}});
+    assert.equal(correction.statusCode,200,correction.body);
+    await f.app.inject({method:'POST',url:`/api/interviews/${secondId}/turn`,headers:f.headers,payload:{answer}});
+    const correctedHistory=f.generatedInputs.at(-1)!.recentHistory![0]!;
+    assert.equal(correctedHistory.answers![0]!.answer,corrected);
+    assert.equal(correctedHistory.answers![0]!.assessed,false,'Old assessment cannot validate corrected text.');
+    assert.deepEqual(correctedHistory.improvements,[]);
   } finally { await f.close(); }
 });
 

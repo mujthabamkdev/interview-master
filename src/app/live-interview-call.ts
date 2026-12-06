@@ -16,6 +16,19 @@ export const initialCallState = (): LiveCallState => ({
   candidateCaption: '', finalCandidateCaption: '', interviewerCaption: '', error: '',
 });
 
+function isLiveVoiceEvent(value: unknown): value is LiveVoiceEvent {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const event = value as Record<string, unknown>;
+  switch (event.type) {
+    case 'ready': return true;
+    case 'candidate-activity': return typeof event.speaking === 'boolean';
+    case 'caption': return typeof event.text === 'string';
+    case 'candidate-caption': return typeof event.text === 'string' && typeof event.final === 'boolean';
+    case 'error': return typeof event.message === 'string' && Boolean(event.message.trim());
+    default: return false;
+  }
+}
+
 export class LiveInterviewCall {
   private state = initialCallState();
   private context?: AudioContext;
@@ -66,9 +79,10 @@ export class LiveInterviewCall {
           if (data.byteLength === LIVE_VOICE_FRAME_BYTES) this.capture?.port.postMessage(data, [data]);
           return;
         }
-        let event: LiveVoiceEvent;
+        let event: unknown;
         try { event = JSON.parse(data); }
         catch { fail('The live voice connection returned an invalid message. Reconnect to continue.'); return; }
+        if (!isLiveVoiceEvent(event)) { fail('The live voice connection returned an invalid message. Reconnect to continue.'); return; }
         if (event.type === 'error') { fail(event.message); return; }
         if (event.type === 'candidate-activity') this.capture?.port.postMessage({ type: 'candidate-activity', speaking: event.speaking });
         if (event.type === 'caption') {

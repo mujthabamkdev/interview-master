@@ -29,10 +29,14 @@ test('panel openings bind atomically, resume without inference, hand off in orde
   assert.equal((await call('POST','/api/interviews',opening)).statusCode,409);assert.equal(calls,1);
   const secondResponse=await call('POST','/api/interviews',{...opening,round:'technical'});assert.equal(secondResponse.statusCode,200,secondResponse.body);const second=secondResponse.json();assert.notEqual(second.id,first.id);assert.equal(calls,2);
   assert.match(inputs[1].panelHandoff,/candidateReportedFatigue.*8/);assert.doesNotMatch(inputs[1].panelHandoff,/PRIVATE REFLECTION|A saved draft|Explain your next decision/);
+  const followup=await call('POST',`/api/interviews/${second.id}/turn`,{answer:'I would measure the failure rate first.'});
+  assert.equal(followup.statusCode,200,followup.body);assert.equal(calls,3);
+  assert.equal(inputs[2].panelHandoff,inputs[1].panelHandoff,'Prior-stage continuity survives every follow-up.');
+  assert.doesNotMatch(inputs[2].panelHandoff,/PRIVATE REFLECTION|A saved draft|Explain your next decision/);
   await call('POST',`/api/interviews/${second.id}/complete`,{elapsedSeconds:200});
   const archiveResponse=await call('POST','/api/export',{passphrase:'synthetic restore passphrase'});assert.equal(archiveResponse.statusCode,200,archiveResponse.body);
   const archive=await decryptBackup(archiveResponse.json(),'synthetic restore passphrase') as any;assert.equal(archive.interviews.find((i:any)=>i.id===second.id).panelId,panel.id);assert.equal(archive.panels.loops[0].activeSessionId,second.id);
   const completed=await call('POST',`/api/panels/${panel.id}/advance`,{sessionId:second.id,fatigue:3,timeManagement:'Enough time'});assert.equal(completed.statusCode,200,completed.body);assert.equal(completed.json().status,'completed');assert.match(completed.body,/candidate reported high fatigue|elapsed time exceeded/);
-  assert.equal((await call('POST','/api/interviews',{...opening,round:'technical'})).statusCode,409);assert.equal(calls,2);
+  assert.equal((await call('POST','/api/interviews',{...opening,round:'technical'})).statusCode,409);assert.equal(calls,3);
  }finally{await app.close();store.close();}
 });

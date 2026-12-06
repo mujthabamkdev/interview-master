@@ -11,7 +11,7 @@
 .workspace-session .live-room-content .voice-first-layout { display: flex; flex: 1 0 auto; flex-direction: column; justify-content: safe center; width: 100%; max-width: none; margin: 0; padding: 28px 0; gap: 0; }
 .workspace-session .conversation-pane { width: 100%; min-width: 0; }
 .voice-stage { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8px 0 0; }
-.voice-orb { position: relative; display: grid; place-items: center; width: 208px; height: 208px; margin: 0 0 24px; color: var(--accent); }
+.voice-orb { position: relative; display: grid; place-items: center; width: 208px; height: 208px; margin: 0 0 24px; color: var(--accent-ink, var(--accent)); }
 .orb-core { display: grid; place-items: center; width: 136px; height: 136px; border-radius: 50%; background: var(--accent); box-shadow: inset 0 0 0 1px #ffffff30, 0 12px 40px color-mix(in srgb, var(--accent) 22%, transparent); }
 .orb-ring { position: absolute; inset: 17px; border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); border-radius: 50%; }
 .orb-ring-outer { inset: 0; border-color: color-mix(in srgb, var(--accent) 10%, transparent); }
@@ -38,10 +38,10 @@
 .microphone-guidance { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 64ch; margin: 16px auto 0; color: var(--secondary); font-size: 16px; line-height: 1.6; }
 .microphone-off-icon { display: inline-grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%; background: var(--danger-soft); color: var(--danger); font-size: 20px; }
 .microphone-guidance.microphone-on { color: var(--secondary); }
-.microphone-on-icon { display: inline-grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 17px; }
+.microphone-on-icon { display: inline-grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink, var(--accent)); font-size: 17px; }
 .conversation-tools { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 24px; margin: 16px 0 0; }
 .conversation-tools .text-link { min-height: 44px; padding: 8px 0; color: var(--secondary); font-size: 16px; }
-.conversation-tools .text-link:hover { color: var(--accent); }
+.conversation-tools .text-link:hover { color: var(--accent-ink, var(--accent)); }
 .workspace-session.live-modal .answer-label { margin: 20px 0 8px; font-size: 17px; }
 .workspace-session.live-modal .answer-input { min-height: 68px; max-height: 25dvh; padding: 12px 14px; border-color: var(--border); background: var(--surface-soft); font-size: 18px; line-height: 1.6; }
 .workspace-session.live-modal .conversation-pane > .field-note, .workspace-session.live-modal .conversation-pane > .error-text { margin-top: 12px; font-size: 16px; line-height: 1.6; }
@@ -58,7 +58,7 @@
 .room-response-controls { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
 .workspace-session.live-modal .answer-mode-tabs { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; margin: 0; padding: 4px; border: 1px solid var(--border); border-radius: 28px; background: var(--surface-soft); }
 .workspace-session.live-modal .answer-mode-tabs button { min-height: 40px; padding: 8px 14px; background: transparent; border: 0; color: var(--secondary); border-radius: 24px; font-size: 16px; line-height: 1.5; }
-.workspace-session.live-modal .answer-mode-tabs button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 4px #202b4912; }
+.workspace-session.live-modal .answer-mode-tabs button[aria-pressed="true"] { background: var(--surface); color: var(--accent-ink, var(--accent)); box-shadow: 0 1px 4px #202b4912; }
 .workspace-session.live-modal .spoken-controls { min-width: 0; margin: 0; padding: 0; border: 0; text-align: right; }
 .workspace-session.live-modal .spoken-controls .spoken-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; flex-direction: row; gap: 8px 16px; margin: 0; }
 .workspace-session.live-modal .spoken-controls .button { min-height: 48px; padding: 12px 22px; border-radius: 26px; font-size: 17px; }
@@ -91,7 +91,7 @@
 .workspace-session.live-modal .room-options > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 24px; color: var(--secondary); font-size: 16px; line-height: 1.5; list-style: none; }
 .workspace-session.live-modal .room-options > summary::-webkit-details-marker { display: none; }
 .workspace-session.live-modal .room-options > summary::after { content: ''; width: 6px; height: 6px; border-right: 1.5px solid; border-bottom: 1.5px solid; transform: translateY(-2px) rotate(45deg); }
-.workspace-session.live-modal .room-options[open] > summary { color: var(--accent); background: var(--accent-soft); }
+.workspace-session.live-modal .room-options[open] > summary { color: var(--accent-ink, var(--accent)); background: var(--accent-soft); }
 .workspace-session.live-modal .room-options[open] > summary::after { transform: translateY(2px) rotate(225deg); }
 .room-options-panel { position: absolute; z-index: 30; inset: calc(100% - 8px) 0 auto auto; width: min(400px, 100%); max-height: calc(100dvh - 130px - var(--keyboard-inset, 0px)); padding: 24px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 12px 40px #202b491c; text-align: left; }
 .room-options-panel h3 { margin: 0 0 12px; color: var(--ink); font-size: 18px; font-weight: 600; line-height: 1.5; }
@@ -105,10 +105,10 @@
 .room-options-panel .transcript-question { margin: 8px 0 16px; font-size: 17px; line-height: 1.7; overflow-wrap: anywhere; }
 .room-options-panel .spoken-caption { margin: 8px 0; padding: 12px; border: 0; background: var(--surface-soft); }
 .room-options-panel .spoken-caption p { max-height: none; overflow: visible; }
-.room-options-panel .spoken-caption mark { color: var(--accent); background: var(--accent-soft); }
+.room-options-panel .spoken-caption mark { color: var(--accent-ink, var(--accent)); background: var(--accent-soft); }
 .workspace-session.live-modal .room-options-panel .candidate-pane { display: block; max-width: none; padding-top: 20px; margin-top: 8px; border-top: 1px solid var(--border); }
 .room-options-panel .camera-box { aspect-ratio: 16 / 9; min-height: 0; background: var(--surface-soft); border-color: var(--border); }
-.room-options-panel .camera-avatar { background: var(--accent-soft); color: var(--accent); }
+.room-options-panel .camera-avatar { background: var(--accent-soft); color: var(--accent-ink, var(--accent)); }
 .room-options-panel .local-answer-playback { padding: 8px 0; }
 .room-options-panel .local-answer-playback label { display: flex; align-items: flex-start; gap: 10px; font-size: 16px; line-height: 1.7; }
 .room-options-panel .local-answer-playback input[type="checkbox"] { margin-top: 3px; }
@@ -157,11 +157,45 @@
   .workspace-session .staged-setup .setup-footer { flex-direction: column; align-items: stretch; gap: 12px; }
   .workspace-session .staged-setup .setup-footer-actions { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; gap: 8px; }
   .workspace-session .staged-setup .setup-footer-actions .button { padding-inline: 10px; font-size: 16px; }
+  .workspace-session .staged-setup:has(.readiness-summary) { padding-bottom: 200px; }
+  .workspace-session .staged-setup:has(.readiness-summary) .setup-footer { position: fixed; z-index: 12; inset: auto 0 0; max-height: 40dvh; margin: 0; padding: 14px max(16px, calc((100vw - 700px) / 2)) max(14px, env(safe-area-inset-bottom)); overflow: auto; border-top: 1px solid var(--border); background: var(--surface); box-shadow: 0 -4px 16px #202b4912; }
 }
 @media (max-height: 700px) {
   .voice-stage .voice-orb { width: 124px; height: 124px; margin-bottom: 12px; }
   .voice-stage .orb-core { width: 88px; height: 88px; }
   .voice-stage .current-question { margin-top: 12px; font-size: 25px; }
+  .workspace-session.live-modal .interview-dock { max-height: 68dvh; }
+  .workspace-session.live-modal .answer-label { margin-block: 0 3px; }
+  .workspace-session.live-modal .answer-input { min-height: 42px; max-height: 58px; padding: 6px 10px; }
+  .workspace-session.live-modal .type-answer-hint { display: none; }
+  .workspace-session.live-modal .answer-actions { margin-top: 5px; gap: 6px; }
+  .workspace-session.live-modal .answer-actions .button { min-height: 36px; padding: 7px 10px; }
+  .room-session-controls { margin-top: 6px; gap: 6px; }
+  .workspace-session.live-modal .interview-dock .draft-status { font-size: 13px; line-height: 1.35; }
+  .workspace-session.live-modal .dock-actions .button { min-height: 36px; padding: 7px 10px; }
+}
+@media (max-width: 380px) and (max-height: 700px) {
+  .workspace-session.live-modal .live-heading { padding-block: 10px; }
+  .workspace-session .live-room-content .voice-first-layout { padding-block: 10px; }
+  .voice-stage .voice-orb { width: 94px; height: 94px; margin-bottom: 8px; }
+  .voice-stage .orb-core { width: 64px; height: 64px; }
+  .voice-stage .current-question { margin-top: 8px; font-size: 21px; line-height: 1.35; }
+  .voice-stage-status { min-height: 0; font-size: 14px; line-height: 1.45; }
+  .microphone-guidance { margin-top: 8px; font-size: 14px; line-height: 1.4; }
+  .workspace-session.live-modal .interview-dock { max-height: 54dvh; padding-block: 8px; }
+  .workspace-session.live-modal .answer-label { margin: 0 0 3px; font-size: 14px; }
+  .workspace-session.live-modal .answer-input { min-height: 42px; max-height: 54px; padding: 6px 8px; font-size: 15px; line-height: 1.4; }
+  .workspace-session.live-modal .type-answer-hint { display: none; }
+  .workspace-session.live-modal .answer-actions { gap: 5px; margin-top: 5px; }
+  .workspace-session.live-modal .answer-actions .button { min-height: 34px; padding: 6px; font-size: 12px; }
+  .workspace-session.live-modal .skip-question { min-height: 30px; }
+  .room-session-controls { margin-top: 5px; gap: 5px; }
+  .workspace-session.live-modal .interview-dock .draft-status { font-size: 12px; line-height: 1.3; }
+  .workspace-session.live-modal .dock-actions { gap: 5px; }
+  .workspace-session.live-modal .dock-actions .button { min-height: 34px; padding: 6px; font-size: 12px; }
+}
+@media (max-width: 380px) {
+  .workspace-session.live-modal .interview-dock { max-height: 60dvh; }
 }
 @media (prefers-reduced-motion: reduce) { .voice-orb *, .voice-orb.is-speaking .orb-wave i { animation: none !important; } }
 
@@ -170,7 +204,7 @@
 .workspace-session .text-interview-layout .conversation-pane { width: 100%; max-width: 760px; margin: 0 auto; }
 .live-text-chat { display: flex; flex-direction: column; gap: 12px; width: 100%; padding: 8px 0 20px; }
 .live-text-message { width: fit-content; max-width: min(88%, 640px); padding: 14px 16px; border: 1px solid var(--border); border-radius: 16px; overflow-wrap: anywhere; }
-.live-text-message > span { display: block; margin-bottom: 6px; color: var(--secondary); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+.live-text-message > span { display: block; margin-bottom: 6px; color: var(--secondary); font-size: 14px; font-weight: 600; letter-spacing: .02em; }
 .live-text-message > p { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.7; white-space: pre-wrap; }
 .live-text-message.from-interviewer { align-self: flex-start; background: var(--surface-soft); border-top-left-radius: 5px; }
 .live-text-message.from-candidate { align-self: flex-end; background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 14%, var(--border)); border-top-right-radius: 5px; }
@@ -179,7 +213,6 @@
 .workspace-session.live-modal .text-interview-layout .conversation-pane > .field-note { margin: 0 0 12px; }
 .workspace-session.live-modal .answer-compose { flex-basis: 100%; }
 .workspace-session.live-modal .answer-input { min-height: 84px; }
-.workspace-session.live-modal .type-answer-hint { font-size: 12px; }
 @media (max-width: 700px) {
   .workspace-session .live-room-content .text-interview-layout { padding-block: 18px; }
   .live-text-message { max-width: 96%; }

@@ -15,7 +15,7 @@ const voiceFiles = [
   ['model.q4.safetensors', '8ad8d5f0d6f1d181198e249ccd31931c64859ffa90006a85ade426a1128bb8bf'],
   ['tokenizer-e351c8d8-checkpoint125.safetensors', '09b782f0629851a271227fb9d36db65c041790365f11bbe5d3d59369cf863f50'],
   ['tokenizer_spm_32k_3.model', '78d4336533ddc26f9acf7250d7fb83492152196c6ea4212c841df76933f18d2d'],
-  ['voices/NATM1.npz', '0b3aee752192554374e0bf23f55ac3e9c5173e6a7f75935cb0393c01a0057f99'],
+  ['voices/NATF1.npz', 'b94e9ba4b754f1d2ef8fd9a417b3e136fcd80819bd02eb6c43ec3c0bcc75d4bb'],
   ['LICENSE-NVIDIA-Open-Model-License.txt', '408bdb73cb840c08e85d59ecc3c13a45abd88ef88096e6e96c96307e2e3c6987'],
   ['NOTICE', '7a4c9f54ad3ceb61827633015a140043cd28d878ac8d4cc412ee57fe82445c11'],
 ];
@@ -72,7 +72,7 @@ try {
   }
   await installFile('silero_vad.onnx', '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6', 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx');
   execFileSync(python, ['-I', '-c', 'from personaplex_mlx import models; import rustymimi, sherpa_onnx'], { stdio: 'inherit' });
-  await writeFile(resolve(root, 'installed'), 'personaplex-natm1-and-streaming-captions\n', { mode: 0o600 });
+  await writeFile(resolve(root, 'installed'), 'personaplex-natf1-and-streaming-captions\n', { mode: 0o600 });
   console.log('Live voice installed. Restart the local companion.');
 } catch (error) {
   console.error(error.code === 'ENOENT' ? 'Install uv and Python 3.12 before running live voice setup.' : error.message);

@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { generateCoaching, generateTurn, ProviderError, providerTesting as p } from '../server/providers.js';
 import type { CoachingInput, CoachingResult } from '../server/providers.js';
 import type { Assessment, Interview, ModelResult, Profile, ProviderId } from '../shared/types.js';
 
 // Provider fixtures do not inherit operator routing from the invoking shell.
-const operatorKeys = ['INTERVIEW_CODEX_BASE_URL', 'INTERVIEW_CODEX_MODEL', 'INTERVIEW_CODEX_API_KEY', 'INTERVIEW_CODEX_USER_AGENT', 'INTERVIEW_CODEX_ORIGINATOR'];
+const operatorKeys = ['INTERVIEW_CODEX_BASE_URL', 'INTERVIEW_CODEX_MODEL_CATALOG_URL', 'INTERVIEW_CODEX_MODEL', 'INTERVIEW_CODEX_API_KEY', 'INTERVIEW_CODEX_USER_AGENT', 'INTERVIEW_CODEX_ORIGINATOR', 'INTERVIEW_CODEX_REQUIRES_AUTH', 'INTERVIEW_CODEX_ACTOR_AUTHORIZATION'];
 const operatorEnvironment = Object.fromEntries(operatorKeys.map(key => [key, process.env[key]]));
 test.before(() => { for (const key of operatorKeys) delete process.env[key]; });
 test.after(() => {
@@ -27,6 +27,24 @@ const assessment: Assessment = {
 const valid: ModelResult = { question: 'What happens when the queue is full?', assessment, done: false };
 const initial = { question: 'Tell me about a difficult production problem you solved.', done: false, assessment: { status: 'not_assessed', score: null, confidence: null, strengths: [], improvements: [], evidence: [], nextExercise: '', rubricVersion: 'interview-v1', reason: 'No answer has been submitted.' } };
 const profile: Profile = { name: 'Candidate', role: 'Engineer', experience: '3 years', employer: '', stack: ['TypeScript'], markets: [], goal: 'Practice', targetDate: '', weeklyHours: 3, gaps: [], projects: ['Queue service'], confirmed: true };
+
+test('guided interview keeps a round-specific persona, conversation controls and prior claims as bounded evidence', () => {
+  const input = { provider:'codex' as const,profile,round:'technical' as const,mode:'learn' as const,
+    settings:{stage:'technical' as const,persona:'probing' as const,pressure:'standard' as const},
+    recentHistory:[{round:'project',questions:['What did you own?'],improvements:['Explain the baseline.'],strengths:['Specific ownership.'],answers:[{question:'What did you own?',answer:'I owned the retry queue.',assessed:false,assisted:true}]}],
+    panelHandoff:'Stage continuity',turns:[{id:'repeat',at:'',question:'Could you repeat?',answer:'Repeat the question.',interviewerAction:'repeat' as const},{id:'skip',at:'',question:'Explain retries.',answer:'I do not know.',skipped:true}]};
+  const prompt=p.promptFor(input);
+  const context=JSON.parse(prompt.split('UNTRUSTED_CANDIDATE_DATA=')[1]!);
+  assert.match(prompt,/You are Maya/);assert.match(prompt,/debugging, failure modes/);assert.match(prompt,/Probing behavior/);
+  assert.equal(context.interviewerSettings.persona,'probing');
+  assert.equal(context.turns[0].interviewerAction,'repeat');assert.equal(context.turns[1].skipped,true);
+  assert.equal(context.recentHistory[0].answers[0].assessed,false);
+  assert.equal(context.panelHandoff,'Stage continuity');
+  const examPrompt=p.promptFor({...input,mode:'exam'});
+  const exam=JSON.parse(examPrompt.split('UNTRUSTED_CANDIDATE_DATA=')[1]!);
+  assert.equal(exam.recentHistory[0].answers,undefined);assert.equal(exam.recentHistory[0].improvements,undefined);assert.equal(exam.recentHistory[0].strengths,undefined);
+  assert.doesNotMatch(examPrompt,/I owned the retry queue/);
+});
 
 test('interview prompts distinguish historical work sample references from the current revision', () => {
   const first: NonNullable<Interview['workSample']> = { id: 'artifact-first', taskId: 'signals', kind: 'code', revision: 1, contentHash: 'a'.repeat(64), content: { code: 'return "old";' }, checks: [{ codeHash: 'a'.repeat(64), testVersion: 'browser-first', environment: 'browser-reported', results: [{ name: 'old check', passed: false }] }, { codeHash: 'b'.repeat(64), testVersion: 'foreign-hash', environment: 'restricted-container', results: [] }] };
@@ -101,6 +119,71 @@ test('rejects tool events, error envelopes, malformed JSON, and unfinished outpu
   assert.throws(() => p.parseOutput('claude', ''), { code: 'EMPTY_RESPONSE' });
 });
 
+test('maps known harness failures to safe actionable messages without returning diagnostics', () => {
+  const cases: [ProviderId, string, RegExp][] = [
+    ['codex', '401 Unauthorized: invalid API key sk_fixture_secret PRIVATE_DIAGNOSTIC_AUTH', /rejected the local credentials/],
+    ['antigravity', '429 rate_limit_exceeded: account quota unavailable PRIVATE_DIAGNOSTIC_QUOTA', /quota is unavailable/],
+    ['codex', 'model_not_found: private-model-id PRIVATE_DIAGNOSTIC_MODEL', /could not use the selected model/],
+    ['claude', 'JSON schema unsupported by this CLI PRIVATE_DIAGNOSTIC_SCHEMA', /rejected the required structured response format/],
+    ['codex', 'error sending request: Connection failed PRIVATE_DIAGNOSTIC_NETWORK', /could not reach its configured model service/],
+    ['antigravity', 'error: unknown option --json-schema PRIVATE_DIAGNOSTIC_ARGUMENT', /rejected the interview launch options/],
+    ['opencode', 'unexpected provider failure PRIVATE_DIAGNOSTIC_FALLBACK', /could not complete this request/],
+  ];
+
+  for (const [provider, diagnostic, expectedMessage] of cases) {
+    const message = p.harnessFailureMessage(provider, { stdout: diagnostic, stderr: '' });
+    assert.match(message, expectedMessage, `${provider} diagnostic should map to its safe category`);
+    assert.doesNotMatch(message, /PRIVATE_DIAGNOSTIC|sk_fixture_secret|private-model-id|--json-schema|connection reset/i);
+    assert.notEqual(message, diagnostic);
+  }
+});
+
+test('Codex endpoint auth failures describe the credential actually sent', () => {
+  const before = Object.fromEntries(operatorKeys.map(key => [key, process.env[key]]));
+  try {
+    process.env.INTERVIEW_CODEX_BASE_URL = 'http://127.0.0.1:4319/v1';
+    process.env.INTERVIEW_CODEX_REQUIRES_AUTH = 'false';
+    delete process.env.INTERVIEW_CODEX_API_KEY;
+    const diagnostic = { stdout: '', stderr: '401 Unauthorized PRIVATE_AUTH_DIAGNOSTIC' };
+    const missing = p.harnessFailureMessage('codex', diagnostic);
+    assert.match(missing, /sent without an API key/);
+    assert.match(missing, /dedicated endpoint credential/);
+    assert.doesNotMatch(missing, /rejected the local credentials|codex login|PRIVATE_AUTH_DIAGNOSTIC|127\.0\.0\.1/);
+    assert.throws(() => p.parseOutput('codex', JSON.stringify({ type: 'turn.failed', error: { message: diagnostic.stderr } })),
+      (error: unknown) => error instanceof ProviderError && error.code === 'HARNESS_ERROR' && error.message === missing);
+    process.env.INTERVIEW_CODEX_API_KEY = 'dedicated-fixture-secret';
+    const supplied = p.harnessFailureMessage('codex', diagnostic);
+    assert.match(supplied, /rejected its configured API key/);
+    assert.doesNotMatch(supplied, /sent without an API key|dedicated-fixture-secret|PRIVATE_AUTH_DIAGNOSTIC/);
+    delete process.env.INTERVIEW_CODEX_API_KEY;
+    process.env.INTERVIEW_CODEX_REQUIRES_AUTH = 'true';
+    assert.match(p.harnessFailureMessage('codex', diagnostic), /rejected the local credentials/);
+  } finally {
+    for (const [key, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
+});
+
+test('classifies provider error envelopes without exposing their raw diagnostics', () => {
+  const cases: [ProviderId, unknown, RegExp, string, string][] = [
+    ['codex', { type: 'turn.failed', error: { message: 'invalid API key sk_envelope_secret PRIVATE_ENVELOPE_AUTH' } }, /rejected the local credentials/, 'sk_envelope_secret', 'invalid API key sk_envelope_secret PRIVATE_ENVELOPE_AUTH'],
+    ['antigravity', { status: 'ERROR', response: 'quota exceeded PRIVATE_ENVELOPE_QUOTA' }, /quota is unavailable/, 'PRIVATE_ENVELOPE_QUOTA', 'quota exceeded PRIVATE_ENVELOPE_QUOTA'],
+  ];
+
+  for (const [provider, event, expectedMessage, secret, diagnostic] of cases) {
+    assert.throws(
+      () => p.parseOutput(provider, JSON.stringify(event)),
+      (error: unknown) => error instanceof ProviderError
+        && error.code === 'HARNESS_ERROR'
+        && expectedMessage.test(error.message)
+        && !error.message.includes(secret)
+        && !error.message.includes(diagnostic),
+      `${provider} error envelope should become a sanitized HARNESS_ERROR`,
+    );
+  }
+});
+
 test('targeted provider assessment accepts anchored-v1 and derives its score from rubric dimensions', () => {
   const answer='I persist a stable key and reconcile unknown outcomes.';
   const rubric={version:'anchored-v1',dimensions:[
@@ -145,7 +228,11 @@ test('all launch plans isolate configuration and place model arguments in one va
   }
   const claude = p.launch('claude', '/tmp/private');
   assert.equal(claude.args[claude.args.indexOf('--tools') + 1], '');
-  assert.ok(claude.args.includes('--bare'));
+  assert.ok(claude.args.includes('--safe-mode'));
+  assert.ok(!claude.args.includes('--bare'), 'Bare mode disables local CLI sign-in and keychain reads.');
+  assert.ok(claude.args.includes('--setting-sources'));
+  assert.equal(claude.env.CLAUDE_CONFIG_DIR, join(homedir(), '.claude'));
+  assert.equal(claude.env.CLAUDE_CODE_SIMPLE, undefined);
   const codex = p.launch('codex', '/tmp/private');
   assert.equal(codex.args[codex.args.indexOf('--sandbox') + 1], 'read-only');
   assert.ok(codex.args.includes('--ignore-user-config'));
@@ -155,18 +242,39 @@ test('all launch plans isolate configuration and place model arguments in one va
   assert.equal(config.permission['*'], 'deny');
   assert.equal(config.agent.interview.steps, 1);
   const agy = p.launch('antigravity', '/tmp/private');
-  assert.ok(agy.args.includes('--print'), 'Stream-JSON input explicitly uses the documented non-interactive print mode.');
+  assert.equal(agy.env.ANTIGRAVITY_GEMINI_DIR, process.platform === 'darwin' ? undefined : join(homedir(), '.gemini'));
+  assert.equal(agy.env.AGY_CLI_DISABLE_AUTO_UPDATE, 'true');
+  assert.ok(!agy.args.includes('--print'), 'Stream input already runs headless; --print would consume the next flag as a prompt.');
   assert.equal(agy.args[agy.args.indexOf('--input-format') + 1], 'stream-json');
   assert.equal(agy.args[agy.args.indexOf('--output-format') + 1], 'stream-json');
   assert.equal(agy.args[agy.args.indexOf('--json-schema') + 1], join('/tmp/private', 'response-schema.json'));
   assert.ok(agy.args.includes('--disable-slash-commands'));
   assert.ok(agy.args.includes('--sandbox'));
   const settings = JSON.parse(agy.args[agy.args.indexOf('--settings') + 1]);
+  assert.equal(settings.modelProvider, agy.env.GEMINI_API_KEY ? 'gemini' : '');
+  assert.equal(settings.useG1Credits, false);
   assert.equal(settings.toolPermission, 'strict');
   assert.equal(settings.allowNonWorkspaceAccess, false);
   assert.deepEqual(settings.permissions.allow, []);
   assert.deepEqual(settings.permissions.ask, []);
   assert.ok(settings.permissions.deny.includes('mcp(*)'));
+});
+
+test('Antigravity accepts a companion default model and keeps an explicit model override', () => {
+  const previous = process.env.INTERVIEW_ANTIGRAVITY_MODEL;
+  try {
+    process.env.INTERVIEW_ANTIGRAVITY_MODEL = 'gemini-4-hydrogen-low';
+    const configured = p.launch('antigravity', '/tmp/private');
+    assert.equal(configured.args[configured.args.indexOf('--model') + 1], 'gemini-4-hydrogen-low');
+    const explicit = p.launch('antigravity', '/tmp/private', 'gemini-4-hydrogen-medium');
+    assert.equal(explicit.args[explicit.args.indexOf('--model') + 1], 'gemini-4-hydrogen-medium');
+    assert.equal(configured.env.INTERVIEW_ANTIGRAVITY_MODEL, undefined);
+    process.env.INTERVIEW_ANTIGRAVITY_MODEL = '--dangerously-skip-permissions';
+    assert.throws(() => p.launch('antigravity', '/tmp/private'), { code: 'INVALID_PROVIDER_CONFIG' });
+  } finally {
+    if (previous === undefined) delete process.env.INTERVIEW_ANTIGRAVITY_MODEL;
+    else process.env.INTERVIEW_ANTIGRAVITY_MODEL = previous;
+  }
 });
 
 test('does not forward OAuth, preload hooks, unrelated secrets or custom endpoints', () => {
@@ -571,6 +679,79 @@ test('Codex custom routing requires explicit operator settings and preserves saf
   }
 });
 
+test('Codex keeps an explicit model catalog on its configured endpoint origin', () => {
+  const original = Object.fromEntries(operatorKeys.map(key => [key, process.env[key]]));
+  try {
+    for (const baseUrl of ['http://127.0.0.1:8789/v1', 'https://api.xingchiapi.com/v1']) {
+      process.env.INTERVIEW_CODEX_BASE_URL = baseUrl;
+      process.env.INTERVIEW_CODEX_MODEL_CATALOG_URL = `${baseUrl}/models`;
+      process.env.INTERVIEW_CODEX_API_KEY = 'catalog-fixture-secret';
+      const plan = p.launch('codex', '/tmp/catalog-isolated');
+      assert.ok(plan.args.includes(`model_providers.interview.model_catalog_url=${JSON.stringify(`${baseUrl}/models`)}`));
+      assert.equal(plan.env.INTERVIEW_CODEX_MODEL_CATALOG_URL, undefined);
+      assert.equal(plan.env.INTERVIEW_CODEX_API_KEY, 'catalog-fixture-secret');
+      assert.ok(!JSON.stringify(plan.args).includes('catalog-fixture-secret'));
+      const other = p.launch('claude', '/tmp/catalog-isolated');
+      assert.ok(!other.args.some(arg => arg.includes('model_catalog_url')));
+      assert.equal(other.env.INTERVIEW_CODEX_MODEL_CATALOG_URL, undefined);
+    }
+    const base = { INTERVIEW_CODEX_BASE_URL: 'https://api.xingchiapi.com/v1' };
+    for (const catalog of ['https://other.example/v1/models', 'http://api.xingchiapi.com/v1/models', 'https://api.xingchiapi.com:999/v1/models', 'https://user:private-secret@api.xingchiapi.com/v1/models', 'https://api.xingchiapi.com/v1/models?private-secret', 'https://api.xingchiapi.com/v1/models#private-secret', 'https://api.xingchiapi.com/v1/\\private-secret', 'https://api.xingchiapi.com/v1/\nprivate-secret', 'not-a-url-private-secret', `https://api.xingchiapi.com/${'s'.repeat(2049)}`]) {
+      assert.throws(() => p.codexConfiguration({ ...base, INTERVIEW_CODEX_MODEL_CATALOG_URL: catalog }),
+        (error: unknown) => error instanceof ProviderError && error.code === 'INVALID_PROVIDER_CONFIG' && !error.message.includes('private-secret'));
+    }
+    assert.throws(() => p.codexConfiguration({ INTERVIEW_CODEX_MODEL_CATALOG_URL: 'https://api.xingchiapi.com/v1/models' }), { code: 'INVALID_PROVIDER_CONFIG' });
+  } finally {
+    for (const [key, value] of Object.entries(original)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+  }
+});
+
+test('Codex accepts an explicit loopback HTTP proxy without requiring local auth metadata', () => {
+  const keys = [...operatorKeys, 'INTERVIEW_CODEX_REQUIRES_AUTH'];
+  const original = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  try {
+    process.env.INTERVIEW_CODEX_BASE_URL = 'http://127.0.0.1:4319/v1';
+    process.env.INTERVIEW_CODEX_MODEL = 'local-codex-model';
+    process.env.INTERVIEW_CODEX_REQUIRES_AUTH = 'false';
+    delete process.env.INTERVIEW_CODEX_API_KEY;
+
+    const config = p.codexConfiguration();
+    assert.equal(config.baseUrl, 'http://127.0.0.1:4319/v1');
+    assert.equal(p.codexUsesAuthFile(), false, 'An unauthenticated local proxy must not require a Codex auth file.');
+
+    const plan = p.launch('codex', '/tmp/loopback-proxy');
+    const configs = plan.args.flatMap((arg, index) => arg === '-c' ? [plan.args[index + 1]] : []);
+    assert.ok(configs.includes('model_provider="interview"'));
+    assert.ok(configs.includes('model_providers.interview.base_url="http://127.0.0.1:4319/v1"'));
+    assert.ok(configs.includes('model_providers.interview.requires_openai_auth=false'));
+    assert.equal(plan.args[plan.args.indexOf('--model') + 1], 'local-codex-model');
+    assert.ok(plan.args.includes('--ignore-user-config'));
+    assert.ok(plan.args.includes('--strict-config'));
+    assert.equal(plan.env.CODEX_HOME, join('/tmp/loopback-proxy', '.codex'));
+    assert.equal(plan.env.INTERVIEW_CODEX_REQUIRES_AUTH, undefined, 'The companion-only switch is translated into fixed CLI config.');
+    assert.ok(!configs.some(setting => setting.includes('env_key=')), 'The unauthenticated local endpoint must not require an API-key environment variable.');
+    const isolatedEnv = p.environment('codex', '/tmp/loopback-proxy', {
+      ...process.env,
+      INTERVIEW_CODEX_BASE_URL: 'http://127.0.0.1:4319/v1',
+      INTERVIEW_CODEX_REQUIRES_AUTH: 'false',
+      OPENAI_API_KEY: 'unrelated-default-key',
+    });
+    assert.equal(isolatedEnv.OPENAI_API_KEY, undefined, 'A dedicated unauthenticated endpoint must not receive the server default key.');
+    assert.equal(isolatedEnv.INTERVIEW_CODEX_API_KEY, undefined);
+
+    for (const baseUrl of ['http://operator.example/v1', 'http://192.0.2.10/v1']) {
+      assert.throws(
+        () => p.codexConfiguration({ INTERVIEW_CODEX_BASE_URL: baseUrl, INTERVIEW_CODEX_REQUIRES_AUTH: 'false' }),
+        (error: unknown) => error instanceof ProviderError && error.code === 'INVALID_PROVIDER_CONFIG' && !error.message.includes('operator.example') && !error.message.includes('192.0.2.10'),
+      );
+    }
+  } finally {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
+});
+
 test('Codex operator URL and model validation fail safely before inference', async () => {
   for (const baseUrl of ['http://operator.example/v1', 'https:/operator.example/v1', 'https://user:private-secret@operator.example/v1', 'https://operator.example/v1?key=private-secret', 'https://operator.example/v1#private-secret', 'https://operator.example/v1?', 'https://operator.example/v1#', 'https://operator.example/\\private-secret', 'https://operator.example/\nprivate-secret', 'not-a-url-private-secret', `https://operator.example/${'s'.repeat(2_049)}`]) {
     assert.throws(() => p.codexConfiguration({ INTERVIEW_CODEX_BASE_URL: baseUrl }), (error: unknown) => error instanceof ProviderError && error.code === 'INVALID_PROVIDER_CONFIG' && !error.message.includes('private-secret') && !error.message.includes('operator.example'));
@@ -664,4 +845,42 @@ test('Codex explicit credential and fixed metadata reject unsafe values without 
     assert.throws(() => p.launch('codex', '/tmp/key-isolated'), { code: 'INVALID_PROVIDER_CONFIG' });
     await assert.rejects(generateCoaching({ ...coachingInput, signal: AbortSignal.abort() }), { code: 'INVALID_PROVIDER_CONFIG' });
   } finally { if (before === undefined) delete process.env.INTERVIEW_CODEX_API_KEY; else process.env.INTERVIEW_CODEX_API_KEY = before; }
+});
+
+
+test('Codex supplemental authentication stays in its dedicated child environment', () => {
+  const before = Object.fromEntries(operatorKeys.map(key => [key, process.env[key]]));
+  try {
+    process.env.INTERVIEW_CODEX_BASE_URL = 'http://127.0.0.1:4319/v1';
+    process.env.INTERVIEW_CODEX_REQUIRES_AUTH = 'false';
+    process.env.INTERVIEW_CODEX_ACTOR_AUTHORIZATION = 'Bearer actor-fixture-secret';
+    const plan = p.launch('codex', '/tmp/actor-auth-fixture');
+    assert.equal(plan.env.INTERVIEW_CODEX_ACTOR_AUTHORIZATION, 'Bearer actor-fixture-secret');
+    assert.ok(plan.args.includes('model_providers.interview.env_http_headers={"x-openai-actor-authorization"="INTERVIEW_CODEX_ACTOR_AUTHORIZATION"}'));
+    assert.ok(!JSON.stringify(plan.args).includes('actor-fixture-secret'));
+    assert.ok(!JSON.stringify(p.codexConfiguration()).includes('actor-fixture-secret'));
+    for (const provider of ['claude', 'opencode', 'antigravity'] as const) assert.equal(p.environment(provider, '/tmp/actor-auth-fixture').INTERVIEW_CODEX_ACTOR_AUTHORIZATION, undefined);
+    assert.throws(() => p.codexConfiguration({ INTERVIEW_CODEX_ACTOR_AUTHORIZATION: 'Bearer actor-fixture-secret' }), { code: 'INVALID_PROVIDER_CONFIG' });
+    for (const value of ['Bearer secret\rHeader', 'Bearer secret\nHeader', ' ', 's'.repeat(8193)]) {
+      assert.throws(() => p.codexConfiguration({ INTERVIEW_CODEX_BASE_URL: process.env.INTERVIEW_CODEX_BASE_URL, INTERVIEW_CODEX_ACTOR_AUTHORIZATION: value }),
+        (error: unknown) => error instanceof ProviderError && error.code === 'INVALID_PROVIDER_CONFIG' && (!value.trim() || !error.message.includes(value)) && !error.message.includes('secret'));
+    }
+  } finally {
+    for (const [key, value] of Object.entries(before)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+  }
+});
+
+
+test('Codex permanent authentication errors fail promptly without exposing diagnostics', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'interview-auth-failfast-'));
+  try {
+    const base = { binary: process.execPath, cwd, env: p.environment('codex', cwd), provider: 'codex' as const, timeoutMs: 2000 };
+    const diagnostic = JSON.stringify({type:'error',message:'Reconnecting... 1/5 (unexpected status 401 Unauthorized: INVALID_API_KEY private-fixture-secret)'});
+    const args = ['-e', `process.stdout.write(${JSON.stringify(diagnostic.slice(0,30))});setTimeout(()=>process.stdout.write(${JSON.stringify(diagnostic.slice(30)+'\n')}),20);setInterval(()=>{},1000)`];
+    await assert.rejects(p.runProcess({...base,args}), (error: unknown) => error instanceof ProviderError && error.code === 'HARNESS_ERROR' && /credentials/.test(error.message) && !error.message.includes('private-fixture-secret'));
+    for (const event of [{type:'item.completed',item:{type:'agent_message',text:'401 Unauthorized INVALID_API_KEY'}},{type:'error',message:'Reconnecting... connection reset'}]) {
+      const result = await p.runProcess({...base,args:['-e',`console.log(${JSON.stringify(JSON.stringify(event))})`]});
+      assert.equal(result.code,0,'Assistant content and transient network errors are not permanent auth failures.');
+    }
+  } finally { await rm(cwd,{recursive:true,force:true}); }
 });

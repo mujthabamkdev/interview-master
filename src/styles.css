@@ -3,13 +3,20 @@
   --surface: #ffffff;
   --surface-soft: #f6f5f8;
   --ink: #272536;
-  --secondary: #777586;
-  --muted: #777586;
+  --secondary: #6b6a78;
+  --muted: #6b6a78;
   --border: #eeedf1;
   --accent: #242238;
+  --accent-ink: #242238;
+  --accent-border: #242238;
+  --on-accent: #fff;
   --accent-hover: #35314f;
   --accent-soft: #eff8cf;
   --danger: #a03f32;
+  --danger-ink: #a03f32;
+  --control-surface: #fff;
+  --nav-text: #fff;
+  --nav-muted: #6b6a78;
   --danger-soft: #fcf1ed;
   --type-caption: 17px;
   --type-body: 19px;
@@ -22,8 +29,8 @@ button, input, textarea, select { font: inherit; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; color: inherit; border: 0; }
 button:disabled { cursor: not-allowed; opacity: .55; }
-a { color: var(--accent); }
-button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+a { color: var(--accent-ink, var(--accent)); }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--accent-ink, var(--accent)); outline-offset: 4px; }
 button, input, textarea, select { border-radius: 6px; }
 h1, h2, h3, p { margin: 0; }
 h1, h2, h3 { text-wrap: balance; }

@@ -164,3 +164,27 @@ test('installed macOS sandbox transcribes synthetic silence while denying unrela
     assert.deepEqual((await readdir(tmpdir())).filter(name=>name.startsWith('interview-audio-')&&!before.has(name)),[]);
   }finally{await app.close();await rm(root,{recursive:true,force:true});}
 });
+
+test('native Whisper no-audio markers cannot leak into a candidate answer', () => {
+  const answer = 'I would test concurrent requests and a response lost after commit.';
+  assert.equal(speechTesting.sanitizeTranscript(`${answer}\n[no audio] [no audio]\n[no audio]`), answer);
+  assert.equal(speechTesting.sanitizeTranscript('[no audio]\n[BLANK_AUDIO] [no audio]'), '');
+  const prose = 'The recorder reported [no audio] after I muted it.\n[no audio] is the marker I investigated.';
+  assert.equal(speechTesting.sanitizeTranscript(prose), prose);
+});
+
+test('Whisper non-speech marker lines are omitted without changing candidate prose', () => {
+  assert.equal(speechTesting.sanitizeTranscript('I cancelled the older request.\n[BLANK_AUDIO]\n[BLANK_AUDIO]'), 'I cancelled the older request.');
+  assert.equal(speechTesting.sanitizeTranscript('[SILENCE]\r\nFirst decision.\r\n[NO_SPEECH]\r\nSecond decision.\r\n[BLANK_AUDIO]'), 'First decision.\nSecond decision.');
+  assert.equal(speechTesting.sanitizeTranscript('  [BLANK_AUDIO] [SILENCE]\n\t[NO_SPEECH]  \n'), '');
+  assert.equal(speechTesting.sanitizeTranscript(''), '');
+  const genuine = 'Use [switchMap] for cancellation.\n[architecture decision]\nThe log contains [SILENCE] when paused.\n[BLANK_AUDIO] is a literal marker I handled.';
+  assert.equal(speechTesting.sanitizeTranscript(genuine), genuine);
+  assert.equal(speechTesting.sanitizeTranscript('[SILENCE detection]\n[NO_SPEECH_ERROR]\n[blank_audio]'), '[SILENCE detection]\n[NO_SPEECH_ERROR]\n[blank_audio]');
+});
+
+
+test('Piper defaults to en-US female speech and preserves an explicit model path', () => {
+  assert.equal(speechTesting.piperModelPath({ INTERVIEW_DATA_DIR: '/fixture' }), '/fixture/models/en_US-lessac-medium.onnx');
+  assert.equal(speechTesting.piperModelPath({ INTERVIEW_PIPER_MODEL: '/custom/en_US-joe-medium.onnx' }), '/custom/en_US-joe-medium.onnx');
+});

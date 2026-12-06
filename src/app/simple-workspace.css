@@ -1,0 +1,105 @@
+/* Focused setup, with technical help revealed on demand. */
+.provider-shortcut { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:12px 0 18px; color:var(--secondary); }
+.ai-provider-setup { max-width:720px; }
+.ai-provider-setup .settings-intro { margin:6px 0 20px; }
+.provider-steps { display:grid; gap:24px; margin:20px 0; padding-left:27px; }
+.provider-steps > li { padding-left:8px; }
+.provider-steps > li::marker { color:var(--accent-ink); font-weight:700; }
+.provider-steps label, .provider-steps h3 { display:block; font-size:17px; font-weight:650; margin:0 0 8px; color:var(--ink); }
+.provider-steps select { width:100%; max-width:420px; }
+.provider-steps p { margin:6px 0; line-height:1.55; }
+.provider-command { display:block; width:fit-content; max-width:100%; overflow-wrap:anywhere; padding:10px 14px; margin-top:10px; background:var(--surface-soft); border:1px solid var(--border); border-radius:8px; font-size:16px; color:var(--ink); user-select:all; }
+.provider-check { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.provider-result { font-size:15px; color:var(--secondary); }
+.ai-provider-setup .provider-setup { margin-top:20px; }
+.service-connection-details { margin-top:28px; }
+.service-connection-details > summary { cursor:pointer; font-weight:600; color:var(--secondary); }
+.service-connection-details .connection-panel-header { margin:16px 0; }
+.guest-entry-section { border-top:1px solid var(--border); margin-top:22px; padding-top:22px; }
+.guest-entry-section .login-note { text-align:center; margin:10px 0 0; }
+.progress-detail > summary { font-weight:650; cursor:pointer; }
+@media(max-width:600px) { .provider-steps { gap:20px; } .provider-shortcut { align-items:flex-start; } .provider-check { align-items:flex-start; flex-direction:column; } }
+
+/* Sessions follows the compact, three-line list in the supplied reference. */
+.sessions-surface {
+  --session-background: var(--surface);
+  --session-selection: var(--accent-soft);
+  --session-text: var(--ink);
+  --session-muted: var(--secondary);
+  --session-accent: var(--accent-ink);
+  min-width: 0;
+  padding: 14px;
+  border-radius: 14px;
+  color: var(--session-text);
+  background: var(--session-background);
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+}
+.sessions-surface .section-heading { margin: 14px 14px 10px; }
+.sessions-surface .section-heading h2 { color: var(--session-muted); font: 500 14px/1.5 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; letter-spacing: 0; }
+.sessions-surface .continue-rounds { margin-bottom: 20px; padding: 0; border: 0; }
+.sessions-surface .continue-rounds .section-heading { margin-bottom: 10px; }
+.sessions-surface .history-row,
+.sessions-surface .continue-round {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  min-height: 116px;
+  margin: 0 0 5px;
+  padding: 15px 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--session-text);
+  background: transparent;
+  text-align: left;
+  box-shadow: none;
+}
+.app-shell .sessions-surface .history-row:hover:not(:disabled) { color: var(--session-text); background: var(--surface-soft); border-color: transparent; }
+.app-shell .sessions-surface .history-row.is-selected,
+.app-shell .sessions-surface .history-row.is-selected:hover { background: var(--session-selection); border-color: transparent; }
+.app-shell .sessions-surface :is(button, h2):focus-visible { outline: 2px solid var(--session-accent); outline-offset: -2px; box-shadow: none; }
+.session-row-top, .session-row-bottom, .session-project, .session-row-meta, .session-mode, .session-row-indicators, .session-answer-count, .session-row-status { display: flex; align-items: center; }
+.session-row-top, .session-row-bottom { justify-content: space-between; gap: 14px; min-width: 0; }
+.session-row-top { color: var(--session-muted); font-size: 14px; line-height: 1.5; }
+.session-project { gap: 9px; min-width: 0; }
+.session-project > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-project-mark { display: grid; place-items: center; flex: 0 0 23px; width: 23px; height: 23px; border-radius: 6px; color: var(--session-accent); background: var(--accent-soft); font-size: 14px; font-weight: 700; }
+.session-row-top time { flex-shrink: 0; white-space: nowrap; }
+.sessions-surface .history-row .session-row-title,
+.sessions-surface .continue-round h3 { margin: 0; color: var(--session-text); font-size: var(--type-body); font-weight: 400; line-height: 1.4; letter-spacing: 0; text-wrap: initial; overflow-wrap: anywhere; }
+.sessions-surface .history-row .session-row-title { display: block; }
+.session-row-meta { flex-wrap: wrap; gap: 4px 14px; min-width: 0; color: var(--session-muted); font-size: 14px; line-height: 1.5; }
+.session-mode { gap: 7px; }
+.sessions-surface svg { flex: 0 0 17px; width: 17px; height: 17px; stroke-width: 1.5; }
+.session-row-indicators { flex-shrink: 0; gap: 14px; color: var(--session-muted); }
+.session-answer-count { gap: 5px; color: var(--session-accent); font-size: 14px; }
+.session-feedback-icon { display: flex; }
+.session-feedback-icon.has-feedback { color: var(--session-accent); }
+.session-accessible-text { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sessions-surface .history-row > span:last-child { margin-left: 0; }
+.session-row-content { display: grid; gap: 9px; min-width: 0; }
+.session-row-status { flex-shrink: 0; gap: 6px; color: var(--session-accent); font-size: 14px; white-space: nowrap; }
+.session-status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.sessions-surface .continue-round .session-row-meta { margin: 0; color: var(--session-muted); font-size: 14px; }
+.sessions-surface .continue-round-actions { width: auto; gap: 8px; margin-top: 3px; }
+.app-shell .sessions-surface .continue-round-actions .button { width: auto; flex: 0 1 auto; padding: 7px 14px; border: 1px solid var(--button-border); border-radius: 7px; color: var(--session-text); background: transparent; box-shadow: none; font: 500 14px/1.4 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
+.app-shell .sessions-surface .continue-round-actions .primary { color: var(--session-accent); border-color: var(--accent-border); }
+.app-shell .sessions-surface .continue-round-actions .button:hover:not(:disabled) { color: var(--session-text); background: var(--session-selection); border-color: var(--session-muted); transform: none; }
+.sessions-surface .empty-state { margin: 0; padding: 48px 14px; border: 0; background: transparent; box-shadow: none; text-align: center; }
+.sessions-surface .empty-state h3 { color: var(--session-text); font-size: var(--type-body); font-weight: 400; }
+.sessions-surface .empty-state p { color: var(--session-muted); font-size: 14px; }
+.app-shell .sessions-surface .empty-state .button { color: var(--session-accent); background: transparent; border-color: var(--accent-border); font-size: 14px; }
+.app-shell .sessions-surface .empty-state .button:hover:not(:disabled) { background: var(--session-selection); border-color: var(--session-accent); }
+@media (max-width: 600px) {
+  .sessions-surface { padding: 8px; }
+  .sessions-surface .section-heading { margin-inline: 10px; }
+  .sessions-surface .history-row, .sessions-surface .continue-round { padding: 14px 10px; }
+  .session-row-top { font-size: 14px; gap: 8px; }
+  .session-project { gap: 7px; }
+  .session-row-bottom { align-items: flex-end; gap: 8px; }
+  .session-row-meta, .sessions-surface .continue-round .session-row-meta { gap: 4px 10px; font-size: 14px; }
+  .session-row-indicators { gap: 9px; }
+  .session-row-status { font-size: 14px; }
+}
