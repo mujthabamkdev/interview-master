@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -22,6 +23,14 @@ class FakeWorker extends EventEmitter {
 }
 
 function fixture(t: TestContext) {
+  // CandidateActivity is macOS/arm64-only in production. The worker protocol
+  // remains portable to Linux CI when the fixture supplies the sandbox binary
+  // as a controlled capability, while runtime/VAD assets stay real temp files.
+  const originalExistsSync = fs.existsSync;
+  const sandboxAvailable = process.env.CANDIDATE_ACTIVITY_TEST_SANDBOX !== 'missing';
+  fs.existsSync = path => path === '/usr/bin/sandbox-exec' ? sandboxAvailable : originalExistsSync(path);
+  syncBuiltinESMExports();
+  t.after(() => { fs.existsSync = originalExistsSync; syncBuiltinESMExports(); });
   const directory = mkdtempSync(join(tmpdir(), 'candidate-activity-'));
   mkdirSync(join(directory, 'live-voice/venv/bin'), { recursive: true });
   writeFileSync(join(directory, 'live-voice/venv/bin/python'), 'fake runtime');
@@ -36,6 +45,7 @@ function fixture(t: TestContext) {
   };
   const engine = new CandidateActivity(env, factory);
   (engine as unknown as { supported: boolean }).supported = true;
+  if (!sandboxAvailable) assert.equal(engine.available(), false);
   let ready = 0, failed = 0;
   const activity: boolean[] = [];
   const output = { ready() { ready++; }, failed() { failed++; }, activity(value: boolean) { activity.push(value); } };
@@ -66,6 +76,16 @@ test('availability never spawns or performs inference; open is local-only and ex
   assert.ok(command.args.includes(join(f.directory, 'live-voice/venv/bin/python')));
   assert.ok(command.args.some(arg => arg.endsWith('/candidate-activity-worker.py')));
   assert.deepEqual(Object.keys(command.env).sort(), ['HF_HUB_OFFLINE', 'HOME', 'OMP_NUM_THREADS', 'PATH']);
+});
+
+test('a missing sandbox capability stays unavailable without spawning', t => {
+  const previous = process.env.CANDIDATE_ACTIVITY_TEST_SANDBOX;
+  process.env.CANDIDATE_ACTIVITY_TEST_SANDBOX = 'missing';
+  t.after(() => { if (previous === undefined) delete process.env.CANDIDATE_ACTIVITY_TEST_SANDBOX; else process.env.CANDIDATE_ACTIVITY_TEST_SANDBOX = previous; });
+  const f = fixture(t);
+  assert.equal(f.engine.available(), false);
+  assert.equal(f.engine.open(f.output), false);
+  assert.equal(f.workers.length, 0);
 });
 
 test('a missing runtime or VAD asset stays unavailable without spawning', t => {
