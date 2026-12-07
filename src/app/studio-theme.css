@@ -318,11 +318,9 @@
 .workspace-session .button.primary { color: var(--on-accent); background: var(--accent); }
 .workspace-session .button.secondary { color: var(--accent-ink); background: var(--surface-soft); }
 .workspace-session.live-modal .question-block { background: #fff; }
-.workspace-session.live-modal .answer-input { background: var(--control-surface); }
-.workspace-session.live-modal .interview-dock { background: #fffefa; }
+.workspace-session.live-modal .interview-dock { background: transparent; }
 .workspace-session.live-modal .dock-actions .danger { color: var(--danger-ink); background: var(--danger-soft); }
-.voice-stage .orb-core, .home-speaker .orb-core { background: linear-gradient(145deg, var(--accent-soft), var(--accent-hover)); }
-.voice-stage .current-question { color: var(--ink); }
+.home-speaker .orb-core { background: linear-gradient(145deg, var(--accent-soft), var(--accent-hover)); }
 .debrief-content .debrief-assessment { border-radius: 15px; background: var(--accent-soft); }
 .debrief-content .assessment-detail { border-radius: 15px; }
 .session-workspace .room-options, .room-options-panel { border-color: var(--border); border-radius: 14px; background: #fff; }
