@@ -25,7 +25,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, inject, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { workbenchCompetencyIds } from '../../shared/workbench';
-import { initialSpokenSnapshot, LocalSpokenInterview, type SpokenCaptureSpan, type SpokenReply } from './local-spoken-interview';
+import { initialSpokenSnapshot, LocalSpokenInterview, type SpokenCaptureSpan, type SpokenReply, type SpokenSubmissionMode } from './local-spoken-interview';
 import { initialCallState, LiveInterviewCall } from './live-interview-call';
 import { InterviewerVisualComponent } from './interviewer-visual.component';
 import { deviceVoiceId, naturalInterviewerVoices } from './interviewer-voice';
@@ -1269,6 +1269,9 @@ export class AppComponent implements OnInit, OnDestroy {
   spokenState = initialSpokenSnapshot();
   spokenStarting = false;
   spokenSilenceMs = 3000;
+  spokenSubmissionMode: SpokenSubmissionMode = 'automatic';
+  get guidedTranscriptReview(): boolean { return this.sessionLiveVoice === undefined && this.spokenSubmissionMode === 'review' && this.spokenState.active && this.spokenState.phase === 'paused' && !this.typingFallbackVisible; }
+  get guidedDraftPending(): boolean { return this.spokenState.active && this.spokenLoop.hasUnsubmittedAudio; }
   currentInterviewTurnId = '';
   private retryTurnId = '';
   private readonly spokenLoop = new LocalSpokenInterview({
@@ -1754,7 +1757,7 @@ export class AppComponent implements OnInit, OnDestroy {
       if(!initialStream)initialStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
       if(token!==this.accessToken||id!==this.sessionId||generation!==this.spokenStartGeneration||this.sessionPaused||this.pausing||this.sessionStage!=='live')return;
       this.requireVoiceLanguage(this.interviewLanguage.language);
-      await this.spokenLoop.start(this.currentQuestion,this.currentInterviewTurnId,this.answer,Number(this.spokenSilenceMs),initialStream);adopted=true;
+      await this.spokenLoop.start(this.currentQuestion,this.currentInterviewTurnId,this.answer,Number(this.spokenSilenceMs),initialStream,this.spokenSubmissionMode);adopted=true;
       if(this.spokenState.phase!=='error')this.answerMode='speak';
     }catch(error){if(token===this.accessToken&&generation===this.spokenStartGeneration)this.speechError=this.errorText(error);}
     finally{if(generation===this.spokenStartGeneration)this.spokenStarting=false;if(initialStream&&!adopted)initialStream.getTracks().forEach(track=>track.stop());}
@@ -1813,6 +1816,11 @@ export class AppComponent implements OnInit, OnDestroy {
   interruptNativeInterviewer():void{this.readbackVoice.stop();this.liveCall.interrupt();}
   interruptInterviewer():void{this.spokenLoop.interrupt();}
   async takeThinkingTime():Promise<void>{await this.spokenLoop.takeThinkingTime();}
+  async sendGuidedAnswer(): Promise<void> {
+    if(this.sessionLiveVoice!==undefined||this.spokenStarting||this.controlBusy||this.workSampleBusy||this.sessionBusy||this.sessionComplete||this.sessionPaused||this.pausing||this.finishing||this.retryAnswer||this.sessionStage!=='live')return;
+    if(this.spokenState.active&&this.spokenState.phase==='paused')await this.spokenLoop.submitDraft(this.answer);
+    else await this.sendAnswer();
+  }
   async resumeSpokenInterview():Promise<void>{if(!this.retryAnswer&&!this.workSampleBusy&&!this.sessionPaused&&!this.pausing){if(!this.interviewLanguage.supported){this.speechError=this.interviewLanguage.message;return;}await this.spokenLoop.resume(this.answer);if(this.spokenState.phase!=='error')this.answerMode='speak';}}
   private applySpeechStatus(status: { ready?: boolean; destination?: AppComponent['localSpeechDestination']; message?: string; playback?: string; liveVoice?: LiveVoiceStatus; capabilities?: AppComponent['voiceCapabilities']; voices?: CharacterVoice[]; defaultVoiceId?: string }, defaultDestination: AppComponent['localSpeechDestination'] = 'unknown'): void {
     this.localSpeechReady = status.ready === true;

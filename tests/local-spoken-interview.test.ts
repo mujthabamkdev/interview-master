@@ -690,3 +690,71 @@ for (const cancel of [false, true]) {
     }
   });
 }
+
+test('review silence releases tracks without submitting; corrected confirmation preserves turn and span once', async () => {
+ const d=device(); const submissions:{answer:string;turnId:string;span:unknown}[]=[];let finish!:(reply:any)=>void;
+ const loop=new LocalSpokenInterview({transcribe:async()=> 'Raw caption.',submit:async(answer,turnId,_signal,span)=>{submissions.push({answer,turnId,span});return new Promise(resolve=>{finish=resolve;});},draft(){},change(){}});
+ try{
+  await loop.start('Question?', 'original-turn','',3000,undefined,'review');
+  assert.equal(await loop.submitDraft('Too early'),false);
+  d.utterances[0]!.onend?.();await d.advance(550);
+  assert.equal(await loop.submitDraft('While capturing'),false);
+  d.silence();await d.advance(3000);await loop.settle();
+  assert.equal(loop.state.phase,'paused');assert.equal(loop.state.caption,'Raw caption.');assert.equal(submissions.length,0);assert.ok(d.stoppedTracks>0);
+  assert.equal(await loop.submitDraft(' '),false);assert.equal(await loop.submitDraft('x'.repeat(18001)),false);
+  const submitting=loop.submitDraft('Corrected candidate answer.');
+  assert.equal(await loop.submitDraft('Repeated click'),false);assert.equal(submissions.length,1);assert.equal(submissions[0]!.turnId,'original-turn');assert.equal(submissions[0]!.answer,'Corrected candidate answer.');
+  assert.ok((submissions[0]!.span as any).startedAt < (submissions[0]!.span as any).endedAt);
+  finish({question:'Next question?',turnId:'next-turn',complete:false});await submitting;
+  assert.equal(d.utterances.at(-1)!.text,'Next question?','confirmation clears hold before playback');
+  d.utterances.at(-1)!.onend?.();await d.advance(550);d.speak();await d.advance(500);d.silence();await d.advance(3000);await loop.settle();
+  assert.equal(loop.state.phase,'paused','review mode persists to the next question');
+  assert.equal(submissions.length,1);
+ }finally{loop.stop();d.restore();}
+});
+
+test('review continuation appends to the edited draft and retains the original capture start',async()=>{
+ const d=device();let final=0;const drafts:string[]=[];const submitted:any[]=[];
+ const loop=new LocalSpokenInterview({transcribe:async()=>++final===1?'First section.':'Continued section.',submit:async(answer,turnId,_signal,span)=>{submitted.push({answer,turnId,span});return {question:'',turnId:'',complete:true};},draft:text=>drafts.push(text),change(){}});
+ try{
+  await loop.start('Question?','same-turn','',3000,undefined,'review');d.utterances[0]!.onend?.();await d.advance(550);d.silence();await d.advance(3000);await loop.settle();
+  await loop.resume('Edited first section.');d.speak();await d.advance(550);d.silence();await d.advance(3000);await loop.settle();
+  assert.equal(loop.state.phase,'paused');assert.equal(submitted.length,0);assert.equal(drafts.at(-1),'Edited first section. Continued section.');
+  assert.equal(await loop.submitDraft(drafts.at(-1)!),true);assert.equal(submitted[0].turnId,'same-turn');assert.ok(submitted[0].span.startedAt<1000);assert.ok(submitted[0].span.endedAt>4000);
+  assert.equal(await loop.submitDraft('After stop'),false);
+ }finally{loop.stop();d.restore();}
+});
+
+for(const transcript of ['failure',''])test(`review cannot submit unresolved ${transcript||'empty'} transcription`,async()=>{
+ const d=device();let release!:(text:string)=>void;let submits=0;
+ const loop=new LocalSpokenInterview({transcribe:()=>new Promise((resolve,reject)=>{release=text=>transcript==='failure'?reject(new Error('Unavailable')):resolve(text);}),submit:async()=>{submits++;return {question:'',turnId:'',complete:true};},draft(){},change(){}});
+ try{
+  await loop.start('Question?','turn','Prior draft',3000,undefined,'review');d.utterances[0]!.onend?.();await d.advance(550);d.silence();await d.advance(3000);
+  assert.equal(await loop.submitDraft('During transcription'),false);release('');await d.flush();await loop.settle();
+  assert.ok(['paused','error'].includes(loop.state.phase));assert.equal(await loop.submitDraft('Cannot replace failed audio'),false);assert.equal(submits,0);
+ }finally{loop.stop();d.restore();}
+});
+
+test('stop invalidates late review transcription and confirmation follow-up',async()=>{
+ const d=device();let transcript!:(text:string)=>void;let submitted=0;let reply!:(value:any)=>void;
+ const loop=new LocalSpokenInterview({transcribe:()=>new Promise(resolve=>{transcript=resolve;}),submit:()=>{submitted++;return new Promise(resolve=>{reply=resolve;});},draft(){},change(){}});
+ try{
+  await loop.start('Question?','turn','',3000,undefined,'review');d.utterances[0]!.onend?.();await d.advance(550);d.silence();await d.advance(3000);loop.stop();transcript('Late caption');await d.flush();await loop.settle();
+  assert.equal(loop.state.phase,'off');assert.equal(await loop.submitDraft('Stale'),false);assert.equal(submitted,0);
+  d.speak();await loop.start('Question?','turn','',3000,undefined,'review');d.utterances.at(-1)!.onend?.();await d.advance(550);d.silence();await d.advance(3000);transcript('Caption');await d.flush();await loop.settle();
+  const confirming=loop.submitDraft('Corrected');loop.stop();reply({question:'Stale follow-up',turnId:'other',complete:false});await confirming;
+  assert.equal(loop.state.phase,'off');assert.equal(d.utterances.some(u=>u.text==='Stale follow-up'),false);
+ }finally{loop.stop();d.restore();}
+});
+
+test('manual pause can confirm a draft and a later start defaults back to automatic sending',async()=>{
+ const d=device();const answers:string[]=[];
+ const loop=new LocalSpokenInterview({transcribe:async()=> 'Captured answer.',submit:async answer=>{answers.push(answer);return {question:'',turnId:'',complete:true};},draft(){},change(){}});
+ try{
+  await loop.start('Review question?','review-turn','',3000,undefined,'review');loop.stop();
+  await loop.start('Automatic question?','automatic-turn');d.utterances.at(-1)!.onend?.();await d.advance(550);d.silence();await d.advance(3000);await loop.settle();
+  assert.deepEqual(answers,['Captured answer.']);
+  d.speak();await loop.start('Manual pause question?','manual-turn');d.utterances.at(-1)!.onend?.();await d.advance(550);await loop.takeThinkingTime();
+  assert.equal(loop.state.phase,'paused');assert.equal(await loop.submitDraft('Edited manual draft.'),true);assert.deepEqual(answers,['Captured answer.','Edited manual draft.']);
+ }finally{loop.stop();d.restore();}
+});

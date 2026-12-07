@@ -25,6 +25,8 @@ Two independent review findings were reproduced and fixed: exact résumé attach
 
 The [strict-feedback, caption-boundary and replay follow-up](strict-feedback-and-caption-boundaries.md) records the next concrete defects and their regression proof, including active-review data preservation and session-bound temporary clip selection. It preserves all broader acceptance gates below and the separately active MC-04/11 integration work.
 
+The [guided transcript-review follow-up](guided-transcript-review.md) adds a deliberate review-before-sending option with microphone release, editable drafts, continuation and confirmation that preserves turn/capture timing. It closes a local control gap without claiming physical-device or accessibility acceptance.
+
 ## All 25 broader open items
 
 The following items retain their original acceptance conditions. These entries identify the implemented path and the specific missing proof; they do not redefine completion as merely having code.

@@ -1,6 +1,7 @@
 import { selectInterviewerVoice } from './interviewer-voice.js';
 
 /** Device capture + local-companion clip transcription. This is not a streaming STT provider. */
+export type SpokenSubmissionMode = 'automatic' | 'review';
 export type SpokenPhase = 'off' | 'preparing' | 'listening' | 'thinking' | 'speaking' | 'paused' | 'error';
 export interface SpokenSnapshot {
   active: boolean;
@@ -88,6 +89,7 @@ export class LocalSpokenInterview {
   #turnId = '';
   #hold = false;
   #playbackOnly = false;
+  #submissionMode: SpokenSubmissionMode = 'automatic';
   #silenceMs = 3000;
   #lastTick = 0;
   #noiseFloor = .004;
@@ -97,8 +99,9 @@ export class LocalSpokenInterview {
   constructor(private readonly callbacks: SpokenCallbacks) {}
   get state(): Readonly<SpokenSnapshot> { return this.#state; }
 
-  async start(question: string, turnId: string, draft = '', silenceMs = 3000, grantedStream?: MediaStream): Promise<void> {
+  async start(question: string, turnId: string, draft = '', silenceMs = 3000, grantedStream?: MediaStream, submissionMode: SpokenSubmissionMode = 'automatic'): Promise<void> {
     this.stop();
+    this.#submissionMode = submissionMode;
     this.#playbackOnly = false;
     const generation = this.#generation;
     this.#question = question;
@@ -206,6 +209,21 @@ export class LocalSpokenInterview {
     }
   }
 
+  /** Confirm an edited, finalized draft. Never bypass unresolved audio or an in-flight operation. */
+  async submitDraft(text: string): Promise<boolean> {
+    const draft = text.trim();
+    if (!this.#state.active || this.#state.phase !== 'paused' || this.#playbackOnly || this.#questionPending || this.#capture || this.#operation || this.#failedClips.length || !draft || draft.length > 18000) return false;
+    const generation = this.#generation;
+    this.#draft = draft;
+    this.#hold = false;
+    this.callbacks.draft(draft);
+    // A consumer callback may synchronously stop or replace this loop.
+    if (!this.#current(generation)) return false;
+    this.#pending = this.#submit(generation);
+    await this.#pending;
+    return true;
+  }
+
   stop(): void {
     this.#generation++;
     this.#hold = false;
@@ -291,7 +309,7 @@ export class LocalSpokenInterview {
     else this.#noiseFloor = Math.max(.002, Math.min(.012, this.#noiseFloor * .98 + rms * .02));
     if (capture.voicedMs >= 250 && now - capture.lastVoiceAt >= this.#silenceMs) {
       this.#turnEndedAt = now;
-      this.#pending = this.#finishCapture(capture, generation, this.#hold);
+      this.#pending = this.#finishCapture(capture, generation, this.#hold || this.#submissionMode === 'review');
     } else if (now - capture.startedAt >= 10 * 60 * 1000) {
       this.#pending = this.#finishCapture(capture, generation, true);
     } else if (!capture.rotating && (now - capture.segmentStartedAt >= 55000 || capture.bytes > 4 * 1024 * 1024)) {
@@ -309,7 +327,7 @@ export class LocalSpokenInterview {
       const capture: Capture = { retentionToken: this.callbacks.retentionToken?.() ?? -1, recorder, chunks: [], startedAt: performance.now(), segmentStartedAt: performance.now(), segments: [], rotating: false, lastVoiceAt: performance.now(), lastPreviewAt: performance.now(), voicedMs: 0, segmentVoicedMs: 0, bytes: 0, cancelled: false, ended: new Promise<void>(done => { resolve = done; }), resolve: () => resolve() };
       this.#capture = capture;
       this.#startRecorder(capture, generation);
-      this.#set({ phase: 'listening', detail: `Listening. A ${this.#silenceMs / 1000}-second quiet pause sends your answer. Use thinking time for a longer pause. Provisional local transcript snapshots update about every five seconds after transcription; this is not word streaming.`, caption: this.#draft, speaker: 'candidate', wordStart: 0, wordLength: 0 });
+      this.#set({ phase: 'listening', detail: `Listening. A ${this.#silenceMs / 1000}-second quiet pause ${this.#submissionMode === 'review' ? 'holds your transcript for review before sending' : 'sends your answer'}. Use thinking time for a longer pause. Provisional local transcript snapshots update about every five seconds after transcription; this is not word streaming.`, caption: this.#draft, speaker: 'candidate', wordStart: 0, wordLength: 0 });
     } catch (error) { this.#fail(this.#message(error, 'Audio capture could not start. Use local dictation or typed answers.')); }
   }
 
@@ -446,8 +464,13 @@ export class LocalSpokenInterview {
     }
     if (this.#operation === operation) this.#operation = undefined;
     this.#set({ caption: this.#draft, speaker: 'candidate', wordStart: 0, wordLength: 0 });
-    if (hold || this.#hold) {
+    if (hold || this.#hold || this.#submissionMode === 'review') {
       this.#releaseMicrophone();
+      if (this.#submissionMode === 'review') {
+        this.#hold = true;
+        this.#set({ phase: 'paused', detail: 'Microphone paused. Review and edit your transcript, then send it explicitly or continue speaking.' });
+        return;
+      }
       this.#set({ phase: 'paused', detail: hold && !this.#hold ? 'Microphone paused at the ten-minute recording limit. Your draft is kept. Turn it on again when ready.' : 'Microphone paused. Your draft is kept. Turn it on again when ready.' });
       return;
     }
@@ -495,6 +518,8 @@ export class LocalSpokenInterview {
       if (this.#current(generation)) this.#speak(reply.question, generation);
     } catch (error) {
       if (this.#current(generation)) this.#fail(`The saved answer could not get a follow-up. Stop spoken mode and use Retry saved answer with the same turn. ${this.#message(error, '')}`);
+    } finally {
+      if (this.#operation === operation) this.#operation = undefined;
     }
   }
 
