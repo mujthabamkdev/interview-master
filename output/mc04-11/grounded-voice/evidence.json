@@ -97,7 +97,10 @@
     "output/qa/mc04-11/final-current/source-hashes-before.json": "4f3cfb058af81d9bdd845963bafda50f3c418f32f8a7529c89ea8ef7d0847eed",
     "output/qa/mc04-11/final-current/source-hashes-after.json": "4f3cfb058af81d9bdd845963bafda50f3c418f32f8a7529c89ea8ef7d0847eed",
     "output/qa/mc04-11/guided-device-followup/positive-two-references-metadata.json": "15490a1d08764ec64a65bb1af8df8a3561e95a2ef58de56dffc1cae902b3601c",
-    "output/qa/mc04-11/guided-device-followup/positive-two-references-summary.json": "b6ef9b91e8e815718dd318256a1c061acf200e6dfd46c5f3baeed280b05a5a3e"
+    "output/qa/mc04-11/guided-device-followup/positive-two-references-summary.json": "b6ef9b91e8e815718dd318256a1c061acf200e6dfd46c5f3baeed280b05a5a3e",
+    "output/qa/mc04-11/supabase-free-tier-inspection.json": "c4975114eb31c21e93f984ea60a33666aff271a7d9e08a90210d4ca76a9e94d2",
+    "output/qa/mc04-11/input-endpoint-diagnostic/input-endpoint-summary.json": "d576f21f18965028da02b3b842ae3f0b2c0e6219a4b0b8cb9179f3f496775489",
+    "output/qa/mc04-11/input-endpoint-diagnostic/input-endpoint-metadata.json": "3d902e697acbf2c8b4f3990de6eb7fee5b73bfc5be0ca4d4e4400f34d4ed37a8"
   },
   "nativeWebmFixture": {
     "passed": true,
@@ -282,7 +285,7 @@
   },
   "hostedOracleAuditFollowUp": {
     "observedOn": "2026-12-07",
-    "approximateBrowserObservationWindowUTC": "08:00\u201308:03",
+    "approximateBrowserObservationWindowUTC": "08:00–08:03",
     "observationSource": "parent agent authenticated native Chrome read-only dashboard observations",
     "authenticationCommand": "oci --profile INTERVIEW_FREE session refresh",
     "authenticationResult": "failed; session no longer valid",
@@ -326,7 +329,7 @@
       "attached services",
       "resources in other compartments",
       "same-revision hosted acceptance",
-      "Supabase/provider eligibility and free limits",
+      "model-provider zero-charge inference eligibility",
       "supported full hosted media capacity"
     ],
     "hostedMutationPerformed": false,
@@ -507,5 +510,172 @@
     "segmentOnlyReferenceWerExcluded": true,
     "observedTurnPosts": 0,
     "cleanup": "owned tab closed; harness, workers and listener stopped"
+  },
+  "hostedSupabaseAuditFollowUp": {
+    "observationDate": "2026-12-07",
+    "observationTime": "Approximately 09:11–09:14 UTC, from native Chrome tool observations; dashboard usage itself may lag",
+    "source": "Root agent observation of authenticated native Chrome Supabase dashboard; read-only",
+    "organization": {
+      "name": "MJ",
+      "id": "dxhpyorxtgwuvzpwzmrr"
+    },
+    "project": {
+      "name": "Interview Master",
+      "id": "moqbbljirnvsnflwdggo",
+      "status": "Healthy",
+      "compute": "Nano",
+      "region": "Sydney"
+    },
+    "billing": {
+      "plan": "Free",
+      "spendCapEnabled": true,
+      "dashboardStatement": "You won't be charged any extra for usage",
+      "overQuotaBehavior": "Quota restriction/read-only",
+      "invoices": "None yet",
+      "paymentMethods": "None"
+    },
+    "usageCycle": {
+      "start": "2026-12-01",
+      "end": "2027-01-01",
+      "scope": "All projects"
+    },
+    "usage": {
+      "databaseGB": {
+        "used": 0.027,
+        "included": 0.5,
+        "detailMaxMB": 25.68
+      },
+      "logIngestionGB": {
+        "used": 0.001,
+        "included": 1
+      },
+      "egressGB": {
+        "used": 0,
+        "included": 5
+      },
+      "cachedEgressGB": {
+        "used": 0,
+        "included": 5
+      },
+      "monthlyActiveUsers": {
+        "used": 1,
+        "included": 50000
+      },
+      "thirdPartyMonthlyActiveUsers": {
+        "used": 0,
+        "included": 50000
+      },
+      "storageGB": {
+        "used": 0,
+        "included": 1
+      },
+      "realtimePeakConnections": {
+        "used": 0,
+        "included": 200
+      },
+      "realtimeMessages": {
+        "used": 0,
+        "included": 2000000
+      },
+      "edgeInvocations": {
+        "used": 0,
+        "included": 500000
+      },
+      "logQueryGB": {
+        "used": 0,
+        "included": 100
+      }
+    },
+    "limitsExceeded": false,
+    "freshnessCaveat": "Usage may lag one hour; MAU may lag 24 hours. Values are dashboard observations, not lifetime guarantees.",
+    "scopeResult": "Resolves current Supabase free-plan/billing/remaining-capacity verification gate only. Exact frontend/backend revision alignment, hosted voice capacity/isolation and zero-charge inference eligibility remain unresolved.",
+    "mutationsPerformed": false,
+    "observationTimestampProvenance": {
+      "healthyProjectToolResultUTC": "2026-12-07T09:11:20Z",
+      "billingToolResultUTC": "2026-12-07T09:13:43Z",
+      "usageToolResultUTC": "2026-12-07T09:14:03Z"
+    }
+  },
+  "passivePhysicalInputDiagnostic": {
+    "metadata": {
+      "deliveries": 19,
+      "events": 342,
+      "dropped": 0,
+      "lastEventMs": 90001,
+      "snapshotActive": true,
+      "stopEventPresent": false
+    },
+    "reference": {
+      "requestedMs": 55922,
+      "startedMs": 55926,
+      "failedMs": 61963,
+      "endedEventPresent": false
+    },
+    "interviewerPlayback": {
+      "playingMs": 933,
+      "vadSpeechMs": 3175,
+      "pauseRequestMs": 3176,
+      "recorderStartMs": 3176,
+      "soundSourceProven": false
+    },
+    "endpoint": {
+      "analyserReads": 1737,
+      "aboveThresholdReads": 600,
+      "thresholdRange": [
+        0.015,
+        0.018453163511939534
+      ],
+      "rmsRange": [
+        0.0009073674913400393,
+        0.49231970400396086
+      ],
+      "maxSampledEstimatedQuietMs": 2258,
+      "maxSampledEstimatedQuietAfterReferenceFailureMs": 1107,
+      "postFailureQuietUpperBoundApproxMs": 2110,
+      "exactLongestQuietWindowKnown": false,
+      "quietBoundMethod": "Maximum sampled quiet duration plus maximum interval to the next one-second sample; assumes continuous valid analyser observation. Not raw per-read timing.",
+      "voicedLatchReachedBeforeReference": true,
+      "reconstructedVoicedMsAt4001": 298.5,
+      "reconstructedVoicedMsAt90001": 30000.5
+    },
+    "withinWindow": {
+      "previewSuccesses": 15,
+      "finalTranscriptions": 0,
+      "turnPosts": 0,
+      "explicitFinishRequests": 0,
+      "pauseRequests": 0,
+      "questionNumbers": [
+        1
+      ],
+      "recorderRotationMs": [
+        58192,
+        58195
+      ]
+    },
+    "serverLifetime": {
+      "generations": 2,
+      "openingGenerations": 1,
+      "nonOpeningGenerations": 1,
+      "successfulTranscriptions": 19,
+      "syntheses": 3,
+      "vadReady": 3,
+      "laterEventsAttributedToReference": false
+    },
+    "cleanup": {
+      "gracefulStop": true,
+      "harnessAbsent": true,
+      "candidateWorkerAbsent": true,
+      "listenerAbsent": true
+    },
+    "limits": [
+      "No exact safety-stop timestamp delivered: saved snapshot remains active at 90001ms and has no stop event. Parent observed no microphone indicator afterward; distinguish this UI observation from persisted telemetry.",
+      "Reference failed rather than ended; acoustic completeness and sound source are unproven.",
+      "Meter floor, threshold, quiet and voiced values reconstruct product logic, not private state. Aggregation cannot identify exact longest quiet interval.",
+      "Repeated RMS threshold crossings after reference failure are consistent with quiet-timer resets and explain continued listening under the current endpoint rule. They do not identify the sound source.",
+      "Later Q2, final decoding and Pause observations occurred outside bounded numeric telemetry; server logs lack timestamps for exact alignment.",
+      "Foreground app/window changes are parent observations; visibility/focus events were not collected.",
+      "No transcript, audio, credentials or session identifier persisted in this summary."
+    ],
+    "releaseAcceptancePassed": false
   }
 }
