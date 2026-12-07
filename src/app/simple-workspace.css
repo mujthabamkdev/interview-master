@@ -103,3 +103,27 @@
   .session-row-indicators { gap: 9px; }
   .session-row-status { font-size: 14px; }
 }
+
+/* Call and evidence access: controls wrap at narrow widths and enlarged text. */
+.workspace-session.live-modal .call-controls { flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.workspace-session.live-modal .call-mic,
+.workspace-session.live-modal .call-hangup { width: auto; height: auto; min-height: 48px; padding: 10px 14px; border-radius: 12px; gap: 4px; font: inherit; }
+.workspace-session.live-modal .call-controls .button { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.full-call-question { width: min(100%, 680px); margin-top: 16px; text-align: left; }
+.full-call-question p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.125rem; line-height: 1.6; }
+.workspace-session .duplex-stage .voice-orb { width: 80px; height: 80px; margin-bottom: 8px; }
+.workspace-session .duplex-stage app-interviewer-visual { display: block; max-width: 160px; margin-inline: auto; }
+.call-history { max-height: 22rem; overflow: auto; width: 100%; text-align: left; }
+.selected-setup dl { display: grid; gap: 12px; }
+.selected-setup dl > div { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 2fr); gap: 12px; }
+.selected-setup dd { margin: 0; overflow-wrap: anywhere; }
+.selected-setup dt { font-weight: 600; }
+.selected-setup p, .frozen-target-context p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.answer-feedback:focus, .selected-evidence { outline: 3px solid var(--accent, #38634b); outline-offset: 3px; }
+.activity-data { margin-top: 16px; }
+.activity-data li { margin-block: 8px; }
+.retry-comparisons blockquote { white-space: pre-wrap; overflow-wrap: anywhere; }
+.question-catalog { margin-block: 20px; }
+.question-catalog article { padding-block: 16px; border-bottom: 1px solid var(--border); }
+.question-catalog .catalog-filters { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+@media (max-width: 440px) { .selected-setup dl > div { grid-template-columns: 1fr; gap: 3px; } }

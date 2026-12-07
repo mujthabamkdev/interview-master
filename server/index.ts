@@ -1,5 +1,6 @@
+import {catalogQuestionViewed} from './question-exposure.js';
 import {targetPacketSnapshotSchema,targetPacketStateSchema,questionSourceSchema} from '../shared/target-packets.js';
-import {registerTargetPacketRoutes,exportTargetPackets,importTargetPackets,resolvePacket,packetQuestion,profileHash,validPacket} from './target-packets.js';
+import {registerTargetPacketRoutes,exportTargetPackets,importTargetPackets,resolvePacket,packetQuestion,profileHash,validPacket,packetReference} from './target-packets.js';
 import {registerPostCallReview,projectPostCallReview,initialPostCallReview} from './post-call-review.js';
 import { hasReviewableAnswer, isConversationTurn, substantiveAnswerCount } from '../shared/interview-turns.js';
 import {createOperationsMonitor,registerOperationsRoutes} from './operations.js';
@@ -32,6 +33,7 @@ import { LIVE_VOICE_WIRE_BYTES, LIVE_VOICE_PROTOCOL } from '../shared/live-voice
 import { artifactSchema, exportPracticeState, importPracticeState, practiceStateSchema, registerPracticeRoutes } from './practice.js';
 import { registerDiagnosticRoutes, diagnosticStateSchema, exportDiagnosticState, importDiagnosticState, diagnosticView } from './diagnostics.js';
 import { buildLearnerMemory, buildLearningPlan } from './learning.js';
+import { targetPlanTasks } from './target-plan-tasks.js';
 import { appendLearnerAttempt, appendLearnerObservation, exportLearnerEvidence, importLearnerEvidence, rebuildLearnerState } from './learner-evidence.js';
 import { learnerEvidenceBackupSchema } from '../shared/evidence-contract.js';
 import { summarizeInterview } from './scoring.js';
@@ -255,8 +257,8 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   const controllers = new Map<string, AbortController>();
   await registerDiagnosticRoutes(app,store,{generate:(input,owner)=>monitoredGenerate(owner,'diagnostic',input),busy,controllers});
   app.addHook('preClose', async () => { controllers.forEach(controller => controller.abort()); });
-  const exerciseTasks = (owner: string, interview: Interview) => {
-    const assessed = interview.turns.filter(turn => turn.assessment?.status === 'assessed' && turn.assessment.nextExercise.trim());
+  const exerciseTasks = (owner: string, interview: Interview,onlyTurnId?:string) => {
+    const assessed = interview.turns.filter(turn => (!onlyTurnId||turn.id===onlyTurnId)&&turn.assessment?.status === 'assessed' && turn.assessment.nextExercise.trim());
     if (!assessed.length || (interview.mode === 'exam' && interview.status === 'active')) return;
     tasksFor(owner);
     const observations=exportLearnerEvidence(store,owner).observations;
@@ -264,7 +266,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     assessed.forEach(turn => {
       const baseId = `exercise-${turn.id}`;
       const existing=store.get<LearningTask>(owner,'tasks',baseId);
-      const observation=observations.find(item=>!supersededIds.has(item.id)&&item.sourceIds.includes(interview.id)&&item.sourceIds.includes(turn.id)&&item.candidateResponse===turn.answer&&item.evaluation.status==='assessed'&&item.evaluation.outcome==='not-demonstrated'&&selectRolePacks(interview.profileSnapshot).some(pack=>pack.competencies.some(competency=>competency.id===item.identity.competencyId)));
+      const observation=observations.find(item=>!supersededIds.has(item.id)&&item.sourceIds.includes(interview.id)&&item.sourceIds.includes(turn.id)&&item.candidateResponse===turn.answer&&item.evaluation.status==='assessed'&&selectRolePacks(interview.profileSnapshot).some(pack=>pack.competencies.some(competency=>competency.id===item.identity.competencyId)));
       const linked=observation?.attemptId?{competencyId:observation.identity.competencyId,targetObservationId:observation.id,targetAttemptId:observation.attemptId}:{};
       const instruction=turn.assessment!.nextExercise;
       if(existing&&existing.instruction===instruction&&existing.targetObservationId===linked.targetObservationId&&existing.targetAttemptId===linked.targetAttemptId)return;
@@ -329,6 +331,14 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     return {profile,reflection};
   });
   app.get('/api/learning-plan', async request => {
+    const {targetPacketId,expectedVersion}=z.object({targetPacketId:z.uuid().optional(),expectedVersion:z.coerce.number().int().positive().optional()}).parse(request.query);
+    if(Boolean(targetPacketId)!==Boolean(expectedVersion))throw Object.assign(new Error('Choose a target and its reviewed revision together.'),{statusCode:400});
+    if(targetPacketId){
+      const current=profileFor(request.ownerId),resolved=resolvePacket(store,request.ownerId,targetPacketId,expectedVersion!,current,'adaptive'),fingerprint=goalFingerprint(resolved.profile);
+      const allInterviews=evidenceInterviews(request.ownerId),interviews=allInterviews.filter(interview=>goalFingerprint(interview.profileSnapshot)===fingerprint);
+      const tasks=targetPlanTasks(visibleTasks(request.ownerId),allInterviews,exportDiagnosticState(store,request.ownerId).checks,fingerprint);
+      return {...buildLearningPlan(resolved.profile,interviews,tasks,new Date(),packetReference(resolved.snapshot)),memory:buildLearnerMemory(resolved.profile,interviews),coachMessages:[],profileSuggestions:{},profileSuggestionSources:{},targetPlanNote:'Read-only plan for this reviewed target revision. Incompatible work is preserved in your general workspace; changing targets does not regenerate or delete tasks.'};
+    }
     const coach=coachFor(request.ownerId);
     return {...buildLearningPlan(profileFor(request.ownerId),evidenceInterviews(request.ownerId),visibleTasks(request.ownerId)),memory:memoryFor(request.ownerId),diagnostic:diagnosticView(store,request.ownerId,profileFor(request.ownerId)),teachingAction:coach.teachingAction,planDecision:coach.planDecision,planReason:coach.planReason,coachMessages:coach.messages,profileSuggestions:coach.profileSuggestions,profileSuggestionSources:coach.profileSuggestionSources,generatedAt:coach.generatedAt||undefined};
   });
@@ -346,7 +356,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       const profile=profileFor(owner),state=coachFor(owner),taskSnapshot=JSON.stringify(visibleTasks(owner)),evidenceSnapshot=JSON.stringify({interviews:evidenceInterviews(owner),checks:exportDiagnosticState(store,owner).checks}),practice=exportPracticeState(store,owner);
       const practiceSnapshot=JSON.stringify(practice);
       const artifacts=[...practice.artifacts].sort((a,b)=>Number(b.checks.some(check=>check.codeHash===b.contentHash&&check.results.some(result=>!result.passed)))-Number(a.checks.some(check=>check.codeHash===a.contentHash&&check.results.some(result=>!result.passed)))||b.createdAt.localeCompare(a.createdAt)).slice(0,6);
-      const raw=await monitoredCoach(owner,{...input,profile,messages:state.messages.slice(-24).map(({role,content})=>({role,content})),memory:memoryFor(owner),interviews:evidenceInterviews(owner).filter(session=>session.status==='completed').sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,6).map(session=>({round:session.round,assessment:session.assessment,answers:session.turns.filter(turn=>turn.answer!==undefined).slice(-6).map(turn=>({question:turn.question,answer:turn.answer!}))})),tasks:visibleTasks(owner).sort((a,b)=>Number(Boolean(b.answer))-Number(Boolean(a.answer))||(b.updatedAt??b.dueAt).localeCompare(a.updatedAt??a.dueAt)).slice(0,40),artifacts,stories:practice.stories.filter(story=>story.confirmed&&story.useInPractice).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,8),signal:controller.signal});
+      const raw=await monitoredCoach(owner,{...input,profile,messages:state.messages.slice(-24).map(({role,content})=>({role,content})),memory:memoryFor(owner),interviews:evidenceInterviews(owner).filter(session=>session.status==='completed').sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,6).map(session=>({round:session.round,assessment:session.assessment,answers:session.turns.filter(turn=>turn.answer!==undefined).slice(-6).map(turn=>({question:turn.question,answer:turn.answer!}))})),tasks:visibleTasks(owner).sort((a,b)=>Number(Boolean(b.answer))-Number(Boolean(a.answer))||(b.updatedAt??b.dueAt).localeCompare(a.updatedAt??a.dueAt)).slice(0,40),artifacts,stories:practice.stories.filter(story=>story.confirmed&&story.useInPractice&&(!story.targetReference||story.targetReference.goalFingerprint===goalFingerprint(profile))).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,8),signal:controller.signal});
       if(controller.signal.aborted)throw new ProviderError('CANCELLED','Your tutor request was cancelled. Try again.');
       if(JSON.stringify(profileFor(owner))!==JSON.stringify(profile))return reply.code(409).send({error:'Your profile changed while the tutor was responding. Send your message again to use the updated profile.'});
       if(JSON.stringify({interviews:evidenceInterviews(owner),checks:exportDiagnosticState(store,owner).checks})!==evidenceSnapshot)return reply.code(409).send({error:'Your evidence changed while the tutor was responding. Send your message again to use current evidence.'});
@@ -521,6 +531,22 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   app.get('/api/interviews/:id', async (request, reply) => {
     const interview = getInterview(request.ownerId, (request.params as { id: string }).id);
     return interview ? visibleInterview(projectInterview(request.ownerId,interview)) : reply.code(404).send({ error: 'Interview not found.' });
+  });
+  app.post('/api/interviews/:id/answers/:turnId/practice',async(request,reply)=>{
+    z.object({}).strict().parse(request.body??{});
+    const {id,turnId}=z.object({id:z.string().min(1).max(100),turnId:z.string().min(1).max(100)}).parse(request.params);
+    const saved=getInterview(request.ownerId,id);
+    if(!saved)return reply.code(404).send({error:'Interview not found.'});
+    if(saved.status!=='completed')return reply.code(409).send({error:'Complete this interview before starting report practice.'});
+    const interview=projectInterview(request.ownerId,saved),turn=interview.turns.find(item=>item.id===turnId);
+    if(!turn?.answer?.trim()||turn.skipped||turn.assessment?.status!=='assessed'||!turn.assessment.nextExercise.trim())return reply.code(409).send({error:'This answer has no current supported practice exercise. Review the completed answer again.'});
+    const observations=exportLearnerEvidence(store,request.ownerId).observations,superseded=new Set(observations.flatMap(item=>item.supersedesObservationIds??[]));
+    const observation=observations.find(item=>!superseded.has(item.id)&&item.sourceIds.includes(id)&&item.sourceIds.includes(turnId)&&item.candidateResponse===turn.answer&&item.evaluation.status==='assessed'&&item.attemptId&&selectRolePacks(interview.profileSnapshot).some(pack=>pack.competencies.some(competency=>competency.id===item.identity.competencyId)));
+    if(!observation)return reply.code(409).send({error:'The source assessment is unavailable or superseded. Review this answer before retrying.'});
+    exerciseTasks(request.ownerId,interview,turnId);
+    const task=store.list<LearningTask>(request.ownerId,'tasks').find(item=>item.sessionId===id&&item.targetObservationId===observation.id&&item.targetAttemptId===observation.attemptId&&item.instruction===turn.assessment!.nextExercise);
+    if(!task)return reply.code(409).send({error:'A practice task could not be linked to the current source assessment.'});
+    return {task};
   });
   app.post<{ Params: { id: string } }>('/api/interviews/:id/recap', async (request, reply) => {
     const { ownerId } = request;
@@ -752,7 +778,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       interview.integrity = getInterview(request.ownerId, id)?.integrity ?? interview.integrity;
       const canonicalQuestion=(value:string)=>value.toLocaleLowerCase('en-US').trim().replace(/\s+/g,' ');
       const question=canonicalQuestion(turn.question);
-      const exposed=evidenceInterviews(request.ownerId).some(session=>session.turns.some(item=>item.id!==turn.id&&canonicalQuestion(item.question)===question))||exportDiagnosticState(store,request.ownerId).checks.some(check=>canonicalQuestion(check.question)===question);
+      const exposed=catalogQuestionViewed(store,request.ownerId,question)||evidenceInterviews(request.ownerId).some(session=>session.turns.some(item=>item.id!==turn.id&&canonicalQuestion(item.question)===question))||exportDiagnosticState(store,request.ownerId).checks.some(check=>canonicalQuestion(check.question)===question);
       turn.assessmentTarget=targetCompetency?{competencyId:targetCompetency.id,itemId:`interview-item-${createHash('sha256').update(question).digest('hex').slice(0,32)}`,difficultyId:interview.learningTarget?.difficultyId??interview.textDrill?.difficultyId??`${interview.round}:${interview.profileSnapshot.experience.trim().toLowerCase().slice(0,80)||'unspecified'}`,assistance:interview.mode==='exam'&&interview.integrity.length===0?'none':'unknown',exposure:exposed?'repeated':'novel'}:turn.questionSource?.kind==='candidate'?{competencyId:`round:${interview.round}:candidate-authored`,itemId:`interview-item-${createHash('sha256').update(question).digest('hex').slice(0,32)}`,difficultyId:'candidate-authored:unvalidated',assistance:'unknown',exposure:'repeated'}:undefined;
       const evaluator=assessmentEvaluatorSchema.safeParse(raw.evaluator);
       turn.assessmentEvaluator=turn.assessment.status==='assessed'&&evaluator.success?evaluator.data:undefined;

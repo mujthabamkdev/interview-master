@@ -197,7 +197,7 @@ export function registerLiveInterview(
           }
           lastInterviewerToken = start;
           savedTextLength += updates.interviewer.length;
-          identified({ type: 'caption', text: updates.interviewer, startMs: start, endMs: start + LIVE_VOICE_FRAME_MS }, 'interviewer');
+          identified({ type: 'caption', text: updates.interviewer, startMs: start, endMs: start + LIVE_VOICE_FRAME_MS, utteranceStartMs: captions.at(-1)!.start }, 'interviewer');
         }
         if (!done && socket.bufferedAmount > LIVE_VOICE_FRAME_BYTES * 12) return fail('The audio connection fell behind. Reconnect to continue.');
         if (!done && !awaitingControlPhase && phase !== 'holding') {
@@ -276,7 +276,7 @@ export function registerLiveInterview(
           if (latest) identified({ type: 'candidate-caption', text: latest.text, final: true, startMs: latest.start, endMs: latest.end }, 'candidate', latest.turnId);
           if (partial) identified({ type: 'candidate-caption', text: partial.text, final: false, startMs: partial.start, endMs: partial.end }, 'candidate', partial.turnId);
           const caption = captions.at(-1);
-          if (caption) identified({ type: 'caption', text: caption.text, startMs: caption.start, endMs: lastInterviewerToken + LIVE_VOICE_FRAME_MS }, 'interviewer', caption.turnId);
+          if (caption) identified({ type: 'caption', text: caption.text, startMs: caption.start, endMs: lastInterviewerToken + LIVE_VOICE_FRAME_MS, snapshot: true, utteranceStartMs: caption.start }, 'interviewer', caption.turnId);
           if (detachedAudio) { socket.send(detachedAudio); detachedAudio = undefined; }
           pump();
         }
