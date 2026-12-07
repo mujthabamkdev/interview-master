@@ -1,4 +1,3 @@
-import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -35,7 +34,7 @@ try {
     const request = route.request(), url = new URL(request.url());
     if (url.origin !== base) { external.push(url.origin); await route.abort(); return; }
     if (url.pathname === '/api/speech') {
-      await route.fulfill({ json: speechReadiness() });
+      await route.fulfill({ json: { ready: false, destination: 'unavailable', message: 'Speech unavailable in synthetic fixture.', retention: 'temporary' } });
       return;
     }
     if (url.pathname === '/api/speech/transcribe') { deviceRequests.push('transcription'); await route.abort(); return; }
