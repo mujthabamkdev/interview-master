@@ -74,14 +74,14 @@ const capture = async name => {
       return element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && r.width && r.height && r.left < innerWidth && r.right > 0 && c.visibility !== 'hidden' && c.display !== 'none' && !element.matches('.navigation-backdrop');
     });
     return { width: innerWidth, scrollWidth: document.documentElement.scrollWidth, controls: visible.map(element => {
-      const r = element.getBoundingClientRect(); return { text: (element.getAttribute('aria-label') || element.textContent.trim()).replace(/\s+/g, ' ').slice(0, 85), className: element.className, width: r.width, height: r.height, dense: element.matches('.im-date-toggle,.im-calendar-grid button,.im-calendar-nav'), call: element.matches('.call-control') };
+      const r = element.getBoundingClientRect(); return { text: (element.getAttribute('aria-label') || element.textContent.trim()).replace(/\s+/g, ' ').slice(0, 85), className: element.className, width: r.width, height: r.height, dense: element.matches('.im-date-toggle,.im-calendar-grid button,.im-calendar-nav'), call: element.matches('.call-control'), iconOnlyCall: element.matches('.call-control') && !element.textContent.trim() };
     }) };
   });
   check(result.scrollWidth <= result.width + 1, name + ': no horizontal page overflow', result);
   for (const control of result.controls) {
     const minimum = control.call ? 52 : control.dense ? 40 : 44;
     check(control.width >= minimum - 1 && control.height >= minimum - 1, name + ': action target meets ' + minimum + 'px minimum', control);
-    if (control.call) check(Math.abs(control.width - 52) <= 1 && Math.abs(control.height - 52) <= 1, name + ': circular call control remains 52px', control);
+    if (control.iconOnlyCall) check(Math.abs(control.width - 52) <= 1 && Math.abs(control.height - 52) <= 1, name + ': circular call control remains 52px', control);
   }
   if (await page.locator('.app-shell').count()) {
     if (result.width >= 1024) {
@@ -274,13 +274,13 @@ try {
   await button('Send typed answer').click(); await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
   await focus(button('View saved report'), 'Report secondary action');
   await screens('report'); await button('View saved report').click();
-  // Saved explicit typing-recovery rounds retain the circular legacy call dock.
+  // Saved explicit typing-recovery rounds retain the legacy call dock.
   // Seed that supported state honestly; ordinary creation now uses guided voice.
   const typedRound = await api('/api/interviews', 'POST', { provider: 'codex', round: 'technical', mode: 'learn', durationMinutes: 30, liveVoice: false });
   assert.equal(typedRound.liveVoice, false);
   await page.goto(base + '/interview/' + typedRound.id);
   await page.locator('.call-dock').waitFor();
-  await focus(button('End call'), 'Circular call danger action');
+  await focus(button('End call'), 'Labelled call danger action');
   await screens('call-dock');
   await page.locator('summary.call-control').click();
   await hover(button('Pause call'), 'Call options action'); await focus(button('Pause call'), 'Call options action');

@@ -17,7 +17,7 @@ server.stdout.on('data', value => logs += value); server.stderr.on('data', value
 const errors = [], external = [], observations = [], createdInputs = [], transcriptions = [], submittedAnswers = [];
 let allowInterruptionTranscription = false;
 const interruptionAnswer = 'I owned the cancellation boundary and verified that the stale response could not replace the newest result.';
-let companionPlayback = true;
+let companionPlayback = true, synthesisRequests = 0;
 const wait = async (check, label, timeout = 12000) => {
   const start = Date.now(); let last;
   while (Date.now() - start < timeout) { try { if (await check()) return; } catch (error) { last = error; } await new Promise(resolve => setTimeout(resolve, 50)); }
@@ -32,7 +32,7 @@ try {
     const url = new URL(route.request().url());
     if (url.origin !== base) { external.push(url.origin); return route.abort(); }
     if (url.pathname === '/runtime-config.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.__INTERVIEW_API_BASE__ = "";' });
-    if (url.pathname === '/api/speech/synthesize') return companionPlayback ? route.fulfill({ contentType: 'audio/wav', body: Buffer.from('synthetic local audio; Audio element is controlled by this fixture') }) : route.fulfill({ status: 204 });
+    if (url.pathname === '/api/speech/synthesize') { synthesisRequests++; return companionPlayback ? route.fulfill({ contentType: 'audio/wav', body: Buffer.from('synthetic local audio; Audio element is controlled by this fixture') }) : route.fulfill({ status: 204 }); }
     if (url.pathname === '/api/speech/transcribe') {
       if (!allowInterruptionTranscription) { errors.push('Unexpected candidate transcription outside the synthetic interruption case'); return route.abort(); }
       transcriptions.push(Buffer.from(route.request().postDataJSON().base64, 'base64'));
@@ -78,7 +78,7 @@ try {
     };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     Object.defineProperty(window, 'speechSynthesis', { value: {
-      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Device fixture voice' }],
+      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Device fixture voice Enhanced', voiceURI: 'visual-enhanced' }],
       cancel() { probe.currentSpeech = null; },
       speak(utterance) { probe.utterances.push(utterance); probe.currentSpeech = utterance; },
       addEventListener() {}, removeEventListener() {},
@@ -104,10 +104,17 @@ try {
       emit(data) { this.port.onmessage?.({ data }); }
     };
     window.WebSocket = class {
-      static OPEN = 1; readyState = 1; bufferedAmount = 0;
+      static OPEN = 1; readyState = 1; bufferedAmount = 0; sequence = 0;
       constructor(url, protocols) { this.url = String(url); this.protocols = protocols; this.sent = []; this.closeCount = 0; probe.sockets.push(this); }
       send(data) { this.sent.push(data instanceof ArrayBuffer ? data.slice(0) : data); } close() { this.closeCount++; this.readyState = 3; }
-      event(data) { this.onmessage?.({ data: data instanceof ArrayBuffer ? data : JSON.stringify(data) }); }
+      event(data) {
+        if (new URL(this.url).pathname.endsWith('/live-voice') && !(data instanceof ArrayBuffer)) {
+          const callId = new URL(this.url).searchParams.get('callId');
+          if (data.type === 'ready') data = { callId, nextFrameSequence: 0, resumed: false, ...data };
+          else data = { callId, turnId: 'visual-turn', eventId: 'visual-' + (++this.sequence), sequence: this.sequence, speakerId: 'interviewer', startMs: 0, endMs: 80, ...data };
+        }
+        this.onmessage?.({ data: data instanceof ArrayBuffer ? data : JSON.stringify(data) });
+      }
       disconnect() { this.readyState = 3; this.onclose?.(); }
     };
     navigator.mediaDevices.getUserMedia = async constraints => {
@@ -265,16 +272,13 @@ try {
   await button('Turn microphone off').click(); await page.locator('app-interviewer-visual .participant[data-phase="paused"]').waitFor(); await mouth(0);
   assert.ok(await page.evaluate(() => visualProbe.micTracks.every(track => track.stopped)), 'Guided pause releases microphones');
   assert.ok(await page.evaluate(() => visualProbe.sockets.every(socket => socket.readyState === 3) && visualProbe.worklets.every(node => node.port.closeCount === 1 && node.disconnected)), 'Guided microphone pause closes all detector sockets, ports and nodes');
-  // Browser synthesis exposes no samples: speaking/boundaries must remain static.
+  // Selected companion failure must not silently change the user's voice.
   companionPlayback = false;
   if (await page.locator('.room-options').getAttribute('open') === null) await page.locator('.room-options > summary').click();
   await button('Repeat question').click(); await page.locator('.room-options > summary').click();
-  await wait(() => page.evaluate(() => !!visualProbe.currentSpeech), 'On-device synthesis fallback');
-  await page.evaluate(() => { visualProbe.outputSamples = [1]; visualProbe.currentSpeech.onstart?.(); visualProbe.currentSpeech.onboundary?.({ name: 'word', charIndex: 0, charLength: 3 }); });
-  await page.locator('app-interviewer-visual .participant[data-phase="speaking"]').waitFor(); await mouth(0);
-  await wait(async () => await frame() === guidedClosed, 'Unmetered browser synthesis remains static while speaking');
-  await page.evaluate(() => visualProbe.currentSpeech.onend?.()); await button('Turn microphone off').waitFor(); await mouth(0);
-  await button('Turn microphone off').click(); await page.locator('app-interviewer-visual .participant[data-phase="paused"]').waitFor();
+  await page.getByText(/The selected natural voice is unavailable/).waitFor();
+  assert.equal(await page.evaluate(() => visualProbe.currentSpeech), null, 'Empty companion audio cannot silently switch to a browser voice');
+  await mouth(0);
   // Unsupported output analysis must preserve readback and a closed mouth.
   companionPlayback = true;
   await page.evaluate(() => visualProbe.unsupportedMeter = true);
@@ -295,6 +299,32 @@ try {
   assert.equal(submittedAnswers.length, 1, 'Pause, repeat and end cannot resubmit the interrupted answer'); assert.equal(transcriptions.length, 1);
   assert.ok(await page.evaluate(() => visualProbe.outputReads > 0 && visualProbe.outputConnections > 0 && visualProbe.outputDisconnections > 0));
   observations.push('Ordinary creation omits native liveVoice and keeps its generated opening. Signed output samples pass through the production RMS meter into real decoded canvas/video; queue, silence, waiting, mute, ended and unsupported/browser-synthesis output stay still. Guided audio-only preserves microphone/readback and completion releases all tracks/contexts.');
+  // Explicit browser selection happens between interviews through the real picker.
+  await button('Back to interviews').click();
+  await page.locator('.sidebar .settings-link').click();
+  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'AI & voice', exact: true }).click();
+  const voicePicker = page.getByRole('combobox', { name: 'Interviewer and tutor voice', exact: true });
+  const companionVoice = await voicePicker.inputValue();
+  await voicePicker.selectOption('browser:visual-enhanced');
+  const browserSynthesisRequests = synthesisRequests;
+  await page.goto(base + '/#/today'); await button('Start an interview').click();
+  await page.getByRole('radio', { name: /^Guided voice/ }).check();
+  await button('Start interview').click(); await videoReady();
+  await wait(() => page.evaluate(() => !!visualProbe.currentSpeech), 'Explicitly selected on-device synthesis');
+  const browserClosed = await frame();
+  await page.evaluate(() => { visualProbe.outputSamples = [1]; visualProbe.currentSpeech.onstart?.(); visualProbe.currentSpeech.onboundary?.({ name: 'word', charIndex: 0, charLength: 3 }); });
+  await page.locator('app-interviewer-visual .participant[data-phase="speaking"]').waitFor(); await mouth(0);
+  assert.equal(await frame(), browserClosed, 'Explicit browser speech without measurable samples leaves the portrait still');
+  assert.equal(await page.evaluate(() => visualProbe.audios.length), 0, 'The fresh page creates no companion Audio elements for explicitly selected browser speech');
+  assert.equal(synthesisRequests, browserSynthesisRequests, 'Explicit browser selection bypasses the synthesis endpoint');
+  await page.evaluate(() => visualProbe.currentSpeech.onend?.()); await button('Turn microphone off').waitFor();
+  await button('Turn microphone off').click();
+  await button('End interview').click(); await button('Save session').click();
+  await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
+  await button('Back to interviews').click();
+  await page.locator('.sidebar .settings-link').click();
+  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'AI & voice', exact: true }).click();
+  await voicePicker.selectOption(companionVoice);
   // Separately exercise an explicitly saved legacy native interview. It is not a
   // normal create response, and its API fixtures never load a model or use a socket.
   let savedNative = { ...guided, id: 'saved-native-visual', liveVoice: true, status: 'active', turns: [], elapsedSeconds: 0, draft: '' };
@@ -306,6 +336,7 @@ try {
   });
   await context.route(base + '/api/interviews/saved-native-visual**', async route => {
     const request = route.request(), path = new URL(request.url()).pathname;
+    if (request.method() === 'POST' && path.endsWith('/live-voice')) return route.fulfill({ json: savedNative });
     if (request.method() === 'POST' && path.endsWith('/save-progress')) {
       const progress = request.postDataJSON(); savedNative = { ...savedNative, elapsedSeconds: progress.elapsedSeconds, draft: progress.draft }; return route.fulfill({ json: { interview: savedNative } });
     }
@@ -348,7 +379,7 @@ try {
   await participant().locator('.speech').filter({ hasText: /^Listening to you$/ }).waitFor();
   await wait(async () => await frame() === closedFrame, 'Quiet output closes mouth after muted playback');
   await page.evaluate(() => { const socket = visualProbe.sockets.at(-1); socket.event({ type: 'caption', text: 'What decision did you own?' }); socket.event(new ArrayBuffer(3840)); });
-  await page.getByText('What decision did you own?', { exact: true }).waitFor(); await mouth(0);
+  await page.getByLabel('Full interviewer question').getByText('What decision did you own?', { exact: true }).waitFor(); await mouth(0);
   assert.equal(await frame(), closedFrame, 'Queued audio and captions do not move the decoded mouth');
   await activity(true, .8); await mouth(.8); await wait(async () => await frame() !== closedFrame, 'Decoded video changes on actual output level');
   await expectAnnouncement('Connected with Maya. Speak anytime.');
@@ -374,18 +405,18 @@ try {
   await activity(true, .9); await mouth(0); await page.screenshot({ path: `${output}/reduced-motion.png` });
   await page.emulateMedia({ reducedMotion: 'no-preference' }); await videoReady();
   await page.evaluate(() => { visualProbe.failCapture = true; document.querySelector('app-interviewer-visual video').dispatchEvent(new Event('error')); });
-  await button('Retry avatar').click(); await page.getByText('Animated avatar unavailable. Audio can continue.', { exact: true }).waitFor(); assert.equal(await activeVideos(), 0);
+  await button('Retry video').click(); await page.getByText('Video unavailable. Audio can continue.', { exact: true }).waitFor(); assert.equal(await activeVideos(), 0);
   assert.equal(await page.evaluate(() => visualProbe.micTracks.at(-1).stopped), false, 'Avatar failure leaves the call microphone running');
-  await page.evaluate(() => { visualProbe.failCapture = false; }); await button('Retry avatar').click(); await videoReady();
+  await page.evaluate(() => { visualProbe.failCapture = false; }); await button('Retry video').click(); await videoReady();
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
   assert.equal(await activeVideos(), 0, 'Pagehide stops video capture');
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow'))); await videoReady();
   if (await button('Join call').isVisible()) { await button('Join call').click(); await wait(() => page.evaluate(() => visualProbe.sockets.at(-1).readyState === 1), 'Join after pagehide'); await page.evaluate(() => visualProbe.sockets.at(-1).event({ type: 'ready' })); await button('Mute microphone').waitFor(); }
-  const socketsBeforeReconnect = await page.evaluate(() => visualProbe.sockets.length);
   await page.evaluate(() => visualProbe.sockets.at(-1).disconnect()); await button('Reconnect voice').waitFor(); await mouth(0);
-  await expectAnnouncement('The live call disconnected. Reconnect or continue by typing.');
+  await expectAnnouncement('The live call could not reconnect. Reconnect or continue by typing.');
   assert.equal(await participant().getAttribute('data-speaking'), 'false', 'Disconnected call cannot claim speech');
   assert.equal(await page.evaluate(() => visualProbe.micTracks.at(-1).stopped), true);
+  const socketsBeforeReconnect = await page.evaluate(() => visualProbe.sockets.length);
   await button('Reconnect voice').click();
   await wait(() => page.evaluate(count => visualProbe.sockets.length === count + 1, socketsBeforeReconnect), 'Reconnect transport');
   await expectAnnouncement('Joining the call with Maya.');
@@ -396,11 +427,11 @@ try {
   await page.screenshot({ path: `${output}/native-desktop.png` });
   await page.locator('.call-options > summary').click(); await button('Pause call').click();
   await expectAnnouncement('Interview paused. Resume when you are ready.');
-  await page.locator('.call-options > summary').click();
-  await page.locator('.call-options').getByRole('button', { name: 'Resume call', exact: true }).waitFor();
+  if (await page.locator('.call-options').getAttribute('open') === null) await page.locator('.call-options > summary').click();
+  await page.locator('.call-controls > button.button.secondary').filter({ hasText: /^Resume call$/ }).waitFor();
   await expectAnnouncement('Interview paused. Resume when you are ready.');
   const socketsBeforeResume = await page.evaluate(() => visualProbe.sockets.length);
-  await page.locator('.call-options').getByRole('button', { name: 'Resume call', exact: true }).click();
+  await page.locator('.call-controls > button.button.secondary').filter({ hasText: /^Resume call$/ }).click();
   await wait(() => page.evaluate(count => visualProbe.sockets.length === count + 1, socketsBeforeResume), 'Resume paused native call');
   await expectAnnouncement('Joining the call with Maya.');
   await page.evaluate(() => visualProbe.sockets.at(-1).event({ type: 'ready' })); await button('Mute microphone').waitFor();

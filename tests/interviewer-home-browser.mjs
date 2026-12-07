@@ -98,7 +98,7 @@ try {
   await dismissToast();
   await page.getByRole('heading', { name: 'Let’s get to know you', exact: true }).waitFor();
   assert.equal(await page.locator('input[name=name]').count(), 0, 'Unlock leads into conversation, without forcing the profile form.');
-  if (await button('Voice isn’t working').isVisible()) await button('Voice isn’t working').click();
+  await home.getByRole('button', { name: 'Type', exact: true }).click();
   assert.equal(await button('Continue').isDisabled(), true);
   await input.fill('   ');
   assert.equal(await button('Continue').isDisabled(), true, 'Whitespace cannot advance the introduction.');
@@ -145,7 +145,7 @@ try {
   assert.equal(saves.length, 0, 'Intake remains a draft until the candidate confirms.');
   noAI();
   await button('Change my details').click();
-  if (await button('Voice isn’t working').isVisible()) await button('Voice isn’t working').click();
+  await home.getByRole('button', { name: 'Type', exact: true }).click();
   await home.getByText(/what should I call you/).last().waitFor();
   assert.equal(await review.count(), 0, 'Amending returns to the introduction.');
   assert.equal(saves.length, 0, 'Changing the draft never overwrites the backend profile.');

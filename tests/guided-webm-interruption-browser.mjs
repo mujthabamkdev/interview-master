@@ -113,7 +113,9 @@ try {
   const mime = await page.evaluate(() => webmProbe.chunks[0].type); assert.match(mime, /^audio\/webm;.*codecs=opus/i, 'Actual recorder must use WebM/Opus, not a fixture WAV');
   assert.equal(await page.evaluate(() => webmProbe.micRequests), 1, 'Detector/interruption shares the original oscillator stream');
   assert.equal(await page.evaluate(() => webmProbe.readbacks[0].paused), true);
+  await button('Show interviewer').click();
   assert.equal(await page.locator('app-interviewer-visual .participant').getAttribute('data-mouth-level'), '0');
+  await button('Use audio only').click();
   await page.waitForTimeout(650); // Real recorder/oscillator time, not a virtual clock.
   assert.equal(submitted.length, 0);
   await page.evaluate(() => webmProbe.inputs[0].gain.gain.setValueAtTime(0, webmProbe.inputs[0].context.currentTime));
@@ -149,7 +151,7 @@ try {
   await button('Discard recording and type').waitFor();
   assert.equal(submitted.length, 1, 'Manual Send must not drop held audio or submit the earlier draft');
   assert.equal(transcriptions.length, 3, 'Blocked Send does not silently transcribe or discard the clip');
-  await page.getByText('A recording could not be transcribed. Retry the microphone, or discard that recording to type. Any transcribed draft is kept.', { exact: true }).waitFor();
+  await page.getByText('Audio is still awaiting acknowledgement or transcription. Retry voice, or explicitly discard this audio to type. Your transcribed draft is kept.', { exact: true }).waitFor();
   // Resume retries the exact held bytes. Another empty result must still block Send.
   await button('Turn microphone on').click();
   await wait(() => transcriptions.length === 4, 'Held clip was retried');

@@ -3,6 +3,7 @@ import type { LocalModelSetupStatus } from '../../shared/local-models';
 import { questionCatalog, searchQuestionCatalog, catalogReferenceState, type CatalogQuestion } from '../../shared/question-catalog';
 import { reportRetryComparison } from '../../shared/report-visuals';
 import type { LearnerEvidenceBackup } from '../../shared/evidence-contract';
+import { createCandidateActivity } from './candidate-activity';
 import { CandidateRehearsal } from './candidate-rehearsal';
 import { createJourneyReporter } from './quality-events';
 import { hasReviewableAnswer, isConversationTurn, substantiveAnswerCount } from '../../shared/interview-turns';
@@ -1203,7 +1204,19 @@ export class AppComponent implements OnInit, OnDestroy {
   sessionLiveVoice?: boolean;
   liveCallState = initialCallState();
   private nativeJourneySession = '';
-  private readonly liveCall = new LiveInterviewCall(state => this.speechZone.run(() => { this.liveCallState = state;if(state.interviewerCaption&&this.sessionLiveVoice&&this.sessionId&&this.nativeJourneySession!==this.sessionId){this.nativeJourneySession=this.sessionId;this.qualityJourney.note('first-question');} }));
+  private readonly liveCall = new LiveInterviewCall(state => this.speechZone.run(() => {
+    const phaseChanged = this.liveCallState.phase !== state.phase;
+    this.liveCallState = state;
+    if(state.interviewerCaption&&this.sessionLiveVoice&&this.sessionId&&this.nativeJourneySession!==this.sessionId){this.nativeJourneySession=this.sessionId;this.qualityJourney.note('first-question');}
+    if (!phaseChanged) return;
+    if (state.phase === 'connecting') this.interviewAnnouncement = 'Joining the call with Maya.';
+    else if (state.phase === 'connected') this.interviewAnnouncement = 'Connected with Maya. Speak anytime.';
+    else if (state.phase === 'error') this.interviewAnnouncement = state.error;
+    else if (state.phase === 'off' && this.sessionLiveVoice && this.sessionStage === 'live' && !this.sessionPaused && !this.pausing && !this.finishing && !this.answerModeSwitching) {
+      this.interviewAnnouncement = 'Microphone off. Tap the mic to join the call.';
+    }
+    // Pause/save own their announcements while stopping native audio.
+  }));
   localSpeechMessage='';
   localSpeechDestination: 'companion'|'hosted'|'browser-service'|'unknown' = 'unknown';
   speechTranscribing=false;
@@ -1229,7 +1242,20 @@ export class AppComponent implements OnInit, OnDestroy {
   spokenSilenceMs = 3000;
   currentInterviewTurnId = '';
   private retryTurnId = '';
+  spokenInterruptionReady = false;
   private readonly spokenLoop = new LocalSpokenInterview({
+    candidateActivity: source => {
+      this.spokenInterruptionReady = false;
+      if (this.usesHostedSpeech || this.sessionLiveVoice !== undefined || !this.sessionId || !this.accessToken) return undefined;
+      const id = this.sessionId, token = this.accessToken;
+      const active = () => !source.signal.aborted && id === this.sessionId && token === this.accessToken;
+      source.signal.addEventListener('abort', () => this.speechZone.run(() => { this.spokenInterruptionReady = false; }), { once: true });
+      return createCandidateActivity({ ...source, url: this.api + `/api/interviews/${encodeURIComponent(id)}/candidate-activity`, token,
+        ready: () => { if (active()) this.speechZone.run(() => { this.spokenInterruptionReady = true; }); },
+        unavailable: () => { if (active()) this.speechZone.run(() => { this.spokenInterruptionReady = false; }); },
+      });
+    },
+
     preferredVoiceURI: () => this.preferredDeviceVoiceURI,
     synthesize: (text, signal) => this.synthesizeSpokenText(text, signal),
     retentionToken: () => this.retainAnswerAudio ? this.audioRetentionEpoch : -1,
@@ -1980,7 +2006,7 @@ export class AppComponent implements OnInit, OnDestroy {
   async sendAnswer(retry=false,spoken?:{turnId:string;signal:AbortSignal;spoken:true;audioStartedElapsedSeconds?:number;audioEndedElapsedSeconds?:number},skip=false): Promise<boolean> {
     const tokenAtStart=this.accessToken,id=this.sessionId;
     const content=(skip?'I don\'t know the answer.':(retry?this.retryAnswer:this.answer)).trim();if(!content||(!retry&&this.textDrillCurrentResolved)||this.sessionLiveVoice||this.sessionStage!=='live'||spoken?.signal.aborted||this.pausing||this.sessionPaused||this.finishing||this.workSampleBusy||this.controlBusy||this.sessionBusy||this.sessionComplete)return false;
-    if(!spoken&&this.spokenLoop.hasUnsubmittedAudio&&this.spokenState.phase==='error'){this.answerModeDiscardWarning=true;return false;}
+    if(!spoken&&this.spokenLoop.hasUnsubmittedAudio&&['paused','error','thinking'].includes(this.spokenState.phase)){this.answerModeDiscardWarning=true;return false;}
     if(!spoken&&!retry&&this.typingFallbackVisible)this.answerMode='type';
     if(this.spokenState.active&&!spoken)this.stopSpokenInterview();
     const turnId=spoken?.turnId||(retry?this.retryTurnId:this.currentInterviewTurnId);

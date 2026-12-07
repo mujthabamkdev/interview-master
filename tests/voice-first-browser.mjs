@@ -107,7 +107,7 @@ try {
   // First-use profile can be completed aloud, including spoken dates and hours.
   transcriptionReplies.push('Voice Fixture Candidate', 'Backend engineer', 'March fifteenth twenty twenty seven', 'Five.');
   assert.equal(await page.locator('#home-message').count(), 0, 'Healthy onboarding starts without a typing composer.');
-  await button('Start voice introduction').click();
+  await page.getByRole('region', { name: 'Spoken introduction', exact: true }).getByRole('button', { name: 'Speak', exact: true }).click();
   for(let index = 0; index < 4; index++) {
     await startPlayback(); await endPlayback();
     await page.evaluate(() => window.mediaFixture.level = .12);

@@ -1342,6 +1342,7 @@
 <button type="button" class="text-link" (click)="interviewerVisual = !interviewerVisual" [attr.aria-pressed]="!interviewerVisual">{{ interviewerVisual ? 'Use audio only' : 'Show interviewer' }}</button>
 <div *ngIf="!interviewerVisual" class="voice-orb" [attr.data-state]="interviewerPhase" [class.is-speaking]="spokenState.phase === 'speaking'" [class.minimal]="interviewerPhase === 'off'" aria-hidden="true"><span class="orb-ring orb-ring-outer"></span><span class="orb-ring orb-ring-inner"></span><span class="orb-core"><span class="orb-wave"><i></i><i></i><i></i><i></i><i></i></span></span></div>
 <p class="voice-stage-status" role="status">{{ interviewerStateLabel }}</p>
+<p class="field-note" *ngIf="spokenState.active && (spokenState.phase === 'speaking' || spokenState.phase === 'preparing')">{{ spokenInterruptionReady ? 'Speak to interrupt Maya.' : 'Use Interrupt interviewer to answer before Maya finishes.' }}</p>
 <h3 class="current-question" aria-live="polite" aria-atomic="true">{{ currentQuestion }}</h3>
 <p class="microphone-guidance microphone-on" *ngIf="spokenState.active && spokenState.phase === 'listening'"><span class="microphone-on-icon" aria-hidden="true">●</span> Speak naturally. A quiet pause sends your answer automatically.</p>
 <p class="microphone-guidance" *ngIf="!spokenState.active && !speechError"><span class="microphone-off-icon" aria-hidden="true">◉</span> Turn on the microphone to continue this voice interview.</p>
@@ -1627,7 +1628,7 @@
 <button class="button secondary" (click)="interviewControl('repeat')" [disabled]="controlBusy || spokenStarting || sessionBusy || workSampleBusy || sessionPaused || pausing || finishing || !!retryAnswer">Repeat question</button>
 <div class="voice-settings">
 <label>Quiet pause before sending<select [(ngModel)]="spokenSilenceMs" [disabled]="spokenStarting || spokenState.active"><option [ngValue]="1500">1.5 seconds</option><option [ngValue]="3000">3 seconds</option><option [ngValue]="6000">6 seconds</option></select></label>
-<p class="field-note">Choose before starting or restarting voice. After you stop speaking for this long, the companion transcribes your answer and sends it for the next question. The microphone is muted during interviewer playback. You can pause the call at any time.</p>
+<p class="field-note">Choose before starting or restarting voice. After you stop speaking for this long, the companion transcribes your answer and sends it for the next question. When automatic interruption is ready, the microphone stays active during interviewer playback to detect your speech and temporarily buffer up to 640 ms of your answer. Otherwise, use Interrupt interviewer to speak before playback finishes. You can pause the call at any time.</p>
 </div>
 <details class="voice-transcript">
 <summary>Live captions and transcript</summary>
