@@ -1,4 +1,5 @@
 import { rolePacks, type RolePack } from './role-packs.js';
+import { questionRevision } from './question-revision.js';
 
 export interface CatalogQuestion {
   itemId: string; contentVersion: string; text: string;
@@ -7,23 +8,28 @@ export interface CatalogQuestion {
   rubricVersion: string; sourceUrl: string; sourceVersion: string;
   reviewStatus: 'needs-domain-review'; license: 'Apache-2.0';
   reviewer: string; reviewedAt: string;
+  intendedDifficulty?: 'applied'; difficultyCalibration?: 'not-calibrated'; itemMetadataVersion?: 'question-item-v1';
   aliases: string[];
 }
 const normalize=(value:string)=>value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 // A browser-safe revision label, not a security/integrity hash. Saved packets
 // additionally freeze the text and protect the snapshot with their SHA-256 hash.
-const revision=(value:string)=>{let hash=14695981039346656037n;for(const char of value){hash^=BigInt(char.codePointAt(0)!);hash=BigInt.asUintN(64,hash*1099511628211n);}return 'catalog-v1:'+hash.toString(16).padStart(16,'0');};
 export function buildQuestionCatalog(packs:RolePack[]=rolePacks):CatalogQuestion[] {
-  return packs.flatMap(pack=>pack.competencies.flatMap(skill=>skill.questionPrompts.map((text,index)=>({
+  return packs.flatMap(pack=>pack.competencies.flatMap(skill=>skill.questionPrompts.map((text,index)=>{
+    const item=skill.questionItems?.[index],summary=skill.questionItemVersions?.[index];
+    const contractRevision=item?questionRevision(JSON.stringify(item)):summary?.contractRevision;
+    const metadata=item??summary;
+    return {
     itemId:`${pack.id}:${skill.id}:prompt-${index+1}`,
-    contentVersion:revision(JSON.stringify([text,skill.version,skill.rubric,skill.provenance,pack.review,pack.reviewedAt])),text,
+    contentVersion:questionRevision(JSON.stringify([text,skill.version,skill.rubric,skill.provenance,pack.review,pack.reviewedAt,contractRevision])),text,
     roleId:pack.id,role:pack.title,competencyId:skill.id,skill:skill.title,
     round:skill.stage==='hr'?'screen':skill.stage,difficulty:'unspecified' as const,
     rubricVersion:skill.rubric.version,sourceUrl:skill.provenance.sourceUrl,sourceVersion:skill.provenance.sourceVersion,
     reviewStatus:skill.provenance.reviewStatus,license:skill.provenance.license,
     reviewer:pack.review.reviewer,reviewedAt:pack.reviewedAt,
+    ...(metadata?{intendedDifficulty:metadata.intendedDifficulty,difficultyCalibration:metadata.difficultyCalibration,itemMetadataVersion:metadata.version}:{}),
     aliases:[...pack.rolePatterns,...(['frontend-angular','backend','platform','data','quality-engineering'].includes(pack.id)?['software','software developer','software engineer','information technology','engineering']:[])],
-  }))));
+  };})));
 }
 export const questionCatalog=buildQuestionCatalog();
 export interface CatalogSearch {

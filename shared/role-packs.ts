@@ -1,10 +1,22 @@
+import { questionItemRevisions } from './question-item-revisions.js';
 import type { Profile } from './types.js';
+/** Author intent only: these anchors and difficulty labels await independent domain review. */
+export interface QuestionItemMetadata {
+  version:'question-item-v1'; promptIndex:number; expectedObservableEvidence:string[];
+  intendedDifficulty:'applied'; difficultyCalibration:'not-calibrated'; safeFollowUpProbes:string[];
+  rubric:{version:'authored-item-v1'; anchors:{level:0|1|2|3;description:string}[]};
+  provenance:{kind:'original';license:'Apache-2.0';sourceUrl:string;sourceVersion:string;sourceUse:'lesson-grounding-not-copied';authoredAt:string};
+  review:{status:'needs-domain-review';reviewer:null;reviewedAt:null;repositoryCheckedAt:string};
+  knownLimits:string[];
+}
 export interface Competency {
   id:string; version:'competency-v1'; title:string; prerequisites:string[];
   stage:'screen'|'technical'|'behavioral'|'work_sample'|'hr';
   provenance:{kind:'original';license:'Apache-2.0';sourceUrl:string;sourceVersion:string;sourceUse:'lesson-grounding-not-copied';reviewStatus:'needs-domain-review'};
   rubric:{version:'anchored-v1';dimensions:{id:string;label:string;anchors:{level:0|1|2|3;description:string}[]}[]};
   questionPrompts:string[];
+  questionItems?:QuestionItemMetadata[];
+  questionItemVersions?:{contractRevision:string;version:'question-item-v1';intendedDifficulty:'applied';difficultyCalibration:'not-calibrated'}[];
   lesson:{explanation:string;workedExample:string;activeAttempt:string;sourceUrl:string;sourceVersion:string};
 }
 export interface RolePack {
@@ -20,12 +32,34 @@ const evidenceAnchors:[string,string,string,string]=[
  'Uses evidence to verify or compare the claim and identifies a relevant limitation or counterexample.',
 ];
 const rubricDimension=(id:string,label:string,anchors:[string,string,string,string])=>({id,label,anchors:anchors.map((description,level)=>({level:level as 0|1|2|3,description}))});
+
+const authoredQuestionVariants:Record<string,string>={
+ 'frontend.state.v1':'A route changes while a component is saving edits, and the old save later fails. How would you preserve the right draft and prevent the old error from replacing the new route state?',
+ 'frontend.accessibility.v1':'A keyboard user opens a confirmation dialog, but a background refresh removes its opener. Explain focus handling during the dialog and after dismissal, including a fallback destination.',
+ 'backend.idempotency.v1':'Two workers submit the same shipment request concurrently, then one retries with a different address under the same key. Define the durable outcome and conflict behavior when the carrier response is unknown.',
+ 'backend.transactions.v1':'Two requests try to reserve the last unit while payment confirmation arrives asynchronously. State the inventory invariant, transaction boundary and reconciliation when one payment succeeds after its reservation expires.',
+ 'platform.overload.v1':'An export job shares a worker pool with interactive requests. A tenant queues thousands of exports just as a dependency slows down. How would you isolate capacity and test that interactive traffic recovers?',
+ 'platform.rollout.v1':'A configuration rollout succeeds in one region but breaks compatibility in another while monitoring is delayed. Define a bounded rollout decision and recovery plan that accounts for incomplete signals.',
+ 'data.query.v1':'A paginated event feed uses timestamps that are not unique, while new events arrive between pages. How would you preserve ordering and validate a query/index change without silently skipping or repeating rows?',
+ 'data.measurement.v1':'An interview-preparation experiment improves an aggregate score, but one role group becomes smaller and its results worsen. How would you compare within-group outcomes and report the population change?',
+ 'product.discovery.v1':'Support asks for bulk deletion, while interviews suggest users mostly want to archive old projects. How would you distinguish the underlying need and choose a small reversible test?',
+ 'product.experiment.v1':'A search experiment increases clicks but users take longer to finish their task. Define an outcome, assignment unit and guardrail that would distinguish useful discovery from distracting results.',
+ 'behavioral.ownership.v1':'Recall a real handoff where your work depended on another team. What did you personally change, what did others own, and which result can you support? If no example comes to mind, say so and discuss how you would approach one.',
+ 'behavioral.tradeoffs.v1':'Recall a real disagreement about reducing scope to meet a deadline. What was the strongest objection, how did you seek a decision, and what would you change after the result? A hypothetical is acceptable if clearly labelled.',
+ 'quality.risk.v1':'A file upload feature changes validation and access permissions. You can run only a small release check. Which harmful failure cases would you prioritize, what is each observable pass condition, and what risk remains?',
+ 'quality.flakiness.v1':'A date-sensitive test fails only near midnight on one CI worker. How would you isolate timezone, clock and shared-data hypotheses, then verify a fix without hiding a product bug?',
+ 'stage.screen.v1':'The job title sounds familiar, but the posting emphasizes a responsibility you have not done. Give a truthful role-fit summary and a question that would clarify the expected depth without claiming missing experience.',
+ 'stage.hr.v1':'A posting leaves working hours and collaboration arrangements unclear. Explain one genuine preference, how it relates to doing the work, and a respectful question without guessing the employer policy.',
+ 'stage.work-sample.v1':'Halfway through a work sample, a clarified requirement makes your first approach unsuitable. Explain how you would revise scope, preserve useful work and report which checks actually ran before time expires.',
+};
+
 function competency(id:string,title:string,prerequisites:string[],anchors:[string,string,string,string],prompts:string[],lesson:Competency['lesson'],dimensions?:{id:string;label:string;anchors:[string,string,string,string]}[],stage?:Competency['stage']):Competency {
+ const expandedPrompts=[...prompts,authoredQuestionVariants[id]!];
  const rubricDimensions=dimensions?.map(dimension=>rubricDimension(dimension.id,dimension.label,dimension.anchors))??[
   rubricDimension(`${id}.reasoning`,title,anchors),
   rubricDimension(`${id}.evidence`,'Evidence and uncertainty',evidenceAnchors),
  ];
- return {id,version:'competency-v1',title,prerequisites,stage:stage??(id.startsWith('behavioral.')?'behavioral':'technical'),provenance:{kind:'original',license:'Apache-2.0',sourceUrl:lesson.sourceUrl,sourceVersion:lesson.sourceVersion,sourceUse:'lesson-grounding-not-copied',reviewStatus:'needs-domain-review'},rubric:{version:'anchored-v1',dimensions:rubricDimensions},questionPrompts:prompts,lesson};
+ return {id,version:'competency-v1',title,prerequisites,stage:stage??(id.startsWith('behavioral.')?'behavioral':'technical'),provenance:{kind:'original',license:'Apache-2.0',sourceUrl:lesson.sourceUrl,sourceVersion:lesson.sourceVersion,sourceUse:'lesson-grounding-not-copied',reviewStatus:'needs-domain-review'},rubric:{version:'anchored-v1',dimensions:rubricDimensions},questionPrompts:expandedPrompts,questionItemVersions:questionItemRevisions[id]!.map(contractRevision=>({contractRevision,version:'question-item-v1',intendedDifficulty:'applied',difficultyCalibration:'not-calibrated'})),lesson};
 }
 const limits=['Generated discussion is not external verification. Unreviewed model claims must be flagged and checked against the linked source.','No native runtime is available unless a work sample explicitly says restricted-container.'];
 function pack(id:string,title:string,rolePatterns:string[],competencies:Competency[],workSamples:RolePack['workSamples'],references:[string,string][],reviewedAt='2026-12-01'):RolePack {

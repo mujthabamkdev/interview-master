@@ -1,6 +1,7 @@
+import { normalizeTimeZone, localDateKey, addCalendarDays, calendarWeekday, isCalendarDate } from '../shared/practice-time.js';
 import { resolvedIdentity } from './learner-evidence.js';
 import { goalFingerprint as profileGoalFingerprint } from './learner-identity.js';
-import { selectRolePacks } from '../shared/role-packs.js';
+import { selectRolePacks } from './role-packs.js';
 import type { LearnerMemory, Interview, LearningTask, Profile } from '../shared/types.js';
 import type { TargetReference } from '../shared/target-packets.js';
 import type { LearnerEvidenceBackup } from '../shared/evidence-contract.js';
@@ -47,9 +48,9 @@ export function buildLearningPlan(profile:Profile,interviews:Interview[],tasks:L
  }
  const outstanding=tasks.filter(t=>!t.completed).sort((a,b)=>Number(Boolean(a.prerequisiteIds?.length))-Number(Boolean(b.prerequisiteIds?.length))||Number(Boolean(b.sessionId))-Number(Boolean(a.sessionId))||a.dueAt.localeCompare(b.dueAt));
  const minutes=Math.max(0,Math.round(profile.weeklyHours*60)),daily=profile.dailyMinutes??Math.min(240,minutes),days=new Set(profile.studyDays??[0,1,2,3,4,5,6]);
- const today=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
- const target=/^\d{4}-\d{2}-\d{2}$/.test(profile.targetDate)?profile.targetDate:undefined;
- const slots:{date:string;remaining:number}[]=[];for(let offset=0;offset<7;offset++){const day=new Date(today.getTime()+offset*86400000),date=day.toISOString().slice(0,10);if(days.has(day.getUTCDay())&&(!target||date<=target))slots.push({date,remaining:daily});}
+ const schedulingTimezone=normalizeTimeZone(profile.timeZone),today=localDateKey(now,schedulingTimezone);
+ const target=isCalendarDate(profile.targetDate)?profile.targetDate:undefined;
+ const slots:{date:string;remaining:number}[]=[];for(let offset=0;offset<7;offset++){const date=addCalendarDays(today,offset);if(days.has(calendarWeekday(date))&&(!target||date<=target))slots.push({date,remaining:daily});}
  let remaining=minutes;const scheduled:LearningTask[]=[],calendar:{taskId:string;title:string;date:string;minutes:number}[]=[],reasons=new Map<string,string>();
  for(const task of outstanding){
   if(task.planState==='deferred'){reasons.set(task.id,task.planReason||'You deferred this assignment; the saved work is retained.');continue;}
@@ -57,13 +58,13 @@ export function buildLearningPlan(profile:Profile,interviews:Interview[],tasks:L
   if(prerequisites.length){reasons.set(task.id,'Complete the prerequisite task before this harder drill. Completion orders work; it does not certify competence.');continue;}
   if(scheduled.length>=5){reasons.set(task.id,'Retained in backlog so the next-action set stays small.');continue;}
   const slot=slots.find(day=>day.remaining>=task.durationMinutes);
-  if(task.durationMinutes>remaining||!slot){reasons.set(task.id,target&&target<today.toISOString().slice(0,10)?'Interview date has passed. Update your target date to schedule more work.':'Retained in backlog; no remaining study day fits this full estimate before the interview within your daily and weekly limits.');continue;}
+  if(task.durationMinutes>remaining||!slot){reasons.set(task.id,target&&target<today?'Interview date has passed. Update your target date to schedule more work.':'Retained in backlog; no remaining study day fits this full estimate before the interview within your daily and weekly limits.');continue;}
   slot.remaining-=task.durationMinutes;remaining-=task.durationMinutes;scheduled.push(task);calendar.push({taskId:task.id,title:task.title,date:slot.date,minutes:task.durationMinutes});reasons.set(task.id,'Fits your current study days, daily/weekly budget and interview date.');
  }
  const backlog=outstanding.filter(task=>!scheduled.some(entry=>entry.id===task.id));
  return {
   ...(targetReference?{targetReference}:{}),generatedAt:now.toISOString(),weeklyMinutes:minutes,completedInterviews:completed.length,independentInterviews:independent.length,
-  signals,outstanding,backlog,calendar,schedulingTimezone:'UTC',recommended:[],scheduledMinutes:scheduled.reduce((sum,task)=>sum+task.durationMinutes,0),
+  signals,outstanding,backlog,calendar,schedulingTimezone,recommended:[],scheduledMinutes:scheduled.reduce((sum,task)=>sum+task.durationMinutes,0),
   decisions:outstanding.map(task=>({taskId:task.id,action:scheduled.some(entry=>entry.id===task.id)?'keep':'defer',reason:reasons.get(task.id)!})),
   schedule:scheduled.map(task=>({title:task.title,count:1,minutesEach:task.durationMinutes})),
   note:'Coaching signals are not hiring predictions. A trend requires three novel, source-supported, certain items for the same competency and difficulty, resolved evaluator/model and rubric across distinct independent exam sessions. Repeated exposure, unresolved identities and round-level similarity do not establish improvement or retention. Sparse evidence is insufficient evidence.'

@@ -1,0 +1,40 @@
+<details class="resume-editor">
+  <summary>Résumé revisions for this target</summary>
+  <p>Select and reorder existing statements from an immutable base. To add missing facts, edit and review your profile résumé first, then save a new base.</p>
+  <div class="actions">
+    <button type="button" [disabled]="busy" (click)="refresh()">Refresh résumé library</button>
+    <button type="button" [disabled]="busy || !profile?.confirmed || !profile?.resumeText" (click)="saveBase()">Save immutable résumé base</button>
+  </div>
+  @if(error){<p role="alert" class="error">{{error}} Your line selection is preserved; review the current target before retrying.</p>}
+  @if(message){<p role="status">{{message}}</p>}
+  @if(busy){<p role="status">Saving or loading résumé library…</p>}
+  <label>Original résumé base
+    <select [ngModel]="baseId" (ngModelChange)="chooseBase($event)" [ngModelOptions]="{standalone:true}" [disabled]="busy">
+      <option value="">Choose a saved base</option>
+      @for(item of bases;track item.id){<option [value]="item.id">{{item.createdAt}} · {{item.sourceHash.slice(0,8)}}</option>}
+    </select>
+  </label>
+  @if(base){
+    <fieldset [disabled]="busy"><legend>Choose complete original lines (up to 100)</legend>
+      <div class="source-lines">@for(line of lines;track line.start){<label class="line"><input type="checkbox" [checked]="isSelected(line)" [disabled]="!isSelected(line) && selected.length >= 100" (change)="toggle(line)"><span>{{line.number}}. {{line.text}}</span></label>}</div>
+    </fieldset>
+    <p>Selected order: {{selected.length}} lines. Unselected lines are omitted.</p>
+    <ol>@for(line of selected;track line.start;let i=$index){<li><span>{{line.text}}</span><div class="actions"><button type="button" [disabled]="busy || i===0" (click)="move(i,-1)" [attr.aria-label]="'Move source line '+line.number+' up'">Move up</button><button type="button" [disabled]="busy || i===selected.length-1" (click)="move(i,1)" [attr.aria-label]="'Move source line '+line.number+' down'">Move down</button></div></li>}</ol>
+    <div class="comparison"><section><h4>Original</h4><pre>{{base?.text}}</pre></section><section><h4>Proposed selection</h4><pre>{{preview || 'Select lines above to preview.'}}</pre></section></div>
+    <button type="button" [disabled]="busy || !selected.length || !packet?.id || packet?.archivedAt" (click)="createProposal()">Create résumé proposal</button>
+  }
+  @for(item of currentProposals;track item.id){
+    <details class="proposal"><summary>{{item.status}} · {{item.createdAt}} · target version {{item.expectedVersion}}</summary>
+      <p>Only the selected statements below are retained, in the proposed order. Check that omissions and reordering preserve their meaning.</p>
+      <div class="comparison"><section><h4>Immutable original</h4><pre>{{original(item)}}</pre></section><section><h4>Exact proposal</h4><pre>{{item.text}}</pre></section></div>
+      @if(item.status==='proposed'){
+        <label class="line"><input type="checkbox" [(ngModel)]="reviewed[item.id]" [ngModelOptions]="{standalone:true}" [disabled]="busy">I compared both texts and approve these statements as accurate.</label>
+        <div class="actions"><button type="button" [disabled]="busy || !reviewed[item.id] || packet?.version!==item.expectedVersion || packet?.archivedAt" (click)="decide(item,'approve')">Approve résumé proposal</button><button type="button" [disabled]="busy" (click)="decide(item,'reject')">Reject proposal</button></div>
+        @if(packet?.version!==item.expectedVersion){<p>The target changed. Create a new proposal for its current version.</p>}
+      }
+      @if(item.status==='approved'){<div class="actions"><button type="button" [disabled]="busy || packet?.archivedAt" (click)="attach(item)">Attach approved résumé to target</button><button type="button" [disabled]="busy" (click)="download(item)">Download exact text</button></div>}
+      <button type="button" [disabled]="busy" (click)="remove('proposals',item.id)">Delete library proposal</button>
+    </details>
+  } @empty {<p>No résumé proposals loaded for this target.</p>}
+  <details><summary>Manage saved bases</summary><p>Delete dependent proposals first. Attached revisions must be detached from their target before deletion.</p>@for(item of bases;track item.id){<div class="actions"><span>{{item.createdAt}} · {{item.sourceHash.slice(0,8)}}</span><button type="button" [disabled]="busy" (click)="remove('bases',item.id)">Delete base</button></div>}</details>
+</details>

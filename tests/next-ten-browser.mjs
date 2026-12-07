@@ -184,7 +184,11 @@ try {
 
   await page.goto(base+'/#/learning/library');await button('Build a question set / target packet').click();
   const disclosure=page.getByText('Question coverage and review limits',{exact:true});await disclosure.click();
-  assert.match(await page.locator('.question-coverage').innerText(),/domain-reviewed prompts/);assert.match(await page.locator('.question-coverage').innerText(),/difficulty not calibrated/);assert.match(await page.locator('.question-coverage').innerText(),/needs more unseen material/);
+  const coverageText=await page.locator('.question-coverage').innerText();
+  assert.match(coverageText,/51 original prompts · 0 domain-reviewed prompts/);
+  assert.match(coverageText,/difficulty not calibrated/);
+  assert.match(coverageText,/can leave insufficient unseen material/);
+  assert.match(coverageText,/variant equivalence is unvalidated/);
   await noOverflow('coverage disclosure');await page.screenshot({path:`${output}/coverage-390.png`,fullPage:true});
   checks.push('Coverage disclosure lists inventory, domain-review limits, unseen-material shortage and uncalibrated difficulty.');
   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);

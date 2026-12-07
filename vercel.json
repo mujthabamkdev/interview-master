@@ -1,13 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "angular",
+  "git": {
+    "deploymentEnabled": false
+  },
   "installCommand": "npm ci",
   "buildCommand": "npm run build:web",
-  "outputDirectory": "dist/web/browser",
-  "git": {
-    "deploymentEnabled": {
-      "codex/mc04-11-visible-interviewer": false,
-      "main": false
-    }
-  }
+  "outputDirectory": "dist/web/browser"
 }

@@ -1,3 +1,4 @@
+import {buildDeliveryMetrics} from '../shared/delivery-metrics.js';
 import {catalogExposuresSchema,registerCatalogExposureRoutes} from './question-exposure.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
@@ -9,7 +10,7 @@ import type { RecallCheck } from './diagnostics.js';
 import { goalFingerprint } from './learner-identity.js';
 import { targetReferenceSchema } from '../shared/target-packets.js';
 import { resolvePacket, packetReference } from './target-packets.js';
-import { companyProcessGuides, rolePacks, selectRolePacks } from '../shared/role-packs.js';
+import { companyProcessGuides, rolePacks, selectRolePacks } from './role-packs.js';
 import { appendLearnerObservation, rebuildLearnerState } from './learner-evidence.js';
 
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -196,7 +197,8 @@ export async function registerPracticeRoutes(app: FastifyInstance, store: VaultS
   registerCatalogExposureRoutes(app,store);
   const sameTarget=(left:z.infer<typeof targetReferenceSchema>,right:z.infer<typeof targetReferenceSchema>)=>left.id===right.id&&left.version===right.version&&left.contentHash===right.contentHash;
   const practiceTarget=(owner:string,raw:unknown)=>{const {targetPacketId,expectedVersion}=z.object({targetPacketId:z.uuid().optional(),expectedVersion:z.coerce.number().int().positive().optional()}).parse(raw);if(Boolean(targetPacketId)!==Boolean(expectedVersion))throw Object.assign(new Error('Choose a target and its reviewed revision together.'),{statusCode:400});if(!targetPacketId)return undefined;const profile=store.get<Profile>(owner,'profile','main');if(!profile)throw Object.assign(new Error('Profile not found.'),{statusCode:404});return packetReference(resolvePacket(store,owner,targetPacketId,expectedVersion!,profile,'adaptive').snapshot);};
-  app.get('/api/role-packs', async request => ({ packs:rolePacks, selected:selectRolePacks(store.get(request.ownerId,'profile','main')), companyProcessGuides, note:'Original discussion prompts and rubrics. Linked sources ground lessons; they are not copied question banks. Only explicitly listed exercises have executable environments.' }));
+  const publicPacks=(packs:typeof rolePacks)=>packs.map(pack=>({...pack,competencies:pack.competencies.map(({questionItems,...competency})=>competency)}));
+  app.get('/api/role-packs', async request => ({ packs:publicPacks(rolePacks), selected:publicPacks(selectRolePacks(store.get(request.ownerId,'profile','main'))), companyProcessGuides, note:'Original discussion prompts and rubrics. Linked sources ground lessons; they are not copied question banks. Only explicitly listed exercises have executable environments.' }));
   app.get('/api/practice',async request=>{const state=exportPracticeState(store,request.ownerId),target=practiceTarget(request.ownerId,request.query);return {...state,...(target?{stories:state.stories.filter(story=>!story.targetReference||sameTarget(story.targetReference,target)),targetReference:target}:{}),browserTestVersions:browserTestVersions()};});
   app.get('/api/practice/measurements',async request=>{
     if(!store.get<z.infer<typeof consentSchema>>(request.ownerId,'outcome-consent','main')?.enabled)throw Object.assign(new Error('Choose learning-outcome collection before viewing source-linked measurements.'),{statusCode:409});
@@ -234,8 +236,14 @@ export async function registerPracticeRoutes(app: FastifyInstance, store: VaultS
     if(!interview)throw Object.assign(new Error('Interview not found.'),{statusCode:404});
     if(interview.status!=='completed')throw Object.assign(new Error('Complete the interview before requesting delivery coaching.'),{statusCode:409});
     const result=deliveryFor(interview,store.list<z.infer<typeof correctionSchema>>(request.ownerId,'corrections').filter(item=>item.interviewId===interviewId));
-    return store.put(request.ownerId,'delivery',result.id,result);
+    const corrected=store.list<z.infer<typeof correctionSchema>>(request.ownerId,'corrections').filter(item=>item.interviewId===interviewId);
+    const sources=interview.turns.filter(turn=>turn.answer?.trim()).map(turn=>({turnId:turn.id,text:corrected.find(item=>item.turnId===turn.id)?.text??turn.answer!,correctionId:corrected.find(item=>item.turnId===turn.id)?.id}));
+    const metrics=buildDeliveryMetrics({consent:true,transcript:sources.map(item=>item.text).join('\n'),sourceHash:hash(sources)});
+    // Timing has no trusted voiced spans in saved transcripts; never infer acoustics from elapsed call time.
+    store.put(request.ownerId,'delivery',result.id,result);
+    return {...result,metrics};
   });
+  app.delete('/api/practice/delivery/:id',async request=>{const {id}=z.object({id:bounded(100).min(1)}).parse(request.params);store.delete(request.ownerId,'delivery',id);return {ok:true};});
   app.put('/api/practice/corrections',async request=>{
     const input=z.object({interviewId:bounded(100).min(1),turnId:bounded(100).min(1),text:bounded(18000).min(1)}).strict().parse(request.body),interview=store.get<Interview>(request.ownerId,'interviews',input.interviewId);
     if(!interview?.turns.some(turn=>turn.id===input.turnId&&turn.answer!==undefined))throw Object.assign(new Error('Submitted answer not found.'),{statusCode:404});
