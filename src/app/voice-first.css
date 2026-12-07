@@ -315,3 +315,16 @@
 .rehearsal-controls video { display: block; width: min(100%, 480px); max-height: 320px; margin-block: .75rem; background: #111; }
 
 .question-work-sample-reference p { font-size: 14px; }
+
+/* Compact room status; device actions remain explicit user gestures. */
+.live-timer-pill { display:inline-flex; align-items:center; gap:8px; font-variant-numeric:tabular-nums; }
+.live-status-dot { width:8px; height:8px; border-radius:50%; background:#52c41a; }
+.live-status-dot.is-paused { background:#a6a3b0; }
+.room-toolbar { flex-wrap:wrap; }
+.report-section-block { scroll-margin-top:90px; }
+.report-section-block:focus-visible { outline:2px solid var(--accent-ink); outline-offset:4px; }
+
+.stage-corner-tools { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.room-transcript-drawer { max-height:45dvh; overflow:auto; padding:12px 16px; border:1px solid #dfe2e8; border-radius:12px; background:#fff; }
+.room-transcript-drawer:not([open]) { padding-block:8px; }
+@media(max-width:640px) { .stage-corner-tools { justify-content:flex-start; } .room-toolbar { gap:8px; } }

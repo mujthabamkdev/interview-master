@@ -34,7 +34,8 @@ export function registerLiveMediaRoutes(
 ): LiveSessionBridge {
   const records = new Map<string, ManagedRecord>();
   const byInterview = new Map<string, string>();
-  const openingInterviews = new Set<string>();
+  const openingInterviews = new Map<string, { ownerId: string; valid: boolean }>();
+  let stopped = false;
   const contexts = new Map<string, LiveMediaTransportContext>();
 
   const provider = createLiveMediaSessionProvider({
@@ -73,17 +74,32 @@ export function registerLiveMediaRoutes(
       turnId: z.string().trim().min(1).max(100).optional(),
       phase: z.enum(['listening', 'speaking']).optional(),
     }).strict().parse(request.body);
+    if (stopped) return reply.code(409).send({ error: 'Live sessions are shutting down.' });
     const interview = store.get<Interview>(request.ownerId, 'interviews', input.interviewId);
     if (!interview) return reply.code(404).send({ error: 'Interview not found.' });
     if (interview.status !== 'active') return reply.code(409).send({ error: 'This interview is complete.' });
     const key = `${request.ownerId}:${input.interviewId}`;
     if (openingInterviews.has(key)) return reply.code(409).send({ error: 'A live session is already opening for this interview.' });
-    openingInterviews.add(key);
+    const pending = { ownerId: request.ownerId, valid: true };
+    openingInterviews.set(key, pending);
     try {
       const existingId = byInterview.get(key);
       if (existingId) await cleanup(existingId, 'superseded');
+      if (!pending.valid) return reply.code(409).send({ error: 'Live session opening was cancelled.' });
       const sessionId = `live-${randomUUID()}`;
       const session = await provider.open({ sessionId });
+      // Teardown can run while the transport opens, before a record exists.
+      // Close that transport instead of publishing a late session. Check the
+      // token first because shutdown may already have closed the store.
+      if (!pending.valid) {
+        await session.close('opening cancelled');
+        return reply.code(409).send({ error: 'Live session opening was cancelled.' });
+      }
+      const currentInterview = store.get<Interview>(request.ownerId, 'interviews', input.interviewId);
+      if (!currentInterview || currentInterview.status !== 'active') {
+        await session.close('interview no longer active');
+        return reply.code(409).send({ error: 'This interview is no longer active.' });
+      }
       const context = contexts.get(sessionId)!;
       const record: ManagedRecord = {
         ownerId: request.ownerId,
@@ -100,7 +116,7 @@ export function registerLiveMediaRoutes(
       });
       records.set(sessionId, record);
       byInterview.set(key, sessionId);
-      const turnId = input.turnId ?? interview.turns.at(-1)?.id ?? randomUUID();
+      const turnId = input.turnId ?? currentInterview.turns.at(-1)?.id ?? randomUUID();
       const initialPhase = input.phase ?? 'speaking';
       context.emit({ type: 'state', eventId: nextEventId(record), timestampMs: Date.now(), phase: 'listening', turnId });
       if (initialPhase === 'speaking') {
@@ -222,14 +238,20 @@ export function registerLiveMediaRoutes(
       }
     },
     async closeInterviewSession(ownerId, interviewId, reason = 'interview closed') {
-      const id = byInterview.get(`${ownerId}:${interviewId}`);
+      const key = `${ownerId}:${interviewId}`;
+      const pending = openingInterviews.get(key);
+      if (pending) pending.valid = false;
+      const id = byInterview.get(key);
       if (id) await cleanup(id, reason);
     },
     async closeOwnerSessions(ownerId, reason = 'owner data deleted') {
+      for (const pending of openingInterviews.values()) if (pending.ownerId === ownerId) pending.valid = false;
       const ids = [...records.values()].filter(r => r.ownerId === ownerId).map(r => r.session.id);
       await Promise.all(ids.map(id => cleanup(id, reason)));
     },
     async closeAll(reason = 'server shutdown') {
+      stopped = true;
+      for (const pending of openingInterviews.values()) pending.valid = false;
       const ids = [...records.keys()];
       await Promise.all(ids.map(id => cleanup(id, reason)));
     },

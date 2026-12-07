@@ -234,3 +234,50 @@ test('overlapping opens cannot orphan a live session outside interview cleanup',
     assert.equal(reopened.statusCode, 200);
   } finally { await bridge.closeAll(); store.close(); }
 });
+
+
+for (const scope of ['interview', 'owner', 'shutdown'] as const) {
+  test(`${scope} teardown invalidates pending opens before they can publish sessions`, async () => {
+    type Handler = (request: any, reply: any) => Promise<any>;
+    const handlers = new Map<string, Handler>();
+    const app = {
+      post(path: string, handler: Handler) { handlers.set(`POST ${path}`, handler); },
+      get(path: string, handler: Handler) { handlers.set(`GET ${path}`, handler); },
+      delete(path: string, handler: Handler) { handlers.set(`DELETE ${path}`, handler); },
+      addHook() {},
+    } as unknown as FastifyInstance;
+    const store = new VaultStore(':memory:', Buffer.alloc(32, 10));
+    const requests = [
+      { ownerId: 'owner', body: { interviewId: 'interview' } },
+      { ownerId: 'owner', body: { interviewId: 'another-interview' } },
+      { ownerId: 'other-owner', body: { interviewId: 'interview' } },
+    ];
+    for (const request of requests) store.put(request.ownerId, 'interviews', request.body.interviewId, { status: 'active', turns: [{ id: 'turn-1' }] });
+    const bridge = registerLiveMediaRoutes(app, store);
+    const reply = () => ({ statusCode: 200, code(value: number) { this.statusCode = value; return this; }, send(body: unknown) { return body; } });
+    try {
+      const open = handlers.get('POST /api/live-sessions')!;
+      const replies = requests.map(() => reply());
+      // Calling the handlers starts provider.open, which yields before records
+      // are registered. Teardown runs inside that deterministic overlap.
+      const pending = requests.map((request, index) => open(request, replies[index]));
+      const closed = scope === 'interview' ? bridge.closeInterviewSession('owner', 'interview')
+        : scope === 'owner' ? bridge.closeOwnerSessions('owner') : bridge.closeAll();
+      const sessions = await Promise.all(pending);
+      await closed;
+      const expected = scope === 'interview' ? [409, 200, 200] : scope === 'owner' ? [409, 409, 200] : [409, 409, 409];
+      assert.deepEqual(replies.map(response => response.statusCode), expected);
+      for (let index = 0; index < sessions.length; index++) {
+        if (expected[index] === 409) assert.equal(sessions[index].sessionId, undefined, 'Teardown must not return a usable late session');
+        else {
+          const response = reply();
+          await handlers.get('GET /api/live-sessions/:id')!({ ownerId: requests[index]!.ownerId, params: { id: sessions[index].sessionId } }, response);
+          assert.equal(response.statusCode, 200, 'Unrelated owners/interviews remain connected');
+        }
+      }
+      const reopened = reply();
+      await open(requests[0], reopened);
+      assert.equal(reopened.statusCode, scope === 'shutdown' ? 409 : 200, 'Only shutdown permanently stops future opens');
+    } finally { await bridge.closeAll(); store.close(); }
+  });
+}

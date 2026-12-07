@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LocalModels } from '../server/local-models.js';
+import { PRACTICE_LANGUAGE_PROMPT } from '../shared/practice-language.js';
 const env = { INTERVIEW_DEPLOYMENT: 'local', PATH: '' };
 const response = (value: unknown) => new Response(JSON.stringify(value));
 function fixture(show: unknown = { capabilities: ['completion'] }) { const calls: {
@@ -145,7 +146,7 @@ test('local opening uses the production prompt and rejects unsupported assessmen
     let prompt: string | undefined, schema: unknown;
     const invoke = t.mock.method(localModels, 'invoke', async (_model, text, format) => { prompt = text; schema = format; return { value: opening }; });
     const result = await generateTurn(input);
-    assert.equal(prompt, p.promptFor(input));
+    assert.equal(prompt, PRACTICE_LANGUAGE_PROMPT + '\n' + p.promptFor(input));
     assert.equal(schema, p.interviewSchemaFor(input));
     assert.equal(result.question, opening.question);
     assert.equal(result.assessment.status, 'not_assessed');

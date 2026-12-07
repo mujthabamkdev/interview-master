@@ -28,10 +28,10 @@ try {
 
   const errors = [], outside = [], coachRequests = [];
   const spokenInputs = [
-    'Voice Onboarding Candidate.',
-    'Backend engineer.',
+    'Voice Onboarding Candidate',
+    'Backend engineer',
     'April 1, 2027.',
-    'about 5 hours a week.',
+    'five hours a week.',
     'Help me plan cancellation drills before Friday.',
     'What should I test first on an idempotent API?',
   ];
@@ -72,7 +72,7 @@ try {
     };
     Object.defineProperty(window, 'speechSynthesis', {
       value: {
-        getVoices: () => [{ localService: true, lang: 'en-US', name: 'Device fixture voice' }],
+        getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Ava (Enhanced)', voiceURI: 'fixture-enhanced-ava' }],
         cancel() { fixture.cancels++; fixture.currentSpeech = null; },
         speak(utterance) { fixture.voices.push(utterance.text); fixture.currentSpeech = utterance; },
       },
