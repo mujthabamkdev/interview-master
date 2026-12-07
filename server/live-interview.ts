@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
-import { LIVE_VOICE_FRAME_BYTES, LIVE_VOICE_FRAME_MS, LIVE_VOICE_INPUT_BYTES, LIVE_VOICE_MAX_SECONDS, type LiveVoiceEvent } from '../shared/live-voice.js';
+import { LIVE_VOICE_PREPARATION_TIMEOUT_MS, LIVE_VOICE_FRAME_BYTES, LIVE_VOICE_FRAME_MS, LIVE_VOICE_INPUT_BYTES, LIVE_VOICE_MAX_SECONDS, type LiveVoiceEvent } from '../shared/live-voice.js';
 import type { Interview, Turn } from '../shared/types.js';
 import type { CandidateCaption, LiveVoiceEngine } from './live-voice-engine.js';
 import { liveInterviewPrompt, type LiveInterviewContext } from './live-interview-prompt.js';
@@ -149,7 +149,7 @@ export function registerLiveInterview(
       return;
     }
     call = { owner, id: interview.id, end };
-    watch(30_000, 'Live voice took too long to connect. Reconnect or use typing.');
+    watch(LIVE_VOICE_PREPARATION_TIMEOUT_MS, 'Live voice took too long to connect. Reconnect or use typing.');
     socket.once('close', () => end(true));
     socket.once('error', () => end(true));
     socket.on('message', (data, binary) => {

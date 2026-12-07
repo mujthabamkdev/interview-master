@@ -8,6 +8,7 @@ import { registerLiveInterview } from '../server/live-interview.js';
 import { buildApp } from '../server/index.js';
 import { LiveVoiceEngine } from '../server/live-voice-engine.js';
 import { VaultStore } from '../server/store.js';
+import { LIVE_VOICE_PREPARATION_TIMEOUT_MS } from '../shared/live-voice.js';
 import type { Interview, Profile } from '../shared/types.js';
 
 const profile: Profile = { name: 'Candidate', role: 'Backend Engineer', experience: 'Four years', employer: 'Example',
@@ -202,3 +203,60 @@ test('reconnecting uses corrected current turns and excludes learner memory from
   assert.equal(reconnectedOldGoal.session.recentTurns[0].answer, 'CORRECTED_CURRENT_ANSWER');
   assert.deepEqual(store.get<Interview>(owner, 'interviews', active.id)!.turns, active.turns);
 });
+
+
+for (const becomesReady of [true, false]) {
+  test(`server preparation ${becomesReady ? 'accepts readiness after 30 seconds' : 'times out, releases the worker and ignores late readiness'}`, async t => {
+    const app = Fastify();
+    await app.register(websocket);
+    normalizeInjectedUpgrade(app);
+    app.decorateRequest('ownerId', '');
+    app.decorateRequest('liveVoiceAuthorized');
+    app.addHook('onRequest', async request => {
+      request.ownerId = 'owner-a';
+      request.liveVoiceAuthorized = () => true;
+    });
+    let output!: Parameters<LiveVoiceEngine['open']>[1];
+    let releases = 0;
+    const engine = {
+      open(_prompt: string, callbacks: typeof output) { output = callbacks; return true; },
+      async release() { releases++; return true; },
+      send() { throw new Error('No microphone audio in preparation regression'); },
+      shutdown() {},
+    } as unknown as LiveVoiceEngine;
+    const current = session('preparation');
+    const stop = registerLiveInterview(app, engine, () => current,
+      () => { throw new Error('No audio must not persist a transcript'); }, () => true);
+    t.after(async () => { await stop('owner-a'); await app.close(); });
+    await app.ready();
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const socket = await app.injectWS('/api/interviews/preparation/live-voice', { headers: { host: 'localhost' } });
+    const events: { type: string; message?: string }[] = [];
+    socket.on('message', data => events.push(JSON.parse(data.toString())));
+    t.mock.timers.tick(30_340);
+    await nextTick();
+    assert.equal(releases, 0, 'Preparation remains active beyond the old 30-second cutoff');
+    assert.deepEqual(events, []);
+    if (becomesReady) {
+      output.ready();
+      await nextTick();
+      assert.deepEqual(events, [{ type: 'ready' }]);
+      assert.equal(releases, 0);
+    } else {
+      t.mock.timers.tick(LIVE_VOICE_PREPARATION_TIMEOUT_MS - 30_340 - 1);
+      assert.equal(releases, 0);
+      t.mock.timers.tick(1);
+      await nextTick();
+      assert.equal(releases, 1);
+      assert.equal(events.length, 1);
+      assert.equal(events[0]!.type, 'error');
+      assert.match(events[0]!.message!, /too long to connect/);
+      output.ready();
+      await nextTick();
+      assert.equal(events.length, 1, 'Late readiness cannot revive an ended call');
+    }
+    await stop('owner-a');
+    socket.terminate();
+    assert.equal(releases, 1, 'Cleanup releases the worker exactly once');
+  });
+}

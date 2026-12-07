@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LiveInterviewCall, type LiveCallState } from '../src/app/live-interview-call.js';
-import { LIVE_VOICE_SAMPLE_RATE } from '../shared/live-voice.js';
+import { LIVE_VOICE_PREPARATION_TIMEOUT_MS, LIVE_VOICE_SAMPLE_RATE } from '../shared/live-voice.js';
 
 // Synthetic audio and socket only: no permissions, model, provider, or network.
 function fixture(deferredPermission = false) {
@@ -146,5 +146,42 @@ test('avatar level is bounded, silent off playback, and cleared on disconnect an
     f.call.stop();
     activity({ type: 'playback-level', level: 1 });
     assert.equal(f.state.interviewerLevel, 0, 'Late audio events cannot revive the avatar');
+  } finally { f.restore(); }
+});
+
+
+test('readiness after 30 seconds connects within the shared preparation deadline', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture();
+  try {
+    await f.call.start('/api/interviews/synthetic/live-voice', 'fixture-token');
+    t.mock.timers.tick(30_340);
+    assert.equal(f.state.phase, 'connecting');
+    f.sockets[0]!.message({ type: 'ready' });
+    assert.equal(f.state.phase, 'connected');
+    t.mock.timers.tick(LIVE_VOICE_PREPARATION_TIMEOUT_MS + 5_000);
+    assert.equal(f.state.phase, 'connected', 'Readiness clears the connection watchdog');
+    assert.equal(f.stopped, 0);
+  } finally { f.restore(); }
+});
+
+test('client preparation deadline releases audio and ignores a late ready callback', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture();
+  try {
+    await f.call.start('/api/interviews/synthetic/live-voice', 'fixture-token');
+    const socket = f.sockets[0]!;
+    const lateMessage = socket.onmessage!;
+    t.mock.timers.tick(LIVE_VOICE_PREPARATION_TIMEOUT_MS + 4_999);
+    assert.equal(f.state.phase, 'connecting', 'Client allows the server deadline plus transport margin');
+    t.mock.timers.tick(1);
+    assert.equal(f.state.phase, 'error');
+    assert.match(f.state.error, /too long to connect/);
+    assert.equal(f.stopped, 1);
+    assert.equal(f.closed, 1);
+    assert.equal(socket.readyState, 3);
+    lateMessage({ data: JSON.stringify({ type: 'ready' }) });
+    assert.equal(f.state.phase, 'error');
+    assert.equal(f.worklets.length, 0);
   } finally { f.restore(); }
 });

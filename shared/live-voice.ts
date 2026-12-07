@@ -4,6 +4,8 @@ export const LIVE_VOICE_FRAME_MS = 80;
 export const LIVE_VOICE_FRAME_BYTES = LIVE_VOICE_SAMPLE_RATE * LIVE_VOICE_FRAME_MS / 1000 * 2;
 export const LIVE_VOICE_INPUT_BYTES = LIVE_VOICE_FRAME_BYTES + 1;
 export const LIVE_VOICE_MAX_SECONDS = 120 * 60;
+// Context preparation can exceed 30 seconds on a warm local worker.
+export const LIVE_VOICE_PREPARATION_TIMEOUT_MS = 60_000;
 
 export type LiveVoiceStatus = 'warming' | 'ready' | 'unavailable';
 

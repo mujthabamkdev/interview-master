@@ -1,4 +1,4 @@
-import { LIVE_VOICE_FRAME_BYTES, LIVE_VOICE_INPUT_BYTES, LIVE_VOICE_PROTOCOL, LIVE_VOICE_SAMPLE_RATE, type LiveVoiceEvent } from '../../shared/live-voice';
+import { LIVE_VOICE_PREPARATION_TIMEOUT_MS, LIVE_VOICE_FRAME_BYTES, LIVE_VOICE_INPUT_BYTES, LIVE_VOICE_PROTOCOL, LIVE_VOICE_SAMPLE_RATE, type LiveVoiceEvent } from '../../shared/live-voice';
 
 export interface LiveCallState {
   phase: 'off' | 'connecting' | 'connected' | 'error';
@@ -65,7 +65,7 @@ export class LiveInterviewCall {
       const tracks = stream.getAudioTracks();
       if (!tracks.length) throw new Error('No microphone was found.');
       for (const track of tracks) track.addEventListener('ended', () => fail('The microphone disconnected. Reconnect or continue by typing.'), { once: true });
-      this.timer = setTimeout(() => fail('The call took too long to connect. Reconnect or continue by typing.'), 35_000);
+      this.timer = setTimeout(() => fail('The call took too long to connect. Reconnect or continue by typing.'), LIVE_VOICE_PREPARATION_TIMEOUT_MS + 5_000);
       await Promise.all([resume, context.audioWorklet.addModule(new URL('live-voice-worklet.js?v=avatar-output-1', document.baseURI))]);
       if (!active()) return;
 
