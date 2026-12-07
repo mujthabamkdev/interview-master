@@ -29,7 +29,7 @@ try {
  await page.locator('.packet-setup select').nth(1).selectOption('candidate');await page.getByLabel('Number of questions',{exact:true}).fill('1');
  const opening=page.waitForResponse(r=>r.url().endsWith('/api/interviews')&&r.request().method()==='POST');
  await page.getByRole('button',{name:'Start text drill',exact:true}).click();const started=await (await opening).json();assert.equal(started.targetPacket.packet.id,packet.id);assert.equal(started.targetPacket.packet.version,2);assert.equal(started.targetPacket.questionMode,'candidate');assert.equal(started.turns[0].question,'How do you protect a cancellation boundary?');await page.locator('#answer').waitFor();
- await page.getByText('Optional local candidate rehearsal',{exact:true}).click();assert.equal(await page.evaluate(()=>window.__capture),0);
+ await page.getByRole('button',{name:'Local camera rehearsal',exact:true}).click();assert.equal(await page.evaluate(()=>window.__capture),0);
  assert.equal(await page.getByRole('button',{name:'Start local rehearsal',exact:true}).isDisabled(),true);
  await page.getByLabel('Allow camera for this rehearsal',{exact:true}).check();await page.getByRole('button',{name:'Start local rehearsal',exact:true}).click();
  await page.locator('.rehearsal-controls [role=alert]').waitFor();assert.equal(await page.evaluate(()=>window.__capture),1,'Explicit rehearsal start alone requests media');
