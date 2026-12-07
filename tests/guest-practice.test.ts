@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GUEST_ANSWER_LIMIT, GUEST_EXPERIENCE_LEVELS, GUEST_QUESTIONS, guestCoverage, validGuestAnswer, validGuestDetails } from '../shared/guest-practice.js';
+import { GUEST_ANSWER_LIMIT, GUEST_EXPERIENCE_LEVELS, GUEST_QUESTIONS, guestCoverage, guestAnswerExport, validGuestAnswer, validGuestDetails } from '../shared/guest-practice.js';
 
 const details = { name: 'Sam', role: 'Engineer', experience: GUEST_EXPERIENCE_LEVELS[0] };
 test('guest details require three bounded fields and a known experience level', () => {
@@ -21,4 +21,26 @@ test('fixed default interview coverage measures only valid answers within five q
   assert.deepEqual(guestCoverage(['A', ' ', 'B']), { answered: 2, total: 5, percent: 40 });
   assert.deepEqual(guestCoverage(Array(9).fill('A')), { answered: 5, total: 5, percent: 100 });
   assert.equal(guestCoverage(['x'.repeat(GUEST_ANSWER_LIMIT + 1)]).answered, 0);
+});
+
+test('guest export preserves exact text and labels draft and missing answers without exporting identity', () => {
+  const answer = '  My example\n<script>literal</script>  ';
+  const draft = ' unfinished\n草稿 ';
+  const exported = guestAnswerExport([answer, ''], draft, 2);
+  assert.ok(exported.includes('Answer:\n' + answer));
+  assert.ok(exported.includes('Answer (draft, not submitted):\n' + draft));
+  assert.equal((exported.match(/empty \/ not answered/g) ?? []).length, 3);
+  for (const question of GUEST_QUESTIONS) assert.ok(exported.includes(question.prompt));
+  assert.ok(!exported.includes('score:'));
+  assert.ok(!exported.includes(details.name));
+  assert.equal(guestAnswerExport([]).includes('draft, not submitted'), false);
+});
+
+test('guest export retains the full maximum-length candidate answer and draft', () => {
+  const saved = 'a'.repeat(GUEST_ANSWER_LIMIT - 2) + '\n ';
+  const draft = '草'.repeat(GUEST_ANSWER_LIMIT);
+  const text = guestAnswerExport([saved], draft, 1);
+  assert.ok(text.includes('Answer:\n' + saved));
+  assert.ok(text.includes('Answer (draft, not submitted):\n' + draft));
+  assert.equal(text.split(draft).length, 2);
 });

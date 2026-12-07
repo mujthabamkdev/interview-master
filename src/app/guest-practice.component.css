@@ -45,3 +45,7 @@ summary { cursor: pointer; font-weight: 600; }
   form .button, .review-actions .button { width: 100%; }
   textarea { min-height: 220px; }
 }
+
+.export-panel { margin: 24px 0; padding: 16px; border: 1px solid var(--border, #eeedf1); border-radius: 8px; }
+.export-panel .review-actions { margin-top: 0; }
+.export-panel textarea { width: 100%; box-sizing: border-box; margin-top: 12px; white-space: pre-wrap; }
