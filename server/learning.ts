@@ -2,9 +2,10 @@ import { resolvedIdentity } from './learner-evidence.js';
 import { goalFingerprint as profileGoalFingerprint } from './learner-identity.js';
 import { selectRolePacks } from '../shared/role-packs.js';
 import type { LearnerMemory, Interview, LearningTask, Profile } from '../shared/types.js';
+import type { TargetReference } from '../shared/target-packets.js';
 import type { LearnerEvidenceBackup } from '../shared/evidence-contract.js';
 export interface SkillSignal {skill:string; attempts:number; independentAttempts:number; latestScore:number|null; trend:'insufficient_evidence'|'improving'|'plateau'|'needs_review'; evidence:string[];next:string}
-export function buildLearningPlan(profile:Profile,interviews:Interview[],tasks:LearningTask[],now=new Date()) {
+export function buildLearningPlan(profile:Profile,interviews:Interview[],tasks:LearningTask[],now=new Date(),targetReference?:TargetReference) {
  const completed=interviews.filter(s=>s.status==='completed');
  const independent=completed.filter(s=>s.mode==='exam'&&s.integrity.length===0);
  const observed=new Map<string,{score:number;at:string;independent:boolean;quote:string;provider:string;rubric:string;sessionId:string;skill:string;itemId:string;question:string}[]>();
@@ -61,7 +62,7 @@ export function buildLearningPlan(profile:Profile,interviews:Interview[],tasks:L
  }
  const backlog=outstanding.filter(task=>!scheduled.some(entry=>entry.id===task.id));
  return {
-  generatedAt:now.toISOString(),weeklyMinutes:minutes,completedInterviews:completed.length,independentInterviews:independent.length,
+  ...(targetReference?{targetReference}:{}),generatedAt:now.toISOString(),weeklyMinutes:minutes,completedInterviews:completed.length,independentInterviews:independent.length,
   signals,outstanding,backlog,calendar,schedulingTimezone:'UTC',recommended:[],scheduledMinutes:scheduled.reduce((sum,task)=>sum+task.durationMinutes,0),
   decisions:outstanding.map(task=>({taskId:task.id,action:scheduled.some(entry=>entry.id===task.id)?'keep':'defer',reason:reasons.get(task.id)!})),
   schedule:scheduled.map(task=>({title:task.title,count:1,minutesEach:task.durationMinutes})),

@@ -44,7 +44,7 @@ export type LiveVoiceEvent =
   | { type: 'ack'; nextFrameSequence: number }
   | (LiveVoiceIdentity & (
     | { type: 'candidate-activity'; speaking: boolean }
-    | { type: 'caption'; text: string; startMs: number; endMs: number }
+    | { type: 'caption'; text: string; startMs: number; endMs: number; snapshot?: boolean; utteranceStartMs?: number }
     | { type: 'candidate-caption'; text: string; final: boolean; startMs: number; endMs: number }
     | { type: 'state'; phase: LiveVoicePhase }
     | { type: 'interrupted' }

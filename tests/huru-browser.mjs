@@ -31,7 +31,7 @@ try {
   if(u.pathname==='/runtime-config.js')return route.fulfill({contentType:'text/javascript',body:'window.__INTERVIEW_API_BASE__ = "";'});
   if(u.pathname==='/api/speech'&&route.request().method()==='GET') {
    const service=state=>({state,reason:`Synthetic service ${state}`,destination:'companion',languages:['en']});
-   return route.fulfill({json:{ready:transcription==='ready',destination:'companion',playback:'browser',liveVoice:nativeState==='ready'?'ready':nativeState==='warming'?'warming':'unavailable',message:'Synthetic local readiness',...(capabilities?{capabilities:{version:'voice-capabilities-v1',native:service(nativeState),transcription:service(transcription),playback:{...service(playback),engine:'browser'}}}:{})}});
+   return route.fulfill({json:{ready:transcription==='ready',destination:'companion',playback:'browser',liveVoice:nativeState==='ready'?'ready':nativeState==='warming'?'warming':'unavailable',message:'Synthetic local readiness',...(capabilities?{capabilities:{version:'voice-capabilities-v1',native:{...service(nativeState),voices:[{id:'NATF1',name:'Synthetic native',description:'Fixture',engine:'personaplex'}],defaultVoiceId:'NATF1'},transcription:service(transcription),playback:{...service(playback),engine:'browser'}}}:{})}});
   }
   if(u.pathname==='/api/native-labs')return route.fulfill({json:{ready:false,exercises:{},message:'No runner in fixture'}});
   if(u.pathname.includes('live-voice')){native.push(u.pathname);return route.abort();}
@@ -52,7 +52,7 @@ try {
   window.MediaRecorder=class {constructor(stream){this.stream=stream;} static isTypeSupported(){return true;}};
   window.AudioContext=class {state='running';currentTime=0;destination={};resume(){return Promise.resolve();}close(){return Promise.resolve();}createGain(){return {gain:{value:0},connect(){}};}createOscillator(){return {frequency:{value:0},connect(){},start(){window.__qa.tones++;},stop(){this.onended?.();}};}};
   window.AudioWorkletNode=class {};
-  speechSynthesis.getVoices=()=>[{name:'Synthetic voice',lang:'en-US',localService:true}];
+  speechSynthesis.getVoices=()=>[{name:'Enhanced fixture voice',lang:'en-US',localService:true}];
   speechSynthesis.speak=()=>{window.__qa.spoken++;throw new Error('Unrequested synthesis');};
   window.SpeechRecognition=window.webkitSpeechRecognition=class {constructor(){throw new Error('Browser recognition forbidden');}};
  });
