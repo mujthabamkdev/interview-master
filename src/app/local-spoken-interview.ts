@@ -24,6 +24,7 @@ export interface SpokenCaptureSpan { startedAt: number; endedAt: number; }
 interface SpokenCallbacks {
   candidateActivity?(source: CandidateActivitySource): CandidateActivityHandle | undefined | Promise<CandidateActivityHandle | undefined>;
   preferredVoiceURI?(): string | undefined;
+  allowBrowserFallback?(): boolean;
   retentionToken?(): number;
   clip?(clip: Blob, turnId: string, durationMs: number, token: number): void;
   synthesize?(text: string, signal: AbortSignal): Promise<Blob | undefined>;
@@ -622,14 +623,16 @@ export class LocalSpokenInterview {
           if (active()) this.#playbackEnded(generation, active);
           return;
         }
-      } catch {
+      } catch(error) {
         if (!active()) return;
+        if(this.callbacks.allowBrowserFallback?.() === false) { this.#fail(error instanceof Error ? error.message : 'Selected voice playback failed. Check AI & voice settings.'); return; }
         if (started) { this.#fail('Local voice playback stopped. Resume to replay the question or use typed answers.'); return; }
         this.#clearPlaybackLimit();
       } finally {
         if (this.#playbackRequest === controller) this.#playbackRequest = undefined;
       }
     }
+    if(active() && this.callbacks.allowBrowserFallback?.() === false) { this.#fail('Selected voice is unavailable. Check AI & voice settings.'); return; }
     if (active()) this.#playBrowserVoice(text, generation, active);
   }
 

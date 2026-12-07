@@ -969,17 +969,71 @@
 <select id="settings-provider" [ngModel]="harness" (ngModelChange)="selectProvider($event)" [disabled]="!providers.length || !!checkingProvider || coachBusy || sessionBusy">
 <option *ngFor="let provider of providers" [value]="provider.id">{{ provider.name }}</option>
 </select></li>
-<li><h3>Sign in on the service computer</h3><p>{{ providerLoginHint }}</p><code class="provider-command">{{ providerLoginCommand }}</code><p class="field-note" *ngIf="authConfig?.deployment === 'remote'">A hosted service needs its own CLI sign-in. Ask the service owner to complete this step.</p></li>
-<li><h3>Check availability</h3><div class="provider-check"><button class="button primary" (click)="checkProvider(harness)" [disabled]="!accessToken || !providers.length || !!checkingProvider">{{ checkingProvider ? 'Checking…' : 'Check selected AI' }}</button><span class="provider-result" role="status">{{ providerName }} · {{ selectedProviderReady ? 'CLI available' : 'Needs setup' }}</span></div><p class="field-note">Checks local setup only. Model access and quota are checked when you start.</p></li>
+<li *ngIf="harness !== 'local'"><h3>Sign in on the service computer</h3><p>{{ providerLoginHint }}</p><code class="provider-command">{{ providerLoginCommand }}</code><p class="field-note" *ngIf="authConfig?.deployment === 'remote'">A hosted service needs its own CLI sign-in. Ask the service owner to complete this step.</p></li>
+<li><h3>Check availability</h3><div class="provider-check"><button class="button primary" (click)="checkProvider(harness)" [disabled]="!accessToken || !providers.length || !!checkingProvider">{{ checkingProvider ? 'Checking…' : 'Check selected AI' }}</button><span class="provider-result" role="status">{{ providerName }} · {{ harness === 'local' ? (selectedProvider?.ready ? 'Runtime available' : 'Needs setup') : (selectedProviderReady ? 'CLI available' : 'Needs setup') }}</span></div><p class="field-note">{{ harness === 'local' ? 'Checks runtime availability. Assessment quality remains unverified.' : 'Checks local setup only. Model access and quota are checked when you start.' }}</p></li>
 </ol>
-<details class="compact-details provider-setup"><summary>Setup help</summary><p *ngIf="selectedProvider">{{ selectedProvider.message }}</p><p *ngIf="selectedProvider && !selectedProvider.installed">Install the {{ providerName }} CLI on the service computer, then sign in and check again.</p><p>Use the matching CLI account. Antigravity IDE sign-in is separate from Codex CLI sign-in.</p><p>For API keys or a custom endpoint, use the service’s private configuration. Never paste secrets here.</p><p>This check does not send a model request or validate credentials, model access, or quota. Provider requests may use your account’s quota.</p></details>
+<section class="local-model-alternative" aria-labelledby="local-model-heading">
+<h3 id="local-model-heading">Optional offline AI</h3>
+<p>Codex or Antigravity generates questions; Piper speaks them. Ollama is unnecessary when using a CLI provider. It runs on the service computer and uses its RAM, not browser memory. Models download and load only when you explicitly choose them.</p>
+<ng-container *ngIf="authConfig?.deployment === 'remote'; else localModelControls">
+<p>Download or clone the project, then double-click <strong>Start Interview Master.command</strong> (Mac) or <strong>Start Interview Master.cmd</strong> (Windows). From a checked-out project you can also run <code>npm run start:local</code>. Open the local address and sign in as local owner to set up a model. This hosted page cannot access models on your computer.</p>
+<a href="https://github.com/mujthabamkdev/interview-master/tree/codex/mc04-11-visible-interviewer#local-model-setup" target="_blank" rel="noopener noreferrer">Local setup instructions and project download</a>
+</ng-container>
+<ng-template #localModelControls>
+<p *ngIf="!accessToken">Sign in as local owner to set up models on this computer.</p>
+<ng-container *ngIf="accessToken">
+<button class="button secondary" type="button" (click)="refreshLocalModels()" [disabled]="localSetupBusy">{{ localSetupBusy ? 'Checking…' : 'Refresh installed models' }}</button>
+<p role="status" *ngIf="localModels">{{ localModels.message }}</p>
+<p *ngIf="localModels?.runtime === 'missing'">First <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">install Ollama</a>, then refresh here.</p>
+<label for="installed-local-model">Use an installed model</label>
+<select id="installed-local-model" [ngModel]="localModelId" (ngModelChange)="selectLocalModel($event)" [disabled]="localSetupBusy || !!checkingProvider || coachBusy || sessionBusy || !localModels?.models?.length || localSetupActive">
+<option value="">Choose a model</option><option *ngFor="let model of localModels?.models" [value]="model.id">{{ model.name }} · installed{{ model.quality === 'failed' ? ' · experimental, quality checks failed' : '' }}</option>
+</select>
+<p class="field-note" role="status" *ngIf="localModelSelectionMissing">Choose an installed local model to enable interviews and tutor replies.</p>
+<p class="field-note" *ngIf="localModels && !localModels.models.length">No installed models found.</p>
+<div *ngFor="let item of localModels?.catalog" class="local-model-download">
+<p>{{ item.name }} · {{ item.installed ? 'Installed' : 'About ' + localGB(item.downloadBytes) + ' GB download' }} · at least {{ localGB(item.minimumMemoryBytes) }} GB memory</p>
+<p *ngIf="item.message" class="field-note">{{ item.message }}</p>
+<button class="button primary" type="button" (click)="refreshLocalModels('POST', item.id)" [disabled]="localSetupBusy || !!checkingProvider || localSetupActive || coachBusy || sessionBusy || localModels?.runtime === 'missing' || localModels?.runtime === 'unsupported'">{{ item.installed ? 'Start and use ' : localModels?.job?.state === 'failed' ? 'Retry download ' : 'Download ' }}{{ item.name }}</button>
+</div>
+<div *ngIf="localModels?.job as job" aria-live="polite"><p>{{ job.state }} · {{ job.message }}</p>
+<progress *ngIf="localSetupActive" aria-label="Model download progress" [attr.value]="job.totalBytes ? job.completedBytes || 0 : null" [attr.max]="job.totalBytes || 1"></progress>
+<p *ngIf="job.totalBytes">{{ localGB(job.completedBytes || 0) }} / {{ localGB(job.totalBytes) }} GB</p>
+<button *ngIf="localSetupActive" class="button secondary" type="button" (click)="refreshLocalModels('DELETE')" [disabled]="localSetupBusy">Cancel setup</button></div>
+<p *ngIf="localSetupError" class="error-text" role="alert">{{ localSetupError }} <button class="text-link" type="button" (click)="refreshLocalModels()" [disabled]="localSetupBusy">Retry</button></p>
+<p class="field-note">Installed means available on this machine. Check each model’s quality status above; setup does not establish scoring accuracy or equivalence to other models.</p>
+</ng-container></ng-template></section>
+<details *ngIf="harness !== 'local'" class="compact-details provider-setup"><summary>Setup help</summary><p *ngIf="selectedProvider">{{ selectedProvider.message }}</p><p *ngIf="selectedProvider && !selectedProvider.installed">Install the {{ providerName }} CLI on the service computer, then sign in and check again.</p><p>Use the matching CLI account. Antigravity IDE sign-in is separate from Codex CLI sign-in.</p><p>For API keys or a custom endpoint, use the service’s private configuration. Never paste secrets here.</p><p>This check does not send a model request or validate credentials, model access, or quota. Provider requests may use your account’s quota.</p></details>
 </section>
 <details class="connection-panel service-connection-details"><summary>Interview service</summary><div class="connection-panel-header"><span class="connection-status" [class.online]="backend === 'online' && !connectionBusy">{{ connectionBusy ? 'Checking' : backend === 'online' ? 'Connected' : 'Offline' }}</span><button class="button secondary" (click)="checkConnection()" [disabled]="connectionBusy || authBusy">{{ connectionBusy ? 'Checking…' : 'Check connection' }}</button></div><p>{{ backendMessage }}</p><div class="endpoint-row"><span>Service address</span><code>{{ serviceAddress }}</code></div></details>
 <section class="setup-note settings-voice" *ngIf="accessToken">
 <div>
 <h3>Voice input</h3>
 <p>{{ localSpeechReady ? 'Voice input is ready.' : 'Voice input needs setup. You can still type your answers.' }}</p>
-<p>Interviewer voice: {{ localVoiceReady ? 'Maya (local voice)' : 'Browser’s local English voice' }}.</p>
+<h3>Interviewer voice</h3>
+<p>Choose the provider, then a voice. Piper is the default local voice. Microphone input continues to use Whisper.</p>
+<label for="voice-provider">Voice provider</label>
+<select id="voice-provider" [ngModel]="voiceProvider" (ngModelChange)="selectVoiceProvider($event)" [disabled]="speechVoicesBusy || sessionBusy || coachBusy">
+<option value="piper">Piper · local</option><option value="browser">Browser · local English voices</option><option value="deepgram">Deepgram · cloud</option>
+</select>
+<label for="speech-voice">Voice</label>
+<select id="speech-voice" [ngModel]="speechVoice" (ngModelChange)="selectSpeechVoice($event)" [disabled]="speechVoicesBusy || !availableSpeechVoices.length">
+<option value="" *ngIf="!availableSpeechVoices.length">{{ voiceProvider === 'piper' ? 'Default installed Piper voice' : 'No available voices' }}</option>
+<option *ngFor="let voice of availableSpeechVoices" [value]="voice.id">{{ voice.name }}{{ voice.language ? ' · ' + voice.language : '' }}</option>
+</select>
+<p role="status" *ngIf="selectedSpeechProvider">{{ selectedSpeechProvider.message }}</p>
+<div *ngIf="voiceProvider === 'deepgram'">
+<label for="deepgram-api-key">Deepgram API key</label>
+<input id="deepgram-api-key" type="password" [(ngModel)]="deepgramApiKey" autocomplete="off" spellcheck="false" [disabled]="speechVoicesBusy">
+<p class="field-note">Saved encrypted for your account on the interview service. Saving does not validate credentials or fetch voices. Cloud speech stays disabled until no-charge eligibility is verified on the service.</p>
+<button class="button secondary" type="button" (click)="configureDeepgram('save')" [disabled]="speechVoicesBusy || !deepgramApiKey.trim()">Save Deepgram key</button>
+<button class="button secondary" type="button" (click)="configureDeepgram('remove')" [disabled]="speechVoicesBusy || !selectedSpeechProvider?.configured">Remove Deepgram key</button>
+<button class="button secondary" type="button" (click)="configureDeepgram('voices')" [disabled]="speechVoicesBusy || !selectedSpeechProvider?.configured">Load available voices</button>
+<p class="field-note">Load available voices contacts Deepgram for voice metadata; it does not generate audio.</p>
+<label><input id="deepgram-cloud-consent" type="checkbox" [ngModel]="deepgramCloudConsent" (ngModelChange)="setCloudVoiceConsent($event)"> Allow interviewer text to be sent to Deepgram for speech. Microphone audio remains with Whisper.</label>
+</div>
+<p role="status" *ngIf="speechVoicesBusy">Updating voice settings…</p>
+<p class="error-text" role="alert" *ngIf="speechVoiceError">{{ speechVoiceError }}</p>
 <p *ngIf="speechDestinationLabel">{{ speechDestinationLabel }}</p>
 <details class="compact-details"><summary>Voice setup details</summary><p>{{ localSpeechMessage }}</p><p *ngIf="!localSpeechReady">On the computer running the interview service, install whisper.cpp and ffmpeg, then run <code>npm run setup:speech</code>. Select <strong>Check connection</strong> when ready.</p></details>
 </div>

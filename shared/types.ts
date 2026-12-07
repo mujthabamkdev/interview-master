@@ -1,4 +1,4 @@
-export type ProviderId = 'codex' | 'claude' | 'opencode' | 'antigravity';
+export type ProviderId = 'codex' | 'claude' | 'opencode' | 'antigravity' | 'local';
 export type RoundType = 'project' | 'technical' | 'coding' | 'writing' | 'design' | 'behavioral' | 'hr';
 export interface Profile {
   name: string; role: string; experience: string; employer: string; location?: string; stack: string[]; markets: string[];

@@ -30,8 +30,7 @@ export class LiveVoiceEngine {
     this.voice = env.INTERVIEW_LIVE_VOICE?.trim() || 'NATF1';
     this.supported = !isRemoteDeployment(env) && env.NODE_ENV !== 'test' && process.platform === 'darwin' && process.arch === 'arm64';
     if (!this.supported) return;
-    if (!this.hasVoiceAssets()) return;
-    this.startup = this.warm();
+    // Native voice loads only on an explicit available() request.
   }
 
   get status(): LiveVoiceStatus {

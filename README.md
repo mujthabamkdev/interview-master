@@ -6,7 +6,7 @@ A voice-first AI interview practice app built with Angular, TypeScript, and a lo
 
 - Node.js **22.22.3 or newer in the 22.x series** and npm (see `package.json` engines).
 - macOS Keychain access, or a persistent `INTERVIEW_VAULT_KEY` in the companion environment. On other operating systems this key is required: use exactly 32 random bytes encoded as 64 hexadecimal characters or base64. Keep it outside source control and retain a secure backup.
-- For AI assessments, one compatible, separately installed model CLI with supported authentication. No model is bundled.
+- For interview questions and assessments, a compatible, separately installed Codex or Antigravity CLI with supported authentication. Ollama is an optional alternative for offline inference; it is not required for Piper speech.
 - For a hosted deployment, a separately hosted companion API with persistent storage, Supabase GitHub OAuth, and a separately managed vault key. See [Hosted companion deployment](#hosted-companion-deployment).
 
 ## Install and develop
@@ -31,11 +31,45 @@ AI setup lives only in **Settings → AI & voice**: choose your provider, sign i
 
 Completed rounds show a visual summary of saved scores, answer coverage and rubric levels when available. Examples, assessment evidence and transcript corrections remain available in expandable sections. Unscored answers are labeled rather than assigned a score.
 
+## Local model setup
+
+Download or clone this project and install Node.js **22.22.3 or newer in the 22.x series**. Double-click **Start Interview Master.command** on Mac or **Start Interview Master.cmd** on Windows. Linux and terminal users can run:
+
+```sh
+npm run start:local
+```
+
+The launcher installs project dependencies if missing, builds the application, starts its companion on loopback, and opens the browser. Keep its terminal window open while practicing. It uses macOS Keychain for the encrypted vault; on other systems, when no vault key is configured, it creates a private `.data/local-vault.key`. Back up that file securely with the vault; losing the key makes the saved data unreadable. An existing local service is opened as-is; stop it first when you need the new build.
+
+Unlock the local workspace, then open **Settings → AI & voice**. Select your existing **Codex** or **Antigravity** provider for interview questions and keep **Piper** for speech. This path needs no Ollama model or large language-model download. Whisper handles microphone transcription separately. Starting the app does not load Ollama or the experimental native conversational model.
+
+For the optional offline AI path, first install [Ollama](https://ollama.com/download). No Ollama account or API key is needed:
+
+1. Choose **Use an installed model** to reuse a local Ollama model. Refresh after starting an existing Ollama service.
+2. Or select **Download Qwen3 8B** for experimental use. **This model failed the interview-quality evaluation and is not an accepted interview model.** This starts the installed Ollama runtime, checks memory and free disk space, and downloads about **5.2 GB**. Allow at least **12 GB RAM** and about **11 GB free disk space**. The download shows progress and supports cancellation and retry. Ollama verifies the downloaded layers before the app offers the model.
+3. Confirm your profile and start a guided interview. The chosen local model supplies interview questions, answer feedback and tutor replies. Installed availability and assessment quality are separate: model output still passes the app's response and evidence checks, and no downloaded model is automatically certified as accurate.
+
+Ollama runs as a separate process on the service computer, using that machine’s RAM; it does not run inside the browser. The project starts its managed runtime only after an explicit setup action, and stops that owned runtime when the companion closes. Existing independently started Ollama services are left under the user’s control.
+
+The managed runtime has Ollama cloud features disabled and listens only on loopback. Discovery uses fixed local Ollama addresses and excludes cloud-backed models; there is no cloud inference fallback. Downloads require internet access, while local inference runs on this computer. Qwen3 8B is distributed under Apache 2.0; see its [official model page](https://ollama.com/library/qwen3:8b) and Ollama's [local-only configuration](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features).
+
+Microphone input also needs the separately documented [local speech setup](#optional-speech-for-guided-rounds). You can type while those dependencies are unavailable; interviewer readback uses an available local voice. The experimental native conversational voice model is not a substitute for a verified interview model.
+
+A hosted browser page cannot install or use software on a visitor's computer. Its local setup link leads to this launcher workflow; interviews using local models run from the companion's local browser address, not from the hosted workspace.
+
+## Voice provider and voice selection
+
+In **Settings → AI & voice → Interviewer voice**, choose **Piper**, **Browser on-device**, or **Deepgram**, then choose one of that provider’s available voices. This choice is independent of Codex/Antigravity/Ollama question generation. Piper reuses the installed local voice; browser choices depend on the device. Whisper continues to transcribe microphone input.
+
+For Deepgram, enter the API key in the password field in the local or authenticated hosted setup panel. The companion stores it encrypted for the signed-in owner and never returns it to the browser. It is excluded from portable backups. Alternatively, a service owner can configure `DEEPGRAM_API_KEY` privately in the companion environment. Use **Load available voices** to retrieve the current Deepgram TTS catalog. Saving a key or selecting the provider does not synthesize speech.
+
+Deepgram sends the text being read to an external service. Enable the text-sharing consent before playback. Under this project’s no-charge policy, synthesis is disabled by default: the service owner must verify an eligible no-charge allowance, billing state and remaining limits before setting `INTERVIEW_DEEPGRAM_NO_CHARGE_VERIFIED=1` in private configuration. An API key alone does not establish this eligibility. No live Deepgram call is included in automated tests, and setup does not change a provider plan, billing or payment method. See the official [voice catalog API](https://developers.deepgram.com/reference/get-models) and [speech API](https://developers.deepgram.com/reference/text-to-speech-api/speak).
+
 ## Adaptive interview and tutor flow
 
 New workspaces start with an empty profile and learning queue. **Today** begins with a spoken introduction for your name, role, target date and practice time. Review and confirm these details before starting a round. Additional experience, stack and projects can be added in **Settings → Profile** or discussed with the voice tutor. AI profile suggestions remain proposals until you apply, review and save them.
 
-On an Apple Silicon Mac with [local live voice](#optional-live-voice-on-mac) installed, standalone spoken rounds open a call with Maya. Speak at any time, even while Maya is talking. English captions update as you speak. Ending the call saves its transcript for review. Guided rounds still use the selected AI provider for questions and answer assessments. Both paths share Maya’s interviewer persona, with a recruiter, practitioner or hiring-manager approach for the selected stage and a separate focus for each round. Live calls receive a bounded brief of the confirmed profile, relevant prior sessions, learner evidence and current conversation; guided follow-ups retain that history and panel continuity. Historical claims and assisted answers do not establish independent mastery, and exam prompts omit prior answer excerpts.
+New spoken rounds use guided voice with Maya: the selected model supplies questions and answer assessments, and a local voice reads the questions. A quiet pause submits your answer. Each round uses a recruiter, practitioner or hiring-manager approach for the selected stage, and follow-ups retain relevant profile, learning and conversation context. Experimental native conversational calls remain disabled for new rounds because interview-role and answer-dependent follow-up checks have not passed. Historical claims and assisted answers do not establish independent mastery, and exam prompts omit prior answer excerpts.
 
 Choose **Start voice tutor** in **Learning → Ask tutor** for a continuous spoken conversation. A quiet pause submits your message and the reply plays through an on-device English voice. The tutor uses your conversation, completed interviews and saved task work to explain concepts and adapt the next exercises. **Get tutor feedback** saves the current exercise and asks the tutor to review it. New tutor plans replace untouched tutor assignments while preserving completed tasks and saved work. The reference library is optional and is not automatically assigned as your personal plan.
 
@@ -135,7 +169,7 @@ The application's data controls export/import an encrypted JSON backup using a s
 
 ## Optional live voice on Mac
 
-With `uv` and Python 3.12 installed on Apple Silicon, run `npm run setup:live-voice`, then restart the companion. Setup downloads about 5.5 GB of verified model files into `.data/live-voice` (or `INTERVIEW_DATA_DIR/live-voice`). Calls use PersonaPlex’s NATF1 female voice and local English speech recognition. No cloud model runs during the call, and only the transcript is saved. Use the microphone button to mute, **More call controls** to pause or switch to typing, and **End call** to save. Panels and work-sample discussions use guided voice.
+The experimental Apple Silicon native voice setup is retained for development: with `uv` and Python 3.12 installed, `npm run setup:live-voice` downloads about 5.5 GB of verified model files into `.data/live-voice` (or `INTERVIEW_DATA_DIR/live-voice`). Its PersonaPlex voice has not passed the interview-role and answer-dependent follow-up checks, so new interviews use guided voice instead. Use the local text-model setup above for interview generation; downloading native voice assets does not make the interview ready.
 
 ## Optional speech for guided rounds
 

@@ -1,3 +1,4 @@
+import { localModels } from './local-models.js';
 import { spawn } from 'node:child_process';
 import { constants } from 'node:fs';
 import { access, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
@@ -11,7 +12,7 @@ import { interviewerPersona, type InterviewHistoryItem } from './interviewer-con
 import type { Assessment, Interview, LearningTask, ModelResult, Profile, ProviderId, ProviderStatus, RoundType, Turn, TeachingAction, PlanDecision, LearnerMemory, InterviewerSettings } from '../shared/types.js';
 
 export interface GenerateTurnInput {
-  provider: ProviderId; model?: string; profile: Profile; round: RoundType;
+  provider: ProviderId; localEnv?: NodeJS.ProcessEnv; model?: string; profile: Profile; round: RoundType;
   mode: 'learn' | 'exam'; turns: Turn[]; skippedTurn?: boolean;
   interviewerSettings?:InterviewerSettings;
   settings?:InterviewerSettings;
@@ -24,7 +25,7 @@ export interface GenerateTurnInput {
 }
 
 export interface CoachingInput {
-  provider: ProviderId; model?: string; profile: Profile; message: string;
+  provider: ProviderId; localEnv?: NodeJS.ProcessEnv; model?: string; profile: Profile; message: string;
   messages: { role: 'user' | 'assistant'; content: string }[];
   interviews: { round: string; assessment?: Assessment; answers: { question: string; answer: string }[] }[];
   tasks: LearningTask[]; memory?: LearnerMemory; signal?: AbortSignal;
@@ -146,6 +147,41 @@ const schema = {
   },
 };
 
+// The first local turn has no answer to assess. Encode that known state in
+// structured output while the model still supplies the interview question.
+function freezeSchema<T>(value: T): T {
+  if (value && typeof value === 'object') {
+    for (const child of Object.values(value)) freezeSchema(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+const localOpeningSchema = freezeSchema({
+  ...structuredClone(schema),
+  properties: {
+    ...structuredClone(schema.properties),
+    done: { type: 'boolean', enum: [false] },
+    interviewerAction: { type: 'string', enum: ['ask'] },
+    assessment: {
+      ...structuredClone(schema.properties.assessment),
+      properties: {
+        status: { type: 'string', enum: ['not_assessed'] },
+        score: { type: 'null' }, confidence: { type: 'null' },
+        strengths: { type: 'array', maxItems: 0, items: { type: 'string' } },
+        improvements: { type: 'array', maxItems: 0, items: { type: 'string' } },
+        evidence: { type: 'array', maxItems: 0, items: structuredClone(schema.properties.assessment.properties.evidence.items) },
+        dimensionScores: { type: 'null' },
+        nextExercise: { type: 'string', enum: [''] },
+        rubricVersion: { type: 'string', enum: [RUBRIC] },
+        reason: { type: 'string', minLength: 1, enum: ['No answer submitted.'] },
+      },
+    },
+  },
+});
+function interviewSchemaFor(input: Pick<GenerateTurnInput, 'provider' | 'turns'>) {
+  return input.provider === 'local' && input.turns.length === 0 ? localOpeningSchema : schema;
+}
+
 function providerDefinition(id: ProviderId) {
   const definition = providers.find(provider => provider.id === id);
   if (!definition) throw new ProviderError('INVALID_PROVIDER', 'Choose a supported model harness.');
@@ -252,7 +288,7 @@ function runProcess(request: ProcessRequest): Promise<ProcessResult> {
   });
 }
 
-function environment(id: ProviderId, home: string, original: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+function environment(id: Exclude<ProviderId, 'local'>, home: string, original: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   // Never forward unrelated service keys, NODE_OPTIONS, preload hooks, or custom API endpoints.
   const env: NodeJS.ProcessEnv = {
     PATH: original.PATH ?? '/usr/local/bin:/usr/bin:/bin', HOME: home, USERPROFILE: home,
@@ -260,7 +296,7 @@ function environment(id: ProviderId, home: string, original: NodeJS.ProcessEnv =
     XDG_STATE_HOME: join(home, '.state'), XDG_DATA_HOME: join(home, '.data'),
     LANG: 'en_US.UTF-8', NO_COLOR: '1', CI: '1', TERM: 'dumb',
   };
-  const credentialKeys: Record<ProviderId, string[]> = {
+  const credentialKeys: Record<Exclude<ProviderId, 'local'>, string[]> = {
     codex: ['OPENAI_API_KEY'], claude: ['ANTHROPIC_API_KEY'],
     opencode: ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY', 'OPENCODE_API_KEY'],
     antigravity: ['GEMINI_API_KEY'],
@@ -698,7 +734,7 @@ function codexReadinessMessage(ready: boolean, customEndpoint: boolean, explicit
   return ready ? 'Local login metadata detected; execution tools disabled and read-only sandbox enforced. Credential validity, model access, and quota are checked on your first turn.' : 'Codex is installed but its isolated login is not ready. Run codex login outside the app.';
 }
 
-function launch(id: ProviderId, workspace: string, model?: string, outputSchema: unknown = schema): { args: string[]; env: NodeJS.ProcessEnv } {
+function launch(id: Exclude<ProviderId, 'local'>, workspace: string, model?: string, outputSchema: unknown = schema): { args: string[]; env: NodeJS.ProcessEnv } {
   if (model && !modelPattern.test(model)) throw new ProviderError('INVALID_MODEL', 'The model identifier is invalid.');
   const env = environment(id, workspace);
   const codex = id === 'codex' ? codexConfiguration() : undefined;
@@ -758,7 +794,7 @@ async function linkAntigravityLogin(path: string): Promise<void> {
   await symlink(keychain, join(path, relative));
 }
 
-const capabilityRequirements: Record<ProviderId, string[]> = {
+const capabilityRequirements: Record<Exclude<ProviderId, 'local'>, string[]> = {
   codex: ['--ignore-user-config', '--ignore-rules', '--output-schema', '--ephemeral'],
   claude: ['--restricted', '--safe-mode', '--tools', '--strict-mcp-config', '--disable-slash-commands', '--json-schema', '--no-session-persistence'],
   opencode: ['--format', '--agent', '--standalone'],
@@ -766,7 +802,7 @@ const capabilityRequirements: Record<ProviderId, string[]> = {
 };
 
 /** Status checks are local CLI metadata/auth checks only; they never submit an inference prompt. */
-async function checkProviderUncached(id: ProviderId): Promise<ProviderStatus> {
+async function checkProviderUncached(id: Exclude<ProviderId, 'local'>): Promise<ProviderStatus> {
   const definition = providerDefinition(id);
   const binary = await executable(id);
   const status: ProviderStatus = { id, name: definition.name, installed: !!binary, ready: false, message: 'Install this CLI to use it.', models: [] };
@@ -823,7 +859,8 @@ async function checkProviderUncached(id: ProviderId): Promise<ProviderStatus> {
  * Status checks are coalesced for a short interval. This protects both the API
  * and local CLIs when several browser tabs refresh provider status together.
  */
-export async function checkProvider(id: ProviderId): Promise<ProviderStatus> {
+export async function checkProvider(id: ProviderId, env: NodeJS.ProcessEnv = process.env): Promise<ProviderStatus> {
+  if (id === 'local') return localModels.provider(env);
   providerDefinition(id);
   return cachedReadiness(id, () => checkProviderUncached(id));
 }
@@ -842,14 +879,14 @@ function cachedReadiness(id: ProviderId, task: () => Promise<ProviderStatus>, tt
   return promise;
 }
 
-export async function getProviderStatuses(): Promise<ProviderStatus[]> {
-  return Promise.all(providers.map(provider => checkProvider(provider.id)));
+export async function getProviderStatuses(env: NodeJS.ProcessEnv = process.env): Promise<ProviderStatus[]> {
+  return Promise.all([...providers.map(provider => checkProvider(provider.id)), localModels.provider(env)]);
 }
 
 let activeRequests = 0;
 export async function generateTurn(input: GenerateTurnInput): Promise<ModelResult> {
   const prompt = promptFor(input);
-  const parsed = await invokeJson(input, prompt, schema, 'interview');
+  const parsed = await invokeJson(input, prompt, interviewSchemaFor(input), 'interview');
   const result = validateResult(parsed.value, input.turns.at(-1)?.answer, input.turns.length === 0, input.assessmentContext?.rubric);
   if (parsed.usage && Object.keys(parsed.usage).length) result.usage = parsed.usage;
   return result;
@@ -878,14 +915,17 @@ export async function generateInterviewRecap(input: {
   return result.data.recap;
 }
 
-async function invokeJson(input: { provider: ProviderId; model?: string; signal?: AbortSignal }, prompt: string, outputSchema: unknown, kind: keyof typeof resultSchemas) {
-  providerDefinition(input.provider);
+async function invokeJson(input: { provider: ProviderId; localEnv?: NodeJS.ProcessEnv; model?: string; signal?: AbortSignal }, prompt: string, outputSchema: unknown, kind: keyof typeof resultSchemas) {
+  if (input.provider !== 'local') providerDefinition(input.provider);
   if (input.provider === 'codex') codexConfiguration();
   if (input.signal?.aborted) throw new ProviderError('CANCELLED', 'The model request was cancelled.');
   if (activeRequests >= MAX_PARALLEL) throw new ProviderError('BUSY', 'Two model requests are already running. Wait for one to finish.');
   activeRequests++;
   let path: string | undefined;
   try {
+    if (input.provider === 'local') {
+      try { return { ...await localModels.invoke(input.model, prompt, outputSchema, input.signal, input.localEnv), usage: undefined };  } catch { throw new ProviderError(input.signal?.aborted ? 'CANCELLED' : 'HARNESS_ERROR', input.signal?.aborted ? 'The model request was cancelled.' : 'Local model request failed. Check the installed model and retry.'); }
+    }
     const status = await checkProvider(input.provider);
     if (!status.ready) throw new ProviderError('NOT_READY', status.message);
     const binary = await executable(input.provider);
@@ -909,7 +949,7 @@ async function invokeJson(input: { provider: ProviderId; model?: string; signal?
 
 /** Pure seams for cost-free fixture tests; no model invocation occurs on import. */
 export const providerTesting = {
-  parseOutput, validateResult, promptFor, coachingPromptFor, validateCoachingResult, coachingSchema, launch, codexConfiguration, codexUsesAuthFile, codexReadinessMessage, harnessFailureMessage, environment, runProcess, schema,
+  interviewSchemaFor, parseOutput, validateResult, promptFor, coachingPromptFor, validateCoachingResult, coachingSchema, launch, codexConfiguration, codexUsesAuthFile, codexReadinessMessage, harnessFailureMessage, environment, runProcess, schema,
   readiness: {
     active: () => readinessActive,
     queued: () => readinessQueue.length,

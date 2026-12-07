@@ -1,3 +1,4 @@
+import { localModels } from './local-models.js';
 import { hasReviewableAnswer, isConversationTurn, substantiveAnswerCount } from '../shared/interview-turns.js';
 import {createOperationsMonitor,registerOperationsRoutes} from './operations.js';
 import {registerPanelRoutes, panelStateSchema, exportPanelState, importPanelState, preparePanelInterview, bindPanelInterview} from './panel-loops.js';
@@ -39,7 +40,7 @@ import type { Assessment, CoachMessage, Interview, LearningTask, ModelResult, Pr
 import type { CandidateReflection } from '../shared/feedback-contract.js';
 
 const text = (max: number) => z.string().max(max);
-const providerSchema = z.enum(['codex', 'claude', 'opencode', 'antigravity']);
+const providerSchema = z.enum(['codex', 'claude', 'opencode', 'antigravity', 'local']);
 const roundSchema = z.enum(['project', 'technical', 'coding', 'writing', 'design', 'behavioral', 'hr']);
 const profileSchema = z.object({ name: text(160), role: text(300), experience: text(1000), employer: text(300), location: text(300).optional(), stack: z.array(text(120)).max(40), markets: z.array(text(120)).max(20), goal: text(3000), targetDate: text(30), weeklyHours: z.number().min(0).max(80), gaps: z.array(text(500)).max(30), projects: z.array(text(1000)).max(30), language:text(120).optional(),accommodations:text(1000).optional(),interviewStages:z.array(text(200)).max(10).optional(),dailyMinutes:z.number().int().min(5).max(240).optional(),studyDays:z.array(z.number().int().min(0).max(6)).max(7).optional(),confirmed: z.boolean(), company: text(200).optional(), companyType: z.enum(['mnc','startup','product','bank']).optional(), jobDescription: text(12000).optional(), resumeText: text(60000).optional(), resumeName: text(200).optional() });
 // Validate edits without invalidating older snapshots or portable archives.
@@ -116,14 +117,14 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   const operations=createOperationsMonitor();
   await registerOperationsRoutes(app,operations);
   app.addHook('onResponse',async(request,reply)=>{if(request.ownerId&&request.routeOptions.url==='/api/speech/transcribe'&&reply.statusCode>=400)operations.note(request.ownerId,'media-failed');});
-  const monitoredGenerate=async(owner:string,stage:string,input:GenerateInput)=>{try{return await operations.run(owner,stage,input.provider,input.model,signal=>(options.generate??generateTurn)({...input,signal}),input.signal);}catch(error){if(input.turns.some(turn=>turn.answer)&&error instanceof ProviderError&&error.code!=='CANCELLED'&&error.code!=='BUSY')operations.note(owner,'failed-assessment');throw error;}};
-  const monitoredCoach=(owner:string,input:Parameters<typeof generateCoaching>[0])=>operations.run(owner,'coaching',input.provider,input.model,signal=>(options.coach??generateCoaching)({...input,signal}),input.signal);
+  const monitoredGenerate=async(owner:string,stage:string,input:GenerateInput)=>{try{return await operations.run(owner,stage,input.provider,input.model,signal=>(options.generate??generateTurn)({...input,signal,localEnv:env}),input.signal);}catch(error){if(input.turns.some(turn=>turn.answer)&&error instanceof ProviderError&&error.code!=='CANCELLED'&&error.code!=='BUSY')operations.note(owner,'failed-assessment');throw error;}};
+  const monitoredCoach=(owner:string,input:Parameters<typeof generateCoaching>[0])=>operations.run(owner,'coaching',input.provider,input.model,signal=>(options.coach??generateCoaching)({...input,signal,localEnv:env}),input.signal);
   await registerPanelRoutes(app,store);
   await registerFeedbackRoutes(app,store);
   await registerCommunicationRoutes(app,store);
   await registerLabRoutes(app, store);
   await registerNativeLabRoutes(app, store);
-  await registerSpeechRoutes(app, () => speechStatus(env), env, () => liveVoice.status);
+  await registerSpeechRoutes(app, () => speechStatus(env), env, () => liveVoice.status, store);
   await registerPracticeRoutes(app,store);
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ProviderError) return reply.code(error.code === 'BUSY' ? 429 : error.code === 'INVALID_MODEL' ? 400 : 503).send({ error:error.message, code:error.code });
@@ -346,8 +347,18 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       return response;
     }finally{clearTimeout(timeout);busy.delete(lock);controllers.delete(lock);}
   });
-  app.get('/api/providers', async () => (options.providerStatuses ?? getProviderStatuses)());
-  app.post('/api/providers/:id/check', async request => (options.providerCheck ?? checkProvider)(providerSchema.parse((request.params as { id: string }).id)));
+  app.addHook('preHandler',async(request,reply)=>{if(isRemoteDeployment(env)&&((request.params as {id?:string})?.id==='local'&&request.routeOptions.url==='/api/providers/:id/check'||(request.body as {provider?:string})?.provider==='local'))return reply.code(404).send({error:'Not found'});});
+  const localOnly = async (_request: unknown, reply: import('fastify').FastifyReply) => { if (isRemoteDeployment(env)) return reply.code(404).send({error:'Not found'}); };
+  app.get('/api/local-models', {preHandler:localOnly}, () => localModels.status(env));
+  app.get('/api/local-models/setup', {preHandler:localOnly}, () => localModels.status(env));
+  app.post('/api/local-models/setup', {preHandler:localOnly}, async (request,reply) => {
+    const {modelId}=z.object({modelId:z.literal('qwen3:8b')}).strict().parse(request.body);
+    return reply.code(202).send(await localModels.setup(modelId,env));
+  });
+  app.delete('/api/local-models/setup', {preHandler:localOnly}, () => localModels.cancel(env));
+  app.addHook('onClose',async()=>localModels.close());
+  app.get('/api/providers', async () => (options.providerStatuses ?? getProviderStatuses)(env));
+  app.post('/api/providers/:id/check', async request => (options.providerCheck ?? checkProvider)(providerSchema.parse((request.params as { id: string }).id), env));
   app.get('/api/interviews', async request => store.list<Interview>(request.ownerId, 'interviews').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(session=>visibleInterview(projectInterview(request.ownerId,session))));
   const discardInterview=async(ownerId:string,id:string,reply:FastifyReply)=>{
     const interview=getInterview(ownerId,id);if(!interview)return reply.code(404).send({error:'Interview not found.'});

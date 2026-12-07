@@ -34,7 +34,8 @@
     "evaluate:p2": "node --import tsx scripts/check-p2-quality.ts",
     "evaluate:communication": "node --import tsx scripts/check-communication.ts",
     "test:ux": "node tests/ui-ux-browser.mjs",
-    "test:controls": "node src/app/ui-controls/controls.browser.mjs"
+    "test:controls": "node src/app/ui-controls/controls.browser.mjs",
+    "start:local": "node scripts/start-local.mjs"
   },
   "dependencies": {
     "@angular/animations": "^22.3.0",

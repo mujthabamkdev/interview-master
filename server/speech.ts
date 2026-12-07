@@ -1,3 +1,5 @@
+import { DeepgramVoice, DeepgramVoiceError } from './deepgram-voice.js';
+import type { VaultStore } from './store.js';
 import type { FastifyInstance } from 'fastify';
 import { spawn } from 'node:child_process';
 import { access, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
@@ -14,7 +16,7 @@ const FFMPEG_TIMEOUT_MS = 20_000;
 const WHISPER_TIMEOUT_MS = 90_000;
 const PIPER_TIMEOUT_MS = 15_000;
 const SPEECH_WAV_LIMIT = 12 * 1024 * 1024;
-const synthesisInput = z.object({ text: z.string().trim().min(1).max(3000) });
+const synthesisInput = z.object({ text: z.string().trim().min(1).max(3000), provider: z.enum(['piper','deepgram']).optional(), voice: z.string().max(100).optional(), cloudConsent: z.boolean().optional() }).strict();
 const AUDIO_KILL_GRACE_MS = 400;
 let transcribing = false;
 
@@ -187,8 +189,26 @@ function sanitizeTranscript(transcript: string): string {
   return transcript.split(/\r?\n/).filter(line => !/^\s*(?:\[(?:BLANK_AUDIO|SILENCE|NO_SPEECH|no audio)\]\s*)+$/.test(line)).join('\n').trim();
 }
 
-export async function registerSpeechRoutes(app: FastifyInstance, statusFor: typeof speechStatus = speechStatus, env?: NodeJS.ProcessEnv, liveVoiceStatus?: () => LiveVoiceStatus) {
+export async function registerSpeechRoutes(app: FastifyInstance, statusFor: typeof speechStatus = speechStatus, env?: NodeJS.ProcessEnv, liveVoiceStatus?: () => LiveVoiceStatus, store?: VaultStore) {
+  const deepgram = new DeepgramVoice(env ?? process.env, store);
   let synthesizing = false;
+  app.get('/api/speech/voices', async request => {
+    const voice = env && await piperVoice(env);
+    return {providers:[
+      {id:'piper',name:'Piper (on this computer)',ready:!!voice,message:voice?'Installed local voice available.':'Install Piper and a local voice model to enable playback.',voices:voice?[{id:'installed',name:'Installed Piper voice',language:'en-US'}]:[]},
+      {id:'browser',name:'Browser (on this device)',ready:true,message:'Available on-device voices are supplied by your browser.',voices:[]},
+      deepgram.status(request.ownerId),
+    ]};
+  });
+  app.post('/api/speech/providers/deepgram', {bodyLimit:4096}, async(request,reply)=>{
+    const parsed=z.object({apiKey:z.string().trim().min(1).max(512).regex(/^[A-Za-z0-9._-]+$/)}).strict().safeParse(request.body);
+    if(!parsed.success)return reply.code(400).send({error:'Enter a valid Deepgram API key.'});
+    return deepgram.save(request.ownerId,parsed.data.apiKey);
+  });
+  app.delete('/api/speech/providers/deepgram', async request=>deepgram.remove(request.ownerId));
+  app.post('/api/speech/providers/deepgram/voices', async(request,reply)=>{
+    try{return await deepgram.discover(request.ownerId);}catch(error){return reply.code(error instanceof DeepgramVoiceError?error.status:503).send({error:error instanceof DeepgramVoiceError?error.message:'Deepgram voice discovery failed.'});}
+  });
   app.get('/api/speech', async () => {
     const [status, voice] = await Promise.all([statusFor(), env && piperVoice(env)]);
     const liveVoice = liveVoiceStatus?.();
@@ -205,6 +225,8 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
     request.raw.once('aborted', cancel);
     reply.raw.once('close', onClose);
     try {
+      if(parsed.data.provider==='deepgram'){const audio=await deepgram.synthesize(request.ownerId,parsed.data.text,parsed.data.voice,parsed.data.cloudConsent===true,controller.signal);return reply.type('audio/wav').send(audio);}
+      if(parsed.data.voice && parsed.data.voice!=='installed')return reply.code(400).send({error:'Choose the installed Piper voice.'});
       const voice = env && await piperVoice(env);
       if (!voice) return reply.code(503).send({ error: 'The configured local voice is unavailable.' });
       const audio = await withAudioWorkspace(async directory => {
@@ -221,6 +243,7 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
       });
       return reply.type('audio/wav').send(audio);
     } catch (error) {
+      if(error instanceof DeepgramVoiceError)return reply.code(error.status).send({error:error.message});
       if (error instanceof AudioProcessError && error.code === 'CANCELLED') return reply.code(499).send({ error: 'Voice playback was cancelled.' });
       return reply.code(503).send({ error: 'The configured local voice could not synthesize this prompt.' });
     } finally {
