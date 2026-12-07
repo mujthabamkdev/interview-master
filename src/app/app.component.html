@@ -1165,12 +1165,22 @@
   </main>
 </ng-template>
 
-<main class="session-workspace" *ngIf="sessionStage !== 'closed'" [class.in-live-round]="sessionStage === 'live'">
-<section class="interview-modal workspace-session" [class.live-modal]="sessionStage === 'live'" [attr.role]="sessionStage === 'prepare' ? 'dialog' : 'region'" [attr.aria-modal]="sessionStage === 'prepare' ? 'true' : null" aria-labelledby="session-heading">
-  <div class="modal-header" *ngIf="sessionStage !== 'live'">
-<span class="section-label">{{ sessionStage === 'debrief' ? 'Saved to encrypted vault' : 'Your interview room' }}</span>
-<button class="close-button" (click)="closeSession()" [disabled]="sessionBusy">{{ sessionStage === 'prepare' ? 'Back to workspace' : 'Back to interviews' }}</button>
+<main class="session-workspace" *ngIf="sessionStage !== 'closed'" [class.in-live-round]="sessionStage === 'live'" [class.in-debrief]="sessionStage === 'debrief'">
+<section class="interview-modal workspace-session" [class.live-modal]="sessionStage === 'live'" [class.debrief-modal]="sessionStage === 'debrief'" [attr.role]="sessionStage === 'prepare' ? 'dialog' : 'region'" [attr.aria-modal]="sessionStage === 'prepare' ? 'true' : null" aria-labelledby="session-heading">
+  <div class="modal-header" *ngIf="sessionStage === 'prepare'">
+<span class="section-label">Your interview room</span>
+<button class="close-button" (click)="closeSession()" [disabled]="sessionBusy">Back to workspace</button>
 </div>
+  <div class="debrief-topbar" *ngIf="sessionStage === 'debrief'">
+    <button type="button" class="close-button debrief-back-btn" (click)="closeSession()" [disabled]="sessionBusy">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      Back to interviews
+    </button>
+    <button type="button" class="button debrief-practice-btn" (click)="practiceInterviewAgain(lastSession)" [disabled]="sessionBusy">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      Practice this interview again
+    </button>
+  </div>
   <ng-container *ngIf="sessionStage === 'prepare'">
 <div class="prepare-content staged-setup"><h2 id="session-heading">{{ setupStep === 'choose' ? 'Choose your practice' : quickTextDrill ? 'Review your text drill' : 'Check your setup' }}</h2><p>{{ selectedRound.title }} · {{ quickTextDrill ? textDrillQuestionCount + ' questions' : selectedRound.duration + ' minutes suggested' }}</p>
 
@@ -1492,23 +1502,19 @@
 
 <div class="end-session-dialog" *ngIf="endChoiceOpen" role="dialog" aria-modal="true" aria-labelledby="end-session-heading"><div><h3 id="end-session-heading">End this interview?</h3><p>Save this session and review your answers, or discard the session and its draft.</p><div class="end-session-actions"><button class="button primary" (click)="confirmEndSession(true)" [disabled]="sessionBusy || finishing || workSampleBusy">Save session</button><button class="button secondary destructive" (click)="confirmEndSession(false)" [disabled]="sessionBusy || finishing || workSampleBusy">Discard session</button><button class="text-link" (click)="continueEndSession()">Continue interview</button></div></div></div>
 </ng-container>
-  <ng-container *ngIf="sessionStage === 'debrief'"><ng-container *ngTemplateOutlet="answerPlayback"></ng-container></ng-container>
-
   <ng-container *ngIf="sessionStage === 'debrief'">
 <div class="debrief-content">
-<h2 id="session-heading">Round complete</h2>
-
-<ng-container *ngTemplateOutlet="reportDetails; context: { $implicit: lastSession }">
-</ng-container>
-<div class="debrief-stats">
-<span>
-<strong>{{ lastSession?.minutes }}</strong>minutes practised</span>
-<span>
-<strong>{{ lastSession?.answers }}</strong>answers given</span>
-</div>
-<div class="debrief-actions">
-<button class="button secondary" (click)="closeSession()">View saved report</button>
-</div>
+  <ng-container *ngTemplateOutlet="reportDetails; context: { $implicit: lastSession }"></ng-container>
+  <div class="debrief-footer-row">
+    <div class="debrief-stats">
+      <span><strong>{{ lastSession?.minutes }}</strong> minutes practised</span>
+      <span><strong>{{ lastSession?.answers }}</strong> answers given</span>
+    </div>
+    <div class="debrief-actions">
+      <button class="button secondary" (click)="closeSession()">View saved report</button>
+      <button class="button debrief-practice-btn" (click)="practiceInterviewAgain(lastSession)">Practice this interview again</button>
+    </div>
+  </div>
 </div>
 </ng-container>
 </section>
@@ -1518,161 +1524,454 @@
 </div>
 
 <ng-template #reportDetails let-session>
-<div class="report-details" *ngIf="session">
-<section class="readiness-summary" *ngIf="session.postCallReview as review" aria-label="Saved call review">
-<h3>{{ review.status === 'complete' ? 'Transcript saved · assessment complete' : review.status === 'pending' || postCallReviewBusyId === session.id ? 'Transcript saved · assessment pending' : 'Transcript saved — assessment unavailable' }}</h3>
-<p>Recording: {{ session.recordingAvailability === 'ready' ? 'Available' : 'Unavailable · no recording saved' }}. Assessment: {{ review.status.replace('_', ' ') }}.</p>
-<p *ngIf="review.competencyId" class="field-note">Review focus: {{ competencyLabel(review.competencyId) }}. This is an assessment lens, not verified skill.</p><p class="field-note">Review uses saved candidate words. Each group lists the answer turns assessed and exclusions; absent follow-up links are not inferred.</p>
-<p *ngIf="review.error" role="alert">{{ review.error }}</p>
-<p *ngIf="postCallReviewError?.sessionId === session.id" class="error-text" role="alert">{{ postCallReviewError?.message }}</p>
-<label *ngIf="nativeReviewCompetencies(session).length > 1 && review.status !== 'complete' && review.status !== 'pending'">Review focus<select [(ngModel)]="postCallReviewCompetencies[session.id]" [disabled]="!!postCallReviewBusyId"><option [ngValue]="undefined">Choose a rubric from this interview</option><option *ngFor="let competency of nativeReviewCompetencies(session)" [value]="competency.id">{{ competency.title }}</option></select></label>
-<button *ngIf="review.status !== 'complete' && review.status !== 'pending'" type="button" class="button primary" (click)="reviewNativeCall(session)" [disabled]="!!postCallReviewBusyId || !selectedProviderReady || (nativeReviewCompetencies(session).length > 1 && !postCallReviewCompetencies[session.id] && !review.competencyId && !session.learningTarget?.competencyId)">{{ postCallReviewBusyId === session.id ? 'Reviewing saved transcript…' : review.status === 'not_requested' ? 'Review saved transcript' : 'Retry assessment' }}</button>
-<p *ngIf="!selectedProviderReady && review.status !== 'complete'" class="field-note">Connect the saved interview’s evaluator to request assessment. Your transcript remains available.</p>
-<button *ngIf="review.status === 'pending' || postCallReviewBusyId === session.id" type="button" class="button secondary" (click)="reviewNativeCall(session, 'cancel')">Cancel assessment</button>
-<button type="button" class="text-link" (click)="reviewNativeCall(session, 'status')">Refresh review status</button>
-<details *ngIf="review.groups?.length"><summary>Assessment coverage and source turns</summary><article *ngFor="let group of review.groups"><p>Main question: {{ group.mainTurnId }} · {{ group.status }}</p><p>Candidate turns: {{ group.candidateTurnIds.join(', ') || 'None' }}</p><p *ngIf="group.reason">{{ group.reason }}</p><p *ngFor="let excluded of group.excluded">Excluded {{ excluded.turnId }}: {{ excluded.reason }}</p></article></details>
-</section>
-@defer (on immediate) { <app-round-report-visuals [session]="session"></app-round-report-visuals> }
-<div class="quick-debrief" *ngIf="reportHighlights(session) as highlights">
-<div class="quick-debrief-heading">
-<h3>Quick debrief</h3>
+<div class="report-details huru-report" *ngIf="session">
+  <ng-container *ngIf="reportVisual(session) as visual">
+    <ng-container *ngIf="reportHighlights(session) as highlights">
 
-</div>
-<p class="quick-debrief-question" *ngIf="highlights.question">{{ highlights.question }}</p>
-<div class="quick-debrief-points" *ngIf="highlights.strength || highlights.gap">
-<article class="debrief-point debrief-strength" *ngIf="highlights.strength">
-<h4><span aria-hidden="true">✓</span> What went well</h4>
-<p>{{ highlights.strength }}</p>
-</article>
-<article class="debrief-point priority-correction" *ngIf="highlights.gap">
-<h4><span aria-hidden="true">↗</span> {{ reportCorrectionResolved(session) ? 'Original correction · checked' : 'Work on next' }}</h4>
-<p>{{ highlights.gap }}</p>
-<q *ngIf="highlights.quote">{{ highlights.quote }}</q>
-<p role="status" *ngIf="reportCorrectionResolved(session)">Correction checked on a new question without help. One successful check does not establish mastery.</p>
-<button class="text-link" type="button" *ngIf="reportCorrectionTask(session)" (click)="openReportCorrection(session)" [disabled]="!learningSupportAllowed">Open targeted correction</button>
-<button class="text-link" type="button" (click)="draftPriorityRedo(session, highlights.turn)" [disabled]="!learningSupportAllowed">Practise this correction</button>
-</article>
-</div>
-<details class="debrief-point debrief-example" *ngIf="highlights.example || highlights.canRequest">
-<summary>Stronger answer example</summary>
-<p *ngIf="highlights.example; else recapAction">{{ highlights.example }}</p>
-<ng-template #recapAction>
-<p class="field-note">Get one short example based on your transcript.</p>
-<button class="button secondary" type="button" (click)="requestRecap(session)" [disabled]="!!recapBusyId || practiceBusy">{{ recapBusyId === session.id ? 'Preparing feedback…' : 'Get example answer' }}</button>
-<span class="field-note debrief-provider">Sends transcript excerpts to Antigravity.</span>
-</ng-template>
-</details>
-<p class="field-note" *ngIf="!highlights.strength && !highlights.gap && !highlights.example && !highlights.canRequest">No supported feedback yet.</p>
-<p role="status" class="field-note" *ngIf="recapBusyId === session.id">Reviewing your saved answers…</p>
-<p class="error-text" role="alert" *ngIf="recapError?.sessionId === session.id">{{ recapError?.message }}</p>
-<p *ngIf="session.liveTranscriptMissing" class="field-note">Parts of this call may be missing from the saved transcript.</p>
-<p *ngIf="session.contentSnapshot" class="field-note">Assessed content snapshot · {{ roleContentSnapshotSummary(session.contentSnapshot) }}</p>
-<p *ngIf="session.targetPacket" class="field-note">{{ packetSummary(session.targetPacket) }}</p><p *ngIf="session.textDrill" class="field-note">Quick text drill · {{ session.textDrill.questionCount }} planned questions · {{ session.targetSummary }} · Target snapshot {{ session.textDrill.targetVersion.slice(0, 8) }}</p>
-<div *ngIf="!session.textDrill" class="spoken-debrief" role="region" aria-label="Spoken interview debrief">
-<button class="button secondary" type="button" *ngIf="highlights.canSpeak" (click)="speakDebrief(session)" [attr.aria-pressed]="debriefVoiceState.active && debriefVoiceSessionId === session.id">{{ debriefVoiceState.active && debriefVoiceSessionId === session.id ? 'Stop spoken debrief' : 'Hear your debrief' }}</button>
-<button class="text-link" type="button" *ngIf="session.turns?.length" (click)="reviewTranscript(highlights.turn?.id)">Review / correct transcript</button>
-<p role="status" *ngIf="debriefVoiceSessionId === session.id && debriefVoiceState.phase === 'preparing'">Preparing your spoken debrief…</p>
-<p class="spoken-caption" *ngIf="debriefVoiceSessionId === session.id && debriefVoiceState.caption">{{ debriefVoiceState.caption }}</p>
-<p class="error-text" role="alert" *ngIf="debriefVoiceSessionId === session.id && debriefVoiceState.phase === 'error'">{{ debriefVoiceState.detail }}</p>
-</div>
-</div>
-<details class="report-disclosure" *ngIf="session.assessment || hasSessionFeedback(session)">
-<summary>Assessment details</summary>
+      <header class="debrief-hero-banner">
+        <div class="debrief-hero-avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v18M8 7v10M16 7v10M4 10v4M20 10v4"/></svg>
+        </div>
+        <div class="debrief-hero-meta">
+          <h2 id="session-heading" class="debrief-eyebrow">Round complete</h2>
+          <p class="debrief-hero-title">{{ session.title }}</p>
+          <p class="debrief-hero-sub">
+            <span>with Maya</span>
+            <span aria-hidden="true">·</span>
+            <span>{{ session.minutes }} min</span>
+            <span aria-hidden="true">·</span>
+            <span>{{ session.date | date:'mediumDate' }}</span>
+            <span class="debrief-style-pill">{{ session.strict ? 'Strict mock' : 'Guided practice' }}</span>
+          </p>
+        </div>
+      </header>
 
-<p *ngIf="session.assessment?.reason">{{ session.assessment.reason }}</p>
-<div *ngIf="session.assessment?.status === 'assessed'" class="assessment-detail">
-<p *ngFor="let item of session.assessment.strengths">{{ item }}</p>
-<p *ngFor="let item of session.assessment.improvements">{{ item }}</p>
-<blockquote *ngFor="let evidence of session.assessment.evidence"><q>{{ evidence.quote }}</q><p>{{ evidence.observation }}</p></blockquote>
-</div>
-<p *ngIf="session.assessment?.nextExercise"><strong>Next exercise:</strong> {{ session.assessment.nextExercise }}</p>
-<div class="report-next-actions">
-<ng-container *ngIf="reportCorrectionTask(session) as task"><button class="text-link" *ngIf="correctionResolved(task)" (click)="openCorrectionRetest(task)" [disabled]="!learningSupportAllowed">Review independent check</button></ng-container>
-<button class="text-link" *ngIf="reportCorrectionTask(session); else genericReportLearning" (click)="openReportCorrection(session)" [disabled]="!learningSupportAllowed">Open targeted correction</button>
-<ng-template #genericReportLearning><button class="text-link" *ngIf="session.assessment?.nextExercise" (click)="closeSession(); go('Learning')">Open learning plan</button><p class="field-note">A verified competency link is not available for a targeted correction in this report.</p></ng-template>
-<button class="text-link" *ngIf="hasIndependentFromReport(session); else reportDiagnostic" (click)="openIndependentFromReport(session)">Try a new question for this correction without help</button>
-<ng-template #reportDiagnostic><button class="text-link" *ngIf="!reportCorrectionResolved(session)" (click)="openReportDiagnostic(session)" [disabled]="checkBusy || !learningSupportAllowed">Choose a separate starting check</button></ng-template>
-</div>
-</details>
-<details class="delivery-details" *ngIf="session?.source === 'server'"><summary>Optional delivery coaching</summary>
+      <nav class="report-section-nav" aria-label="Results sections">
+        <button type="button" [class.active]="activeReportSection === 'overview'" (click)="scrollToReportSection('overview')">Overview</button>
+        <button type="button" [class.active]="activeReportSection === 'insights'" (click)="scrollToReportSection('insights')">Insights</button>
+        <button type="button" [class.active]="activeReportSection === 'moments'" (click)="scrollToReportSection('moments')">Key moments</button>
+        <button type="button" [class.active]="activeReportSection === 'answers'" (click)="scrollToReportSection('answers')">Your answers</button>
+      </nav>
 
-<p>Review observable transcript structure separately from technical knowledge. No emotion, personality, accent or camera score is inferred.</p>
-<button class="button secondary" (click)="requestDelivery(session)" [disabled]="practiceBusy">Review answer structure</button>
-<ng-container *ngIf="deliveryReview?.interviewId === session.id">
-<p>{{ deliveryReview.note }}</p>
-<blockquote *ngFor="let item of deliveryReview.suggestions">
-<q>{{ $any(item).quote }}</q>
-<p>{{ $any(item).observation }}</p>
-<p>
-<strong>Try:</strong> {{ item.drill }}</p>
-</blockquote>
-</ng-container>
-<p class="error-text" role="alert" *ngIf="practiceError">{{ practiceError }}</p>
-</details>
-<details class="report-disclosure report-transcript" *ngIf="session.turns?.length">
-<summary>Full interview transcript</summary>
-<section *ngFor="let turn of session.turns; let i = index" class="answer-feedback" [id]="'report-turn-' + turn.id">
-<h3>{{ turn.question || 'Candidate response' }}</h3><p *ngIf="$any(turn).questionSource" class="field-note">Question source: {{ $any(turn).questionSource.kind }}<span *ngIf="$any(turn).questionSource.packetVersion"> · Packet version {{ $any(turn).questionSource.packetVersion }}</span></p>
-<div class="question-work-sample-reference"><p>{{ workSampleReferenceText($any(turn).questionWorkSampleReference) }}</p><p *ngFor="let check of $any(turn).questionWorkSampleReference?.checks">Question check: {{ check.environment }} · {{ check.testVersion }} · {{ check.codeHash }}</p><p *ngIf="workSampleDiffers($any(turn).questionWorkSampleReference, turn.workSample)">The answer snapshot differs from the question reference.</p></div>
-<details *ngIf="turn.workSample" class="answer-work-sample"><summary>Answer work sample snapshot · revision {{ turn.workSample.revision }}</summary><ng-container *ngTemplateOutlet="workSampleViewer; context: {$implicit: turn.workSample}"></ng-container></details>
-<p class="field-note" *ngIf="turn.assessment?.status === 'assessed'">Answer {{ i + 1 }} · {{ turn.assessment.score }}/100</p>
-<section class="dimension-scores" *ngIf="turn.assessment?.dimensionScores?.length">
-<h5>Competency rubric</h5>
-<article *ngFor="let dimension of turn.assessment.dimensionScores">
-<strong>{{ dimension.label }} · {{ dimension.level }}/3</strong>
-<blockquote *ngFor="let item of dimension.evidence">
-<q>{{ $any(item).quote }}</q>
-<p>{{ $any(item).observation }}</p>
-</blockquote>
-</article>
-</section>
-<p class="transcript-clock" *ngIf="turn.answerStartElapsedSeconds !== undefined && turn.answerEndElapsedSeconds !== undefined">Detected speech: approximately {{ transcriptClock(turn.answerStartElapsedSeconds) }}–{{ transcriptClock(turn.answerEndElapsedSeconds) }} on the interview clock; not word-level alignment.</p>
-<p class="field-note" *ngIf="turn.assessment?.status === 'assessed' && turn.answerStartElapsedSeconds !== undefined">Scored from local transcription; accuracy is unmeasured. Compare any opted-in clips and correct misheard words. Corrections invalidate this assessment.</p>
-<ng-container *ngIf="!turn.assessment?.dimensionScores?.length">
-<blockquote *ngFor="let evidence of turn.assessment?.evidence">
-<q>{{ evidence.quote }}</q>
-<p>{{ evidence.observation }}</p>
-</blockquote>
-</ng-container>
-<p class="transcript-clock" *ngIf="turn.answerElapsedSeconds !== undefined">Answer received at {{ transcriptClock(turn.answerElapsedSeconds) }} on the interview clock.</p>
-<p class="field-note" *ngIf="turn.answer">Transcripts only. Opted-in audio stays in this round’s tab playback panel until cleared; video is never retained.</p>
-<p class="feedback-answer">{{ turn.answer || 'No answer submitted.' }}</p>
-<details class="original-transcript" *ngIf="turn.originalAnswer !== undefined">
-<summary>Original transcript and earlier assessment</summary>
-<p class="feedback-answer">{{ turn.originalAnswer }}</p>
-<p class="field-note">Original wording kept for provenance; its assessment does not apply to the correction.</p>
-<ng-container *ngIf="turn.originalAssessment">
-<p>{{ turn.originalAssessment.status === 'assessed' ? 'Original assessment: ' + turn.originalAssessment.score + '/100' : 'Originally not assessed' }}</p>
-<p>{{ turn.originalAssessment.reason }}</p>
-<blockquote *ngFor="let evidence of turn.originalAssessment.evidence">
-<q>{{ evidence.quote }}</q>
-<p>{{ evidence.observation }}</p>
-</blockquote>
-</ng-container>
-</details>
-<details *ngIf="turn.answer && session?.source === 'server'" class="transcript-correction">
-<summary>Correct a transcription misunderstanding</summary>
-<label>Corrected wording<textarea [(ngModel)]="transcriptCorrection[turn.id]" rows="3" maxlength="18000" placeholder="Use your actual answer; do not add a new solution.">
-</textarea>
-</label>
-<button class="button secondary" (click)="correctTranscript(session, turn)" [disabled]="practiceBusy || recapBusyId === session.id || !transcriptCorrection[turn.id]?.trim()">Save transcript correction</button>
-<p class="field-note">Saved separately. Corrections invalidate the earlier assessment and do not earn a new score.</p>
-</details>
-<p *ngIf="turn.correctionId || hasTranscriptCorrection(turn.id)" class="field-note">Correction saved · unassessed. Original transcript and assessment are retained only as provenance.</p>
-<p *ngIf="turn.assessment?.reason">{{ turn.assessment.reason }}</p>
-<aside class="text-drill-report-example" *ngIf="session.textDrill && turn.coachingExample"><strong>Exemplar · coaching only</strong><p>{{ turn.coachingExample }}</p><p class="field-note">This example is not your response and is never candidate evidence.</p></aside>
-<p *ngIf="turn.answer && !turn.assessment">No supported assessment was returned for this answer.</p>
-<ng-container *ngIf="turn.assessment?.status === 'assessed'">
-<h4>Strengths</h4>
-<p *ngFor="let item of turn.assessment.strengths">{{ item }}</p>
-<h4>Improve next</h4>
-<p *ngFor="let item of turn.assessment.improvements">{{ item }}</p>
+      <section class="readiness-summary report-card" *ngIf="session.postCallReview as review" aria-label="Saved call review">
+        <h3>{{ review.status === 'complete' ? 'Transcript saved · assessment complete' : review.status === 'pending' || postCallReviewBusyId === session.id ? 'Transcript saved · assessment pending' : 'Transcript saved — assessment unavailable' }}</h3>
+        <p>Recording: {{ session.recordingAvailability === 'ready' ? 'Available' : 'Unavailable · no recording saved' }}. Assessment: {{ review.status.replace('_', ' ') }}.</p>
+        <p *ngIf="review.competencyId" class="field-note">Review focus: {{ competencyLabel(review.competencyId) }}. This is an assessment lens, not verified skill.</p>
+        <p class="field-note">Review uses saved candidate words. Each group lists the answer turns assessed and exclusions; absent follow-up links are not inferred.</p>
+        <p *ngIf="review.error" role="alert">{{ review.error }}</p>
+        <p *ngIf="postCallReviewError?.sessionId === session.id" class="error-text" role="alert">{{ postCallReviewError?.message }}</p>
+        <label *ngIf="nativeReviewCompetencies(session).length > 1 && review.status !== 'complete' && review.status !== 'pending'">Review focus<select [(ngModel)]="postCallReviewCompetencies[session.id]" [disabled]="!!postCallReviewBusyId"><option [ngValue]="undefined">Choose a rubric from this interview</option><option *ngFor="let competency of nativeReviewCompetencies(session)" [value]="competency.id">{{ competency.title }}</option></select></label>
+        <div class="report-review-actions">
+          <button *ngIf="review.status !== 'complete' && review.status !== 'pending'" type="button" class="button primary" (click)="reviewNativeCall(session)" [disabled]="!!postCallReviewBusyId || !selectedProviderReady || (nativeReviewCompetencies(session).length > 1 && !postCallReviewCompetencies[session.id] && !review.competencyId && !session.learningTarget?.competencyId)">{{ postCallReviewBusyId === session.id ? 'Reviewing saved transcript…' : review.status === 'not_requested' ? 'Review saved transcript' : 'Retry assessment' }}</button>
+          <button *ngIf="review.status === 'pending' || postCallReviewBusyId === session.id" type="button" class="button secondary" (click)="reviewNativeCall(session, 'cancel')">Cancel assessment</button>
+          <button type="button" class="text-link" (click)="reviewNativeCall(session, 'status')">Refresh review status</button>
+        </div>
+        <p *ngIf="!selectedProviderReady && review.status !== 'complete'" class="field-note">Connect the saved interview’s evaluator to request assessment. Your transcript remains available.</p>
+        <details *ngIf="review.groups?.length"><summary>Assessment coverage and source turns</summary><article *ngFor="let group of review.groups"><p>Main question: {{ group.mainTurnId }} · {{ group.status }}</p><p>Candidate turns: {{ group.candidateTurnIds.join(', ') || 'None' }}</p><p *ngIf="group.reason">{{ group.reason }}</p><p *ngFor="let excluded of group.excluded">Excluded {{ excluded.turnId }}: {{ excluded.reason }}</p></article></details>
+      </section>
 
-<p *ngIf="turn.assessment.nextExercise">
-<strong>Next exercise:</strong> {{ turn.assessment.nextExercise }}</p>
-</ng-container>
-</section>
-</details>
+      <!-- SECTION 1: OVERVIEW -->
+      <section id="debrief-overview" class="report-overview-grid" aria-label="Overview">
+        <div class="overview-left-col">
+          <article class="report-card listen-back-card">
+            <div class="listen-back-row">
+              <span class="listen-mic-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5m-3 0h6"/></svg>
+              </span>
+              <div class="listen-back-meta">
+                <span class="micro-label">LISTEN BACK</span>
+                <div class="listen-back-actions">
+                  <button *ngIf="!session.textDrill && highlights.canSpeak" type="button" class="button secondary listen-play-btn" (click)="speakDebrief(session)" [attr.aria-pressed]="debriefVoiceState.active && debriefVoiceSessionId === session.id">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon *ngIf="!(debriefVoiceState.active && debriefVoiceSessionId === session.id)" points="7 4 20 12 7 20 7 4"/><rect *ngIf="debriefVoiceState.active && debriefVoiceSessionId === session.id" x="6" y="5" width="12" height="14" rx="2"/></svg>
+                    {{ debriefVoiceState.active && debriefVoiceSessionId === session.id ? 'Stop spoken debrief' : 'Hear your debrief' }}
+                  </button>
+                  <span *ngIf="session.textDrill || !highlights.canSpeak" class="muted-small">Written summary &amp; turn navigation</span>
+                </div>
+              </div>
+            </div>
+            <p role="status" class="field-note" *ngIf="debriefVoiceSessionId === session.id && debriefVoiceState.phase === 'preparing'">Preparing your spoken debrief…</p>
+            <p class="spoken-caption" *ngIf="debriefVoiceSessionId === session.id && debriefVoiceState.caption">{{ debriefVoiceState.caption }}</p>
+            <p class="error-text" role="alert" *ngIf="debriefVoiceSessionId === session.id && debriefVoiceState.phase === 'error'">{{ debriefVoiceState.detail }}</p>
+            <div class="turn-segment-bar" *ngIf="session.turns?.length">
+              <button type="button" class="segment-chip" *ngFor="let turn of session.turns; let i = index" (click)="jumpToReportTurn(turn.id)" [title]="turn.question || 'Question ' + (i + 1)">
+                <span>Q{{ i + 1 }}</span>
+                <small *ngIf="turn.answerElapsedSeconds !== undefined">{{ transcriptClock(turn.answerElapsedSeconds) }}</small>
+              </button>
+            </div>
+            <ng-container *ngIf="sessionStage === 'debrief'"><ng-container *ngTemplateOutlet="answerPlayback"></ng-container></ng-container>
+          </article>
+
+          <article class="report-card transcript-preview-card">
+            <div class="card-top-row">
+              <span class="micro-label">TRANSCRIPT</span>
+              <button *ngIf="session.turns?.length" type="button" class="text-link compact-link" (click)="reviewTranscript(highlights.turn?.id)">Review / correct transcript</button>
+            </div>
+            <div class="transcript-scroll-list" *ngIf="session.turns?.length; else noTranscriptTurns">
+              <div class="transcript-entry" *ngFor="let turn of session.turns; let i = index">
+                <div class="transcript-line" *ngIf="turn.question">
+                  <span class="t-time">{{ turn.answerStartElapsedSeconds !== undefined ? transcriptClock(turn.answerStartElapsedSeconds) : 'Q' + (i + 1) }}</span>
+                  <p><strong class="t-speaker-interviewer">Maya:</strong> {{ turn.question }}</p>
+                </div>
+                <div class="transcript-line" *ngIf="turn.answer">
+                  <span class="t-time">{{ turn.answerElapsedSeconds !== undefined ? transcriptClock(turn.answerElapsedSeconds) : 'Ans' }}</span>
+                  <p><strong class="t-speaker-you">You:</strong> {{ turn.answer }}</p>
+                </div>
+              </div>
+            </div>
+            <ng-template #noTranscriptTurns><p class="field-note">No saved conversation turns for this round.</p></ng-template>
+          </article>
+        </div>
+
+        <div class="overview-right-col">
+          <article class="report-card scorecard-card">
+            <div class="scorecard-header">
+              <span class="scorecard-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg>
+              </span>
+              <h3>Interviewer scorecard</h3>
+            </div>
+
+            <div class="score-donut-row" *ngIf="scoreTone(visual.score) as tone">
+              <div class="score-donut" *ngIf="visual.score !== undefined; else unscoredRing">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="donut-track" cx="60" cy="60" r="50"/>
+                  <circle class="donut-value" [style.stroke]="tone.color" cx="60" cy="60" r="50" pathLength="100" [attr.stroke-dasharray]="visual.score + ' 100'"/>
+                </svg>
+                <div class="donut-center">
+                  <strong [style.color]="tone.color">{{ visual.score }}</strong>
+                  <span>/100</span>
+                </div>
+              </div>
+              <ng-template #unscoredRing>
+                <div class="score-donut is-unscored">
+                  <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="donut-track" cx="60" cy="60" r="50"/></svg>
+                  <div class="donut-center"><strong>—</strong><span>unscored</span></div>
+                </div>
+              </ng-template>
+
+              <div class="score-summary-meta">
+                <span class="micro-label">OVERALL SCORE</span>
+                <div class="score-status-line">
+                  <strong [style.color]="tone.color">{{ tone.label }}</strong>
+                  <span class="score-tier-pill" [class]="'tier-' + tone.cls">{{ visual.scored ? visual.scored + ' of ' + visual.total + ' scored' : 'No score assigned' }}</span>
+                </div>
+                <p class="score-formula-note">{{ visual.answered }} answered · {{ visual.skipped }} skipped<span *ngIf="visual.corrected"> · {{ visual.corrected }} corrected</span></p>
+              </div>
+            </div>
+
+            <div class="scorecard-narrative" *ngIf="highlights.question || session.assessment?.reason || highlights.strength || highlights.gap">
+              <div class="narrative-top">
+                <h4 *ngIf="highlights.question">{{ highlights.question }}</h4>
+                <button *ngIf="highlights.canSpeak && !session.textDrill" type="button" class="listen-mini-btn" (click)="speakDebrief(session)" aria-label="Listen to summary" title="Listen">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                </button>
+              </div>
+              <p *ngIf="session.assessment?.reason">{{ session.assessment.reason }}</p>
+              <p *ngIf="!session.assessment?.reason && highlights.strength">{{ highlights.strength }}</p>
+              <blockquote class="scorecard-quote" *ngIf="highlights.quote">{{ highlights.quote }}</blockquote>
+            </div>
+
+            <div class="scorecard-skills" *ngIf="visual.skills.length || visual.answers.length">
+              <span class="micro-label">{{ visual.skills.length ? 'SKILLS IN THIS ROUND' : 'ANSWER BREAKDOWN' }}</span>
+              <ng-container *ngIf="visual.skills.length; else answerBars">
+                <div class="skill-bar-item" *ngFor="let skill of visual.skills">
+                  <div class="skill-bar-head"><span>{{ skill.label }}</span><strong>{{ skill.level }}/3</strong></div>
+                  <div class="skill-bar-track"><span [style.width.%]="skill.level / 3 * 100" [style.background]="skill.level >= 2 ? '#16a34a' : '#e85d4a'"></span></div>
+                </div>
+              </ng-container>
+              <ng-template #answerBars>
+                <div class="skill-bar-item" *ngFor="let item of visual.answers">
+                  <div class="skill-bar-head"><span>Q{{ item.number }} · {{ item.turn.question || 'Response' }}</span><strong [style.color]="item.score !== undefined ? scoreTone(item.score).color : '#6b7280'">{{ item.label }}</strong></div>
+                  <div class="skill-bar-track" *ngIf="item.score !== undefined"><span [style.width.%]="item.score" [style.background]="scoreTone(item.score).color"></span></div>
+                </div>
+              </ng-template>
+            </div>
+
+            <div class="scorecard-next-preview" *ngIf="highlights.gap || session.assessment?.improvements?.length">
+              <div class="card-top-row">
+                <span class="micro-label">WORK ON THIS NEXT</span>
+                <button type="button" class="coral-link" (click)="scrollToReportSection('moments')">See details →</button>
+              </div>
+              <p class="next-preview-line" *ngIf="highlights.gap"><span>1</span>{{ highlights.gap }}</p>
+            </div>
+
+            <p class="field-note" *ngIf="session.liveTranscriptMissing">Parts of this call may be missing from the saved transcript.</p>
+            <p class="field-note" *ngIf="session.contentSnapshot">Snapshot · {{ roleContentSnapshotSummary(session.contentSnapshot) }}</p>
+            <p class="field-note" *ngIf="session.targetPacket">{{ packetSummary(session.targetPacket) }}</p>
+            <p class="field-note" *ngIf="session.textDrill">Quick text drill · {{ session.textDrill.questionCount }} questions · {{ session.targetSummary }}</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- SECTION 2: INSIGHTS -->
+      <section id="debrief-insights" class="report-section-block" aria-label="Insights">
+        <div class="section-title-row">
+          <h3>Insights</h3>
+          <p class="field-note">Grounded in your saved round turns and rubric evidence.</p>
+        </div>
+
+        <article class="report-card coverage-wide-card">
+          <div class="card-top-row">
+            <span class="micro-label">ANSWER COVERAGE</span>
+            <span class="coverage-legend">
+              <span><i class="dot-coral"></i> Answered {{ visual.answered }}/{{ visual.total }}</span>
+              <span *ngIf="visual.skipped"><i class="dot-gray"></i> Skipped {{ visual.skipped }}</span>
+            </span>
+          </div>
+          <div class="coverage-segmented-track">
+            <span class="coverage-fill-coral" [style.width.%]="visual.total ? (visual.answered / visual.total * 100) : 0"></span>
+          </div>
+        </article>
+
+        <div class="insights-metric-grid">
+          <article class="report-card metric-tile">
+            <span class="micro-label">ANSWERS GIVEN</span>
+            <strong class="metric-big"><i class="status-dot" [class.is-good]="visual.answered === visual.total && visual.total > 0" [class.is-warn]="visual.answered < visual.total"></i>{{ visual.answered }}/{{ visual.total }}</strong>
+            <small>Substantive questions answered</small>
+          </article>
+          <article class="report-card metric-tile">
+            <span class="micro-label">SCORED ANSWERS</span>
+            <strong class="metric-big"><i class="status-dot" [class.is-good]="visual.scored > 0"></i>{{ visual.scored }}</strong>
+            <small>{{ visual.scored ? 'Evidence-backed rubric scores' : 'No automated scores assigned' }}</small>
+          </article>
+          <article class="report-card metric-tile">
+            <span class="micro-label">DURATION</span>
+            <strong class="metric-big"><i class="status-dot is-good"></i>{{ session.minutes }} min</strong>
+            <small>{{ session.strict ? 'Strict mock round' : 'Guided practice round' }}</small>
+          </article>
+          <article class="report-card metric-tile">
+            <span class="micro-label">SKIPPED / CORRECTED</span>
+            <strong class="metric-big"><i class="status-dot" [class.is-good]="visual.skipped === 0" [class.is-bad]="visual.skipped > 0"></i>{{ visual.skipped }} / {{ visual.corrected }}</strong>
+            <small>Skipped turns · transcript edits</small>
+          </article>
+        </div>
+
+        <article class="report-card score-chart-card" *ngIf="visual.scored">
+          <h4>Question scores</h4>
+          <div class="bar-chart-grid">
+            <div class="bar-chart-y"><span>100</span><span>50</span><span>0</span></div>
+            <div class="bar-chart-bars">
+              <div class="bar-col" *ngFor="let item of visual.answers">
+                <div class="bar-col-track">
+                  <span *ngIf="item.score !== undefined" class="bar-col-fill" [style.height.%]="item.score" [style.background]="scoreTone(item.score).color" [title]="'Q' + item.number + ': ' + item.score + '/100'"></span>
+                </div>
+                <span class="bar-col-label">Q{{ item.number }}</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="report-card coverage-table-card" *ngIf="session.turns?.length">
+          <h4>Question coverage &amp; evidence</h4>
+          <div class="table-scroll">
+          <table class="insights-table">
+            <thead><tr><th>Q</th><th>Answered</th><th>Scored</th><th>Evidence quoted</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let item of visual.answers">
+                <td>Q{{ item.number }}</td>
+                <td><span [class]="!item.turn.skipped && item.turn.answer?.trim() ? 'check-ok' : 'check-no'">{{ !item.turn.skipped && item.turn.answer?.trim() ? '✓' : '✕' }}</span></td>
+                <td><span [class]="item.score !== undefined ? 'check-ok' : 'check-no'">{{ item.score !== undefined ? '✓' : '—' }}</span></td>
+                <td><span [class]="item.turn.assessment?.evidence?.length ? 'check-ok' : 'check-no'">{{ item.turn.assessment?.evidence?.length ? '✓' : '—' }}</span></td>
+                <td>{{ item.label }}</td>
+              </tr>
+            </tbody>
+          </table>
+          </div>
+        </article>
+
+        <article class="report-card delivery-card" *ngIf="session?.source === 'server'">
+          <div class="card-top-row">
+            <div>
+              <span class="micro-label">OPTIONAL DELIVERY COACHING</span>
+              <p class="field-note">Review observable transcript structure separately from technical knowledge. No emotion, accent, or camera score is inferred.</p>
+            </div>
+            <button class="button secondary" type="button" (click)="requestDelivery(session)" [disabled]="practiceBusy">Review answer structure</button>
+          </div>
+          <ng-container *ngIf="deliveryReview?.interviewId === session.id">
+            <p class="delivery-note">{{ deliveryReview.note }}</p>
+            <blockquote class="delivery-quote" *ngFor="let item of deliveryReview.suggestions">
+              <q>{{ $any(item).quote }}</q>
+              <p>{{ $any(item).observation }}</p>
+              <p><strong>Try:</strong> {{ item.drill }}</p>
+            </blockquote>
+          </ng-container>
+          <p class="error-text" role="alert" *ngIf="practiceError">{{ practiceError }}</p>
+        </article>
+      </section>
+
+      <!-- SECTION 3: KEY MOMENTS -->
+      <section id="debrief-moments" class="report-section-block" aria-label="Key moments">
+        <div class="section-title-row">
+          <h3>Key moments</h3>
+        </div>
+
+        <div class="moments-two-col">
+          <article class="report-card moments-strengths-card">
+            <h4 class="moments-heading"><span class="icon-green" aria-hidden="true">✦</span> Strengths</h4>
+            <ul class="clean-bullets" *ngIf="session.assessment?.strengths?.length; else singleStrength">
+              <li *ngFor="let item of session.assessment.strengths">{{ item }}</li>
+            </ul>
+            <ng-template #singleStrength>
+              <p *ngIf="highlights.strength; else noStrengthYet">{{ highlights.strength }}</p>
+              <ng-template #noStrengthYet><p class="field-note">No supported strengths were recorded for this round.</p></ng-template>
+            </ng-template>
+          </article>
+
+          <article class="report-card priority-correction moments-next-card">
+            <h4 class="moments-heading"><span class="icon-coral" aria-hidden="true">◎</span> {{ reportCorrectionResolved(session) ? 'Original correction · checked' : 'Work on next' }}</h4>
+            <p *ngIf="highlights.gap">{{ highlights.gap }}</p>
+            <ul class="clean-bullets" *ngIf="session.assessment?.improvements?.length">
+              <li *ngFor="let item of session.assessment.improvements">{{ item }}</li>
+            </ul>
+            <q class="moment-quote" *ngIf="highlights.quote">{{ highlights.quote }}</q>
+            <p class="next-exercise-line" *ngIf="session.assessment?.nextExercise"><strong>Try next:</strong> {{ session.assessment.nextExercise }}</p>
+            <p role="status" class="field-note" *ngIf="reportCorrectionResolved(session)">Correction checked on a new question without help. One successful check does not establish mastery.</p>
+            <div class="moment-actions">
+              <button class="text-link" type="button" *ngIf="reportCorrectionTask(session)" (click)="openReportCorrection(session)" [disabled]="!learningSupportAllowed">Open targeted correction</button>
+              <button class="text-link" type="button" *ngIf="highlights.gap" (click)="draftPriorityRedo(session, highlights.turn)" [disabled]="!learningSupportAllowed">Practise this correction</button>
+            </div>
+            <div class="report-next-actions" *ngIf="session.assessment || hasSessionFeedback(session)">
+              <ng-container *ngIf="reportCorrectionTask(session) as task"><button class="text-link" *ngIf="correctionResolved(task)" (click)="openCorrectionRetest(task)" [disabled]="!learningSupportAllowed">Review independent check</button></ng-container>
+              <button class="text-link" *ngIf="!reportCorrectionTask(session) && session.assessment?.nextExercise" (click)="closeSession(); go('Learning')">Open learning plan</button>
+              <button class="text-link" *ngIf="hasIndependentFromReport(session); else reportDiagnostic" (click)="openIndependentFromReport(session)">Try a new question for this correction without help</button>
+              <ng-template #reportDiagnostic><button class="text-link" *ngIf="!reportCorrectionResolved(session)" (click)="openReportDiagnostic(session)" [disabled]="checkBusy || !learningSupportAllowed">Choose a separate starting check</button></ng-template>
+            </div>
+          </article>
+        </div>
+
+        <article class="report-card evidence-moments-card" *ngIf="session.assessment?.evidence?.length">
+          <h4>Grounded evidence</h4>
+          <div class="moment-callout is-standout" *ngFor="let evidence of session.assessment.evidence">
+            <q>{{ evidence.quote }}</q>
+            <p>{{ evidence.observation }}</p>
+          </div>
+        </article>
+
+        <article class="report-card rework-example-card" *ngIf="highlights.example || highlights.canRequest">
+          <h4><span class="icon-amber" aria-hidden="true">💡</span> A stronger version</h4>
+          <div class="rework-example-box" *ngIf="highlights.example; else recapAction">
+            <span class="micro-label">EXEMPLAR · COACHING ONLY</span>
+            <p>{{ highlights.example }}</p>
+          </div>
+          <ng-template #recapAction>
+            <p class="field-note">Get one short example based on your saved transcript.</p>
+            <button class="button secondary" type="button" (click)="requestRecap(session)" [disabled]="!!recapBusyId || practiceBusy">{{ recapBusyId === session.id ? 'Preparing feedback…' : 'Get example answer' }}</button>
+            <span class="field-note debrief-provider">Sends transcript excerpts to Antigravity.</span>
+          </ng-template>
+          <p role="status" class="field-note" *ngIf="recapBusyId === session.id">Reviewing your saved answers…</p>
+          <p class="error-text" role="alert" *ngIf="recapError?.sessionId === session.id">{{ recapError?.message }}</p>
+        </article>
+      </section>
+
+      <!-- SECTION 4: YOUR ANSWERS -->
+      <section id="debrief-answers" class="report-section-block" aria-label="Your answers">
+        <div class="section-title-row">
+          <h3>Your answers, question by question</h3>
+          <p class="field-note">Open a question to review what you said and the rubric coaching</p>
+        </div>
+
+        <div class="answer-accordion-list" *ngIf="session.turns?.length">
+          <details *ngFor="let turn of session.turns; let i = index" class="answer-accordion" [id]="'report-turn-' + turn.id">
+            <summary class="answer-accordion-summary">
+              <span class="q-badge">Q{{ i + 1 }}</span>
+              <div class="q-head-text">
+                <strong>{{ turn.question || 'Candidate response' }}</strong>
+                <span class="q-meta">
+                  <span *ngIf="turn.answerElapsedSeconds !== undefined">{{ transcriptClock(turn.answerElapsedSeconds) }}</span>
+                  <span *ngIf="$any(turn).questionSource">{{ $any(turn).questionSource.kind }}</span>
+                </span>
+              </div>
+              <div class="q-score-cluster" *ngIf="turn.assessment?.status === 'assessed'; else unscoredMeta">
+                <span class="q-score-text" [style.color]="scoreTone(turn.assessment?.score).color"><strong>{{ turn.assessment?.score }}</strong>/100 · {{ scoreTone(turn.assessment?.score).label }}</span>
+                <span class="q-five-pills" aria-hidden="true">
+                  <i *ngFor="let slot of [1,2,3,4,5]" [class.is-filled]="slot <= turnScorePillCount(turn.assessment?.score)" [style.background]="slot <= turnScorePillCount(turn.assessment?.score) ? scoreTone(turn.assessment?.score).color : null"></i>
+                </span>
+              </div>
+              <ng-template #unscoredMeta>
+                <span class="q-score-text is-muted">{{ turn.skipped ? 'Skipped' : 'Unscored' }}</span>
+              </ng-template>
+            </summary>
+
+            <div class="answer-accordion-body">
+              <div class="question-work-sample-reference" *ngIf="$any(turn).questionWorkSampleReference">
+                <p>{{ workSampleReferenceText($any(turn).questionWorkSampleReference) }}</p>
+                <p *ngFor="let check of $any(turn).questionWorkSampleReference?.checks">Question check: {{ check.environment }} · {{ check.testVersion }} · {{ check.codeHash }}</p>
+                <p *ngIf="workSampleDiffers($any(turn).questionWorkSampleReference, turn.workSample)">The answer snapshot differs from the question reference.</p>
+              </div>
+              <details *ngIf="turn.workSample" class="answer-work-sample"><summary>Answer work sample snapshot · revision {{ turn.workSample.revision }}</summary><ng-container *ngTemplateOutlet="workSampleViewer; context: {$implicit: turn.workSample}"></ng-container></details>
+
+              <div class="what-you-said-box">
+                <div class="card-top-row">
+                  <span class="micro-label">WHAT YOU SAID</span>
+                  <span class="muted-small" *ngIf="turn.answerStartElapsedSeconds !== undefined && turn.answerEndElapsedSeconds !== undefined">{{ transcriptClock(turn.answerStartElapsedSeconds) }}–{{ transcriptClock(turn.answerEndElapsedSeconds) }}</span>
+                </div>
+                <p class="feedback-answer">{{ turn.answer || 'No answer submitted.' }}</p>
+                <p class="field-note" *ngIf="turn.correctionId || hasTranscriptCorrection(turn.id)">Correction saved · unassessed. Original transcript and assessment are retained only as provenance.</p>
+              </div>
+
+              <div class="answer-eval-grid">
+                <div class="answer-eval-left">
+                  <span class="micro-label">ANSWER SCORE &amp; RUBRIC</span>
+                  <p *ngIf="turn.assessment?.reason">{{ turn.assessment.reason }}</p>
+                  <p class="field-note" *ngIf="turn.answer && !turn.assessment">No supported assessment was returned for this answer.</p>
+                  <div class="skill-bar-item" *ngFor="let dimension of turn.assessment?.dimensionScores">
+                    <div class="skill-bar-head"><span>{{ dimension.label }}</span><strong>{{ dimension.level }}/3</strong></div>
+                    <div class="skill-bar-track"><span [style.width.%]="dimension.level / 3 * 100" [style.background]="dimension.level >= 2 ? '#16a34a' : '#e85d4a'"></span></div>
+                    <blockquote *ngFor="let item of dimension.evidence" class="mini-evidence"><q>{{ $any(item).quote }}</q><span>{{ $any(item).observation }}</span></blockquote>
+                  </div>
+                  <ng-container *ngIf="!turn.assessment?.dimensionScores?.length">
+                    <blockquote *ngFor="let evidence of turn.assessment?.evidence" class="mini-evidence"><q>{{ evidence.quote }}</q><span>{{ evidence.observation }}</span></blockquote>
+                  </ng-container>
+                </div>
+
+                <div class="answer-eval-right">
+                  <div *ngIf="turn.assessment?.status === 'assessed' && turn.assessment.strengths?.length" class="eval-block">
+                    <span class="micro-label">WHAT WORKED</span>
+                    <ul class="check-list"><li *ngFor="let item of turn.assessment.strengths">{{ item }}</li></ul>
+                  </div>
+                  <div *ngIf="turn.assessment?.status === 'assessed' && (turn.assessment.improvements?.length || turn.assessment.nextExercise)" class="eval-next-box">
+                    <span class="micro-label">WORK ON THIS NEXT</span>
+                    <p *ngFor="let item of turn.assessment.improvements">{{ item }}</p>
+                    <p *ngIf="turn.assessment.nextExercise">→ {{ turn.assessment.nextExercise }}</p>
+                  </div>
+                  <aside class="eval-exemplar-box" *ngIf="session.textDrill && turn.coachingExample">
+                    <span class="micro-label">EXEMPLAR · COACHING ONLY</span>
+                    <p>{{ turn.coachingExample }}</p>
+                    <p class="field-note">This example is not your response and is never candidate evidence.</p>
+                  </aside>
+                </div>
+              </div>
+
+              <details class="original-transcript" *ngIf="turn.originalAnswer !== undefined">
+                <summary>Original transcript and earlier assessment</summary>
+                <p class="feedback-answer">{{ turn.originalAnswer }}</p>
+                <p class="field-note">Original wording kept for provenance; its assessment does not apply to the correction.</p>
+                <ng-container *ngIf="turn.originalAssessment">
+                  <p>{{ turn.originalAssessment.status === 'assessed' ? 'Original assessment: ' + turn.originalAssessment.score + '/100' : 'Originally not assessed' }}</p>
+                  <p>{{ turn.originalAssessment.reason }}</p>
+                </ng-container>
+              </details>
+              <details *ngIf="turn.answer && session?.source === 'server'" class="transcript-correction">
+                <summary>Correct a transcription misunderstanding</summary>
+                <label>Corrected wording<textarea [(ngModel)]="transcriptCorrection[turn.id]" rows="3" maxlength="18000" placeholder="Use your actual answer; do not add a new solution."></textarea></label>
+                <button class="button secondary" (click)="correctTranscript(session, turn)" [disabled]="practiceBusy || recapBusyId === session.id || !transcriptCorrection[turn.id]?.trim()">Save transcript correction</button>
+                <p class="field-note">Saved separately. Corrections invalidate the earlier assessment and do not earn a new score.</p>
+              </details>
+            </div>
+          </details>
+        </div>
+
+        <details class="report-disclosure report-transcript" *ngIf="session.turns?.length">
+          <summary>Full interview transcript &amp; provenance</summary>
+          <section *ngFor="let turn of session.turns; let i = index" class="answer-feedback">
+            <h4>Q{{ i + 1 }} · {{ turn.question || 'Candidate response' }}</h4>
+            <p class="feedback-answer">{{ turn.answer || 'No answer submitted.' }}</p>
+          </section>
+        </details>
+      </section>
+
+    </ng-container>
+  </ng-container>
 </div>
 </ng-template>
 

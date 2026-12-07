@@ -3,10 +3,10 @@ import { createJourneyReporter } from './quality-events';
 import { hasReviewableAnswer, isConversationTurn, substantiveAnswerCount } from '../../shared/interview-turns';
 import { normalizeSpokenProfileInput } from './spoken-profile-input';
 import { buildSpokenDebrief, debriefExcerpt, groundedDebriefAnswers } from '../../shared/interview-debrief';
+import { reportVisualData } from '../../shared/report-visuals';
 import { hasInterviewFeedback } from '../../shared/interview-feedback';
 import {ExpansionComponent} from './expansion.component';
 import { GuestPracticeComponent } from './guest-practice.component';
-import { RoundReportVisualsComponent } from './round-report-visuals.component';
 import { ModernSelectDirective, ModernDateDirective } from './ui-controls';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, inject, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
@@ -24,7 +24,7 @@ interface Round { id: string; title: string; category: string; duration: number;
 interface Turn { role: 'interviewer' | 'candidate'; content: string; conversational?: boolean; questionWorkSampleReference?: any; workSample?: any; }
 interface Session { reviewStage?: string; targetPacket?: any; postCallReview?: any; transcriptSaved?: boolean; recordingAvailability?: string; targetSummary?: string; textDrill?: { questionCount: number; targetVersion: string };  id: string; title: string; date: string; minutes: number; answers: number; strict: boolean; transcript: Turn[]; assessment?: any; source: 'server'; round?: string; turns?: InterviewTurn[]; liveTranscriptMissing?: boolean; recap?: InterviewRecap; contentSnapshot?:RoleContentSnapshot;learningTarget?: {competencyId:string;observationId:string;sourceCheckId:string}; }
 
-@Component({ selector: 'app-root', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, imports: [CommonModule, FormsModule, ExpansionComponent, GuestPracticeComponent, RoundReportVisualsComponent, ModernSelectDirective, ModernDateDirective], templateUrl: './app.component.html', styleUrls: ['./app.component.css', './workspace-theme.css', './spoken-interview.css', './redesign.css', './voice-first.css', './interviewer-app.css', './reference-theme.css', './studio-theme.css', './simple-workspace.css', './button-theme.css'] })
+@Component({ selector: 'app-root', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, imports: [CommonModule, FormsModule, ExpansionComponent, GuestPracticeComponent, ModernSelectDirective, ModernDateDirective], templateUrl: './app.component.html', styleUrls: ['./app.component.css', './workspace-theme.css', './spoken-interview.css', './redesign.css', './voice-first.css', './interviewer-app.css', './reference-theme.css', './studio-theme.css', './simple-workspace.css', './button-theme.css', './results-report.css'] })
 export class AppComponent implements OnInit, OnDestroy {
   @ViewChild('cameraPreview') cameraPreview?: ElementRef<HTMLVideoElement>;
   readonly api = typeof window !== 'undefined' ? String((window as any).__INTERVIEW_API_BASE__ || '').replace(/\/$/, '') : '';
@@ -657,7 +657,7 @@ export class AppComponent implements OnInit, OnDestroy {
   setLearningTab(tab: typeof this.learningTab): void { this.stopRecallVoice();this.stopDebriefSpeech();if(tab!=='tutor')this.stopTutorMedia();this.learningTab=tab;this.go('Learning'); }
   setInterviewTool(tool: typeof this.interviewTool): void { this.interviewTool=tool;this.toolkitToolsOpen=tool!=='overview';this.writeRoute(); }
   setInterviewTab(tab: typeof this.interviewTab): void { this.stopDebriefSpeech();this.interviewTab=tab;this.selectedHistory=undefined;this.writeRoute(); }
-  openReport(session: Session): void { this.stopTutorMedia();this.view='Interviews';this.interviewTab='sessions'; this.selectedHistory=session; this.writeRoute(); this.focusPage(); setTimeout(()=>document.querySelector<HTMLElement>('.transcript-card')?.scrollIntoView({block:'start'})); }
+  openReport(session: Session): void { this.stopTutorMedia();this.activeReportSection='overview';this.view='Interviews';this.interviewTab='sessions'; this.selectedHistory=session; this.writeRoute(); this.focusPage(); setTimeout(()=>document.querySelector<HTMLElement>('.transcript-card')?.scrollIntoView({block:'start'})); }
   returnToSourceReport(): void { if(this.practiceSourceSession)this.openReport(this.sessions.find(item=>item.id===this.practiceSourceSession!.id)||this.practiceSourceSession); }
   get todayDueCheck(): any { return this.learningSupportAllowed ? this.diagnosticState?.due?.[0] : undefined; }
   get recentCorrectionSession(): Session | undefined { return this.sessions.find(item=>this.priorityCorrectionTurn(item)); }
@@ -1770,7 +1770,8 @@ export class AppComponent implements OnInit, OnDestroy {
     if(this.sessionSource==='server')try{const saved=await this.request(`/api/interviews/${this.sessionId}/complete`,{method:'POST',body:JSON.stringify({elapsedSeconds:this.sessionElapsed})});session=this.mapInterview(saved);this.updateActive(saved);}catch{if(tokenAtStart!==this.accessToken)return;try{const current=await this.request(`/api/interviews/${this.sessionId}`);if(current.status!=='completed')throw new Error('Interview is still active.');session=this.mapInterview(current);this.updateActive(current);}catch{this.finishing=false;this.sessionError='The service could not finish this round. Your answers are retained. Try finishing again when the service is available.';this.startSessionTimer();return;}}
     if(tokenAtStart!==this.accessToken)return;
     this.answer='';
-    this.sessions=[session,...this.sessions.filter(item=>item.id!==session.id)];this.lastSession=session;this.sessionStage='debrief';this.writeHash('#/interviews/report/'+session.id,true);this.focusSession();this.updateForegroundTimer();this.finishing=false;
+    this.toast='';
+    this.sessions=[session,...this.sessions.filter(item=>item.id!==session.id)];this.lastSession=session;this.activeReportSection='overview';this.sessionStage='debrief';this.writeHash('#/interviews/report/'+session.id,true);this.focusSession();this.updateForegroundTimer();this.finishing=false;
     if (!session.textDrill && this.answerMode === 'speak' && (session.recap || groundedDebriefAnswers(session.turns ?? []).length)) this.speakDebrief(session);
     if(session.source==='server')void this.loadRemote().catch(()=>this.notify('Interview saved. Recheck the connection to refresh your learning plan.'));
   }
@@ -2186,6 +2187,35 @@ export class AppComponent implements OnInit, OnDestroy {
   priorityCorrectionTurn(session:any):any{
     return (session?.turns||[]).filter((turn:any)=>turn.answer&&turn.assessment?.status==='assessed'&&turn.assessment.improvements?.length)
       .sort((a:any,b:any)=>(a.assessment.score??100)-(b.assessment.score??100))[0];
+  }
+  activeReportSection: 'overview' | 'insights' | 'moments' | 'answers' = 'overview';
+  reportVisual(session: Session) { return reportVisualData(session); }
+  scoreTone(score?: number): { cls: string; label: string; color: string } {
+    if (score === undefined) return { cls: 'unscored', label: 'Unscored', color: '#9ca3af' };
+    if (score >= 80) return { cls: 'strong', label: 'Strong', color: '#16a34a' };
+    if (score >= 60) return { cls: 'developing', label: 'Developing', color: '#d97706' };
+    return { cls: 'needs-work', label: 'Needs work', color: '#e85d4a' };
+  }
+  scrollToReportSection(section: 'overview' | 'insights' | 'moments' | 'answers'): void {
+    this.activeReportSection = section;
+    document.getElementById(`debrief-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  jumpToReportTurn(turnId: string): void {
+    this.activeReportSection = 'answers';
+    const target = document.getElementById(`report-turn-${turnId}`) as HTMLDetailsElement | null;
+    if (target) {
+      if (target.tagName === 'DETAILS') target.open = true;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+  practiceInterviewAgain(session?: Session): void {
+    const round = session?.round ? this.roundForType(session.round) : this.selectedRound;
+    if (this.sessionStage === 'debrief') this.closeSession();
+    this.openSession(round);
+  }
+  turnScorePillCount(score?: number): number {
+    if (score === undefined) return 0;
+    return Math.max(1, Math.min(5, Math.round(score / 20)));
   }
   reportHighlights(session: Session) {
     const grounded = groundedDebriefAnswers(session.turns ?? []);
