@@ -35,7 +35,7 @@ try {
     window.SpeechRecognition = class { start() { fixture.browserRecognition++; } };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     Object.defineProperty(window, 'speechSynthesis', { value: {
-      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Device fixture voice' }],
+      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Natural device fixture voice' }],
       cancel() { fixture.cancels++; fixture.currentSpeech = null; },
       speak(utterance) { fixture.voices.push(utterance.text); fixture.currentSpeech = utterance;  },
     } });

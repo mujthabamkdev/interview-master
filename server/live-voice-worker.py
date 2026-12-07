@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import mlx.core as mx
+import mlx.nn as nn
 import numpy as np
 import onnxruntime as ort
 from transformers import WhisperFeatureExtractor
@@ -344,7 +345,7 @@ class CandidateCaptions:
             self.previous = text
         return update
 
-    def drain(self, ending=False):
+    def drain(self, ending=False, wait=False):
         if ending:
             def finish():
                 self.stream.input_finished()
@@ -352,7 +353,7 @@ class CandidateCaptions:
 
             self.pending.append(self.executor.submit(finish))
         updates = []
-        while self.pending and (ending or self.pending[0].done()):
+        while self.pending and (ending or wait or self.pending[0].done()):
             update = self.pending.popleft().result()
             if update:
                 updates.append(update)
@@ -368,6 +369,117 @@ def await_codec(result):
         if time.monotonic() >= deadline:
             raise RuntimeError("The audio codec stopped responding")
         time.sleep(0.0005)
+
+
+def optimize_forced_audio_tail(generator):
+    """Avoid unused trailing depformer work, retaining every sampler RNG draw.
+
+    LmGen overwrites teacher-forced outputs before storing them. A depformer
+    cache is reset on every sample call, so a forced suffix has no consumers.
+    Interior forced slices still run: later unforced slices attend their KV.
+    """
+    # Sampling loop adapted from personaplex_mlx/models/lm.py, DepFormer.sample.
+    # Copyright (c) Kyutai, all rights reserved. MIT License:
+    # Permission is hereby granted, free of charge, to any person obtaining a
+    # copy of this software and associated documentation files (the "Software"),
+    # to deal in the Software without restriction, including without limitation
+    # the rights to use, copy, modify, merge, publish, distribute, sublicense,
+    # and/or sell copies of the Software, and to permit persons to whom the
+    # Software is furnished to do so, subject to the following conditions:
+    # The above copyright notice and this permission notice shall be included
+    # in all copies or substantial portions of the Software.
+    # THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    # IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    # FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+    # THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    # LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+    # FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+    # DEALINGS IN THE SOFTWARE.
+    depformer = generator.model.depformer
+    original = depformer.sample
+    def supported_head(head):
+        if type(head) is nn.QuantizedLinear:
+            dtype_ok = head.scales.dtype == head.biases.dtype == mx.bfloat16
+        elif type(head) is nn.Linear:
+            dtype_ok = head.weight.dtype == mx.bfloat16
+        else:
+            return False
+        bias = getattr(head, "bias", None)
+        return (dtype_ok and head.weight.shape[0] == 2048
+                and (bias is None or bias.dtype == mx.bfloat16))
+    supported_heads = (len(depformer.slices) == 16
+                       and generator.model.cfg.audio_tokens_per_stream == 8
+                       and all(supported_head(part.linear_out) for part in depformer.slices))
+
+    def sample(main_transformer_out, sampler, text_token, cache, cfg_coef=1.0,
+               forced_audio_tokens=None, forced_audio_mask=None):
+        fallback = lambda: original(main_transformer_out, sampler, text_token, cache,
+                                   cfg_coef=cfg_coef, forced_audio_tokens=forced_audio_tokens,
+                                   forced_audio_mask=forced_audio_mask)
+        batch = text_token.shape[0]
+        if (not supported_heads or type(sampler) is not utils.Sampler
+                or generator.on_audio_hook is not None
+                or main_transformer_out.dtype != mx.bfloat16
+                or forced_audio_tokens is None or forced_audio_mask is None
+                or forced_audio_tokens.shape != (batch, 16)
+                or forced_audio_mask.shape != (batch, 16)):
+            return fallback()
+        mask = np.array(forced_audio_mask)
+        # Restrict the shortcut to the uniform prefix/suffix masks used by
+        # this worker. Unusual masks retain the installed implementation.
+        if not np.all(mask == mask[0]):
+            return fallback()
+        cutoff = 16
+        while cutoff and mask[0, cutoff - 1]:
+            cutoff -= 1
+        if cutoff == 16 or np.any(mask[:, :cutoff]):
+            return fallback()
+        for layer in cache:
+            layer.reset()
+        tokens = []
+        last_token = text_token
+        for index, part in enumerate(depformer.slices):
+            if index < cutoff:
+                if cfg_coef != 1:
+                    last_token = mx.tile(last_token, (2, 1))
+                xs = part.linear_in(main_transformer_out) + part.emb(last_token)
+                xs = part.transformer(xs, cache=cache)
+                logits = part.linear_out(xs)
+                if cfg_coef != 1:
+                    first, second = logits.split(2, axis=0)
+                    logits = cfg_coef * first - (cfg_coef - 1) * second
+            else:
+                # All production heads have 2048 BF16 logits. The same sampler
+                # and shape advance RNG identically, although unused codes vary.
+                logits = mx.zeros((batch, 1, 2048), dtype=mx.bfloat16)
+            sampled, _ = sampler(logits)
+            if index < cutoff:
+                last_token = mx.where(forced_audio_mask[:, index:index + 1],
+                                      forced_audio_tokens[:, index:index + 1], sampled)
+            tokens.append(sampled)
+        return mx.stack(tokens, axis=1)
+
+    depformer.sample = sample
+
+
+def retain_voice_prefix(generator, retain):
+    """Use the installed rotating cache's keep region without enlarging its ring."""
+    caches = [layer.self_attn for layer in generator.model.transformer_cache]
+    if not retain:
+        # reset() preserves keep: clear the previous call's boundary BEFORE prefill.
+        for cache in caches:
+            cache.keep = 0
+        return
+    offsets = {cache.offset for cache in caches}
+    if len(offsets) != 1:
+        raise RuntimeError("Voice prefix cache positions disagree")
+    prefix = offsets.pop()
+    if any(not 0 < prefix < cache.max_size for cache in caches):
+        raise RuntimeError("Voice prefix exceeds the bounded attention cache")
+    # Includes actual voice embeddings, bootstrap/silence and tagged text tokens.
+    # The audio delay cache is not the transformer prefix. Leave depformer alone.
+    for cache in caches:
+        cache.keep = prefix
 
 
 def bound_interview_prompt(prompt, tokenizer, max_tokens=1800):
@@ -470,17 +582,77 @@ def read_interview_prompt(incoming):
         raise ValueError("Interview prompt exceeds the live wire budget")
     packet = json.loads(wire)
     if isinstance(packet, str):
-        return packet, None
+        return packet, None, None
     if not isinstance(packet, dict) or not isinstance(packet.get("prompt"), str):
         raise ValueError("Interview prompt must be a string")
     opening = packet.get("opening")
     if opening is not None and (not isinstance(opening, str) or len(opening) > 400):
         raise ValueError("Interview opening must be a bounded string")
-    return packet["prompt"], opening
+    voice_id = packet.get("voiceId")
+    if voice_id is not None and (not isinstance(voice_id, str) or len(voice_id) != 5
+            or voice_id[:4] not in ("NATF", "NATM") or voice_id[4] not in "0123"):
+        raise ValueError("Invalid native voice selection")
+    return packet["prompt"], opening, voice_id
+
+
+class AssistantPhraseGuard:
+    """Block repeated five-token continuations from completed assistant questions."""
+
+    def __init__(self, sampler):
+        self.sampler = sampler
+        self.reset()
+
+    def reset(self):
+        self.questions = deque(maxlen=8)
+        self.cancel()
+
+    def cancel(self):
+        self.active = False
+        self.current = []
+        self.pending_question = None
+
+    def confirm(self, caption):
+        # The closing piece is delayed with Mimi PCM. Only retain a question
+        # once that exact pending caption survives current VAD/control state.
+        if self.pending_question is not None and "?" in caption:
+            self.questions.append(self.pending_question)
+        self.pending_question = None
+
+    def observe(self, token, piece):
+        self.current = (self.current + [token])[-128:]
+        if "?" in piece:
+            if len(self.current) >= 5:
+                self.pending_question = tuple(self.current)
+            self.current = []
+
+    def blocked(self, vocabulary):
+        if len(self.current) < 4:
+            return []
+        prefix = tuple(self.current[-4:])
+        return sorted({question[index + 4] for question in self.questions
+                       for index in range(len(question) - 4)
+                       if question[index:index + 4] == prefix
+                       and 3 < question[index + 4] < vocabulary})
+
+    def __call__(self, logits):
+        if (not self.active or type(self.sampler) is not utils.Sampler
+                or len(logits.shape) != 3 or logits.shape[:2] != (1, 1)):
+            return self.sampler(logits)
+        blocked = self.blocked(logits.shape[-1])
+        if blocked:
+            # Copy before masking; never rewrite model logits or earlier audio.
+            masked = mx.array(logits)
+            masked[..., blocked] = -float("inf")
+            if bool(mx.any(mx.isfinite(masked))):
+                return self.sampler(masked)
+        return self.sampler(logits)
 
 
 class LiveVoice:
     def __init__(self, assets, voice_name="NATF1"):
+        # Bound reusable free buffers as streaming KV arrays grow. Active
+        # model/context allocations remain governed by MLX's normal limits.
+        mx.set_cache_limit(256 * 1024 * 1024)
         config = models.config_personaplex_7b_v1()
         # Attention trims to context + the current frame by physical slot, but
         # the KV cache rotates. A larger ring excludes newly written slots after
@@ -499,20 +671,49 @@ class LiveVoice:
             audio_sampler=utils.Sampler(temp=0.8, top_k=250),
             audio_silence_frame_cnt=6,
         )
+        optimize_forced_audio_tail(self.generator)
+        self.phrase_guard = AssistantPhraseGuard(self.generator.text_sampler)
+        self.generator.text_sampler = self.phrase_guard
         self.silence_tokens = self.generator._encode_zero_frame()
         self.text = sentencepiece.SentencePieceProcessor(
             model_file=str(assets / "tokenizer_spm_32k_3.model")
         )
         self.codec_path = str(assets / "tokenizer-e351c8d8-checkpoint125.safetensors")
-        with np.load(assets / "voices" / f"{voice_name}.npz", allow_pickle=False) as voice:
-            self.generator.voice_prompt_embeddings = [
-                mx.array(embedding).astype(mx.bfloat16) for embedding in voice["embeddings"]
-            ]
-            self.generator.voice_prompt_cache = mx.array(voice["cache"], dtype=mx.int32)
+        self.assets = assets
+        self.default_voice = voice_name
+        self.voice_cache = {}
+        self.select_voice(voice_name)
         self.codec = None
         self.semantic = SemanticTurn(assets)
 
-    def start(self, prompt, opening=None):
+    def select_voice(self, voice_name):
+        if (not isinstance(voice_name, str) or len(voice_name) != 5
+                or voice_name[:4] not in ("NATF", "NATM") or voice_name[4] not in "0123"):
+            raise ValueError("Invalid native voice selection")
+        if voice_name not in self.voice_cache:
+            with np.load(self.assets / "voices" / f"{voice_name}.npz", allow_pickle=False) as voice:
+                embeddings = [mx.array(item).astype(mx.bfloat16) for item in voice["embeddings"]]
+                cache = mx.array(voice["cache"], dtype=mx.int32)
+                self.voice_cache[voice_name] = (embeddings, cache)
+        embeddings, cache = self.voice_cache[voice_name]
+        self.generator.voice_prompt_embeddings = embeddings
+        self.generator.voice_prompt_cache = cache
+
+    def drain_decode(self):
+        pending = getattr(self, "pending_decode", None)
+        self.pending_decode = None
+        if pending is not None and pending[0]:
+            # Consume every result, even when playback was cancelled, so no old
+            # decoder output can become the first frame of another call.
+            return await_codec(self.codec.get_decoded)
+        return None
+
+    def start(self, prompt, opening=None, voice_id=None):
+        self.drain_decode()
+        if getattr(self, "phrase_guard", None) is not None:
+            self.phrase_guard.reset()
+        if hasattr(self, "default_voice"):
+            self.select_voice(self.default_voice if voice_id is None else voice_id)
         prompt_tokens = bound_interview_prompt(prompt, self.text)
         # Mimi's transformer runs at 25 Hz: two positions per 80 ms voice frame.
         # Its default 8192-position table ends an otherwise healthy call at
@@ -535,13 +736,21 @@ class LiveVoice:
         self.reply_silence_ms = 0
         self.reply_text = ""
         self.was_listening = False
+        retain_voice_prefix(self.generator, False)
         self.generator.reset_streaming()
         self.generator.text_prompt_tokens = prompt_tokens
         self.generator.step_system_prompts()
+        retain_voice_prefix(self.generator, True)
         mx.eval(self.generator.cache)
 
     def control(self, action):
+        # Keep the decoder running continuously, but invalidate its queued audio
+        # and caption immediately. The next step still consumes the result.
+        if getattr(self, "pending_decode", None) is not None:
+            self.pending_decode = (self.pending_decode[0], "", False)
         self.turn.control(action)
+        if getattr(self, "phrase_guard", None) is not None:
+            self.phrase_guard.cancel()
         if getattr(self, "semantic", None) is not None:
             self.semantic.reset()
         self.opening_tokens = []
@@ -557,12 +766,28 @@ class LiveVoice:
         if getattr(self, "semantic", None) is not None:
             self.turn.semantic_complete = self.semantic.advance(samples, candidate_speech)
         if candidate_speech:
+            if getattr(self, "phrase_guard", None) is not None:
+                self.phrase_guard.cancel()
             self.opening_tokens = []
             self.opening_tail = 0
             self.interrupted = self.phase == "speaking"
             self.reply_after = offset + FRAME_MS + CANDIDATE_PAUSE_MS
             self.reply_silence_ms = 0
             self.reply_text = ""
+        self.codec.encode(samples)
+        # Mimi runs encoder and decoder independently. Start this encode before
+        # waiting for last frame's decode; at most one decode is outstanding.
+        previous = getattr(self, "pending_decode", None)
+        self.pending_decode = None
+        decoded = await_codec(self.codec.get_decoded) if previous is not None and previous[0] else None
+        # A queued frame can contain renewed speech at the silence deadline.
+        # Account for it before naturally ending the reply, while current VAD
+        # and explicit controls still invalidate cancelled decoder output.
+        pending_allowed = (previous is not None and previous[2] and not candidate_speech
+                           and not self.turn.held and self.reply_after is not None
+                           and (not self.turn.waiting(offset) or bool(self.opening_tokens) or self.opening_tail > 0))
+        if pending_allowed and decoded is not None and np.mean(decoded * decoded) > 0.009 ** 2:
+            self.reply_silence_ms = 0
         end_pause = REPLY_END_PAUSE_MS if self.reply_text.rstrip().endswith('?') else REPLY_INCOMPLETE_PAUSE_MS
         # Count processed quiet frames, not wall-clock/input gaps under load.
         # A short hesitation cannot cut off an unfinished question.
@@ -572,7 +797,6 @@ class LiveVoice:
             self.reply_text = ""
         listening = self.turn.held or self.reply_after is None or self.turn.waiting(offset)
 
-        self.codec.encode(samples)
         encoded = await_codec(self.codec.get_encoded)
         tokens = mx.array(encoded).transpose(1, 0)[:, : self.generator.user_codebooks, None]
         # Keep microphone audio in context, including when the interviewer is quiet.
@@ -591,26 +815,46 @@ class LiveVoice:
                 self.reply_after = None
         if opening and not self.turn.held:
             listening = False
+        if (not opening and not listening and self.was_listening
+                and self.reply_after is not None and self.reply_after > 0):
+            # Candidate speech arms this transition; start/control cannot. Seed
+            # only the first word, leaving the follow-up grounded in live audio.
+            forced = self.text.encode("How")[0]
         self.phase = "holding" if self.turn.held else ("listening" if listening else "thinking")
+        guard = getattr(self, "phrase_guard", None)
+        # Confirm the previous completion before current generation can stage
+        # another one. Current microphone/control state wins over delayed output.
+        playable = previous is not None and previous[2] and not listening and not candidate_speech
+        previous_caption = previous[1] if playable else ""
+        if guard is not None:
+            guard.confirm(previous_caption)
+            guard.active = not listening and not opening and forced is None
         text = self.generator.step(
             input_tokens=tokens,
             moshi_tokens=self.silence_tokens if listening else None,
-            text_token=forced if opening else (self.generator.zero_text_code if listening else (0 if self.was_listening else None)),
+            text_token=forced if forced is not None else (self.generator.zero_text_code if listening else (0 if self.was_listening else None)),
         )
         self.was_listening = listening
         audio = self.generator.last_audio_tokens()
-        decoded = None
         if audio is not None:
             self.codec.decode(np.array(audio).astype(np.uint32))
-            decoded = await_codec(self.codec.get_decoded)
-        if listening:
-            return SILENCE, ""
 
         caption = ""
-        if text is not None:
-            token = forced if opening else int(text.item())
+        if not listening and (forced is not None or text is not None):
+            token = forced if forced is not None else int(text.item())
             if token > 3 and not self.text.is_control(token):
                 caption = self.text.id_to_piece(token).replace("▁", " ")
+                if guard is not None and not opening:
+                    # The effective forced "How" starts the prefix, but its
+                    # unused sampled proposal never enters question history.
+                    guard.observe(token, caption)
+        self.pending_decode = (audio is not None, caption, not listening)
+        # Current microphone/control state wins over the delayed output. Never
+        # replay an old utterance after barge-in or a hold/interrupt command.
+        if not playable:
+            decoded = None
+        if listening:
+            return SILENCE, ""
         if caption or (decoded is not None and np.mean(decoded * decoded) > 0.009 ** 2):
             if not self.reply_text:
                 self.turn.clear_context()
@@ -622,8 +866,8 @@ class LiveVoice:
             self.reply_silence_ms += FRAME_MS
         self.reply_text = (self.reply_text + caption)[-600:]
         if decoded is None:
-            return SILENCE, caption
-        return (np.clip(decoded, -1, 32767 / 32768) * 32768).astype("<i2").tobytes(), caption
+            return SILENCE, previous_caption
+        return (np.clip(decoded, -1, 32767 / 32768) * 32768).astype("<i2").tobytes(), previous_caption
 
 
 def main():
@@ -634,6 +878,7 @@ def main():
     speech = CandidateSpeech(assets)
     voice.start("You are a friendly interviewer.")
     voice.step(np.zeros(FRAME_SAMPLES, dtype=np.float32))
+    voice.drain_decode()
     voice.codec = None
     outgoing.write(b"\x00")
     outgoing.flush()
@@ -657,9 +902,16 @@ def main():
             if len(frame) != FRAME_BYTES + 1:
                 break
             samples = np.frombuffer(frame, dtype="<i2", count=FRAME_SAMPLES).astype(np.float32) / 32768
-            captions.offer(samples, offset)
             if command == b"\x03":
-                continue  # Recover the last queued speech for the transcript on hang-up.
+                # Recover queued speech in order without prematurely closing ASR input.
+                candidate = captions.drain(wait=True)
+                captions.offer(samples, offset)
+                candidate.extend(captions.drain(wait=True))
+                text = json.dumps(dict(candidate=candidate)).encode("utf-8")
+                outgoing.write(b"\x03" + struct.pack("<H", len(text)) + text)
+                outgoing.flush()
+                continue
+            captions.offer(samples, offset)
             speaking = speech.advance(samples)
             if speaking != last_speaking:
                 activity = json.dumps(dict(candidateSpeaking=speaking)).encode("utf-8")
@@ -678,6 +930,7 @@ def main():
             voice.interrupted = False
             outgoing.write(b"\x02" + struct.pack("<H", len(text)) + audio + text)
         elif command == b"\x02":
+            voice.drain_decode()
             voice.codec = None
             text = json.dumps(dict(candidate=captions.drain(ending=True))).encode("utf-8")
             outgoing.write(b"\x03" + struct.pack("<H", len(text)) + text + b"\x00")

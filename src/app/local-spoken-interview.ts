@@ -47,6 +47,20 @@ interface Capture {
 }
 export const initialSpokenSnapshot = (): SpokenSnapshot => ({ active: false, phase: 'off', detail: '', caption: '', speaker: 'interviewer', wordStart: 0, wordLength: 0, turnId: '', sequence: 0 });
 
+/** Keep long tutor replies within the synthesis limit without changing the selected voice. */
+export function splitSpeechText(text: string): string[] {
+  const chunks: string[] = [];
+  let remaining = text.trim();
+  while (remaining.length > 3000) {
+    const boundary = remaining.lastIndexOf(' ', 3000);
+    const end = boundary > 1500 ? boundary : 3000;
+    chunks.push(remaining.slice(0, end));
+    remaining = remaining.slice(end).trimStart();
+  }
+  if (remaining) chunks.push(remaining);
+  return chunks;
+}
+
 /** One bounded local loop. No browser recognition, remote fallback, retained recording or credentials. */
 export class LocalSpokenInterview {
   #state = initialSpokenSnapshot();
@@ -500,22 +514,33 @@ export class LocalSpokenInterview {
       this.#playbackRequest = controller;
       let started = false;
       try {
-        const audio = await this.callbacks.synthesize(text, controller.signal);
-        if (!active()) return;
-        if (audio) {
-          this.#watchPlayback(text, active);
+        let generated = false;
+        for (const chunk of splitSpeechText(text)) {
+          const audio = await this.callbacks.synthesize(chunk, controller.signal);
+          if (!active()) return;
+          if (!audio) {
+            if (generated) throw new Error('The selected voice stopped generating audio.');
+            break;
+          }
+          generated = true;
+          this.#clearPlaybackLimit();
+          this.#watchPlayback(chunk, active);
           await this.#playAudio(audio, controller.signal, () => {
             if (!active() || started) return;
             started = true;
             this.#playbackStarted('the configured local voice');
           });
+          if (!active()) return;
+        }
+        if (generated) {
           if (active()) this.#playbackEnded(generation, active);
           return;
         }
       } catch {
         if (!active()) return;
-        if (started) { this.#fail('Local voice playback stopped. Resume to replay the question or use typed answers.'); return; }
         this.#clearPlaybackLimit();
+        this.#fail(started ? 'The selected voice stopped. Resume to replay the question or use typed answers.' : 'The selected natural voice is unavailable. Retry or choose another voice in Settings → AI & voice.');
+        return;
       } finally {
         if (this.#playbackRequest === controller) this.#playbackRequest = undefined;
       }
@@ -549,7 +574,7 @@ export class LocalSpokenInterview {
 
   #playBrowserVoice(text: string, generation: number, active: () => boolean): void {
     const synthesis = window.speechSynthesis;
-    if (!synthesis || typeof SpeechSynthesisUtterance === 'undefined') { this.#fail('No on-device English voice is available. Use typed answers or local dictation; no remote voice was started.'); return; }
+    if (!synthesis || typeof SpeechSynthesisUtterance === 'undefined') { this.#fail('No natural English voice is available. Choose a voice in Settings → AI & voice or use typed answers.'); return; }
     const ready = (): boolean => {
       if (!active()) return false;
       const voices = synthesis.getVoices().filter(item => item.localService && item.lang.toLowerCase().startsWith('en'));
@@ -561,9 +586,9 @@ export class LocalSpokenInterview {
       return true;
     };
     if (ready()) return;
-    this.#set({ detail: 'Waiting for the browser to load an on-device English voice.' });
+    this.#set({ detail: 'Waiting for the selected natural English voice.' });
     const timeout = setTimeout(() => {
-      if (active()) this.#fail('No on-device English voice is available. Use typed answers or local dictation; no remote voice was started.');
+      if (active()) this.#fail('No natural English voice is available. Choose a voice in Settings → AI & voice or use typed answers.');
     }, 2000);
     this.#cancelVoiceWait = () => { clearTimeout(timeout); synthesis.removeEventListener?.('voiceschanged', ready); };
     synthesis.addEventListener?.('voiceschanged', ready);
@@ -599,7 +624,7 @@ export class LocalSpokenInterview {
   }
 
   #playbackStarted(voice: string): void {
-    this.#set({ phase: 'speaking', detail: `AI interviewer speaking through ${voice}. Microphone audio is not recorded during playback.`, ...(this.#turnEndedAt === undefined ? {} : { firstAudioMs: performance.now() - this.#turnEndedAt }) });
+    this.#set({ phase: 'speaking', detail: `Speaking. Your microphone is paused.`, ...(this.#turnEndedAt === undefined ? {} : { firstAudioMs: performance.now() - this.#turnEndedAt }) });
   }
 
   #playbackEnded(generation: number, active: () => boolean): void {

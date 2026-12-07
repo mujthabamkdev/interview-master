@@ -36,11 +36,13 @@ async function fixture() {
     status: 'active', durationMinutes: 30, createdAt: at, updatedAt: at, profileSnapshot: structuredClone(defaultProfile), integrity: [], turns: [] };
   let output!: Output;
   let opens = 0, releases = 0;
+  const selectedVoices: (string | undefined)[] = [];
   let saveFailures = 0, saveAttempts = 0;
   const sent: { start: number; captionsOnly: boolean }[] = [];
   const controls: string[] = [];
   const engine = {
-    open(_prompt: string, callbacks: Output) { output = callbacks; opens++; return true; },
+    resolveVoice(id: unknown) { return id === 'NATF1' || id === 'NATM1' ? id : undefined; },
+    open(_prompt: string, callbacks: Output, _opening?: string, voiceId?: string) { output = callbacks; opens++; selectedVoices.push(voiceId); return true; },
     send(_input: Buffer, start: number, captionsOnly = false) { sent.push({ start, captionsOnly }); },
     control(action: string) { controls.push(action); return true; },
     async release() { releases++; return true; }, shutdown() {},
@@ -53,9 +55,9 @@ async function fixture() {
     }, () => true);
   await app.ready();
   const sockets: WebSocket[] = [];
-  const connect = async (callId: string) => {
+  const connect = async (callId: string, voiceId?: string) => {
     const events: any[] = [], pcm: Buffer[] = [], delivery: string[] = [];
-    const socket = await app.injectWS(`/api/interviews/round/live-voice?callId=${callId}`, { headers: { host: 'localhost' } }, {
+    const socket = await app.injectWS(`/api/interviews/round/live-voice?callId=${callId}${voiceId === undefined ? '' : `&voiceId=${encodeURIComponent(voiceId)}`}`, { headers: { host: 'localhost' } }, {
       onInit(socket) {
         socket.on('message', (data, binary) => {
           if (binary) { pcm.push(Buffer.from(data as Buffer)); delivery.push('pcm'); }
@@ -70,7 +72,7 @@ async function fixture() {
     sockets.push(socket);
     return { socket, events, pcm, delivery };
   };
-  return { app, connect, sent, controls, end,
+  return { app, connect, sent, controls, end, selectedVoices,
     get output() { return output; }, get stored() { return stored; }, set stored(value: Interview) { stored = value; },
     get opens() { return opens; }, get releases() { return releases; },
     get saveAttempts() { return saveAttempts; }, failNextSave() { saveFailures++; },
@@ -286,5 +288,30 @@ test('a failed disconnect checkpoint stays contained and releases the engine onc
     assert.equal(f.saveAttempts, 2, 'Finalization retries after the disconnect checkpoint failure');
     assert.equal(f.stored.liveTranscriptMissing, true);
     assert.equal(f.stored.turns[0]!.question, 'What changed?');
+  } finally { await f.close(); }
+});
+
+test('native selection is forwarded once, rejects invalid voices, and remains fixed across reconnect', async () => {
+  const f = await fixture();
+  try {
+    for (const invalid of ['ROBOT', '../NATM1', 'NATF0', '']) {
+      const rejected = await f.connect(randomUUID(), invalid); await tick();
+      assert.equal(f.opens, 0);
+      rejected.socket.terminate();
+    }
+    const callId = randomUUID();
+    const first = await f.connect(callId, 'NATM1');
+    f.output.ready(); await tick();
+    assert.deepEqual(f.selectedVoices, ['NATM1']);
+    const closed = once(first.socket, 'close'); first.socket.close(); await closed; await tick();
+    for (const changed of ['NATF1', undefined]) {
+      const rejected = await f.connect(callId, changed); await tick();
+      assert.equal(rejected.events.some(event => event.type === 'ready'), false);
+      rejected.socket.terminate();
+    }
+    const resumed = await f.connect(callId, 'NATM1'); await tick();
+    assert.equal(resumed.events.find(event => event.type === 'ready')?.resumed, true);
+    assert.equal(f.opens, 1);
+    assert.deepEqual(f.selectedVoices, ['NATM1']);
   } finally { await f.close(); }
 });

@@ -1,4 +1,7 @@
 import type { FastifyInstance } from 'fastify';
+import { createHash } from 'node:crypto';
+import { basename } from 'node:path';
+import { PIPER_VOICES } from '../shared/character-voices.js';
 import { spawn } from 'node:child_process';
 import { access, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
@@ -14,7 +17,7 @@ const FFMPEG_TIMEOUT_MS = 20_000;
 const WHISPER_TIMEOUT_MS = 90_000;
 const PIPER_TIMEOUT_MS = 15_000;
 const SPEECH_WAV_LIMIT = 12 * 1024 * 1024;
-const synthesisInput = z.object({ text: z.string().trim().min(1).max(3000) });
+const synthesisInput = z.object({ text: z.string().trim().min(1).max(3000), voiceId: z.string().min(1).max(64).optional() });
 const AUDIO_KILL_GRACE_MS = 400;
 let transcribing = false;
 
@@ -57,12 +60,39 @@ function piperModelPath(env: NodeJS.ProcessEnv): string {
     : resolve(env.INTERVIEW_DATA_DIR || '.data', 'models', 'en_US-lessac-medium.onnx');
 }
 
-async function piperVoice(env: NodeJS.ProcessEnv) {
+const voiceHashes: Record<string, [string, string]> = {
+  lessac: ['5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f', 'efe19c417bed055f2d69908248c6ba650fa135bc868b0e6abb3da181dab690a0'],
+  joe: ['abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2', '9b91a652090ffa8a49e36569afa9acc8ead2b3a22a950e8e6ca11914f3e85d56'],
+};
+const verifiedFiles = new Map<string, { key: string; digest: string }>();
+async function verifiedFile(path: string, expected: string) {
+  const info = await stat(path);
+  if (!info.isFile()) return false;
+  const key = `${info.size}:${info.mtimeMs}:${info.ctimeMs}:${info.ino}`;
+  let cached = verifiedFiles.get(path);
+  if (cached?.key !== key) {
+    cached = { key, digest: createHash('sha256').update(await readFile(path)).digest('hex') };
+    verifiedFiles.set(path, cached);
+  }
+  return cached.digest === expected;
+}
+function defaultPiperVoiceId(env: NodeJS.ProcessEnv) {
+  return PIPER_VOICES.find(voice => basename(piperModelPath(env)) === `en_US-${voice.id}-medium.onnx`)?.id ?? 'lessac';
+}
+
+async function piperVoice(env: NodeJS.ProcessEnv, voiceId = defaultPiperVoiceId(env)) {
   if (speechDestination(env) !== 'companion') return;
-  const modelPath = piperModelPath(env);
+  if (!Object.hasOwn(voiceHashes, voiceId)) return;
+  // An explicit override must identify a curated model; never substitute an unknown voice.
+  const override = env.INTERVIEW_PIPER_MODEL?.trim();
+  if (override && !PIPER_VOICES.some(voice => basename(override) === `en_US-${voice.id}-medium.onnx`)) return;
+  const modelPath = override && basename(override) === `en_US-${voiceId}-medium.onnx`
+    ? resolve(override) : resolve(env.INTERVIEW_DATA_DIR || '.data', 'models', `en_US-${voiceId}-medium.onnx`);
   try {
     const [model, config] = await Promise.all([realpath(modelPath), realpath(modelPath + '.json')]);
     await Promise.all([access(model, constants.R_OK), access(config, constants.R_OK)]);
+    const hashes = voiceHashes[voiceId]!;
+    if (!(await verifiedFile(model, hashes[0])) || !(await verifiedFile(config, hashes[1]))) return;
     const [piper, sandbox] = await Promise.all([binary('piper'), sandboxBinary()]);
     if (!piper || !sandbox) return;
     const executable = await realpath(piper);
@@ -201,7 +231,10 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
     return reply.code(202).send({ ok: true });
   });
   app.get('/api/speech', async () => {
-    const [status, voice] = await Promise.all([statusFor(), env && piperVoice(env)]);
+    const [status, installed] = await Promise.all([statusFor(), Promise.all(PIPER_VOICES.map(async voice => env && await piperVoice(env, voice.id) ? voice : undefined))]);
+    const voices = installed.filter(voice => voice !== undefined);
+    const defaultVoiceId = env ? defaultPiperVoiceId(env) : 'lessac';
+    const voice = voices.length > 0;
     const nativeStatus = liveVoiceStatus?.();
     const native: VoiceServiceCapability = typeof nativeStatus === 'object' ? nativeStatus : {
       state: nativeStatus === 'ready' || nativeStatus === 'warming' ? nativeStatus : 'unavailable',
@@ -211,14 +244,15 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
     const capabilities: VoiceCapabilities = {
       version: 'voice-capabilities-v1', native,
       transcription: { state: transcribing ? 'busy' : status.ready ? 'ready' : status.state ?? 'unavailable', reason: transcribing ? 'The transcription service is busy. Wait for the current clip to finish.' : status.message, languages: ['en'], destination: status.destination },
-      playback: { state: synthesizing ? 'unavailable' : 'ready', engine: voice ? 'piper' : 'browser', destination: voice ? 'companion' : 'browser', languages: ['en'], reason: synthesizing ? 'Local speech playback is busy.' : voice ? 'Local speech playback is ready; confirm the speaker tone on your device.' : 'Guided voice requires an available English browser speech voice. Check output readiness on this device.' },
+      playback: { state: synthesizing ? 'unavailable' : 'ready', engine: voice ? 'piper' : 'browser', destination: voice ? 'companion' : 'browser', languages: ['en'], reason: synthesizing ? 'Local speech playback is busy.' : voice ? 'Local speech playback is ready; confirm the speaker tone on your device.' : 'Guided voice requires an available natural English browser speech voice (enhanced, premium, or neural). Check output readiness on this device.' },
     };
     const liveVoice: LiveVoiceStatus = native.state === 'ready' || native.state === 'warming' ? native.state : 'unavailable';
-    return { ready: status.ready, engine: status.engine, destination: status.destination, retention: status.retention, message: status.message, ...(voice && { playback: 'piper' }), ...(liveVoice !== 'unavailable' && { liveVoice }), capabilities };
+    return { voices, defaultVoiceId, ready: status.ready, engine: status.engine, destination: status.destination, retention: status.retention, message: status.message, ...(voice && { playback: 'piper' }), ...(liveVoice !== 'unavailable' && { liveVoice }), capabilities };
   });
   app.post('/api/speech/synthesize', { bodyLimit: 32 * 1024 }, async (request, reply) => {
     const parsed = synthesisInput.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Voice playback requires 1 to 3000 characters of text.' });
+    if (parsed.data.voiceId && !PIPER_VOICES.some(voice => voice.id === parsed.data.voiceId)) return reply.code(400).send({ error: 'Unknown character voice.' });
     if (synthesizing) return reply.code(409).send({ error: 'The local voice is busy.' });
     synthesizing = true;
     const controller = new AbortController();
@@ -227,7 +261,7 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
     request.raw.once('aborted', cancel);
     reply.raw.once('close', onClose);
     try {
-      const voice = env && await piperVoice(env);
+      const voice = env && await piperVoice(env, parsed.data.voiceId);
       if (!voice) return reply.code(503).send({ error: 'The configured local voice is unavailable.' });
       const audio = await withAudioWorkspace(async directory => {
         const input = join(directory, 'prompt.txt');
@@ -291,4 +325,4 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
   });
 }
 
-export const speechTesting = { piperModelPath, sanitizeTranscript, runAudioProcess, parserEnvironment, sandboxCommand, withAudioWorkspace, limits: { ffmpegMs: FFMPEG_TIMEOUT_MS, whisperMs: WHISPER_TIMEOUT_MS } };
+export const speechTesting = { piperVoice, defaultPiperVoiceId, piperModelPath, sanitizeTranscript, runAudioProcess, parserEnvironment, sandboxCommand, withAudioWorkspace, limits: { ffmpegMs: FFMPEG_TIMEOUT_MS, whisperMs: WHISPER_TIMEOUT_MS } };
