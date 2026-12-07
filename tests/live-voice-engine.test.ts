@@ -125,7 +125,7 @@ test('open serializes prompt and optional trusted opening as one intact worker p
     assert.equal(packet.at(-1), '\n');
     assert.equal(packet.slice(1, -1).includes('\n'), false, 'Embedded newlines stay JSON escaped');
     const payload = JSON.parse(packet.slice(1, -1));
-    assert.deepEqual(payload, opening === undefined ? { prompt } : { prompt, opening });
+    assert.deepEqual(payload, opening === undefined ? { prompt, voiceId: 'NATF1' } : { prompt, opening, voiceId: 'NATF1' });
     assert.equal(Object.hasOwn(payload, 'opening'), opening !== undefined);
     assert.equal(engine.open('replacement', callbacks, opening), false, 'An active call cannot overwrite the worker packet');
     assert.equal(writes.length, 1);
@@ -189,3 +189,17 @@ test('capabilities distinguish unsupported, missing, stopped, warming, ready and
   assert.deepEqual(engine.capability.languages, ['en']);
   assert.equal(engine.capability.destination, 'companion');
 });
+
+ test('voice choices expose only installed curated voices and reject substitutions', t => {
+  const { engine, state, directory } = fixture(t);
+  writeFileSync(join(directory, 'live-voice', 'voices', 'NATM1.npz'), 'synthetic voice');
+  assert.deepEqual(engine.voices.map(v => v.id).sort(), ['NATF1', 'NATM1']);
+  const writes: string[] = [];
+  state.process = { kill() {}, stdin: { write(value: string) { writes.push(value); } } } as WorkerState['process'];
+  state.ready = true;
+  const output = { ready() {}, frame() {}, failed() {} };
+  for (const id of ['NATF0', '../NATM1', '', 'ROBOT']) assert.equal(engine.open('brief', output, undefined, id), false);
+  assert.equal(writes.length, 0);
+  assert.equal(engine.open('brief', output, undefined, 'NATM1'), true);
+  assert.equal(JSON.parse(writes[0]!.slice(1)).voiceId, 'NATM1');
+ });

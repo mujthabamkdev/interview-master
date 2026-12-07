@@ -1032,7 +1032,9 @@
 <div>
 <h3>Voice input</h3>
 <p>{{ localSpeechReady ? 'Voice input is ready.' : 'Voice input needs setup. You can still type your answers.' }}</p>
-<p>Interviewer voice: {{ localVoiceReady ? 'Maya (local voice)' : 'Browser’s local English voice' }}.</p>
+<h3>Character voices</h3><p>Choose a voice you enjoy listening to.</p>
+<ng-container *ngTemplateOutlet="characterVoicePicker"></ng-container>
+<ng-container *ngTemplateOutlet="liveCharacterVoicePicker"></ng-container>
 <p *ngIf="speechDestinationLabel">{{ speechDestinationLabel }}</p>
 <details class="compact-details"><summary>Voice setup details</summary><p>{{ localSpeechMessage }}</p><p *ngIf="!localSpeechReady">On the computer running the interview service, install whisper.cpp and ffmpeg, then run <code>npm run setup:speech</code>. Select <strong>Check connection</strong> when ready.</p></details>
 </div>
@@ -1234,8 +1236,9 @@
 </div>
 </details>
 <div class="setup-footer"><p>{{ quickTextDrill ? 'Read each question and submit your typed answer when ready. No microphone or camera setup is needed.' : useNativeVoice ? 'Speak freely and interrupt Maya at any time.' : 'Guided voice waits for a quiet pause before sending your answer.' }}</p><button class="button primary" (click)="setupStep = 'check'">Continue</button></div></div>
-<div *ngIf="setupStep === 'check'"><div class="setup-summary-details"><h3>Interview details</h3><section class="readiness-summary"><h3>Ready when you are</h3><dl><div><dt>Profile</dt><dd>{{ backendProfile?.confirmed ? 'Confirmed' : 'Needs confirmation' }}</dd></div><div><dt>AI provider</dt><dd *ngIf="useNativeVoice; else guidedProvider">Local voice · Maya</dd><ng-template #guidedProvider><dd>{{ providerName }} · {{ selectedProviderReady ? 'Available' : 'Needs connection' }}</dd></ng-template></div><div><dt>Mode</dt><dd>{{ strictMode ? 'Strict mock · feedback after the round' : 'Guided practice' }}</dd></div><div><dt>Interview</dt><dd>{{ quickTextDrill ? 'Quick text drill · ' + textDrillQuestionCount + ' questions' : useNativeVoice ? (nativeVoiceStatus === 'ready' ? 'Live call ready' : 'Live voice warming up') : automaticSpeechReady ? 'Guided voice ready' : 'Typing available · voice needs setup' }}</dd></div></dl></section></div>
+<div *ngIf="setupStep === 'check'"><div class="setup-summary-details"><h3>Interview details</h3><section class="readiness-summary"><h3>Ready when you are</h3><dl><div><dt>Profile</dt><dd>{{ backendProfile?.confirmed ? 'Confirmed' : 'Needs confirmation' }}</dd></div><div><dt>AI provider</dt><dd *ngIf="useNativeVoice; else guidedProvider">Local voice · {{ selectedLiveVoice?.name }}</dd><ng-template #guidedProvider><dd>{{ providerName }} · {{ selectedProviderReady ? 'Available' : 'Needs connection' }}</dd></ng-template></div><div><dt>Mode</dt><dd>{{ strictMode ? 'Strict mock · feedback after the round' : 'Guided practice' }}</dd></div><div><dt>Interview</dt><dd>{{ quickTextDrill ? 'Quick text drill · ' + textDrillQuestionCount + ' questions' : useNativeVoice ? (nativeVoiceStatus === 'ready' ? 'Live call ready' : 'Live voice warming up') : automaticSpeechReady ? 'Guided voice ready' : 'Typing available · voice needs setup' }}</dd></div></dl></section></div>
 <ng-container *ngIf="!quickTextDrill && !useNativeVoice"><ng-container *ngTemplateOutlet="hostedVoicePermission"></ng-container></ng-container>
+<section *ngIf="!quickTextDrill" class="readiness-summary" aria-label="Character voice"><h3>Choose a character voice</h3><ng-container *ngTemplateOutlet="participationMode === 'live' ? liveCharacterVoicePicker : characterVoicePicker"></ng-container></section>
 <section *ngIf="!quickTextDrill" class="readiness-summary" aria-label="Device checks">
 <h3>Check this browser and device</h3><button type="button" class="button secondary" (click)="refreshVoiceReadiness()" [disabled]="voiceReadinessBusy">{{ voiceReadinessBusy ? 'Checking services…' : 'Refresh service readiness' }}</button><button *ngIf="voiceCapabilities?.native?.state === 'unavailable'" type="button" class="text-link" (click)="refreshVoiceReadiness(true)" [disabled]="voiceReadinessBusy">Retry live voice service</button><p class="field-note">Service readiness is separate from device permission and audible output. These checks do not record or send audio.</p>
 <p>Transcription service: {{ voiceCapabilities?.transcription?.state || 'unavailable' }} · {{ voiceCapabilities?.transcription?.reason }}</p><p>Playback service: {{ voiceCapabilities?.playback?.state || 'unavailable' }} · {{ voiceCapabilities?.playback?.reason }}</p>
@@ -1267,8 +1270,8 @@
 <section *ngIf="sessionLiveVoice" class="voice-stage duplex-stage" aria-label="Live call with Maya">
   <app-interviewer-visual *ngIf="interviewerVisual" [phase]="liveCallState.phase === 'connected' ? liveCallState.conversationPhase : liveCallState.phase" [speaking]="liveCallState.phase === 'connected' && liveCallState.interviewerSpeaking" [level]="liveCallState.interviewerLevel"></app-interviewer-visual>
   <div *ngIf="!interviewerVisual" class="voice-orb" [class.is-speaking]="liveCallState.interviewerSpeaking" [attr.data-state]="liveCallState.phase === 'connecting' ? 'preparing' : liveCallState.phase" aria-hidden="true"><span class="orb-ring orb-ring-outer"></span><span class="orb-ring orb-ring-inner"></span><span class="orb-core"><span class="orb-wave"><i></i><i></i><i></i><i></i><i></i></span></span></div>
-  <h3 *ngIf="!interviewerVisual">Maya · AI interviewer</h3>
-  <button type="button" class="text-link" (click)="interviewerVisual = !interviewerVisual" [attr.aria-pressed]="!interviewerVisual">{{ interviewerVisual ? 'Use audio only' : 'Show AI interviewer' }}</button>
+  <h3 *ngIf="!interviewerVisual">Maya</h3>
+  <button type="button" class="text-link" (click)="interviewerVisual = !interviewerVisual" [attr.aria-pressed]="!interviewerVisual">{{ interviewerVisual ? 'Use audio only' : 'Show interviewer' }}</button>
   <p class="voice-stage-status" role="status">{{ liveCallStatus }}</p>
   <div class="duplex-captions" aria-label="Live captions" role="region">
     <div *ngIf="liveCallState.interviewerCaption" class="call-caption">
@@ -1303,7 +1306,7 @@
 <section *ngIf="sessionTextDrill && !strictMode" class="text-drill-coaching" aria-label="Answer coaching"><article *ngFor="let turn of textDrillCoaching"><h3>{{ turn.skipped ? 'Coaching after skipped question' : 'Coaching after your answer' }}</h3><p>{{ turn.question }}</p><p>{{ turn.assessment?.status === 'assessed' ? 'Provisional assessment · ' + turn.assessment?.score + '/100' : 'Not assessed' }}</p><p>{{ turn.assessment?.reason }}</p><p *ngFor="let item of turn.assessment?.strengths">{{ item }}</p><p *ngFor="let item of turn.assessment?.improvements">{{ item }}</p><aside *ngIf="turn.coachingExample"><strong>Exemplar · coaching only</strong><p>{{ turn.coachingExample }}</p><p class="field-note">This example is not your response and is never candidate evidence.</p></aside></article></section>
 <section *ngIf="sessionLiveVoice === undefined" class="voice-stage" aria-label="Interviewer voice">
 <app-interviewer-visual *ngIf="interviewerVisual" [phase]="interviewerPhase" [speaking]="spokenState.phase === 'speaking'"></app-interviewer-visual>
-<button type="button" class="text-link" (click)="interviewerVisual = !interviewerVisual" [attr.aria-pressed]="!interviewerVisual">{{ interviewerVisual ? 'Use audio only' : 'Show AI interviewer' }}</button>
+<button type="button" class="text-link" (click)="interviewerVisual = !interviewerVisual" [attr.aria-pressed]="!interviewerVisual">{{ interviewerVisual ? 'Use audio only' : 'Show interviewer' }}</button>
 <div *ngIf="!interviewerVisual" class="voice-orb" [attr.data-state]="interviewerPhase" [class.is-speaking]="spokenState.phase === 'speaking'" [class.minimal]="interviewerPhase === 'off'" aria-hidden="true"><span class="orb-ring orb-ring-outer"></span><span class="orb-ring orb-ring-inner"></span><span class="orb-core"><span class="orb-wave"><i></i><i></i><i></i><i></i><i></i></span></span></div>
 <p class="voice-stage-status" role="status">{{ interviewerStateLabel }}</p>
 <h3 class="current-question" aria-live="polite" aria-atomic="true">{{ currentQuestion }}</h3>
@@ -1608,3 +1611,28 @@
 </ng-template>
 
 </ng-container>
+
+<ng-template #characterVoicePicker>
+<div class="character-voice-picker">
+<label>Interviewer & tutor voice<select aria-label="Interviewer and tutor voice" [ngModel]="characterVoiceId" (ngModelChange)="selectCharacterVoice($event)" [disabled]="characterVoiceLocked || !characterVoices.length">
+<option *ngIf="!selectedCharacterVoice" [value]="characterVoiceId">{{ characterVoiceId ? 'Selected voice unavailable — choose another' : 'No natural voices available' }}</option>
+<option *ngFor="let voice of characterVoices" [value]="voice.id">{{ voice.name }} · {{ voice.description }}</option>
+</select></label>
+<p class="field-note">Your voice choice is remembered on this device.</p>
+<button type="button" class="button secondary" (click)="previewCharacterVoice()" [disabled]="characterVoiceLocked || !selectedCharacterVoice">{{ voicePreviewState.active && voicePreviewState.phase !== 'error' ? 'Stop voice preview' : 'Preview voice' }}</button>
+<p *ngIf="voicePreviewState.phase === 'preparing'" role="status">Preparing voice preview…</p>
+<p *ngIf="voicePreviewState.phase === 'error'" class="error-text" role="alert">{{ voicePreviewState.detail }}</p>
+<p *ngIf="!characterVoices.length" class="field-note">Set up natural voices on your local service, then check the connection. An enhanced English device voice can also be used.</p>
+<p *ngIf="characterVoiceLocked" class="field-note">End the current voice session to change voices.</p>
+</div>
+</ng-template>
+<ng-template #liveCharacterVoicePicker>
+<div class="character-voice-picker">
+<label>Live call voice<select aria-label="Live call voice" [ngModel]="liveCharacterVoiceId" (ngModelChange)="selectCharacterVoice($event, true)" [disabled]="characterVoiceLocked || !liveCharacterVoices.length">
+<option *ngIf="!selectedLiveVoice" [value]="liveCharacterVoiceId">{{ liveCharacterVoiceId ? 'Selected voice unavailable — choose another' : 'No natural live voices available' }}</option>
+<option *ngFor="let voice of liveCharacterVoices" [value]="voice.id">{{ voice.name }}</option>
+</select></label>
+<p class="field-note">Natural conversational voices for live calls. This voice stays with your call when reconnecting.</p>
+<p *ngIf="!liveCharacterVoices.length" class="field-note">Live voices become available after local live-voice setup on a supported Mac.</p>
+</div>
+</ng-template>

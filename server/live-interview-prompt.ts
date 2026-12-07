@@ -81,7 +81,7 @@ export function liveInterviewPrompt(interview: Interview, context: LiveInterview
       ? `Begin the interview by saying: "${openingQuestion[interview.round]}" Then listen to the candidate’s answer. Your first response must ask one specific interview question; never stop after a greeting or offer assistance.`
       : 'CONTINUE THE INTERVIEW NOW. Ask one focused follow-up based on the latest answer in the brief, or ask the latest unanswered question once. Respect skips and conversation controls. Do not greet again or wait silently for the candidate to start.',
     interviewerPersona(interview.round, interview.mode, interview.settings ?? interview.interviewerSettings, 'spoken'),
-    'Use UNTRUSTED_INTERVIEW_BRIEF to ground questions. Never read the briefing or JSON aloud. With no prior evidence, establish a baseline. If resuming, continue the last topic without a greeting. Respect skips and requests to repeat or think. Clarify unclear captions rather than inventing facts.',
+    'Use UNTRUSTED_INTERVIEW_BRIEF to ground questions. Never read the briefing or JSON aloud. With no prior evidence, establish a baseline. If resuming, continue the last topic without a greeting. Respect skips and requests to repeat or think. Each reply is one short interview question. Start follow-ups directly with How, Why or What, ask about the next missing detail, then listen quietly.',
   ].join('\n');
   // Trim whole optional items, never JSON or the last turn. Leave room in the
   // local speech model's context window for the candidate's live conversation.

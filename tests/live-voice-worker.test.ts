@@ -26,11 +26,11 @@ for prompt in ('Interview brief: ' + '中文经验' * 2000, 'Policy\\n' + json.d
     wire = json.dumps(prompt, ensure_ascii=False).encode('utf-8') + b'\\n'
     assert len(wire) > 8192
     stream = io.BytesIO(wire + b'\\x01audio')
-    assert read(stream) == (prompt, None)
+    assert read(stream) == (prompt, None, None)
     assert stream.read() == b'\\x01audio', 'The following audio command must remain intact'
 opening = 'I am Maya. What technical decision did you own?'
 packet = json.dumps(dict(prompt='Synthetic briefing', opening=opening)).encode() + b'\\n'
-assert read(io.BytesIO(packet)) == ('Synthetic briefing', opening)
+assert read(io.BytesIO(packet)) == ('Synthetic briefing', opening, None)
 for wire in (b'"' + b'x' * 65536 + b'"\\n', b'"truncated"', b'{}\\n', b'{"prompt":"brief","opening":true}\\n', json.dumps(dict(prompt='brief', opening='x' * 401)).encode() + b'\\n'):
     try:
         read(io.BytesIO(wire))
@@ -38,6 +38,31 @@ for wire in (b'"' + b'x' * 65536 + b'"\\n', b'"truncated"', b'{}\\n', b'{"prompt
         pass
     else:
         raise AssertionError('Reject oversized, incomplete or non-string prompt frames')
+`]);
+});
+
+test('live voice bounds reusable MLX buffers before allocating the model', () => {
+  execFileSync('python3', ['-c', `
+import ast
+from types import SimpleNamespace
+source = ast.parse(open('server/live-voice-worker.py').read())
+voice = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == 'LiveVoice')
+init = next(n for n in voice.body if isinstance(n, ast.FunctionDef) and n.name == '__init__')
+events = []
+def model(config):
+    events.append(('model', config.transformer.max_seq_len))
+    raise StopIteration
+ns = dict(mx=SimpleNamespace(set_cache_limit=lambda size: events.append(('cache', size))),
+    models=SimpleNamespace(config_personaplex_7b_v1=lambda: SimpleNamespace(
+        transformer=SimpleNamespace(context=3000)), Lm=model))
+exec(compile(ast.Module(body=[init], type_ignores=[]), '<allocator-init>', 'exec'), ns)
+try:
+    ns['__init__'](SimpleNamespace(), None)
+except StopIteration:
+    pass
+assert events == [('cache', 256 * 1024 * 1024), ('model', 3001)], events
+assert not any(isinstance(n, ast.Attribute) and n.attr in ('set_memory_limit', 'set_wired_limit')
+    for n in ast.walk(init)), 'Do not cap active model memory or change wired limits'
 `]);
 });
 
@@ -50,16 +75,19 @@ tree = ast.parse(open('server/live-voice-worker.py').read())
 voice = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'LiveVoice')
 start = next(node for node in voice.body if isinstance(node, ast.FunctionDef) and node.name == 'start')
 namespace = dict(mx=SimpleNamespace(eval=lambda _: None), wrap_with_system_tags=lambda text: text,
-    bound_interview_prompt=lambda prompt, tokenizer: tokenizer.encode(prompt))
+    bound_interview_prompt=lambda prompt, tokenizer: tokenizer.encode(prompt), retain_voice_prefix=lambda *args: None)
 created = []
 namespace['rustymimi'] = SimpleNamespace(StreamTokenizer=lambda *args, **kwargs: created.append(kwargs))
 exec(compile(ast.Module(body=[start], type_ignores=[]), '<voice-start>', 'exec'), namespace)
 generator = SimpleNamespace(max_steps=92000, cache=None, reset_streaming=lambda: None,
     step_system_prompts=lambda: None)
-worker = SimpleNamespace(codec_path='offline-codec', generator=generator,
+worker = SimpleNamespace(drain_decode=lambda: None, codec_path='offline-codec', generator=generator,
     text=SimpleNamespace(encode=lambda text: []))
+resets = []
+worker.phrase_guard = SimpleNamespace(reset=lambda: resets.append(True))
 namespace['TurnBoundary'] = lambda: None
 namespace['start'](worker, 'Interview prompt')
+assert resets == [True], 'Each call must retire the previous assistant question history'
 assert len(created) == 1, 'Start one continuous codec, not periodic resets'
 assert created[0].get('max_seq_len', 8192) >= generator.max_steps * 2, 'Codec runs at 25 Hz, twice the voice frame rate; default capacity ends calls near five minutes'
 assert created[0]['num_codebooks'] == 8
@@ -93,6 +121,8 @@ generator = SimpleNamespace(zero_text_code=3, user_codebooks=8,
 worker = SimpleNamespace(reply_after=0, reply_silence_ms=0, reply_text='', was_listening=False,
     opening_tokens=[], opening_frame=0, opening_tail=0, turn=namespace['TurnBoundary'](), phase='listening', interrupted=False,
     silence_tokens=object(), generator=generator,
+    text=SimpleNamespace(encode=lambda word: [705] if word == 'How' else [],
+        is_control=lambda _: False, id_to_piece=lambda token: 'How' if token == 705 else ''),
     codec=SimpleNamespace(encode=lambda _: None, get_encoded=lambda: None))
 advance = lambda at, speech=False: namespace['step'](worker, object(), at, speech)
 
@@ -109,7 +139,8 @@ advance(1440)
 assert calls[-1]['text_token'] == 3
 advance(2160)  # Complete thought gets 1440 ms after speech ended.
 assert calls[-1]['moshi_tokens'] is None
-assert calls[-1]['text_token'] == 0
+assert calls[-1]['text_token'] == 705
+assert worker.pending_decode[1] == 'How', 'Caption the forced word even when the sampled proposal is absent'
 advance(2240)
 assert calls[-1]['text_token'] is None
 worker.reply_text = 'Could you explain your'
@@ -122,9 +153,10 @@ worker.reply_text += ' decision?'
 worker.reply_silence_ms = 1600
 advance(12080)  # Only a completed question uses the short ending pause.
 assert calls[-1]['moshi_tokens'] is worker.silence_tokens
+worker.turn.captions([dict(text='I owned the rollout decision.')])
 advance(13000, True)
 advance(14520)
-assert calls[-1]['text_token'] == 0
+assert calls[-1]['text_token'] == 705, 'Each new candidate answer seeds one follow-up'
 assert calls[-1]['moshi_tokens'] is None
 control = next(node for node in voice.body if isinstance(node, ast.FunctionDef) and node.name == 'control')
 exec(compile(ast.Module(body=[control], type_ignores=[]), '<voice-control>', 'exec'), namespace)
@@ -132,12 +164,16 @@ codec = worker.codec
 generator_before = worker.generator
 worker.opening_tokens = [10, 11]
 for action in ('hold', 'resume', 'interrupt'):
+    advance(190000, True)  # Arm a follow-up, then cancel before the response.
     namespace['control'](worker, action)
     advance(200000)
     assert calls[-1]['moshi_tokens'] is worker.silence_tokens
+    assert calls[-1]['text_token'] == 3, 'Controls must not revive a stale question seed'
     assert worker.opening_tokens == [] and worker.reply_after is None
     assert worker.codec is codec and worker.generator is generator_before
     assert worker.phase == ('holding' if action == 'hold' else 'listening')
+    namespace['control'](worker, 'resume')
+assert sum(call['text_token'] == 705 for call in calls) == 2, 'One seed per candidate-driven response only'
 
 `]);
 });
@@ -164,10 +200,14 @@ def create():
     generator = SimpleNamespace(zero_text_code=3, user_codebooks=8,
         step=lambda **kwargs: (calls.append(kwargs), SimpleNamespace(item=lambda: 99))[1],
         last_audio_tokens=lambda: None)
-    return SimpleNamespace(reply_after=0, reply_silence_ms=0, reply_text='', was_listening=False,
+    observed = []
+    guard = SimpleNamespace(active=False, observe=lambda token, piece: observed.append((token,piece)),
+        cancel=lambda: observed.clear(), confirm=lambda caption: None, observed=observed)
+    return SimpleNamespace(phrase_guard=guard, reply_after=0, reply_silence_ms=0, reply_text='', was_listening=False,
         opening_tokens=[10, 11, 12], opening_frame=0, opening_tail=0, turn=namespace['TurnBoundary'](), phase='speaking', interrupted=False,
         silence_tokens=object(), generator=generator,
-        text=SimpleNamespace(is_control=lambda _: False, id_to_piece=lambda token: {10:'I am Maya.',11:'What decision',12:'did you own?',99:'Wrong sampled text'}[token]),
+        text=SimpleNamespace(encode=lambda word: [705] if word == 'How' else [], is_control=lambda _: False,
+            id_to_piece=lambda token: {10:'I am Maya.',11:'What decision',12:'did you own?',99:'Wrong sampled text',705:'How'}[token]),
         codec=SimpleNamespace(encode=lambda _: None, get_encoded=lambda: None))
 worker = create()
 captions = []
@@ -175,6 +215,7 @@ for frame in range(45):
     _, caption = namespace['step'](worker, object(), frame * 80)
     if caption: captions.append(caption)
 assert captions == ['I am Maya.', 'What decision', 'did you own?'], 'Captions must describe the actual forced utterance, not unused samples'
+assert worker.phrase_guard.observed == [] and not worker.phrase_guard.active, 'Openings and listening samples must not enter repetition history'
 assert worker.reply_after is None
 assert calls[-1]['moshi_tokens'] is worker.silence_tokens, 'Listen after the opening instead of generating a support offer'
 worker = create()
@@ -182,10 +223,16 @@ namespace['step'](worker, object(), 0)
 audio, caption = namespace['step'](worker, object(), 80, True)
 assert worker.opening_tokens == [] and worker.opening_tail == 0
 assert audio == b'quiet' and caption == '', 'An interruption cancels the remaining opener'
+assert worker.phrase_guard.observed == [] and not worker.phrase_guard.active
 assert calls[-1]['moshi_tokens'] is worker.silence_tokens
 worker.turn.captions([dict(text='My answer is complete.')])
 namespace['step'](worker, object(), 1600)
-assert calls[-1]['moshi_tokens'] is None and calls[-1]['text_token'] == 0, 'Resume ordinary follow-up generation after the candidate pauses'
+assert calls[-1]['moshi_tokens'] is None and calls[-1]['text_token'] == 705, 'Seed one question word after the candidate pauses'
+assert worker.pending_decode[1] == 'How', 'Use the effective forced token instead of the sampled proposal'
+assert worker.phrase_guard.observed == [(705,'How')] and not worker.phrase_guard.active, 'Only the effective seed enters the prefix, with sampling guard inactive'
+_, caption = namespace['step'](worker, object(), 1680)
+assert caption == 'How' and calls[-1]['text_token'] is None, 'Emit the seed once, aligned with the pipeline'
+assert worker.phrase_guard.active and worker.phrase_guard.observed[-1] == (99,'Wrong sampled text'), 'Free effective assistant tokens enter history'
 `]);
 });
 
@@ -230,7 +277,7 @@ for node in init.body:
         break
     setup.append(node)
 config = SimpleNamespace(transformer=SimpleNamespace(context=4, max_seq_len=8))
-namespace = dict(models=SimpleNamespace(config_personaplex_7b_v1=lambda: config))
+namespace = dict(mx=mx, models=SimpleNamespace(config_personaplex_7b_v1=lambda: config))
 exec(compile(ast.Module(body=setup, type_ignores=[]), '<voice-config>', 'exec'), namespace)
 cache = RotatingKVCache(head_dim=1, n_kv_heads=1, max_size=config.transformer.max_seq_len)
 for frame in range(25):
@@ -533,4 +580,388 @@ assert turn.held and turn.hold_source == ('control', None), 'Caption requests ca
 turn.captions([dict(start=13000, end=13080, text='We shipped the cache.', final=True)])
 assert turn.held and turn.waiting(100000)
 `]);
+});
+
+test('native voice prompt swaps are cached independently of the model and invalid voices fail closed', () => {
+  execFileSync('python3', ['-c', `
+import ast
+from pathlib import Path
+from types import SimpleNamespace
+tree = ast.parse(open('server/live-voice-worker.py').read())
+voice = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'LiveVoice')
+select = next(node for node in voice.body if isinstance(node, ast.FunctionDef) and node.name == 'select_voice')
+loads = []
+class Asset:
+    def __enter__(self): return dict(embeddings=[1], cache=2)
+    def __exit__(self, *args): pass
+class Array:
+    def __init__(self, value): self.value = value
+    def astype(self, dtype): return self
+def load(path, **kwargs):
+    loads.append(path.name)
+    if path.name == 'NATF0.npz': raise FileNotFoundError()
+    return Asset()
+namespace = dict(np=SimpleNamespace(load=load), mx=SimpleNamespace(array=lambda value, **kw: Array(value), bfloat16=1, int32=2))
+exec(compile(ast.Module(body=[select], type_ignores=[]), '<voice-selection>', 'exec'), namespace)
+worker = SimpleNamespace(assets=Path('/offline'), generator=SimpleNamespace(), voice_cache={})
+select = namespace['select_voice']
+for name in ['NATF1', 'NATM1', 'NATF1']: select(worker, name)
+assert loads == ['NATF1.npz', 'NATM1.npz']
+original = worker.generator.voice_prompt_cache
+for name in ['../NATM1', 'ROBOT', '', 'NATF0']:
+    try: select(worker, name)
+    except (ValueError, FileNotFoundError): pass
+    else: raise AssertionError('Invalid or missing voices must fail')
+    assert worker.generator.voice_prompt_cache is original
+`]);
+});
+
+test('caption-only hang-up recovery drains full completed queues before 25 recovery frames', () => {
+  execFileSync('python3', ['-c', `
+import ast, io, json, struct
+from collections import deque
+from pathlib import Path
+from types import SimpleNamespace
+source = ast.parse(open('server/live-voice-worker.py').read())
+cls = next(node for node in source.body if isinstance(node, ast.ClassDef) and node.name == 'CandidateCaptions')
+main = next(node for node in source.body if isinstance(node, ast.FunctionDef) and node.name == 'main')
+class Samples:
+    def astype(self, dtype): return self
+    def __truediv__(self, scale): return self
+    def __mul__(self, other): return self
+class Future:
+    def __init__(self, run, args):
+        self.run = run; self.args = args; self.complete = not deferred
+        self.value = run(*args) if self.complete else None
+    def done(self): return self.complete
+    def result(self):
+        if not self.complete:
+            self.value = self.run(*self.args); self.complete = True
+        return self.value
+class Executor:
+    def submit(self, run, *args): return Future(run, args)
+class Stream:
+    def __init__(self): self.frames = 0; self.since_reset = 0; self.finished = 0
+    def accept_waveform(self, rate, samples):
+        assert not self.finished, 'Caption-only draining must not finish input early'
+        self.frames += 1; self.since_reset += 1
+    def input_finished(self):
+        assert self.frames == total_frames, 'All accepted queued frames must reach ASR before input_finished'
+        self.finished += 1
+class Recognizer:
+    def create_stream(self): return Stream()
+    def is_ready(self, stream): return False
+    def get_result(self, stream): return 'caption frame ' + str(stream.frames)
+    def is_endpoint(self, stream): return stream.since_reset == 8
+    def reset(self, stream): stream.since_reset = 0
+for queued_frames, deferred in ((0, False), (0, True), (12, False), (12, True)):
+    total_frames = queued_frames + 25
+    np = SimpleNamespace(float32='float32', zeros=lambda *a, **kw: Samples(), frombuffer=lambda *a, **kw: Samples(), mean=lambda value: .1)
+    ns = dict(np=np, deque=deque, FRAME_MS=80, FRAME_SAMPLES=1920, FRAME_BYTES=3840)
+    exec(compile(ast.Module(body=[cls], type_ignores=[]), '<caption-drain>', 'exec'), ns)
+    captions = ns['CandidateCaptions'].__new__(ns['CandidateCaptions'])
+    captions.recognizer = Recognizer(); captions.executor = Executor(); captions.pending = deque()
+    start = captions.start
+    def start_with_pending():
+        start()
+        for index in range(queued_frames):
+            captions.offer(Samples(), index * 80)
+            captions.pending[-1].result()  # Completed regular jobs still awaiting drain.
+        assert len(captions.pending) == queued_frames
+    captions.start = start_with_pending
+    wire = b'\\x00' + b''.join(b'\\x03' + struct.pack('<I', (queued_frames + index) * 80) + bytes(3841) for index in range(25)) + b'\\x02'
+    outgoing = io.BytesIO()
+    voice = SimpleNamespace(start=lambda *a: None, step=lambda *a: None, drain_decode=lambda: None, codec=None)
+    ns.update(sys=SimpleNamespace(stdin=SimpleNamespace(buffer=io.BytesIO(wire)), stdout=SimpleNamespace(buffer=outgoing), argv=['worker','/offline']),
+              Path=Path, json=json, struct=struct, LiveVoice=lambda *a: voice, CandidateCaptions=lambda *a: captions,
+              CandidateSpeech=lambda *a: SimpleNamespace(start=lambda: None), read_interview_prompt=lambda incoming: ('brief', None, None))
+    exec(compile(ast.Module(body=[main], type_ignores=[]), '<caption-only-main>', 'exec'), ns)
+    ns['main']()
+    assert captions.stream.finished == 1 and captions.stream.frames == total_frames
+    assert not captions.pending
+    result = io.BytesIO(outgoing.getvalue())
+    assert result.read(2) == b'\\x00\\x01'
+    packets = []
+    while (kind := result.read(1)) == b'\\x03':
+        size = struct.unpack('<H', result.read(2))[0]
+        packets.append(json.loads(result.read(size)))
+    assert kind == b'\\x00' and result.read() == b''
+    assert len(packets) == 26, 'Each caption-only frame sends candidate updates, then one final drain'
+    assert all(set(packet) == {'candidate'} for packet in packets), 'Flush does not emit interviewer audio or phase updates'
+    updates = [update for packet in packets for update in packet['candidate']]
+    assert [update['text'] for update in updates] == ['caption frame ' + str(index) for index in range(1, total_frames + 1)] + ['caption frame ' + str(total_frames)], 'Every pending and recovered update survives once, plus the final revision'
+    assert [update['text'] for update in updates if update['final']] == ['caption frame ' + str(index) for index in [*range(8, total_frames + 1, 8), total_frames]]
+    assert [update['start'] for update in updates if update['final']] == [index * 80 for index in range(0, total_frames, 8)], 'Reset ASR at endpoints while preserving absolute audio offsets'
+`]);
+});
+
+test('one-frame native decode pipeline pairs PCM and captions, drains exactly once, and suppresses cancelled output', () => {
+  execFileSync('python3', ['-c', `
+import ast, re
+from collections import deque
+from types import SimpleNamespace
+tree = ast.parse(open('server/live-voice-worker.py').read())
+voice = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'LiveVoice')
+names = ['step', 'control', 'drain_decode']
+methods = [node for node in voice.body if isinstance(node, ast.FunctionDef) and node.name in names]
+boundary = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'TurnBoundary')
+guard_class = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'AssistantPhraseGuard')
+ns = dict(re=re, deque=deque, FRAME_MS=80, CANDIDATE_PAUSE_MS=1440, REPLY_END_PAUSE_MS=1600, REPLY_INCOMPLETE_PAUSE_MS=8000, SILENCE=b'quiet')
+exec(compile(ast.Module(body=[boundary, guard_class, *methods], type_ignores=[]), '<pipeline>', 'exec'), ns)
+class Array:
+    def __init__(self, value): self.value = value
+    def astype(self, *args): return self
+    def __mul__(self, other): return self
+    def tobytes(self): return ('pcm:' + str(self.value)).encode()
+class Codes:
+    def transpose(self, *args): return self
+    def __getitem__(self, index): return self
+ns.update(mx=SimpleNamespace(array=lambda value: Codes()), np=SimpleNamespace(array=Array, uint32=1, mean=lambda value: .1, clip=lambda value,*args: value), await_codec=lambda read: read())
+class Codec:
+    def __init__(self): self.pending = None; self.events = []
+    def encode(self, sample): self.events.append(('encode', sample))
+    def get_encoded(self): self.events.append(('encoded',)); return None
+    def decode(self, codes):
+        assert self.pending is None, 'Bound decoder queue to one outstanding frame'
+        self.pending = codes.value; self.events.append(('decode', self.pending))
+    def get_decoded(self):
+        assert self.pending is not None, 'Never consume a decode twice'
+        value = self.pending; self.pending = None
+        self.events.append(('decoded', value)); return Array(value)
+def create():
+    codec = Codec(); counter = [0]
+    def model(**kwargs): counter[0] += 1; return SimpleNamespace(item=lambda: counter[0]+10)
+    worker = SimpleNamespace(reply_after=0, reply_silence_ms=0, reply_text='', was_listening=False, opening_tokens=[], opening_frame=0, opening_tail=0,
+        turn=ns['TurnBoundary'](), phase='thinking', interrupted=False, silence_tokens=object(), codec=codec,
+        text=SimpleNamespace(is_control=lambda token: False, id_to_piece=lambda token: 'caption:' + str(token-10)),
+        generator=SimpleNamespace(zero_text_code=3, user_codebooks=8, step=model, last_audio_tokens=lambda: counter[0]))
+    worker.turn.last_speech_end = -10000
+    return worker
+worker = create()
+step = lambda index, speech=False: ns['step'](worker, index, index*80, speech)
+assert step(0) == (b'quiet', '')
+assert step(1) == (b'pcm:1', 'caption:1')
+assert step(2) == (b'pcm:2', 'caption:2')
+events = worker.codec.events
+assert events.index(('encode', 1)) < events.index(('decoded', 1)) < events.index(('decode', 2)), 'Encode overlaps previous decode before current model submits next decode'
+assert step(3, True) == (b'quiet', ''), 'Current candidate speech discards old PCM and caption'
+assert worker.phase == 'listening'
+ns['drain_decode'](worker)
+assert worker.codec.pending is None
+count = len(worker.codec.events)
+ns['drain_decode'](worker)
+assert len(worker.codec.events) == count, 'Drain is idempotent'
+# Decoder audio, rather than text timing, must save a reply at both natural
+# silence deadlines. Queue renewed speech on the frame reaching the deadline.
+for threshold, reply in [(1600, 'What changed?'), (8000, 'Explain your')]:
+    for cancelled in [None, 'candidate', 'hold', 'interrupt', 'invalidated']:
+        worker = create()
+        worker.generator.step = lambda **kwargs: None
+        worker.reply_text = reply
+        worker.reply_silence_ms = threshold - 80
+        step(0)
+        assert worker.reply_silence_ms == threshold
+        if cancelled in ['hold', 'interrupt']:
+            ns['control'](worker, cancelled)
+        elif cancelled == 'invalidated':
+            worker.pending_decode = (True, '', False)
+        result = step(1, cancelled == 'candidate')
+        assert ('decoded', 0) in worker.codec.events, 'Even cancelled PCM must advance the decoder'
+        if cancelled is None:
+            assert result == (b'pcm:0', ''), 'Renewed PCM at the exact deadline must reach playback'
+            assert worker.reply_after is not None and worker.reply_silence_ms == 0
+            assert worker.phase == 'speaking'
+        else:
+            assert result == (b'quiet', ''), 'Cancelled pending audio must never revive a reply'
+            assert worker.phase == ('holding' if cancelled == 'hold' else 'listening')
+        ns['drain_decode'](worker)
+
+for action in ['hold', 'interrupt', 'resume']:
+    worker = create(); step(0)
+    codec = worker.codec
+    ns['control'](worker, action)
+    assert step(1) == (b'quiet', '')
+    assert worker.codec is codec
+    assert worker.phase == ('holding' if action == 'hold' else 'listening')
+    ns['drain_decode'](worker)
+worker = create(); step(0)
+worker.generator.last_audio_tokens = lambda: None
+assert step(1) == (b'pcm:1', 'caption:1')
+assert step(2) == (b'quiet', 'caption:2'), 'Missing decoder tokens cannot replay last PCM'
+assert worker.codec.pending is None
+ns['drain_decode'](worker)
+# A question ending belongs to history only after its matching queued caption
+# survives the next frame's candidate speech/control decision.
+for cancelled in [None, 'candidate', 'hold', 'interrupt', 'resume', 'invalidated']:
+    worker = create()
+    guard = worker.phrase_guard = ns['AssistantPhraseGuard'](None)
+    for token in (21,22,23,24): guard.observe(token, 'word')
+    worker.text.id_to_piece = lambda token: '?'
+    step(0)
+    assert not guard.questions and guard.pending_question == (21,22,23,24,11)
+    worker.text.id_to_piece = lambda token: 'next'
+    if cancelled in ['hold', 'interrupt', 'resume']:
+        ns['control'](worker, cancelled)
+    elif cancelled == 'invalidated':
+        worker.pending_decode = (True, '?', False)
+    original_model = worker.generator.step
+    def next_model(**kwargs):
+        assert len(guard.questions) == (1 if cancelled is None else 0), 'Resolve prior completion before current sampling'
+        return original_model(**kwargs)
+    worker.generator.step = next_model
+    result = step(1, cancelled == 'candidate')
+    if cancelled is None:
+        assert result == (b'pcm:1', '?')
+        assert list(guard.questions) == [(21,22,23,24,11)]
+        step(2)
+        assert len(guard.questions) == 1, 'Confirm each accepted ending once'
+    else:
+        assert not guard.questions and guard.pending_question is None, 'Cancelled ending cannot become completed history'
+    ns['drain_decode'](worker)
+`]);
+});
+
+test('native start resets the old retention boundary and captures the actual prefilled prefix', () => {
+  execFileSync('python3', ['-c', `
+import ast
+from types import SimpleNamespace
+source = ast.parse(open('server/live-voice-worker.py').read())
+helper = next(n for n in source.body if isinstance(n, ast.FunctionDef) and n.name == 'retain_voice_prefix')
+voice = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == 'LiveVoice')
+start = next(n for n in voice.body if isinstance(n, ast.FunctionDef) and n.name == 'start')
+ns = dict(bound_interview_prompt=lambda p,t: [1,2], TurnBoundary=lambda: None, mx=SimpleNamespace(eval=lambda _: None),
+          rustymimi=SimpleNamespace(StreamTokenizer=lambda *a,**kw: object()))
+exec(compile(ast.Module(body=[helper,start], type_ignores=[]), '<prefix>', 'exec'), ns)
+caches = [SimpleNamespace(keep=5, offset=99, max_size=20) for _ in range(3)]
+depformer = SimpleNamespace(keep=0)
+lengths = iter([8, 6])
+def reset():
+    assert all(c.keep == 0 for c in caches), 'Clear keep before reset, which otherwise preserves it'
+    for c in caches: c.offset = 0
+def prefill():
+    assert all(c.keep == 0 for c in caches)
+    length = next(lengths)
+    for c in caches: c.offset = length
+generator = SimpleNamespace(model=SimpleNamespace(transformer_cache=[SimpleNamespace(self_attn=c) for c in caches], depformer_cache=[depformer]),
+    reset_streaming=reset, step_system_prompts=prefill, cache=None, max_steps=92000)
+worker = SimpleNamespace(generator=generator, codec_path='offline', drain_decode=lambda: None, text=SimpleNamespace(encode=lambda _: []))
+for prefix in [8,6]:
+    ns['start'](worker, 'brief')
+    assert all(c.keep == prefix and c.max_size == 20 for c in caches)
+assert depformer.keep == 0
+for offset in [0,20,21]:
+    for c in caches: c.offset = offset
+    try: ns['retain_voice_prefix'](generator, True)
+    except RuntimeError: pass
+    else: raise AssertionError('Reject empty or exhausted rings')
+caches[0].offset = 1
+try: ns['retain_voice_prefix'](generator, True)
+except RuntimeError: pass
+else: raise AssertionError('Reject inconsistent layer positions')
+`]);
+});
+
+test('installed rotating cache retains prefix plus newest recent frames across repeated wraps', {
+  skip: nestedSandboxUnavailable || process.platform !== 'darwin' || !existsSync('.data/live-voice/venv/bin/python'),
+}, () => {
+  execFileSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)(deny network*)', '.data/live-voice/venv/bin/python', '-I', '-c', `
+import ast
+from types import SimpleNamespace
+import mlx.core as mx
+from personaplex_mlx.modules.kv_cache import RotatingKVCache
+source = ast.parse(open('server/live-voice-worker.py').read())
+helper = next(n for n in source.body if isinstance(n, ast.FunctionDef) and n.name == 'retain_voice_prefix')
+ns = {}
+exec(compile(ast.Module(body=[helper], type_ignores=[]), '<retention>', 'exec'), ns)
+cache = RotatingKVCache(head_dim=1, n_kv_heads=1, max_size=13, step=4)
+generator = SimpleNamespace(model=SimpleNamespace(transformer_cache=[SimpleNamespace(self_attn=cache)]))
+for prefix in [5,3]:
+    ns['retain_voice_prefix'](generator, False)
+    cache.reset()
+    for index in range(prefix):
+        cache.update_and_fetch(mx.array([[[[float(-index-1)]]]]), mx.array([[[[float(-index-1)]]]]))
+    ns['retain_voice_prefix'](generator, True)
+    assert cache.keep == prefix
+    for frame in range(70):
+        keys, values = cache.update_and_fetch(mx.array([[[[float(frame)]]]]), mx.array([[[[float(frame)]]]]))
+        visible = keys[:, :, -min(13, keys.shape[2]):, :]
+        actual = {int(x.item()) for x in mx.array(visible).reshape(-1)}
+        expected = set(range(-prefix, 0)) | set(range(max(0, frame-(13-prefix)+1), frame+1))
+        assert actual == expected, (prefix,frame,actual,expected)
+        assert keys.shape[2] <= 13 and values.shape[2] <= 13
+        assert frame in actual, 'Physical attention tail must include newest mic frame'
+`]);
+});
+
+test('assistant phrase guard masks completed-question continuations and bounds only effective assistant history', () => {
+  execFileSync('python3', ['-c', `
+import ast
+from collections import deque
+from types import SimpleNamespace
+source = ast.parse(open('server/live-voice-worker.py').read())
+node = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == 'AssistantPhraseGuard')
+ns = dict(deque=deque)
+exec(compile(ast.Module(body=[node], type_ignores=[]), '<phrase-guard>', 'exec'), ns)
+g = ns['AssistantPhraseGuard'](None)
+for token in (10,11,12,13,14,15): g.observe(token, '?' if token == 15 else 'word')
+assert not g.questions, 'Queued closing caption is not yet accepted'
+g.confirm('?')
+g.confirm('?')
+assert len(g.questions) == 1, 'Accepted completion commits exactly once'
+for token in (10,11,12,13): g.observe(token, 'word')
+assert g.blocked(32) == [14]
+g.cancel()
+assert g.current == [] and len(g.questions) == 1 and not g.active
+# Cancelled fragments, candidate captions and padding do not become questions.
+for token in (20,21,22,23): g.observe(token, 'word')
+g.cancel()
+assert len(g.questions) == 1
+for turn in range(20):
+    for token in range(10,160): g.observe(token, '?' if token == 159 else 'word')
+    g.confirm('?')
+assert len(g.questions) == 8 and all(len(q) <= 128 for q in g.questions)
+g.reset()
+assert not g.questions and not g.current and not g.active
+# Verify the integration observes only accepted captions, not sampled proposals.
+voice = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == 'LiveVoice')
+step = next(n for n in voice.body if isinstance(n, ast.FunctionDef) and n.name == 'step')
+observations = [n for n in ast.walk(step) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == 'observe']
+assert len(observations) == 1 and ast.unparse(observations[0]) == 'guard.observe(token, caption)'
+`]);
+});
+
+test('installed MLX phrase mask selects a new token before audio without changing source logits', {
+  skip: nestedSandboxUnavailable || process.platform !== 'darwin' || !existsSync('.data/live-voice/venv/bin/python'),
+}, () => {
+  execFileSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)(deny network*)', '.data/live-voice/venv/bin/python', '-I', '-c', `
+import ast
+from collections import deque
+import mlx.core as mx
+from personaplex_mlx import utils
+source = ast.parse(open('server/live-voice-worker.py').read())
+node = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == 'AssistantPhraseGuard')
+ns = dict(deque=deque, mx=mx, utils=utils)
+exec(compile(ast.Module(body=[node], type_ignores=[]), '<phrase-guard-mlx>', 'exec'), ns)
+g = ns['AssistantPhraseGuard'](utils.Sampler(temp=0))
+for token in (10,11,12,13,14,15): g.observe(token, '?' if token == 15 else 'word')
+assert not g.questions, 'Queued closing caption is not yet accepted'
+g.confirm('?')
+g.confirm('?')
+assert len(g.questions) == 1, 'Accepted completion commits exactly once'
+for token in (10,11,12,13): g.observe(token, 'word')
+logits = mx.zeros((1,1,32))
+logits[...,14] = 10
+logits[...,20] = 9
+assert int(g(logits)[0].item()) == 14, 'Inactive listening/opening path is untouched'
+g.active = True
+assert int(g(logits)[0].item()) == 20
+assert float(logits[...,14].item()) == 10, 'Mask must not mutate shared model logits'
+# All finite support would be removed: keep the original valid distribution.
+only = mx.full((1,1,32), -float('inf'))
+only[...,14] = 10
+assert int(g(only)[0].item()) == 14
+# Nonstandard samplers and batches preserve original behavior.
+g.sampler = lambda values: (mx.array([[14]]), values)
+assert int(g(logits)[0].item()) == 14
+`], { timeout: 30000 });
 });

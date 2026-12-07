@@ -1,3 +1,4 @@
+import { PERSONAPLEX_VOICES } from '../shared/character-voices.js';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -50,7 +51,7 @@ export class LiveVoiceEngine {
       ready: 'The local live voice service is ready. Microphone access and output still need checking on this device.',
       unavailable: 'The local live voice worker is stopped. Retry service readiness to warm it again.',
     };
-    return { state, reason: reasons[state], languages: ['en'], destination: 'companion' };
+    return { state, reason: reasons[state], languages: ['en'], destination: 'companion', voices: this.supported ? this.voices : [], defaultVoiceId: this.voice };
   }
 
   async available(): Promise<boolean> {
@@ -62,11 +63,21 @@ export class LiveVoiceEngine {
     return !!(await this.startup) && !!this.process;
   }
 
-  open(prompt: string, output: CallOutput, opening?: string): boolean {
+  get voices() {
+    return PERSONAPLEX_VOICES.filter(voice => existsSync(resolve(this.assets, 'voices', `${voice.id}.npz`)));
+  }
+
+  resolveVoice(voiceId: unknown = this.voice): string | undefined {
+    return typeof voiceId === 'string' && this.voices.some(voice => voice.id === voiceId) ? voiceId : undefined;
+  }
+
+  open(prompt: string, output: CallOutput, opening?: string, voiceId?: string): boolean {
+    const selectedVoice = this.resolveVoice(voiceId);
+    if (!selectedVoice) return false;
     if (!this.process || !this.ready || this.output) return false;
     this.ready = false;
     this.output = output;
-    this.process.stdin.write('\x00' + JSON.stringify({ prompt, opening }) + '\n');
+    this.process.stdin.write('\x00' + JSON.stringify({ prompt, opening, voiceId: selectedVoice }) + '\n');
     return true;
   }
 

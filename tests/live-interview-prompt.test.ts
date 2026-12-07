@@ -122,6 +122,20 @@ test('missing optional context gracefully establishes a baseline and supports le
   assert.match(policy, /counterexample/);
 });
 
+test('live interviewer keeps a stable hiring persona and clarifies uncertain audio', () => {
+  for (const round of ['project', 'technical', 'coding', 'writing', 'design', 'behavioral', 'hr'] as const) {
+    const { policy } = parse(liveInterviewPrompt(interview({ round })));
+    assert.match(policy, /stay in this role throughout the call/);
+    assert.match(policy, /prepared hiring professional/);
+    assert.match(policy, /steady conversational volume/);
+    assert.match(policy, /specific unanswered detail from the latest answer/);
+    assert.match(policy, /never repeat a question you have already asked/);
+    assert.doesNotMatch(policy, /How did you check that it worked\?/);
+    assert.match(policy, /ask them to repeat or clarify/);
+    assert.match(policy, /Do not invent a detail to fill a gap in the audio/);
+  }
+});
+
 test('maximum valid documents and transcript remain bounded JSON while preserving the last turn', () => {
   // Profile limits mirror the persisted API schema; escapes exercise serialized size, not just raw size.
   for (const character of ['x', '"', '\\', '\n']) {

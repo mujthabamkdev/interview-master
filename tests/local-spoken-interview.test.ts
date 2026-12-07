@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LocalSpokenInterview } from '../src/app/local-spoken-interview.js';
+import { LocalSpokenInterview, splitSpeechText } from '../src/app/local-spoken-interview.js';
 
 // Everything runs against a synthetic device: no microphone, network or provider.
 function device(options: { voices?: boolean; deferredMicrophone?: boolean; stopDelay?: number; failRecorderStartAt?: number } = {}) {
   let time = 0, id = 0, stoppedTracks = 0, level = .1;
-  let voices = options.voices === false ? [] : [{ localService: true, lang: 'en-US', name: 'Natural English' }];
+  let voices = options.voices === false ? [] : [{ localService: true, lang: 'en-US', name: 'Natural English', voiceURI: 'natural-device-voice' }];
   let grantMicrophone!: (stream: unknown) => void;
   const saved = new Map<string, PropertyDescriptor | undefined>();
   const timers = new Map<number, { at: number; run: () => void; interval?: number }>();
@@ -57,7 +57,7 @@ function device(options: { voices?: boolean; deferredMicrophone?: boolean; stopD
     grantMicrophone() { grantMicrophone(stream); },
     silence() { level = 0; },
     speak() { level = .1; },
-    loadVoices() { voices = [{ localService: true, lang: 'en-US', name: 'Natural English' }]; for (const listener of [...voiceListeners]) listener(); },
+    loadVoices() { voices = [{ localService: true, lang: 'en-US', name: 'Natural English', voiceURI: 'natural-device-voice' }]; for (const listener of [...voiceListeners]) listener(); },
     async advance(ms: number) {
       for (let n = 0; n < ms; n += 50) {
         time += Math.min(50, ms - n);
@@ -600,7 +600,7 @@ test('stopping an inactive capture loop does not cancel another loop’s readbac
 test('an explicit browser voice preference bypasses companion synthesis and reaches device selection', async () => {
   const d = device();
   let synthesized = false;
-  const loop = new LocalSpokenInterview({ preferredVoiceURI: () => 'chosen-device-voice', synthesize: async () => { synthesized = true; return undefined; }, transcribe: async () => '', submit: async () => ({ question: '', turnId: '', complete: true }), draft() {}, change() {} });
+  const loop = new LocalSpokenInterview({ preferredVoiceURI: () => 'natural-device-voice', synthesize: async () => { synthesized = true; return undefined; }, transcribe: async () => '', submit: async () => ({ question: '', turnId: '', complete: true }), draft() {}, change() {} });
   try {
     await loop.start('Describe your role.', 'turn-1');
     assert.equal(synthesized, false, 'companion audio must not override the selected browser voice');
@@ -608,3 +608,85 @@ test('an explicit browser voice preference bypasses companion synthesis and reac
     assert.equal(d.utterances[0]!.pitch, 1);
   } finally { loop.stop(); d.restore(); }
 });
+
+
+test('companion synthesis failure never falls back to an available natural device voice', async () => {
+  const d = device();
+  const loop = new LocalSpokenInterview({
+    synthesize: async () => { throw new Error('selected companion voice unavailable'); },
+    transcribe: async () => '', submit: async () => ({ question: '', turnId: '', complete: true }), draft() {}, change() {},
+  });
+  try {
+    loop.readAloud('Preview this selected voice.'); await d.flush();
+    assert.equal(loop.state.phase, 'error');
+    assert.match(loop.state.detail, /selected natural voice is unavailable/i);
+    assert.equal(d.utterances.length, 0, 'another natural voice must not replace the selected companion');
+    assert.equal(d.recorders.length, 0);
+    assert.equal(d.stoppedTracks, 0, 'preview must not request a microphone');
+  } finally { loop.stop(); d.restore(); }
+});
+
+test('an explicitly missing device voice cannot start another available natural voice', async () => {
+  const d = device();
+  const loop = new LocalSpokenInterview({ preferredVoiceURI: () => 'missing-device-voice', transcribe: async () => '', submit: async () => ({ question: '', turnId: '', complete: true }), draft() {}, change() {} });
+  try {
+    loop.readAloud('Preview this selected voice.'); await d.advance(5000);
+    assert.equal(loop.state.phase, 'error');
+    assert.equal(d.utterances.length, 0);
+    assert.equal(d.recorders.length, 0);
+  } finally { loop.stop(); d.restore(); }
+});
+
+
+test('long speech splits at the synthesis limit without losing or duplicating words', () => {
+  for (const text of ['A concise answer.', 'Project evidence and measured outcomes. '.repeat(240), 'x'.repeat(6100)]) {
+    const chunks = splitSpeechText(text);
+    assert.ok(chunks.every(chunk => chunk.length > 0 && chunk.length <= 3000));
+    assert.equal(chunks.join('').replace(/\s/g, ''), text.replace(/\s/g, ''));
+  }
+  assert.deepEqual(splitSpeechText('   '), []);
+});
+
+for (const cancel of [false, true]) {
+  test(`long neural readback synthesizes chunks sequentially (${cancel ? 'cancelled' : 'completed'})`, async () => {
+    const d = device(), audioDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'Audio');
+    const audios: { onended?: () => void; onplaying?: () => void }[] = [], synthesized: string[] = [];
+    class AudioFixture {
+      onplaying?: () => void; onended?: () => void; onerror?: () => void;
+      constructor() { audios.push(this); }
+      play() { this.onplaying?.(); return Promise.resolve(); }
+      pause() {} removeAttribute() {}
+    }
+    Object.defineProperty(globalThis, 'Audio', { configurable: true, writable: true, value: AudioFixture });
+    const text = 'Distinct project evidence. '.repeat(250);
+    const expected = splitSpeechText(text);
+    const loop = new LocalSpokenInterview({
+      synthesize: async chunk => { synthesized.push(chunk); return new Blob(['audio']); },
+      transcribe: async () => { assert.fail('readback cannot transcribe'); },
+      submit: async () => { assert.fail('readback cannot submit'); }, draft() {}, change() {},
+    });
+    try {
+      loop.readAloud(text); await d.flush();
+      assert.deepEqual(synthesized, [expected[0]], 'next chunk waits for audible completion');
+      const firstEnd = audios[0]!.onended;
+      if (cancel) {
+        loop.stop(); firstEnd?.(); await d.flush();
+        assert.equal(loop.state.phase, 'off');
+        assert.equal(synthesized.length, 1, 'cancelled speech cannot generate or replay later chunks');
+      } else {
+        for (let index = 0; index < expected.length; index++) {
+          assert.equal(audios.length, index + 1);
+          audios[index]!.onended?.(); await d.flush();
+        }
+        assert.deepEqual(synthesized, expected);
+        assert.equal(loop.state.active, false);
+      }
+      assert.equal(d.utterances.length, 0, 'chunked companion readback never switches browser voices');
+      assert.equal(d.recorders.length, 0);
+      assert.equal(d.stoppedTracks, 0);
+    } finally {
+      loop.stop(); d.restore();
+      if (audioDescriptor) Object.defineProperty(globalThis, 'Audio', audioDescriptor); else Reflect.deleteProperty(globalThis, 'Audio');
+    }
+  });
+}

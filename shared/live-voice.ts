@@ -1,3 +1,4 @@
+import type { CharacterVoice } from './character-voices.js';
 export const LIVE_VOICE_PROTOCOL = 'interview-voice';
 export const LIVE_VOICE_CONNECT_TIMEOUT_MS = 120_000;
 export const LIVE_VOICE_SAMPLE_RATE = 24_000;
@@ -15,6 +16,8 @@ export type LiveVoiceStatus = 'warming' | 'ready' | 'unavailable';
 /** Service readiness never implies that browser permission or hardware was checked. */
 export type VoiceCapabilityState = 'unsupported' | 'assets_missing' | 'warming' | 'busy' | 'ready' | 'unavailable';
 export interface VoiceServiceCapability {
+  voices?: CharacterVoice[];
+  defaultVoiceId?: string;
   state: VoiceCapabilityState;
   reason: string;
   languages: string[];

@@ -45,7 +45,7 @@ export function registerLiveInterview(
   canConnect: (owner: string, id: string) => boolean,
   contextFor: (owner: string, interview: Interview) => LiveInterviewContext = () => ({}),
 ) {
-  let call: { owner: string; id: string; callId: string; attach(socket: WebSocket, authorized: () => boolean): boolean; end: (keep: boolean) => Promise<void> } | undefined;
+  let call: { owner: string; id: string; callId: string; voiceId?: string; attach(socket: WebSocket, authorized: () => boolean): boolean; end: (keep: boolean) => Promise<void> } | undefined;
   // Finished IDs cannot be replayed as a fresh segment. Bounded, process-local tombstones.
   const finishedCalls = new Set<string>();
   app.addHook('preClose', async () => {
@@ -54,7 +54,7 @@ export function registerLiveInterview(
     finally { engine.shutdown(); }
   });
 
-  function open(socket: WebSocket, owner: string, interview: Interview, authorized: () => boolean, callId: string) {
+  function open(socket: WebSocket, owner: string, interview: Interview, authorized: () => boolean, callId: string, voiceId?: string) {
     const send = (event: LiveVoiceEvent) => { if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(event)); };
     if (call || !canConnect(owner, interview.id)) {
       send({ type: 'error', message: 'Live voice is busy. Try connecting again in a moment.' });
@@ -209,7 +209,7 @@ export function registerLiveInterview(
         pump();
       },
       failed() { missing = true; fail('Local live voice stopped. Use typing or restart the local companion.'); },
-    }, interview.turns.length ? undefined : liveInterviewOpening(interview.round))) {
+    }, interview.turns.length ? undefined : liveInterviewOpening(interview.round), voiceId)) {
       send({ type: 'error', message: 'Local live voice is unavailable or still finishing another call.' });
       socket.close(1013);
       return;
@@ -258,7 +258,7 @@ export function registerLiveInterview(
       });
     };
     call = {
-      owner, id: interview.id, callId, end,
+      owner, id: interview.id, callId, voiceId, end,
       attach(next, nextAuthorized) {
         if (done || (attached && socket.readyState === socket.OPEN)) return false;
         socket = next;
@@ -294,12 +294,17 @@ export function registerLiveInterview(
       socket.close(1008, 'No active live interview');
       return;
     }
-    const callId = (request.query as {callId?: string}).callId;
+    const { callId, voiceId } = request.query as {callId?: string; voiceId?: string};
+    if (voiceId !== undefined && !engine.resolveVoice(voiceId)) {
+      socket.close(1008, 'Selected voice is invalid or not installed');
+      return;
+    }
     if (typeof callId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(callId)) {
       socket.close(1008, 'A valid live call identity is required');
       return;
     }
     if (call?.owner === request.ownerId && call.id === interview.id && call.callId === callId) {
+      if (call.voiceId !== voiceId) { socket.close(1008, 'Reconnect with the original voice'); return; }
       if (!call.attach(socket, request.liveVoiceAuthorized)) socket.close(1013, 'This call is already connected or finishing');
       return;
     }
@@ -308,7 +313,7 @@ export function registerLiveInterview(
       socket.close(1008);
       return;
     }
-    open(socket, request.ownerId, interview, request.liveVoiceAuthorized, callId);
+    open(socket, request.ownerId, interview, request.liveVoiceAuthorized, callId, voiceId);
   });
 
   return async (owner: string, id?: string, keep = true) => {
