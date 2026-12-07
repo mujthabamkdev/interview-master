@@ -153,7 +153,7 @@ Hosted Piper is deliberately disabled by `server/speech.ts`; browser readback re
 
 **Result: not verified.** Hosted OAuth, media/provider access, identity consistency, report → targeted practice → independent retest, returning-user persistence/relock, owner isolation, deletion and failure recovery must still pass against the same identified frontend/API revision. Verify account plan, billing state and remaining free capacity before any hosted build/workload. Oracle must remain non-upgraded Free Tier, and no provider charges are authorized.
 
-The review branch explicitly disables its own Vercel Git deployment via `git.deploymentEnabled` in `vercel.json`; other branch behavior is preserved. Pushing the review branch does not authorize a hosted release. No pull request is opened as part of this push.
+Automatic Vercel Git deployments are disabled for all branches with `git.deploymentEnabled: false` in `vercel.json`. Merging these changes does not authorize a hosted release. Hosted workload and physical-device acceptance retain the limits documented above.
 
 ## Browser support limits
 

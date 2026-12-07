@@ -346,11 +346,16 @@ try {
   });
   await page.close();
   page = await context.newPage(); page.setDefaultTimeout(12000); page.on('pageerror', error => errors.push(error.message));
+  // Pin this saved-round case to the explicit Join path. Same-origin browser
+  // activation can otherwise auto-join between checking and clicking the button.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'userActivation', {
+    configurable: true, value: { hasBeenActive: false, isActive: false },
+  }));
   await page.goto(base + '/#/interview/saved-native-visual');
   await page.locator('.duplex-stage').waitFor();
-  // Browser activation can persist across same-origin pages. A saved round may
-  // auto-join when activation is already available, otherwise its mic joins it.
-  if (await button('Join call').isVisible()) await button('Join call').click();
+  await button('Join call').waitFor();
+  assert.equal(await page.evaluate(() => visualProbe.sockets.length), 0, 'An unactivated saved round waits for an explicit Join.');
+  await button('Join call').click();
   await wait(() => page.evaluate(() => visualProbe.sockets.length === 1), 'Saved legacy native transport created');
   await participant().waitFor(); await videoReady(); await mouth(0);
   await expectAnnouncement('Joining the call with Maya.');

@@ -84,7 +84,7 @@ try {
     assert.ok(box && box.width > 0 && box.x >= 0 && box.x + box.width <= width + 1, `Voice interview launch fits ${width}px.`);
   };
   const voiceHome = async () => {
-    assert.equal(await home.locator('textarea').count(), 0, 'Confirmed home is a voice interview launch surface, without a typing composer.');
+    assert.equal(await home.locator('textarea:visible').count(), 0, 'Confirmed home launches voice interviews; the optional coach composer stays closed.');
     assert.equal(await home.getByRole('button', { name: 'Send message', exact: true }).count(), 0);
     assert.equal(await home.getByRole('button', { name: /^(Start an interview|Continue round)$/ }).count(), 1, 'Home offers one primary interview launch or resume action.');
     await home.getByRole('button', { name: 'Open voice tutor', exact: true }).waitFor();
