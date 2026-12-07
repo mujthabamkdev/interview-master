@@ -15,3 +15,20 @@ output/
 coverage/
 *.log
 .DS_Store
+
+# Private files must never enter deployment uploads.
+/private donot access/
+.oci/
+.ssh/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*

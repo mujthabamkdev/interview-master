@@ -30,8 +30,13 @@ test('remote mode disables local unlock and protects per-user API routes', async
     const first = { authorization: 'Bearer valid.supabase.access.token.user.one', host: 'api.example.com', origin: 'https://practice.example' };
     const second = { authorization: 'Bearer valid.supabase.access.token.user.two', host: 'api.example.com', origin: 'https://practice.example' };
     assert.equal((await app.inject({ url: '/api/profile', headers: first })).statusCode, 200);
-    await app.inject({ method: 'PUT', url: '/api/profile', headers: first, payload: { ...(await (await app.inject({ url: '/api/profile', headers: first })).json()), name: 'First User' } });
-    assert.equal((await app.inject({ url: '/api/profile', headers: second })).json().name, 'Mujthaba');
+    await app.inject({ method: 'PUT', url: '/api/profile', headers: first, payload: { ...(await (await app.inject({ url: '/api/profile', headers: first })).json()), name: 'First User',role:'Engineer',targetDate:'2027-04-01',weeklyHours:5,confirmed:true } });
+    assert.equal((await app.inject({ url: '/api/profile', headers: second })).json().name, '');
+    const secondProfile = await app.inject({ url: '/api/profile', headers: second });
+    await app.inject({ method: 'PUT', url: '/api/profile', headers: second, payload: { ...secondProfile.json(), name: 'Second User', role: 'Designer', targetDate: '2027-04-01', weeklyHours: 2, confirmed: true } });
+    assert.equal((await app.inject({ method: 'DELETE', url: '/api/data', headers: first })).statusCode, 200);
+    assert.equal((await app.inject({ url: '/api/profile', headers: first })).json().name, '');
+    assert.equal((await app.inject({ url: '/api/profile', headers: second })).json().name, 'Second User', 'Reset must remove only the authenticated account’s records.');
     assert.equal((await app.inject({ url: '/api/profile', headers: { ...first, authorization: 'Bearer invalid.supabase.access.token' } })).statusCode, 401);
   } finally { await app.close(); store.close(); }
 });

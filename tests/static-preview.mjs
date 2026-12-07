@@ -32,48 +32,24 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(base);
-  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Profile', exact: true }).click();
-  assert.equal(await page.locator('.profile-form').getAttribute('novalidate'), null);
-  for (const [name, invalid, original] of [
-    ['name', '', 'QA Owner'], ['name', '   ', 'QA Owner'],
-    ['role', '', 'Senior Engineer'], ['role', '   ', 'Senior Engineer'],
-    ['target', '', '2027-04-01'], ['experience', '-1', '8'],
-    ['hours', '0', '5'], ['hours', '41', '5'],
-  ]) {
-    await page.locator(`input[name=${name}]`).fill(invalid);
-    await page.getByRole('button', { name: 'Save profile', exact: true }).click();
-    assert.equal(await page.locator('.profile-form :invalid').first().getAttribute('name'), name);
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('name')), name);
-    assert.equal(await page.locator('.toast').count(), 0, 'Invalid profile must not report success');
-    await page.locator(`input[name=${name}]`).fill(original);
+  await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
+  await page.getByText('The interview service is unavailable. Try again when it is online.', { exact: true }).waitFor();
+  assert.equal(await page.locator('.sidebar').count(), 0, 'An unavailable API exposes no private workspace navigation.');
+  assert.equal(await page.locator('.profile-form').count(), 0, 'The signed-out static preview exposes no profile form.');
+  for (const name of ['Unlock local workspace', 'Start an interview', 'Start browser practice', 'Begin browser practice']) {
+    assert.equal(await page.getByRole('button', { name, exact: true }).count(), 0, `Static preview must not offer ${name}.`);
   }
-  await page.getByRole('button', { name: 'Save profile', exact: true }).click();
-  await page.locator('.toast').filter({ hasText: 'Profile changes are temporary and are not saved to the encrypted vault.' }).waitFor();
-  await page.getByRole('button', { name: 'Dismiss notification', exact: true }).click();
-  await page.getByRole('button', { name: 'Sign in to local workspace', exact: true }).click();
-  await page.getByText('Offline', { exact: true }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Sign in as local owner', exact: true }).count(), 0, 'A static preview without a reachable API must not offer local-owner sign-in.');
-  await page.getByText('Local service is unavailable. Browser practice is temporary and is not saved to the encrypted vault.', { exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Start browser practice', exact: false }).click();
-  await page.getByRole('button', { name: 'Begin browser practice', exact: false }).click();
-  await page.locator('#answer').fill('I would first measure the current feature boundaries and release bottlenecks.');
-  await page.getByRole('button', { name: 'Send answer', exact: false }).click();
-  await page.getByRole('heading', { name: 'How would you define feature boundaries and manage shared state? Explain the trade-offs.', exact: true }).waitFor();
-  for (let answer = 2; answer <= 4; answer++) {
-    await page.locator('#answer').fill(`QA answer ${answer}: explain the trade-off and verify it with a focused test.`);
-    await page.getByRole('button', { name: 'Send answer', exact: false }).click();
-  }
-  const completion = await page.locator('.question-block h3').innerText();
-  assert.match(completion, /This review is not saved to the encrypted vault/);
-  assert.doesNotMatch(completion, /save your answers/i);
-  await page.keyboard.press('Escape');
-  await page.locator('.toast').filter({ hasText: 'Use Finish temporary practice to review your answers. This practice is not saved.' }).waitFor();
-  await page.getByRole('button', { name: 'Finish temporary practice', exact: true }).click();
-  await page.getByText('Temporary review · not saved', { exact: true }).waitFor();
-  await page.getByText('Not assessed', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Retry connection', exact: true }).click();
+  await page.getByText('The interview service is unavailable. Try again when it is online.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).count(), 1);
+  assert.equal(await page.locator('.app-shell').count(), 0, 'An HTML fallback cannot unlock the workspace.');
+  await page.getByRole('button', { name: 'Continue as guest', exact: true }).click();
+  await page.getByRole('heading', { name: 'Try a default interview', exact: true }).waitFor();
+  assert.equal(await page.locator('.app-shell,.sidebar').count(), 0);
+  await page.getByRole('button', { name: 'Exit and sign in', exact: true }).click();
+  await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.deepEqual(errors, []);
-  console.log('Static preview passed: built assets load, HTML API fallback stays offline, local unlock is disabled, profile validation blocks invalid saves, and temporary practice consistently discloses that it is not saved.');
+  console.log('Static preview passed: built assets load, HTML API fallback stays offline, guest entry works without an API, and the private workspace stays locked.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

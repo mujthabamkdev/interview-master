@@ -1,0 +1,27 @@
+{
+  "status": "passed",
+  "responsiveStates": [
+    {
+      "width": 1440,
+      "screenChoices": 6,
+      "pageHorizontalOverflow": false
+    },
+    {
+      "width": 390,
+      "screenChoices": 6,
+      "pageHorizontalOverflow": false
+    },
+    {
+      "width": 320,
+      "screenChoices": 6,
+      "pageHorizontalOverflow": false
+    }
+  ],
+  "localHtmlLinks": 15,
+  "localMarkdownLinks": 43,
+  "runtimeErrors": [],
+  "externalRequests": [],
+  "canvas": "TSX syntax checked; managed Cursor host unavailable; not host-render verified",
+  "scope": "Research artifacts only, no product changes",
+  "limitations": "Automated browser geometry and interaction checks; no image-input review, candidate usability study, real media or WCAG conformance audit"
+}

@@ -1,0 +1,64 @@
+{
+  "date": "2026-12-06",
+  "review_scope": "Authenticated Huru sections, live Chrome audio-only interview and generated report; local source comparison",
+  "report_checks": {
+    "source_paths_and_line_ranges": "pass",
+    "written_review_links": "pass",
+    "html_relative_links_on_disk": "pass",
+    "embedded_javascript_syntax": "pass",
+    "canvas_typescript_syntax": "pass; managed runtime not tested",
+    "priority_filter": "P0 shows two findings",
+    "screen_switching": "Debrief and Setup verified",
+    "default_viewport_overflow": false,
+    "mobile_390px_overflow": false,
+    "viewport_override": "reset"
+  },
+  "counts": {
+    "feature_workflow_findings": 12,
+    "ui_changes": 12,
+    "huru_sections_with_status": 10
+  },
+  "application_code_changed_by_review": false,
+  "live_huru_interview": "User conducted authorized free five-minute audio-only call; live room and generated results observed; answer-to-replay seek, advancing playback and pause verified",
+  "uploaded_resumes": "not accessed after automatic approval review rejection",
+  "last_updated": "2026-12-07",
+  "status_update_checks": {
+    "report_status_consistency": "pass",
+    "json_and_canvas_data_match": "pass",
+    "feature_findings": 12,
+    "ui_changes": 12,
+    "layout_scope": "updated report opening visually checked in desktop Chrome; prior narrow-layout checks retained, not rerun",
+    "scripts": "call-sketch control label changed; syntax verified",
+    "source_paths_and_line_ranges": "pass",
+    "local_links": 80,
+    "embedded_javascript": "syntax pass",
+    "canvas_typescript": "syntax pass; managed runtime not tested",
+    "independent_content_review": "pass after semantic source refresh; no private identifiers found",
+    "final_readback": "pass",
+    "final_syntax": "HTML embedded JavaScript and canvas TSX pass"
+  },
+  "live_result_checks": {
+    "overview_score_and_weighting": "observed",
+    "insights_and_star_matrix": "observed; metrics not independently calibrated",
+    "key_moments_and_answer_coaching": "observed; both main-question groups expanded",
+    "replay": "Jump to answer near selected answer; elapsed time advanced; pause verified",
+    "repeat_interview": "CTA and used-free-allowance message observed; no second call or payment",
+    "remaining_limits": [
+      "No independent validation of scoring, timing metrics, voice quality, recognition accuracy or exact replay synchronization.",
+      "Live control visibility was observed; Captions, Mute, Repeat and End were not individually exercised by the agent during the user’s call.",
+      "No camera/video, multilingual session, repeated-attempt comparison, persistence-after-reload or network-failure injection.",
+      "No résumé supplied or opened, no generation/upload, no account/billing changes and no paid follow-up."
+    ]
+  },
+  "source_anchor_review": {
+    "date": "2026-12-07",
+    "mode": "independent semantic read-only source review",
+    "updated_anchors": 33,
+    "changes_accounted_for": [
+      "Quick text drill direct typing path",
+      "Saved target snapshots and frozen context",
+      "Eight role packs and seventeen competencies"
+    ],
+    "baseline": "13c8f35 + existing working-tree changes; source anchors refreshed December 7, 2026"
+  }
+}

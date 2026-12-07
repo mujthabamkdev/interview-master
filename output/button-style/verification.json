@@ -1,0 +1,7452 @@
+{
+  "passed": true,
+  "build": {
+    "path": "dist/web/browser/index.html",
+    "sha256": "ff62550ac49e76fba2daf67696996d4472679dec35059f3fccc2444250180c8e",
+    "modifiedAt": "2026-12-06T13:54:54.593Z"
+  },
+  "issues": [],
+  "observations": [
+    {
+      "name": "login-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Unlock local workspace",
+          "className": "button primary full-width",
+          "width": 372,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Continue as guest",
+          "className": "button secondary full-width guest-entry",
+          "width": 372,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "login-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Unlock local workspace",
+          "className": "button primary full-width",
+          "width": 316,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Continue as guest",
+          "className": "button secondary full-width guest-entry",
+          "width": 316,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "login-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Unlock local workspace",
+          "className": "button primary full-width",
+          "width": 246,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Continue as guest",
+          "className": "button secondary full-width guest-entry",
+          "width": 246,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "guest-details-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Exit and sign in",
+          "className": "button secondary",
+          "width": 150.765625,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start default interview",
+          "className": "button primary",
+          "width": 201.359375,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "guest-details-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Exit and sign in",
+          "className": "button secondary",
+          "width": 135.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start default interview",
+          "className": "button primary",
+          "width": 354,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "guest-details-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Exit and sign in",
+          "className": "button secondary",
+          "width": 135.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start default interview",
+          "className": "button primary",
+          "width": 284,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "guest-disabled-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Exit and sign in",
+          "className": "button secondary",
+          "width": 150.765625,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save answer and continue",
+          "className": "button primary",
+          "width": 231.140625,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "guest-disabled-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Exit and sign in",
+          "className": "button secondary",
+          "width": 135.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save answer and continue",
+          "className": "button primary",
+          "width": 354,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "guest-disabled-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Exit and sign in",
+          "className": "button secondary",
+          "width": 135.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save answer and continue",
+          "className": "button primary",
+          "width": 284,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "guest-enabled-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Exit and sign in",
+          "className": "button secondary",
+          "width": 150.765625,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save answer and continue",
+          "className": "button primary",
+          "width": 231.140625,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "guest-enabled-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Exit and sign in",
+          "className": "button secondary",
+          "width": 135.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save answer and continue",
+          "className": "button primary",
+          "width": 354,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "guest-enabled-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Exit and sign in",
+          "className": "button secondary",
+          "width": 135.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save answer and continue",
+          "className": "button primary",
+          "width": 284,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "home-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Today",
+          "className": "active",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interviews",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Learning",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Progress",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Settings",
+          "className": "settings-link",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start an interview",
+          "className": "button primary",
+          "width": 207.25,
+          "height": 50,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open voice tutor",
+          "className": "text-link",
+          "width": 139.40625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Technical interview",
+          "className": "",
+          "width": 157.921875,
+          "height": 50.75,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Behavioral interview",
+          "className": "",
+          "width": 157.921875,
+          "height": 50.75,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Project deep dive",
+          "className": "",
+          "width": 157.921875,
+          "height": 49.75,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "View progress ↗",
+          "className": "text-link",
+          "width": 138.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "home-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start an interview",
+          "className": "button primary",
+          "width": 207.25,
+          "height": 50,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open voice tutor",
+          "className": "text-link",
+          "width": 139.40625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Technical interview",
+          "className": "",
+          "width": 157.921875,
+          "height": 47,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Behavioral interview",
+          "className": "",
+          "width": 157.921875,
+          "height": 47,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Project deep dive",
+          "className": "",
+          "width": 157.921875,
+          "height": 47,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "View progress ↗",
+          "className": "text-link",
+          "width": 128.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "home-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start an interview",
+          "className": "button primary",
+          "width": 207.25,
+          "height": 50,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open voice tutor",
+          "className": "text-link",
+          "width": 139.40625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Technical interview",
+          "className": "",
+          "width": 157.921875,
+          "height": 47,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Behavioral interview",
+          "className": "",
+          "width": 157.921875,
+          "height": 47,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Project deep dive",
+          "className": "",
+          "width": 157.921875,
+          "height": 47,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "View progress ↗",
+          "className": "text-link",
+          "width": 128.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "navigation-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Close navigation",
+          "className": "mobile-nav-close",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Today",
+          "className": "active",
+          "width": 250,
+          "height": 165,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interviews",
+          "className": "",
+          "width": 250,
+          "height": 165,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Learning",
+          "className": "",
+          "width": 250,
+          "height": 165,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Progress",
+          "className": "",
+          "width": 250,
+          "height": 165,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Settings",
+          "className": "settings-link",
+          "width": 114.234375,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start an interview",
+          "className": "button primary",
+          "width": 207.25,
+          "height": 50,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open voice tutor",
+          "className": "text-link",
+          "width": 139.40625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Technical interview",
+          "className": "",
+          "width": 157.921875,
+          "height": 47,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Behavioral interview",
+          "className": "",
+          "width": 157.921875,
+          "height": 47,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Project deep dive",
+          "className": "",
+          "width": 157.921875,
+          "height": 47,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "View progress ↗",
+          "className": "text-link",
+          "width": 128.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "navigation-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Close navigation",
+          "className": "mobile-nav-close",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Today",
+          "className": "active",
+          "width": 242,
+          "height": 165,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interviews",
+          "className": "",
+          "width": 242,
+          "height": 165,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Learning",
+          "className": "",
+          "width": 242,
+          "height": 165,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Progress",
+          "className": "",
+          "width": 242,
+          "height": 165,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Settings",
+          "className": "settings-link",
+          "width": 114.234375,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start an interview",
+          "className": "button primary",
+          "width": 207.25,
+          "height": 50,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open voice tutor",
+          "className": "text-link",
+          "width": 139.40625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Technical interview",
+          "className": "",
+          "width": 157.921875,
+          "height": 47,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Behavioral interview",
+          "className": "",
+          "width": 157.921875,
+          "height": 47,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Project deep dive",
+          "className": "",
+          "width": 157.921875,
+          "height": 47,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "View progress ↗",
+          "className": "text-link",
+          "width": 128.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "profile-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Today",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interviews",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Learning",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Progress",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Settings",
+          "className": "settings-link active",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "active",
+          "width": 111.75,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "",
+          "width": 100.921875,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "",
+          "width": 159.828125,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 147.015625,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open calendar",
+          "className": "im-date-toggle",
+          "width": 40,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Experience, CV & practice schedule+",
+          "className": "details-toggle",
+          "width": 776,
+          "height": 57.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Get help from tutor",
+          "className": "text-link",
+          "width": 155.53125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save profile",
+          "className": "button primary",
+          "width": 125.765625,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "profile-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "active",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open calendar",
+          "className": "im-date-toggle",
+          "width": 40,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Experience, CV & practice schedule+",
+          "className": "details-toggle",
+          "width": 322,
+          "height": 57.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Get help from tutor",
+          "className": "text-link",
+          "width": 155.53125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save profile",
+          "className": "button primary",
+          "width": 322,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "profile-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "active",
+          "width": 136,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "",
+          "width": 136,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "",
+          "width": 136,
+          "height": 67,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 136,
+          "height": 67,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open calendar",
+          "className": "im-date-toggle",
+          "width": 40,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Experience, CV & practice schedule+",
+          "className": "details-toggle",
+          "width": 252,
+          "height": 74,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Get help from tutor",
+          "className": "text-link",
+          "width": 155.53125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save profile",
+          "className": "button primary",
+          "width": 252,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "profile-optional-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Today",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interviews",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Learning",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Progress",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Settings",
+          "className": "settings-link active",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "active",
+          "width": 111.75,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "",
+          "width": 100.921875,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "",
+          "width": 159.828125,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 147.015625,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open calendar",
+          "className": "im-date-toggle",
+          "width": 40,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Hide optional details−",
+          "className": "details-toggle",
+          "width": 776,
+          "height": 57.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Monday",
+          "className": "selected",
+          "width": 94.765625,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Tuesday",
+          "className": "",
+          "width": 94.1875,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Wednesday",
+          "className": "",
+          "width": 123.046875,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Thursday",
+          "className": "",
+          "width": 101.765625,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Friday",
+          "className": "",
+          "width": 78.625,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Saturday",
+          "className": "",
+          "width": 99.34375,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sunday",
+          "className": "",
+          "width": 88.40625,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Get help from tutor",
+          "className": "text-link",
+          "width": 155.53125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save profile",
+          "className": "button primary",
+          "width": 125.765625,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "profile-optional-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "active",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open calendar",
+          "className": "im-date-toggle",
+          "width": 40,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Hide optional details−",
+          "className": "details-toggle",
+          "width": 322,
+          "height": 57.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Monday",
+          "className": "selected",
+          "width": 94.765625,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Tuesday",
+          "className": "",
+          "width": 94.1875,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Wednesday",
+          "className": "",
+          "width": 123.046875,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Thursday",
+          "className": "",
+          "width": 101.765625,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Friday",
+          "className": "",
+          "width": 78.625,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Saturday",
+          "className": "",
+          "width": 99.34375,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sunday",
+          "className": "",
+          "width": 88.40625,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Get help from tutor",
+          "className": "text-link",
+          "width": 155.53125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save profile",
+          "className": "button primary",
+          "width": 322,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "profile-optional-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "active",
+          "width": 136,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "",
+          "width": 136,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "",
+          "width": 136,
+          "height": 67,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 136,
+          "height": 67,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open calendar",
+          "className": "im-date-toggle",
+          "width": 40,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Hide optional details−",
+          "className": "details-toggle",
+          "width": 252,
+          "height": 57.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Monday",
+          "className": "selected",
+          "width": 94.765625,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Tuesday",
+          "className": "",
+          "width": 94.1875,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Wednesday",
+          "className": "",
+          "width": 123.046875,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Thursday",
+          "className": "",
+          "width": 101.765625,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Friday",
+          "className": "",
+          "width": 78.625,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Saturday",
+          "className": "",
+          "width": 99.34375,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sunday",
+          "className": "",
+          "width": 88.40625,
+          "height": 45.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Get help from tutor",
+          "className": "text-link",
+          "width": 155.53125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save profile",
+          "className": "button primary",
+          "width": 252,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "calendar-1440",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Today",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interviews",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Learning",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Progress",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Settings",
+          "className": "settings-link active",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "active",
+          "width": 111.75,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "",
+          "width": 100.921875,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "",
+          "width": 159.828125,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 147.015625,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open calendar",
+          "className": "im-date-toggle",
+          "width": 40,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Experience, CV & practice schedule+",
+          "className": "details-toggle",
+          "width": 776,
+          "height": 57.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Get help from tutor",
+          "className": "text-link",
+          "width": 155.53125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save profile",
+          "className": "button primary",
+          "width": 125.765625,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Previous month",
+          "className": "im-calendar-nav",
+          "width": 40,
+          "height": 44,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Next month",
+          "className": "im-calendar-nav",
+          "width": 40,
+          "height": 44,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, March 29, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, March 30, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, March 31, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 1, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 2, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, April 3, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, April 4, 2027",
+          "className": "",
+          "width": 42.625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, April 5, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, April 6, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, April 7, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 8, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 9, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, April 10, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, April 11, 2027",
+          "className": "",
+          "width": 42.625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, April 12, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, April 13, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, April 14, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 15, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 16, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, April 17, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, April 18, 2027",
+          "className": "",
+          "width": 42.625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, April 19, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, April 20, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, April 21, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 22, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 23, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, April 24, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, April 25, 2027",
+          "className": "",
+          "width": 42.625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, April 26, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, April 27, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, April 28, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 29, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 30, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, May 1, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, May 2, 2027",
+          "className": "is-other-month",
+          "width": 42.625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, May 3, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, May 4, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, May 5, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, May 6, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, May 7, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, May 8, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, May 9, 2027",
+          "className": "is-other-month",
+          "width": 42.625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Today",
+          "className": "im-calendar-today",
+          "width": 74.1875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Clear",
+          "className": "",
+          "width": 68.65625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Cancel",
+          "className": "",
+          "width": 80.1875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "calendar-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "active",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open calendar",
+          "className": "im-date-toggle",
+          "width": 40,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Experience, CV & practice schedule+",
+          "className": "details-toggle",
+          "width": 322,
+          "height": 57.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Get help from tutor",
+          "className": "text-link",
+          "width": 155.53125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save profile",
+          "className": "button primary",
+          "width": 322,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Previous month",
+          "className": "im-calendar-nav",
+          "width": 40,
+          "height": 44,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Next month",
+          "className": "im-calendar-nav",
+          "width": 40,
+          "height": 44,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, March 29, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, March 30, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, March 31, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 1, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 2, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, April 3, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, April 4, 2027",
+          "className": "",
+          "width": 42.625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, April 5, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, April 6, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, April 7, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 8, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 9, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, April 10, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, April 11, 2027",
+          "className": "",
+          "width": 42.625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, April 12, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, April 13, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, April 14, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 15, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 16, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, April 17, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, April 18, 2027",
+          "className": "",
+          "width": 42.625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, April 19, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, April 20, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, April 21, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 22, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 23, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, April 24, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, April 25, 2027",
+          "className": "",
+          "width": 42.625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, April 26, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, April 27, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, April 28, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 29, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 30, 2027",
+          "className": "",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, May 1, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, May 2, 2027",
+          "className": "is-other-month",
+          "width": 42.625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, May 3, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, May 4, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, May 5, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, May 6, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, May 7, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, May 8, 2027",
+          "className": "is-other-month",
+          "width": 42.5625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, May 9, 2027",
+          "className": "is-other-month",
+          "width": 42.625,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Today",
+          "className": "im-calendar-today",
+          "width": 74.1875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Clear",
+          "className": "",
+          "width": 68.65625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Cancel",
+          "className": "",
+          "width": 80.1875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "calendar-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "active",
+          "width": 136,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "",
+          "width": 136,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "",
+          "width": 136,
+          "height": 67,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 136,
+          "height": 67,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open calendar",
+          "className": "im-date-toggle",
+          "width": 40,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Experience, CV & practice schedule+",
+          "className": "details-toggle",
+          "width": 252,
+          "height": 74,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Get help from tutor",
+          "className": "text-link",
+          "width": 155.53125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Save profile",
+          "className": "button primary",
+          "width": 252,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Previous month",
+          "className": "im-calendar-nav",
+          "width": 40,
+          "height": 44,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Next month",
+          "className": "im-calendar-nav",
+          "width": 40,
+          "height": 44,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, March 29, 2027",
+          "className": "is-other-month",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, March 30, 2027",
+          "className": "is-other-month",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, March 31, 2027",
+          "className": "is-other-month",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 1, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 2, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, April 3, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, April 4, 2027",
+          "className": "",
+          "width": 40.3125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, April 5, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, April 6, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, April 7, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 8, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 9, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, April 10, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, April 11, 2027",
+          "className": "",
+          "width": 40.3125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, April 12, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, April 13, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, April 14, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 15, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 16, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, April 17, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, April 18, 2027",
+          "className": "",
+          "width": 40.3125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, April 19, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, April 20, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, April 21, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 22, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 23, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, April 24, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, April 25, 2027",
+          "className": "",
+          "width": 40.3125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, April 26, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, April 27, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, April 28, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, April 29, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, April 30, 2027",
+          "className": "",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, May 1, 2027",
+          "className": "is-other-month",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, May 2, 2027",
+          "className": "is-other-month",
+          "width": 40.3125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Monday, May 3, 2027",
+          "className": "is-other-month",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Tuesday, May 4, 2027",
+          "className": "is-other-month",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Wednesday, May 5, 2027",
+          "className": "is-other-month",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Thursday, May 6, 2027",
+          "className": "is-other-month",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Friday, May 7, 2027",
+          "className": "is-other-month",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Saturday, May 8, 2027",
+          "className": "is-other-month",
+          "width": 40.28125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Sunday, May 9, 2027",
+          "className": "is-other-month",
+          "width": 40.3125,
+          "height": 40,
+          "dense": true,
+          "call": false
+        },
+        {
+          "text": "Today",
+          "className": "im-calendar-today",
+          "width": 74.1875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Clear",
+          "className": "",
+          "width": 68.65625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Cancel",
+          "className": "",
+          "width": 80.1875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "settings-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Today",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interviews",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Learning",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Progress",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Settings",
+          "className": "settings-link active",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "",
+          "width": 111.75,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "active",
+          "width": 100.921875,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "",
+          "width": 159.828125,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 147.015625,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Check selected AI",
+          "className": "button primary",
+          "width": 170.03125,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "settings-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "active",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Check selected AI",
+          "className": "button primary",
+          "width": 153.765625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "settings-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "",
+          "width": 136,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "active",
+          "width": 136,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "",
+          "width": 136,
+          "height": 67,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 136,
+          "height": 67,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Check selected AI",
+          "className": "button primary",
+          "width": 153.765625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "privacy-danger-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Today",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interviews",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Learning",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Progress",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Settings",
+          "className": "settings-link active",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "",
+          "width": 111.75,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "",
+          "width": 100.921875,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "active",
+          "width": 159.828125,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 147.015625,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Download backup",
+          "className": "button secondary",
+          "width": 173.859375,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Delete my data and sign out",
+          "className": "button danger",
+          "width": 233.53125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "privacy-danger-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "active",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 171,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Download backup",
+          "className": "button secondary",
+          "width": 157.375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Delete my data and sign out",
+          "className": "button danger",
+          "width": 358,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "privacy-danger-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Your profile",
+          "className": "",
+          "width": 136,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI & voice",
+          "className": "",
+          "width": 136,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Privacy & backups",
+          "className": "active",
+          "width": 136,
+          "height": 67,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Troubleshooting",
+          "className": "",
+          "width": 136,
+          "height": 67,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Download backup",
+          "className": "button secondary",
+          "width": 157.375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Delete my data and sign out",
+          "className": "button danger",
+          "width": 288,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "interviews-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Today",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interviews",
+          "className": "active",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Learning",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Progress",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Settings",
+          "className": "settings-link",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start an interview",
+          "className": "button primary",
+          "width": 167.109375,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sessions",
+          "className": "",
+          "width": 85.109375,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Practice rounds",
+          "className": "active",
+          "width": 132.078125,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Panel interviews",
+          "className": "",
+          "width": 138.640625,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Project deep dive",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Technical interview",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start JavaScript & browser fundamentals",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Technical writing",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Full-stack system design",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Leading an engineering team",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Recruiter & HR screen",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "interviews-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start an interview",
+          "className": "button primary",
+          "width": 151.046875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sessions",
+          "className": "",
+          "width": 85.109375,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Practice rounds",
+          "className": "active",
+          "width": 132.078125,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Panel interviews",
+          "className": "",
+          "width": 138.640625,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Project deep dive",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Technical interview",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start JavaScript & browser fundamentals",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Technical writing",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Full-stack system design",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Leading an engineering team",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Recruiter & HR screen",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "interviews-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start an interview",
+          "className": "button primary",
+          "width": 151.046875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sessions",
+          "className": "",
+          "width": 85.109375,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Practice rounds",
+          "className": "active",
+          "width": 132.078125,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Panel interviews",
+          "className": "",
+          "width": 138.640625,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Project deep dive",
+          "className": "button primary",
+          "width": 252,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Technical interview",
+          "className": "button primary",
+          "width": 252,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start JavaScript & browser fundamentals",
+          "className": "button primary",
+          "width": 252,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Technical writing",
+          "className": "button primary",
+          "width": 252,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Full-stack system design",
+          "className": "button primary",
+          "width": 252,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Leading an engineering team",
+          "className": "button primary",
+          "width": 252,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Recruiter & HR screen",
+          "className": "button primary",
+          "width": 252,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "expansion-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Today",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interviews",
+          "className": "active",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Learning",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Progress",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Settings",
+          "className": "settings-link",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start an interview",
+          "className": "button primary",
+          "width": 167.109375,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sessions",
+          "className": "",
+          "width": 85.109375,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Practice rounds",
+          "className": "",
+          "width": 132.078125,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Panel interviews",
+          "className": "active",
+          "width": 138.640625,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Refresh",
+          "className": "",
+          "width": 85.953125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Create four-stage rehearsal",
+          "className": "",
+          "width": 221.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "expansion-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start an interview",
+          "className": "button primary",
+          "width": 151.046875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sessions",
+          "className": "",
+          "width": 85.109375,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Practice rounds",
+          "className": "",
+          "width": 132.078125,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Panel interviews",
+          "className": "active",
+          "width": 138.640625,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Refresh",
+          "className": "",
+          "width": 67.03125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Create four-stage rehearsal",
+          "className": "",
+          "width": 221.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "expansion-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start an interview",
+          "className": "button primary",
+          "width": 151.046875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sessions",
+          "className": "",
+          "width": 85.109375,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Practice rounds",
+          "className": "",
+          "width": 132.078125,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Panel interviews",
+          "className": "active",
+          "width": 138.640625,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Refresh",
+          "className": "",
+          "width": 67.03125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Create four-stage rehearsal",
+          "className": "",
+          "width": 221.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "learning-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Today",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interviews",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Learning",
+          "className": "active",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Progress",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Settings",
+          "className": "settings-link",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "My practice",
+          "className": "",
+          "width": 106.625,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Ask tutor",
+          "className": "",
+          "width": 88.6875,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Library",
+          "className": "active",
+          "width": 73.890625,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interview toolkit",
+          "className": "",
+          "width": 138.953125,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Truthful personal contribution",
+          "className": "text-link",
+          "width": 227.75,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Constructive disagreement",
+          "className": "text-link",
+          "width": 208.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "JavaScript · 30 minDebounce a search callbackApplied Executable tests",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "TypeScript · 20 minDeduplicate request resultsFoundation Executable tests",
+          "className": "curriculum-card",
+          "width": 337.546875,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "JavaScript · 25 minSummarize transaction eventsApplied Executable tests",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Async execution · 30 minRetry a transient operationApplied Executable tests",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Data structures · 40 minBuild a bounded cacheSenior Executable tests",
+          "className": "curriculum-card",
+          "width": 337.546875,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Data structures · 20 minFlatten navigation groupsFoundation Executable tests",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular / RxJS · 45 minStop stale filter resultsApplied",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular · 30 minChoose signals or observablesSenior",
+          "className": "curriculum-card",
+          "width": 337.546875,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular performance · 30 minDiagnose a slow Angular viewSenior",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular forms · 45 minDesign dependent form validationApplied",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular architecture · 25 minExplain service lifetimesApplied",
+          "className": "curriculum-card",
+          "width": 337.546875,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Accessibility · 30 minReview an inaccessible dialogApplied",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Security · 25 minProtect data at the APIApplied",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Frontend architecture · 35 minCache without stale permissionsSenior",
+          "className": "curriculum-card",
+          "width": 337.546875,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Migration · 30 minPlan an Angular upgradeSenior",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Testing · 25 minTest observable behaviorApplied",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Backend internals · 25 minExplain event-loop orderingFoundation",
+          "className": "curriculum-card",
+          "width": 337.546875,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "SQL / transactions · 40 minHandle a payment transactionSenior",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "SQL · 25 minExplain a database indexApplied",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Authentication · 30 minTrace a protected API requestApplied",
+          "className": "curriculum-card",
+          "width": 337.546875,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Reliability · 30 minHandle an overloaded serviceSenior",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Java / Spring · 30 minExplain a Spring transactionApplied",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "API design · 30 minWrite a reliable API contractApplied",
+          "className": "curriculum-card",
+          "width": 337.546875,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Security / code review · 30 minReview an AI-generated endpointSenior",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "System design · 45 minDesign a document portalSenior",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Frontend architecture · 45 minDesign a shared frontend platformSenior",
+          "className": "curriculum-card",
+          "width": 337.546875,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "System design · 35 minDesign live progress updatesApplied",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Delivery · 30 minRoll out a risky changeSenior",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Project deep dive · 20 minExplain your exact contributionApplied",
+          "className": "curriculum-card",
+          "width": 337.546875,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Technical explanation · 30 minDefend code written with AISenior",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Behavioral · 25 minTell a production-incident storySenior",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Leadership · 25 minHandle an architecture disagreementSenior",
+          "className": "curriculum-card",
+          "width": 337.546875,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Leadership · 20 minShow mentoring impactSenior",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Stakeholders · 25 minDeliver through ambiguitySenior",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Behavioral · 20 minDiscuss a mistake crediblyApplied",
+          "className": "curriculum-card",
+          "width": 337.546875,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Positioning · 15 minBuild a focused introductionFoundation",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "HR · 20 minPractice the KL recruiter screenApplied",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "HR · 20 minPractice a Germany role screenApplied",
+          "className": "curriculum-card",
+          "width": 337.546875,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Project deep dive · 20 minProve an outcome without invented numbersSenior",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Technical writing · 25 minWrite an architecture decisionSenior",
+          "className": "curriculum-card",
+          "width": 337.53125,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "learning-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "My practice",
+          "className": "",
+          "width": 106.625,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Ask tutor",
+          "className": "",
+          "width": 88.6875,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Library",
+          "className": "active",
+          "width": 73.890625,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interview toolkit",
+          "className": "",
+          "width": 138.953125,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Truthful personal contribution",
+          "className": "text-link",
+          "width": 227.75,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Constructive disagreement",
+          "className": "text-link",
+          "width": 208.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "JavaScript · 30 minDebounce a search callbackApplied Executable tests",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "TypeScript · 20 minDeduplicate request resultsFoundation Executable tests",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "JavaScript · 25 minSummarize transaction eventsApplied Executable tests",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Async execution · 30 minRetry a transient operationApplied Executable tests",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Data structures · 40 minBuild a bounded cacheSenior Executable tests",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Data structures · 20 minFlatten navigation groupsFoundation Executable tests",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular / RxJS · 45 minStop stale filter resultsApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular · 30 minChoose signals or observablesSenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular performance · 30 minDiagnose a slow Angular viewSenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular forms · 45 minDesign dependent form validationApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular architecture · 25 minExplain service lifetimesApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Accessibility · 30 minReview an inaccessible dialogApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Security · 25 minProtect data at the APIApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Frontend architecture · 35 minCache without stale permissionsSenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Migration · 30 minPlan an Angular upgradeSenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Testing · 25 minTest observable behaviorApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Backend internals · 25 minExplain event-loop orderingFoundation",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "SQL / transactions · 40 minHandle a payment transactionSenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "SQL · 25 minExplain a database indexApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Authentication · 30 minTrace a protected API requestApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Reliability · 30 minHandle an overloaded serviceSenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Java / Spring · 30 minExplain a Spring transactionApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "API design · 30 minWrite a reliable API contractApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Security / code review · 30 minReview an AI-generated endpointSenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "System design · 45 minDesign a document portalSenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Frontend architecture · 45 minDesign a shared frontend platformSenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "System design · 35 minDesign live progress updatesApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Delivery · 30 minRoll out a risky changeSenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Project deep dive · 20 minExplain your exact contributionApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Technical explanation · 30 minDefend code written with AISenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Behavioral · 25 minTell a production-incident storySenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Leadership · 25 minHandle an architecture disagreementSenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Leadership · 20 minShow mentoring impactSenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Stakeholders · 25 minDeliver through ambiguitySenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Behavioral · 20 minDiscuss a mistake crediblyApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Positioning · 15 minBuild a focused introductionFoundation",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "HR · 20 minPractice the KL recruiter screenApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "HR · 20 minPractice a Germany role screenApplied",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Project deep dive · 20 minProve an outcome without invented numbersSenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Technical writing · 25 minWrite an architecture decisionSenior",
+          "className": "curriculum-card",
+          "width": 353,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "learning-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Open navigation",
+          "className": "mobile-menu",
+          "width": 48,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "My practice",
+          "className": "",
+          "width": 106.625,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Ask tutor",
+          "className": "",
+          "width": 88.6875,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Library",
+          "className": "active",
+          "width": 73.890625,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interview toolkit",
+          "className": "",
+          "width": 138.953125,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Truthful personal contribution",
+          "className": "text-link",
+          "width": 227.75,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Constructive disagreement",
+          "className": "text-link",
+          "width": 208.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "JavaScript · 30 minDebounce a search callbackApplied Executable tests",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "TypeScript · 20 minDeduplicate request resultsFoundation Executable tests",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "JavaScript · 25 minSummarize transaction eventsApplied Executable tests",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 181.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Async execution · 30 minRetry a transient operationApplied Executable tests",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Data structures · 40 minBuild a bounded cacheSenior Executable tests",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Data structures · 20 minFlatten navigation groupsFoundation Executable tests",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 155.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular / RxJS · 45 minStop stale filter resultsApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular · 30 minChoose signals or observablesSenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular performance · 30 minDiagnose a slow Angular viewSenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular forms · 45 minDesign dependent form validationApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Angular architecture · 25 minExplain service lifetimesApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Accessibility · 30 minReview an inaccessible dialogApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Security · 25 minProtect data at the APIApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Frontend architecture · 35 minCache without stale permissionsSenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Migration · 30 minPlan an Angular upgradeSenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Testing · 25 minTest observable behaviorApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Backend internals · 25 minExplain event-loop orderingFoundation",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "SQL / transactions · 40 minHandle a payment transactionSenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "SQL · 25 minExplain a database indexApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Authentication · 30 minTrace a protected API requestApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Reliability · 30 minHandle an overloaded serviceSenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Java / Spring · 30 minExplain a Spring transactionApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "API design · 30 minWrite a reliable API contractApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Security / code review · 30 minReview an AI-generated endpointSenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "System design · 45 minDesign a document portalSenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Frontend architecture · 45 minDesign a shared frontend platformSenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "System design · 35 minDesign live progress updatesApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Delivery · 30 minRoll out a risky changeSenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Project deep dive · 20 minExplain your exact contributionApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Technical explanation · 30 minDefend code written with AISenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Behavioral · 25 minTell a production-incident storySenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Leadership · 25 minHandle an architecture disagreementSenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Leadership · 20 minShow mentoring impactSenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Stakeholders · 25 minDeliver through ambiguitySenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Behavioral · 20 minDiscuss a mistake crediblyApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Positioning · 15 minBuild a focused introductionFoundation",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 145.59375,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "HR · 20 minPractice the KL recruiter screenApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "HR · 20 minPractice a Germany role screenApplied",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Project deep dive · 20 minProve an outcome without invented numbersSenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Technical writing · 25 minWrite an architecture decisionSenior",
+          "className": "curriculum-card",
+          "width": 283,
+          "height": 171.6875,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "setup-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Back to workspace",
+          "className": "close-button",
+          "width": 164.75,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interview options",
+          "className": "text-link",
+          "width": 142.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI settings",
+          "className": "text-link",
+          "width": 94.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start interview",
+          "className": "button primary",
+          "width": 145,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "setup-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Back to workspace",
+          "className": "close-button",
+          "width": 164.75,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interview options",
+          "className": "text-link",
+          "width": 142.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI settings",
+          "className": "text-link",
+          "width": 94.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start interview",
+          "className": "button primary",
+          "width": 358,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "setup-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Back to workspace",
+          "className": "close-button",
+          "width": 164.75,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interview options",
+          "className": "text-link",
+          "width": 142.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI settings",
+          "className": "text-link",
+          "width": 94.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start interview",
+          "className": "button primary",
+          "width": 288,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "typing-recovery-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Back to workspace",
+          "className": "close-button",
+          "width": 164.75,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interview options",
+          "className": "text-link",
+          "width": 142.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Voice isn’t working · use typing",
+          "className": "button secondary",
+          "width": 267.390625,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI settings",
+          "className": "text-link",
+          "width": 94.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start interview",
+          "className": "button primary",
+          "width": 145,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "typing-recovery-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Back to workspace",
+          "className": "close-button",
+          "width": 164.75,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interview options",
+          "className": "text-link",
+          "width": 142.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Voice isn’t working · use typing",
+          "className": "button secondary",
+          "width": 245.046875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI settings",
+          "className": "text-link",
+          "width": 94.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start interview",
+          "className": "button primary",
+          "width": 358,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "typing-recovery-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Back to workspace",
+          "className": "close-button",
+          "width": 164.75,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interview options",
+          "className": "text-link",
+          "width": 142.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Voice isn’t working · use typing",
+          "className": "button secondary",
+          "width": 245.046875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "AI settings",
+          "className": "text-link",
+          "width": 94.71875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start interview",
+          "className": "button primary",
+          "width": 288,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "interview-dock-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Send answer",
+          "className": "button primary",
+          "width": 118.09375,
+          "height": 66.78125,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "More call controls",
+          "className": "call-control",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "End call",
+          "className": "call-control call-hangup",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        }
+      ]
+    },
+    {
+      "name": "interview-dock-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Send answer",
+          "className": "button primary",
+          "width": 118.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "More call controls",
+          "className": "call-control",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "End call",
+          "className": "call-control call-hangup",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        }
+      ]
+    },
+    {
+      "name": "interview-dock-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Send answer",
+          "className": "button primary",
+          "width": 118.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "More call controls",
+          "className": "call-control",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "End call",
+          "className": "call-control call-hangup",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        }
+      ]
+    },
+    {
+      "name": "report-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Back to interviews",
+          "className": "close-button",
+          "width": 159.203125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Practise this correction",
+          "className": "text-link",
+          "width": 177.78125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Hear your debrief",
+          "className": "button secondary",
+          "width": 168.609375,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Review / correct transcript",
+          "className": "text-link",
+          "width": 202.890625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "View saved report",
+          "className": "button secondary",
+          "width": 171.625,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "report-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Back to interviews",
+          "className": "close-button",
+          "width": 159.203125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Practise this correction",
+          "className": "text-link",
+          "width": 177.78125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Hear your debrief",
+          "className": "button secondary",
+          "width": 152.453125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Review / correct transcript",
+          "className": "text-link",
+          "width": 202.890625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "View saved report",
+          "className": "button secondary",
+          "width": 155.265625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "report-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Back to interviews",
+          "className": "close-button",
+          "width": 159.203125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Practise this correction",
+          "className": "text-link",
+          "width": 177.78125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Hear your debrief",
+          "className": "button secondary",
+          "width": 152.453125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Review / correct transcript",
+          "className": "text-link",
+          "width": 202.890625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "View saved report",
+          "className": "button secondary",
+          "width": 155.265625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "call-dock-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Send answer",
+          "className": "button primary",
+          "width": 118.09375,
+          "height": 66.78125,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "More call controls",
+          "className": "call-control",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "End call",
+          "className": "call-control call-hangup",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        }
+      ]
+    },
+    {
+      "name": "call-dock-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Send answer",
+          "className": "button primary",
+          "width": 118.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "More call controls",
+          "className": "call-control",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "End call",
+          "className": "call-control call-hangup",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        }
+      ]
+    },
+    {
+      "name": "call-dock-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Send answer",
+          "className": "button primary",
+          "width": 118.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "More call controls",
+          "className": "call-control",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "End call",
+          "className": "call-control call-hangup",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        }
+      ]
+    },
+    {
+      "name": "call-options-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Send answer",
+          "className": "button primary",
+          "width": 118.09375,
+          "height": 66.78125,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "More call controls",
+          "className": "call-control",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "Pause call",
+          "className": "",
+          "width": 320,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Return to voice call",
+          "className": "",
+          "width": 320,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Discard session…",
+          "className": "",
+          "width": 320,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "End call",
+          "className": "call-control call-hangup",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        }
+      ]
+    },
+    {
+      "name": "call-options-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Send answer",
+          "className": "button primary",
+          "width": 118.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "More call controls",
+          "className": "call-control",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "Pause call",
+          "className": "",
+          "width": 320,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Return to voice call",
+          "className": "",
+          "width": 320,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Discard session…",
+          "className": "",
+          "width": 320,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "End call",
+          "className": "call-control call-hangup",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        }
+      ]
+    },
+    {
+      "name": "call-options-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Send answer",
+          "className": "button primary",
+          "width": 118.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "More call controls",
+          "className": "call-control",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "Pause call",
+          "className": "",
+          "width": 278,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Return to voice call",
+          "className": "",
+          "width": 278,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Discard session…",
+          "className": "",
+          "width": 278,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "End call",
+          "className": "call-control call-hangup",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        }
+      ]
+    },
+    {
+      "name": "discard-confirm-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Send answer",
+          "className": "button primary",
+          "width": 118.09375,
+          "height": 66.78125,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "More call controls",
+          "className": "call-control",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "End call",
+          "className": "call-control call-hangup",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "Save session",
+          "className": "button primary",
+          "width": 131.234375,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Discard session",
+          "className": "button secondary destructive",
+          "width": 151.765625,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Continue interview",
+          "className": "text-link",
+          "width": 153.390625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "discard-confirm-390",
+      "width": 390,
+      "scrollWidth": 390,
+      "controls": [
+        {
+          "text": "Send answer",
+          "className": "button primary",
+          "width": 118.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "More call controls",
+          "className": "call-control",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "End call",
+          "className": "call-control call-hangup",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "Save session",
+          "className": "button primary",
+          "width": 117.40625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Discard session",
+          "className": "button secondary destructive",
+          "width": 136.65625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Continue interview",
+          "className": "text-link",
+          "width": 153.390625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    },
+    {
+      "name": "discard-confirm-320",
+      "width": 320,
+      "scrollWidth": 320,
+      "controls": [
+        {
+          "text": "Send answer",
+          "className": "button primary",
+          "width": 118.984375,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "More call controls",
+          "className": "call-control",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "End call",
+          "className": "call-control call-hangup",
+          "width": 52,
+          "height": 52,
+          "dense": false,
+          "call": true
+        },
+        {
+          "text": "Save session",
+          "className": "button primary",
+          "width": 117.40625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Discard session",
+          "className": "button secondary destructive",
+          "width": 136.65625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Continue interview",
+          "className": "text-link",
+          "width": 153.390625,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    }
+  ],
+  "states": [
+    {
+      "name": "Login primary",
+      "normal": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 372,
+        "height": 44.390625,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(201, 230, 93)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgba(83, 99, 34, 0.16) 0px 2px 6px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 372,
+        "height": 44.390625,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Guest entry secondary",
+      "focused": {
+        "background": "rgb(255, 254, 250)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(180, 176, 192)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 372,
+        "height": 44.390625,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Guest form primary",
+      "normal": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 201.359375,
+        "height": 44.390625,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(201, 230, 93)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgba(83, 99, 34, 0.16) 0px 2px 6px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 201.359375,
+        "height": 44.390625,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Guest exit secondary",
+      "focused": {
+        "background": "rgb(255, 254, 250)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(180, 176, 192)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 150.765625,
+        "height": 44.390625,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Guest empty-answer disabled primary",
+      "disabled": {
+        "background": "rgb(246, 245, 248)",
+        "color": "rgb(107, 106, 120)",
+        "border": "rgb(180, 176, 192)",
+        "shadow": "none",
+        "opacity": "0.5",
+        "cursor": "not-allowed",
+        "radius": "10px",
+        "width": 231.140625,
+        "height": 44.390625,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(107, 106, 120)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Guest enabled answer primary",
+      "normal": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 231.140625,
+        "height": 44.390625,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(201, 230, 93)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgba(83, 99, 34, 0.16) 0px 2px 6px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 231.140625,
+        "height": 44.390625,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Guest enabled answer primary",
+      "focused": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 231.140625,
+        "height": 44.390625,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Home primary",
+      "normal": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 207.25,
+        "height": 50,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(201, 230, 93)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgba(83, 99, 34, 0.16) 0px 2px 6px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 207.25,
+        "height": 50,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Home text action",
+      "focused": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(83, 99, 34)",
+        "border": "rgba(0, 0, 0, 0)",
+        "shadow": "rgb(255, 254, 250) 0px 0px 0px 2px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 139.40625,
+        "height": 44,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Main navigation",
+      "active": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(216, 242, 118, 0.13) 0px 5px 14px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "12px",
+        "width": 216,
+        "height": 46,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "idle": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(199, 196, 212)",
+        "border": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "12px",
+        "width": 216,
+        "height": 46,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(199, 196, 212)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Mobile navigation close 390",
+      "focused": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(246, 244, 251)",
+        "border": "rgba(255, 255, 255, 0.25)",
+        "shadow": "rgb(0, 0, 0) 0px 0px 0px 2px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 44,
+        "height": 44,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(216, 242, 118)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Mobile navigation close 320",
+      "focused": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(246, 244, 251)",
+        "border": "rgba(255, 255, 255, 0.25)",
+        "shadow": "rgb(0, 0, 0) 0px 0px 0px 2px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 44,
+        "height": 44,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(216, 242, 118)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Profile primary",
+      "focused": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 125.765625,
+        "height": 44.390625,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Profile optional details",
+      "normal": {
+        "background": "rgb(246, 245, 248)",
+        "color": "rgb(83, 99, 34)",
+        "border": "rgb(180, 176, 192)",
+        "shadow": "none",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 776,
+        "height": 57.5,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(83, 99, 34)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "none",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 776,
+        "height": 57.5,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Profile optional details",
+      "focused": {
+        "background": "rgb(246, 245, 248)",
+        "color": "rgb(83, 99, 34)",
+        "border": "rgb(180, 176, 192)",
+        "shadow": "rgb(255, 254, 250) 0px 0px 0px 2px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 776,
+        "height": 57.5,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Practice days",
+      "active": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(83, 99, 34)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "none",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "9px",
+        "width": 94.765625,
+        "height": 45.5,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": false
+      },
+      "idle": {
+        "background": "rgb(255, 254, 250)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "9px",
+        "width": 94.1875,
+        "height": 45.5,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Calendar day 1440",
+      "focused": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgb(83, 99, 34) 0px 0px 0px 1px inset",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 42.5625,
+        "height": 40,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Calendar nav 1440",
+      "normal": {
+        "background": "rgb(255, 254, 250)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(213, 211, 222)",
+        "shadow": "rgba(36, 34, 56, 0.05) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 40,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgba(36, 34, 56, 0.05) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 40,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Calendar selected day 1440",
+      "active": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgb(83, 99, 34) 0px 0px 0px 1px inset",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 42.5625,
+        "height": 40,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "idle": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(107, 106, 120)",
+        "border": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 42.5625,
+        "height": 40,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(107, 106, 120)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Calendar day 390",
+      "focused": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgb(83, 99, 34) 0px 0px 0px 1px inset",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 42.5625,
+        "height": 40,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Calendar nav 390",
+      "normal": {
+        "background": "rgb(255, 254, 250)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(213, 211, 222)",
+        "shadow": "rgba(36, 34, 56, 0.05) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 40,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgba(36, 34, 56, 0.05) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 40,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Calendar selected day 390",
+      "active": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgb(83, 99, 34) 0px 0px 0px 1px inset",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 42.5625,
+        "height": 40,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "idle": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(107, 106, 120)",
+        "border": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 42.5625,
+        "height": 40,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(107, 106, 120)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Calendar day 320",
+      "focused": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgb(83, 99, 34) 0px 0px 0px 1px inset",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 40.28125,
+        "height": 40,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Calendar nav 320",
+      "normal": {
+        "background": "rgb(255, 254, 250)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(213, 211, 222)",
+        "shadow": "rgba(36, 34, 56, 0.05) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 40,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgba(36, 34, 56, 0.05) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 40,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Calendar selected day 320",
+      "active": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgb(83, 99, 34) 0px 0px 0px 1px inset",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 40.28125,
+        "height": 40,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "idle": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(107, 106, 120)",
+        "border": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 40.28125,
+        "height": 40,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(107, 106, 120)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Provider check primary",
+      "normal": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 170.03125,
+        "height": 44.390625,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(201, 230, 93)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgba(83, 99, 34, 0.16) 0px 2px 6px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 170.03125,
+        "height": 44.390625,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Provider check primary",
+      "focused": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 170.03125,
+        "height": 44.390625,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Destructive delete action",
+      "normal": {
+        "background": "rgb(255, 255, 255)",
+        "color": "rgb(146, 63, 77)",
+        "border": "rgb(232, 203, 204)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 233.53125,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(146, 63, 77)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(146, 63, 77)",
+        "color": "rgb(255, 255, 255)",
+        "border": "rgb(146, 63, 77)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 233.53125,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(255, 255, 255)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Destructive delete action",
+      "focused": {
+        "background": "rgb(255, 255, 255)",
+        "color": "rgb(146, 63, 77)",
+        "border": "rgb(232, 203, 204)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 233.53125,
+        "height": 44,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Interview tabs",
+      "active": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(83, 99, 34)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "none",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 132.078125,
+        "height": 44.5,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": false
+      },
+      "idle": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(107, 106, 120)",
+        "border": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 85.109375,
+        "height": 44.5,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(107, 106, 120)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Round card primary",
+      "normal": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 110.46875,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(201, 230, 93)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgba(83, 99, 34, 0.16) 0px 2px 6px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 110.46875,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Expansion classless action",
+      "normal": {
+        "background": "rgb(255, 254, 250)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(180, 176, 192)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 85.953125,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(246, 245, 248)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(133, 128, 147)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 85.953125,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Expansion classless action",
+      "focused": {
+        "background": "rgb(255, 254, 250)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(180, 176, 192)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 85.953125,
+        "height": 44,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Whole-row learning card",
+      "normal": {
+        "background": "rgb(255, 255, 255)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(238, 237, 241)",
+        "shadow": "rgba(40, 33, 59, 0.05) 0px 8px 24px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "16px",
+        "width": 337.53125,
+        "height": 155.59375,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(40, 33, 59, 0.05) 0px 8px 24px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "16px",
+        "width": 337.53125,
+        "height": 155.59375,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Whole-row learning card",
+      "focused": {
+        "background": "rgb(255, 255, 255)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(238, 237, 241)",
+        "shadow": "rgb(255, 254, 250) 0px 0px 0px 2px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "16px",
+        "width": 337.53125,
+        "height": 155.59375,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Setup primary",
+      "focused": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 145,
+        "height": 44.390625,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Explicit typing recovery",
+      "focused": {
+        "background": "rgb(255, 254, 250)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(180, 176, 192)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 267.390625,
+        "height": 44.390625,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Interview dock primary",
+      "focused": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 118.09375,
+        "height": 66.78125,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Report secondary action",
+      "focused": {
+        "background": "rgb(255, 254, 250)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(180, 176, 192)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 171.625,
+        "height": 44.390625,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Circular call danger action",
+      "focused": {
+        "background": "rgb(146, 63, 77)",
+        "color": "rgb(255, 255, 255)",
+        "border": "rgba(0, 0, 0, 0)",
+        "shadow": "rgb(255, 254, 250) 0px 0px 0px 2px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "50%",
+        "width": 52,
+        "height": 52,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Call options action",
+      "normal": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(39, 37, 54)",
+        "shadow": "none",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 320,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(246, 245, 248)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(39, 37, 54)",
+        "shadow": "none",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 320,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Call options action",
+      "focused": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(39, 37, 54)",
+        "shadow": "rgb(255, 254, 250) 0px 0px 0px 2px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 320,
+        "height": 44,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Explicit discard danger action",
+      "focused": {
+        "background": "rgb(255, 240, 240)",
+        "color": "rgb(146, 63, 77)",
+        "border": "color(srgb 0.837569 0.711451 0.722588)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 151.765625,
+        "height": 44.390625,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    }
+  ],
+  "runtimeErrors": [],
+  "externalRequests": [],
+  "scope": "Local synthetic presentation acceptance, not physical-device or full assistive-technology conformance."
+}

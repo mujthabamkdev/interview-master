@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="380" viewBox="0 0 520 380" fill="none">
+  <path fill="#E8EEDF" d="M0 0h520v380H0z"/>
+  <path d="M135 331V137a128 128 0 0 1 256 0v194" fill="#D9E3CC"/>
+  <path d="M162 306V143a101 101 0 0 1 202 0v163" fill="#EFF2E4"/>
+  <path d="M262 43v231M162 150h201" stroke="#D4DEC7" stroke-width="5"/>
+  <circle cx="315" cy="99" r="26" fill="#E2D8A7"/>
+  <path d="M163 230c39-47 66-15 100-48 38-39 64-13 100-46v143H163z" fill="#CDDABF"/>
+  <path d="M162 254c55-37 81-2 126-32s58-21 76-16v79H162z" fill="#B6C7A6"/>
+  <path d="M112 339h320" stroke="#C3D0B4" stroke-width="2" stroke-linecap="round"/>
+  <path d="M402 299v-83m0 47c-38 0-48-24-45-46 27 1 47 18 45 46zm1-26c-2-35 16-55 44-57 2 29-13 50-44 57z" fill="#91AC7D" stroke="#789567" stroke-width="2"/>
+  <path d="M377 294h50l-8 45h-34z" fill="#D1C3A1"/>
+  <path d="M384 303h36" stroke="#B5A789" stroke-width="2"/>
+  <!-- A quiet workspace: laptop, lamp, notebook, books, and coffee. -->
+  <path d="M132 280h248a8 8 0 0 1 8 8v7H124v-7a8 8 0 0 1 8-8z" fill="#A6AD8D"/>
+  <path d="m146 295-9 44m230-44 9 44" stroke="#899471" stroke-width="7" stroke-linecap="round"/>
+  <path d="M156 277v-62l31-37" stroke="#8B9B79" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m173 179 18-21 27 28-34 10z" fill="#BBC8A4" stroke="#8B9B79" stroke-width="2" stroke-linejoin="round"/>
+  <path d="m185 194 17-5" stroke="#F7F4DB" stroke-width="4" stroke-linecap="round"/>
+  <path d="M143 279c0-7 6-11 13-11s13 4 13 11" fill="#8B9B79"/>
+  <rect x="207" y="157" width="147" height="108" rx="9" fill="#71896E" stroke="#5E775D" stroke-width="2"/>
+  <rect x="215" y="165" width="131" height="90" rx="4" fill="#F9FAEF"/>
+  <path d="M215 185h131" stroke="#E0E8D5" stroke-width="2"/>
+  <circle cx="225" cy="175" r="2" fill="#B3C39D"/>
+  <circle cx="233" cy="175" r="2" fill="#CFD9BA"/>
+  <circle cx="241" cy="175" r="2" fill="#E0D2A2"/>
+  <rect x="226" y="197" width="47" height="38" rx="6" fill="#E3ECCD"/>
+  <path d="m237 216 8 7 16-17" stroke="#7E9A69" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M285 202h48m-48 10h36m-36 10h42m-101 23h107" stroke="#C1CFAD" stroke-width="3" stroke-linecap="round"/>
+  <path d="m207 265-16 11a3 3 0 0 0 2 5h177a3 3 0 0 0 2-5l-18-11z" fill="#CAD5B9" stroke="#839675" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M259 266h43l5 6h-54z" fill="#ADBE98"/>
+  <path d="M224 269h19m73 0h19" stroke="#B4C3A2" stroke-width="2" stroke-linecap="round"/>
+  <path d="M174 254h20v21a5 5 0 0 1-5 5h-10a5 5 0 0 1-5-5z" fill="#FAF8ED"/>
+  <path d="M195 258h3a6 6 0 0 1 0 12h-3" stroke="#FAF8ED" stroke-width="3"/>
+  <path d="M180 247c-5-6 5-8 1-14m8 11c-4-5 4-7 1-11" stroke="#A5B494" stroke-width="1.5" stroke-linecap="round"/>
+  <rect x="356" y="269" width="32" height="10" rx="2" fill="#C7B79C"/>
+  <path d="M361 273h25" stroke="#F6F2E5" stroke-width="3" stroke-linecap="round"/>
+  <rect x="360" y="257" width="31" height="10" rx="2" fill="#A2B395"/>
+  <path d="M365 261h24" stroke="#EAF0DD" stroke-width="3" stroke-linecap="round"/>
+  <rect x="137" y="276" width="31" height="5" rx="2" fill="#DED4B8"/>
+  <path d="m139 275 18-5" stroke="#7C9271" stroke-width="2" stroke-linecap="round"/>
+  <rect x="355" y="76" width="77" height="53" rx="15" fill="#FCFBF2"/>
+  <path d="m366 126-6 13 21-10" fill="#FCFBF2"/>
+  <path d="m379 102 9 8 19-20" stroke="#789469" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m124 97 2-7 2 7 7 2-7 2-2 7-2-7-7-2zM394 157l2-6 2 6 6 2-6 2-2 6-2-6-6-2z" fill="#9EAD82"/>
+  <path d="M96 328c-11-14-8-35 3-43 9 17 8 30-3 43z" fill="#A0B488"/>
+  <path d="M95 332c-20-3-28-16-26-29 18 4 26 14 26 29z" fill="#B6C6A0"/>
+</svg>

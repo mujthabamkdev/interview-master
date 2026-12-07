@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes, scrypt } from 'node:crypto';
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID, scrypt } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -87,11 +87,14 @@ export class VaultStore {
     this.db.prepare('INSERT INTO records(owner,kind,id,iv,tag,payload) VALUES(?,?,?,?,?,?) ON CONFLICT(owner,kind,id) DO UPDATE SET iv=excluded.iv,tag=excluded.tag,payload=excluded.payload').run(owner, kind, id, iv, cipher.getAuthTag(), payload);
     return value;
   }
+  delete(owner: string, kind: string, id: string) { this.db.prepare('DELETE FROM records WHERE owner=? AND kind=? AND id=?').run(owner, kind, id); }
   deleteOwner(owner: string) { this.db.prepare('DELETE FROM records WHERE owner=?').run(owner); }
   transaction<T>(run: () => T): T {
-    this.db.exec('BEGIN IMMEDIATE');
-    try { const value = run(); this.db.exec('COMMIT'); return value; }
-    catch (error) { this.db.exec('ROLLBACK'); throw error; }
+    const nested=this.db.isTransaction;
+    const savepoint=`nested_${randomUUID().replaceAll('-','')}`;
+    this.db.exec(nested?`SAVEPOINT ${savepoint}`:'BEGIN IMMEDIATE');
+    try { const value = run(); this.db.exec(nested?`RELEASE SAVEPOINT ${savepoint}`:'COMMIT'); return value; }
+    catch (error) { if(nested){this.db.exec(`ROLLBACK TO SAVEPOINT ${savepoint}`);this.db.exec(`RELEASE SAVEPOINT ${savepoint}`);}else this.db.exec('ROLLBACK'); throw error; }
   }
   close() { this.db.close(); this.key.fill(0); }
 }

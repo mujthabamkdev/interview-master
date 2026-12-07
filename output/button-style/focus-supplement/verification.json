@@ -1,0 +1,234 @@
+{
+  "passed": true,
+  "build": {
+    "path": "dist/web/browser/index.html",
+    "sha256": "c2484403c7e06d2b9a7a5eac9d3925a616c58dfe75cfb6d25808e5651c8cd3a9",
+    "modifiedAt": "2026-12-06T14:03:18.899Z",
+    "assets": [
+      {
+        "name": "chunk-B2rvElNX.js",
+        "bytes": 10314,
+        "sha256": "82cb26723d8194e765dcec5d47def21ca79c039f4856908cb382519520142c64"
+      },
+      {
+        "name": "chunk-DUrAm31T.js",
+        "bytes": 28290,
+        "sha256": "f323c5c8dd77425651a53399947a93e7d2f23f71aea415f15a27d7a3544d4fed"
+      },
+      {
+        "name": "chunk-DWv13rRd.js",
+        "bytes": 240996,
+        "sha256": "ebe406ef26e8e6b3345466899af70319eef74639f9320a3d5ccd4ef3d0413786"
+      },
+      {
+        "name": "chunk-DpnQFSlq.js",
+        "bytes": 58877,
+        "sha256": "fe356a6b582507cdd2f0b37bf0b95d47913bd5c6223bd999cb984ab3aee9d207"
+      },
+      {
+        "name": "live-voice-worklet.js",
+        "bytes": 3603,
+        "sha256": "029d9891301b315b55bfbf16b628c5b00ca422bde001aa09305c864bae2a23a9"
+      },
+      {
+        "name": "main-4JA6IP5H.js",
+        "bytes": 998863,
+        "sha256": "000c53b18badcae4b8d62110c1f568bca56c4080e420341088675c4e55db2fd1"
+      },
+      {
+        "name": "polyfills-LVNOU2XZ.js",
+        "bytes": 35876,
+        "sha256": "f1b35a3b4db37b73ca0281d6b6247701465ff9e56a7a7b3aff9784518dc2c30a"
+      },
+      {
+        "name": "runtime-config.js",
+        "bytes": 36,
+        "sha256": "81868b5c7d7cd140b9b217b98ee7a48c2b140c904f069d28f541c2c949d686d8"
+      },
+      {
+        "name": "styles-R47WTHVA.css",
+        "bytes": 2206,
+        "sha256": "a17f67508903ed41cc1e97ffb6ef26325f10afaac813ab8de2255815a7800209"
+      }
+    ]
+  },
+  "issues": [],
+  "observations": [
+    {
+      "name": "round-keyboard-desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "controls": [
+        {
+          "text": "Today",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Interviews",
+          "className": "active",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Learning",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Progress",
+          "className": "",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Settings",
+          "className": "settings-link",
+          "width": 216,
+          "height": 46,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sign out of local workspace",
+          "className": "text-link workspace-auth",
+          "width": 79.578125,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Open profile",
+          "className": "small-avatar",
+          "width": 44,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start an interview",
+          "className": "button primary",
+          "width": 167.109375,
+          "height": 44.390625,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Sessions",
+          "className": "",
+          "width": 85.109375,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Practice rounds",
+          "className": "active",
+          "width": 132.078125,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Panel interviews",
+          "className": "",
+          "width": 138.640625,
+          "height": 44.5,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Project deep dive",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Technical interview",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start JavaScript & browser fundamentals",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Technical writing",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Full-stack system design",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Leading an engineering team",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        },
+        {
+          "text": "Start Recruiter & HR screen",
+          "className": "button primary",
+          "width": 110.46875,
+          "height": 44,
+          "dense": false,
+          "call": false
+        }
+      ]
+    }
+  ],
+  "states": [
+    {
+      "name": "Round CTA",
+      "focused": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 110.46875,
+        "height": 44,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true,
+        "active": true,
+        "activeElement": "<button _ngcontent-ng-c1942498220=\"\" class=\"button primary\" aria-label=\"Start Project deep dive\">Start round</button>"
+      }
+    }
+  ],
+  "runtimeErrors": [],
+  "externalRequests": [],
+  "scope": "Local synthetic presentation acceptance, not physical-device or full assistive-technology conformance."
+}

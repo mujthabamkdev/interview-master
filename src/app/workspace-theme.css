@@ -1,0 +1,290 @@
+/* Shared workspace: a quiet base, one action color, and useful navigation. */
+.sidebar { width: 238px; padding: 32px 20px 0; background: #f3f5f0; border-right-color: #ebeee7; }
+.main-content { margin-left: 238px; }
+.brand { font-size: 23px; gap: 11px; letter-spacing: -.65px; margin-bottom: 42px; }
+.brand-mark { background: #deead7; padding: 9px; width: 37px; height: 37px; border-radius: 13px; grid-template-columns: repeat(2, 8px); gap: 3px; }
+.brand-mark i { min-height: 8px; border-radius: 4px 4px 1px 4px; }
+.sidebar nav { gap: 8px; }
+.sidebar nav button { min-height: 48px; padding: 12px 16px; border-radius: 12px; font-size: 18px; }
+.sidebar nav svg { width: 19px; height: 19px; }
+.sidebar nav button.active { background: #dfe9d9; color: var(--accent-ink, var(--accent)); }
+.user-switch { padding: 22px 0; gap: 11px; }
+.user-switch strong { max-width: 135px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar, .small-avatar { background: #e2ebda; color: var(--accent-ink, var(--accent)); }
+.small-avatar { border: 3px solid #fff; box-shadow: 0 0 0 1px #e7ebdf; }
+.topbar { height: 64px; background: transparent; padding: 0 36px; justify-content: flex-end; border-bottom: 0; }
+.topbar-right { gap: 20px; }
+.page { padding: 24px 36px 40px; max-width: 1460px; }
+.page-heading { margin-bottom: 26px; }
+.page-heading h1 { font-size: clamp(28px, 2.4vw, 34px); font-weight: 600; letter-spacing: -1px; }
+.page-heading p { color: var(--muted); }
+.button { border-radius: 10px; }
+.round-card, .coach-panel, .metric-grid section, .progress-panel, .profile-form, .auth-panel, .connection-panel, .provider-card, .learning-task, .curriculum-card { border-radius: 14px; }
+.interview-modal { border-radius: 20px; }
+.question-block, .camera-box, .coach-message { border-radius: 12px; }
+.account-actions { border-radius: 12px; }
+.account-actions button { border-radius: 8px; }
+
+/* A single primary action, followed by a compact overview and two next steps. */
+.dashboard-heading { align-items: center; gap: 20px; margin-bottom: 26px; }
+.dashboard-heading h1 { flex: 1; }
+.dashboard-target { background: #f0f4ec; border: 0; padding: 10px 14px; min-height: 44px; font-size: 17px; }
+.dashboard-onboarding { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; padding: 13px 18px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.dashboard-onboarding p { font-size: 17px; color: var(--secondary); }
+.dashboard-onboarding .text-link { flex-shrink: 0; }
+.dashboard-grid { display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 26px; align-items: start; }
+.dashboard-primary, .dashboard-rail { min-width: 0; }
+.practice-hero { position: relative; min-height: 306px; overflow: hidden; isolation: isolate; border-radius: 18px; background: #e8eedf; padding: 32px; }
+.hero-scene { position: absolute; width: 62%; height: 100%; right: -7%; bottom: 0; object-fit: cover; object-position: 60% 50%; z-index: -1; }
+.hero-copy { max-width: 60%; }
+.practice-hero h2 { margin: 0; font-size: clamp(31px, 2.6vw, 40px); font-weight: 550; line-height: 1.17; letter-spacing: -1.3px; text-wrap: initial; color: var(--ink); }
+.hero-copy > p { max-width: 27ch; margin-top: 14px; color: var(--secondary); font-size: 18px; line-height: 1.6; }
+.hero-meta { display: flex; gap: 12px; align-items: center; margin-top: 17px; font-size: 17px; color: var(--secondary); }
+.hero-meta > span + span { border-left: 1px solid #acbba4; padding-left: 12px; }
+.practice-hero .button { min-height: 46px; padding: 11px 19px; margin-top: 23px; border-radius: 24px; font-size: 18px; font-weight: 500; background: #315f47; color: #fff; }
+.practice-hero .button:hover { background: #244c37; }
+.dashboard-section-heading, .rail-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.dashboard-section-heading { min-height: 40px; margin: 22px 0 11px; }
+.dashboard-section-heading h2, .rail-heading h2 { font-size: 20px; line-height: 1.4; font-weight: 600; letter-spacing: -.3px; }
+.dashboard-section-heading .text-link, .rail-heading .text-link { min-height: 44px; padding: 5px 0; font-size: 17px; white-space: nowrap; }
+.practice-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+.practice-stat { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 19px 20px; border: 1px solid #e5eae0; border-radius: 13px; background: #fff; text-align: left; }
+.practice-stat:hover { border-color: #a3b698; background: #f5f8f2; }
+.practice-stat > strong { font-size: 32px; font-weight: 550; letter-spacing: -.8px; line-height: 1.2; }
+.practice-stat > strong > span { font-size: 17px; font-weight: 400; letter-spacing: 0; }
+.practice-stat > span { margin-top: 6px; font-size: 17px; color: var(--muted); line-height: 1.45; }
+.resource-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.resource-card { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; min-width: 0; padding: 21px; border: 1px solid #e5eae0; border-radius: 13px; background: transparent; text-align: left; }
+.resource-card:hover { border-color: #a3b698; background: #f5f8f2; }
+.resource-card > strong { font-size: 19px; font-weight: 550; line-height: 1.4; }
+.resource-card > span { font-size: 17px; line-height: 1.6; color: var(--muted); }
+.dashboard-rail { display: flex; flex-direction: column; gap: 25px; }
+.dashboard-rail .progress-card { display: block; padding: 20px; border: 0; border-radius: 18px; background: #f0f5ed; }
+.progress-card .rail-heading h2 { flex: 1; font-size: 20px; }
+.progress-card .rail-heading > .text-link { flex: 0 0 auto; width: auto; min-height: 44px; margin: 0; padding: 0; border: 0; }
+.weekly-summary { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 17px 0; }
+.progress-ring { position: relative; width: 106px; height: 106px; flex: 0 0 106px; }
+.progress-ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.progress-ring circle { fill: none; stroke-width: 9; }
+.ring-track { stroke: #e0e9d9; }
+.ring-value { stroke: #709561; stroke-linecap: round; }
+.progress-ring > strong { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 31px; font-weight: 550; letter-spacing: -.8px; }
+.progress-ring > strong > span { font-size: 20px; padding-top: 5px; }
+.progress-card .weekly-time { display: block; margin: 0; min-width: 0; }
+.progress-card .weekly-time strong { display: block; font-size: 26px; font-weight: 550; letter-spacing: -.5px; line-height: 1.4; }
+.progress-card .weekly-time strong > span { font-size: 17px; letter-spacing: 0; }
+.weekly-time > p { font-size: 17px; line-height: 1.5; color: var(--muted); margin-top: 3px; }
+.progress-explainer { border-top: 1px solid #dee7d7; padding-top: 13px; font-size: 17px; line-height: 1.6; color: var(--secondary); }
+.focus-panel { padding: 4px 2px 0; }
+.focus-list { margin-top: 6px; }
+.focus-list > button { display: flex; align-items: flex-start; gap: 11px; width: 100%; padding: 14px 4px; border-radius: 8px; background: none; text-align: left; }
+.focus-list > button:hover { background: #f0f4ec; }
+.focus-list > button > span:nth-child(2) { flex: 1; min-width: 0; }
+.focus-list strong { display: block; font-size: 17px; font-weight: 500; line-height: 1.5; }
+.focus-list small { display: block; margin-top: 4px; font-size: 17px; color: var(--muted); }
+.focus-dot { width: 7px; height: 7px; flex: 0 0 7px; margin-top: 7px; border-radius: 50%; background: #99b482; }
+.focus-dot.done { width: 18px; height: 18px; flex-basis: 18px; margin-top: 2px; background: #e4edde; color: var(--accent-ink, var(--accent)); font-size: 17px; line-height: 18px; text-align: center; }
+
+/* Supporting screens: information appears once, beside its relevant action. */
+.section-heading { margin-top: 28px; margin-bottom: 16px; }
+.section-heading h2 { font-size: 24px; }
+.section-heading p { margin-top: 6px; font-size: 18px; }
+.round-card { display: flex; flex-direction: column; padding: 23px; }
+.round-card h2 { font-size: 24px; margin: 12px 0; }
+.round-card > p { font-size: 18px; }
+.round-card > .button { align-self: flex-start; margin-top: auto; padding-top: 13px; }
+.practice-details { margin: 0 0 24px; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.practice-details > summary { min-height: 52px; padding: 15px 20px; font-size: 18px; color: var(--secondary); cursor: pointer; }
+.practice-details[open] { padding-bottom: 20px; }
+.practice-details[open] > summary { margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+.practice-details .loop-grid { margin: 0 20px; }
+.practice-details > .field-note { margin: 18px 20px 0; }
+.continue-rounds .section-heading { margin-top: 0; }
+.empty-state { padding: 30px 24px; }
+.empty-state h3 { font-size: 23px; }
+.empty-state p { max-width: 55ch; margin: 8px auto 0; font-size: 18px; }
+.empty-state > .button { margin-top: 18px; }
+.task-row { gap: 14px; }
+.task-open { display: grid; grid-template-columns: minmax(0, 1fr) 20px; column-gap: 12px; padding-right: 12px; }
+.task-open > .task-category, .task-open > h3 { grid-column: 1; }
+.task-open > .task-disclosure { grid-column: 2; grid-row: 1 / 3; align-self: center; justify-self: end; font-size: 23px; color: var(--secondary); }
+.task-open h3 { font-size: 20px; }
+.coach-empty { padding: 20px 0; font-size: 18px; }
+.coach-panel h2 { margin-bottom: 0; }
+.coach-panel .panel-top { max-width: none; }
+.progress-panel .panel-top { margin-bottom: 12px; }
+.metric-grid section { padding: 23px; }
+.metric-grid section > span { font-size: 18px; }
+.provider-card { display: grid; grid-template-columns: minmax(0, 1fr) 20px; align-content: start; align-items: center; gap: 12px; min-height: 112px; padding: 20px; }
+.provider-card strong { margin: 0; font-size: 20px; }
+.provider-card .radio-indicator { position: static; justify-self: end; }
+.provider-card small { grid-column: 1 / -1; margin: 0; max-width: none; text-align: left; font-size: 17px; overflow-wrap: anywhere; }
+.connection-panel-header > div { flex: 1; }
+.provider-setup { display: block; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: transparent; }
+.provider-setup > summary { padding: 15px 20px; min-height: 52px; color: var(--secondary); font-size: 18px; font-weight: 500; cursor: pointer; }
+.provider-setup > div { padding: 0 20px 20px; }
+.provider-setup p { font-size: 17px; line-height: 1.8; }
+.prepare-content h2 { margin-top: 0; }
+.prepare-content > p { font-size: 19px; }
+.debrief-actions { margin-top: 26px; }
+
+/* Carry the same surfaces and hierarchy through every tab and interview state. */
+.page h2, .interview-modal h2 { font-weight: 550; letter-spacing: -.4px; }
+.page h3 { font-weight: 550; }
+.page .button, .interview-modal .button { border-radius: 12px; }
+.page input, .page select, .page textarea, .interview-modal input, .interview-modal select, .interview-modal textarea { border-radius: 10px; }
+.page .onboarding-callout, .auth-panel { background: #eaf0e2; border-color: transparent; border-radius: 18px; }
+.onboarding-callout h2, .auth-panel h2, .coach-panel h2 { font-size: 25px; font-weight: 550; line-height: 1.35; }
+.onboarding-callout p, .auth-panel p { color: var(--secondary); font-size: 18px; line-height: 1.65; }
+.coach-panel { background: #f0f5ed; border-color: transparent; border-radius: 18px; padding: 26px; }
+.coach-panel h2 { font-size: 25px; }
+.coach-provider { margin: 18px 0; gap: 12px; }
+.coach-provider select { background: #fff; border-radius: 10px; padding: 10px 12px; }
+.coach-compose label { font-size: 18px; font-weight: 550; margin-top: 14px; }
+.coach-compose textarea { background: #fff; border-color: #dbe4d4; }
+.coach-message { background: #fff; border-color: #e0e8da; }
+.coach-message.from-user { background: #e1ebd8; }
+.coach-actions { margin-top: 14px; }
+.coach-actions .field-note { font-size: 17px; }
+.adaptive-plan, .exercise-workbench, .backup-panel { border-radius: 16px; border-color: var(--border); }
+.learning-task, .round-card, .provider-card, .profile-form, .connection-panel { border-color: #e3e9dd; }
+.round-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; }
+.round-card { border-radius: 16px; }
+.round-card h2 { font-size: 23px; font-weight: 550; }
+.round-card > p { margin-bottom: 20px; }
+.round-card > .button { padding: 10px 15px; }
+.round-card:hover, .curriculum-card:hover { border-color: #a8ba9d; background: #f6f9f2; }
+.continue-round { border-radius: 16px; background: #eaf0e2; }
+.service-notice { border-radius: 12px; background: #f0f5ed; padding: 15px 19px; font-size: 17px; }
+.metric-grid { gap: 16px; }
+.metric-grid section { border-radius: 14px; padding: 22px; }
+.metric-grid strong { font-size: 39px; font-weight: 550; }
+.progress-panel { background: #f0f5ed; border-color: transparent; border-radius: 18px; padding: 26px; }
+.progress-panel h2 { font-size: 25px; }
+.assessment-explainer { max-width: 78ch; font-size: 17px; line-height: 1.75; }
+.timeline-item { border: 1px solid var(--border); border-radius: 12px; background: #fff; margin-bottom: 12px; padding: 19px 21px; }
+.empty-state { border: 1px solid #e2e9dd; border-radius: 15px; background: #f3f7ef; }
+.empty-state h3 { font-size: 22px; }
+.empty-state p { font-size: 18px; }
+.profile-form { border-radius: 16px; }
+.form-section-title h2 { font-size: 22px; font-weight: 550; }
+.form-fields.field-row > label { margin-top: 0; }
+.form-fields input::placeholder, .form-fields textarea::placeholder { font-size: 17px; }
+.form-actions .button { font-size: 18px; }
+.upload-zone { border-radius: 12px; background: #f0f5ed; }
+.connection-panel { padding: 25px; border-radius: 16px; }
+.connection-panel h2, .backup-panel h2, .setup-note h3, .local-practice-note h2 { font-size: 23px; font-weight: 550; }
+.connection-panel-header p { margin-top: 5px; }
+.connection-panel > p { font-size: 18px; line-height: 1.7; }
+.connection-status { border-radius: 8px; background: #eef3e9; }
+.question-block { background: #f0f5ed; border-color: #e1e9da; }
+.camera-box { background: #f0f5ed; border-color: #e1e9da; }
+.prepare-content h2, .live-heading h2, .debrief-content > h2 { font-weight: 550; }
+@media (min-width: 1280px) { .round-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .round-grid { grid-template-columns: 1fr; }
+  .coach-panel, .progress-panel { padding: 22px; }
+  .connection-panel { padding: 22px; }
+  .onboarding-callout h2, .auth-panel h2, .coach-panel h2 { font-size: 23px; }
+  .metric-grid section { padding: 20px; }
+  .metric-grid strong { font-size: 35px; }
+  .form-fields.field-row > label { margin-top: 0; }
+}
+
+@media (max-width: 1200px) and (min-width: 901px) {
+  .sidebar { width: 216px; padding-left: 15px; padding-right: 15px; }
+  .main-content { margin-left: 216px; }
+  .brand { font-size: 21px; gap: 8px; }
+  .brand-mark { width: 33px; height: 33px; padding: 7px; }
+  .topbar { padding: 0 26px; }
+  .page { padding: 24px 26px 36px; }
+  .dashboard-grid { grid-template-columns: minmax(0, 1fr) 258px; gap: 20px; }
+  .practice-hero { padding: 27px; }
+  .practice-hero h2 { font-size: 37px; }
+  .hero-copy { max-width: 65%; }
+  .hero-scene { right: -13%; opacity: .75; }
+  .dashboard-rail .progress-card { padding: 17px; }
+  .progress-ring { width: 98px; height: 98px; flex-basis: 98px; }
+  .weekly-summary { gap: 12px; }
+  .practice-stat { padding: 17px; }
+}
+@media (max-width: 1050px) and (min-width: 901px) {
+  .dashboard-grid { grid-template-columns: minmax(0, 1fr) 238px; gap: 18px; }
+  .practice-hero { padding: 25px; }
+  .practice-hero h2 { font-size: 34px; }
+  .hero-copy { max-width: 100%; }
+  .hero-copy > p { max-width: 24ch; }
+  .hero-scene { opacity: .32; right: -20%; }
+  .practice-stat { padding: 16px 12px; }
+  .practice-stat > strong { font-size: 29px; }
+  .resource-grid { grid-template-columns: 1fr; }
+  .resource-card { padding: 18px; }
+  .progress-ring { width: 88px; height: 88px; flex-basis: 88px; }
+  .weekly-summary { gap: 11px; }
+}
+@media (max-width: 900px) {
+  .main-content { margin-left: 0; }
+  .topbar { height: 64px; padding: 0 24px; }
+  .mobile-menu { margin-right: auto; }
+  .page { padding: 20px 24px 32px; }
+  .sidebar.mobile-open { background: #f3f5f0; }
+  .sidebar.mobile-open .brand { margin-bottom: 32px; }
+  .sidebar.mobile-open nav { gap: 8px; }
+  .dashboard-grid { grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; }
+  .practice-hero { padding: 27px; min-height: 315px; }
+  .practice-hero h2 { font-size: 37px; }
+  .hero-copy { max-width: 100%; }
+  .hero-copy > p { max-width: 24ch; }
+  .hero-scene { opacity: .35; right: -16%; }
+  .practice-stat { padding: 17px 13px; }
+  .resource-grid { grid-template-columns: 1fr; }
+  .resource-card { padding: 18px; }
+  .form-section { grid-template-columns: 1fr; gap: 18px; }
+}
+@media (max-width: 680px) {
+  .page { padding: 18px 20px 30px; }
+  .dashboard-heading { flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+  .dashboard-heading h1 { flex: 1 1 100%; font-size: 32px; }
+  .dashboard-target { align-self: flex-start; }
+  .dashboard-onboarding { flex-wrap: wrap; padding: 14px 16px; gap: 6px; }
+  .dashboard-grid { display: flex; flex-direction: column; gap: 25px; }
+  .dashboard-primary, .dashboard-rail { width: 100%; }
+  .practice-hero { min-height: 298px; padding: 26px; }
+  .hero-copy { max-width: 100%; }
+  .practice-hero h2 { font-size: 38px; }
+  .hero-copy > p { max-width: 25ch; }
+  .hero-scene { width: 58%; height: 76%; right: -12%; opacity: .55; mask-image: linear-gradient(90deg, transparent, #000 65%); }
+  .practice-hero .button { font-size: 17px; }
+  .practice-stats { gap: 10px; }
+  .practice-stat { padding: 16px 12px; }
+  .practice-stat > strong { font-size: 30px; }
+  .dashboard-section-heading { margin-top: 19px; }
+  .dashboard-section-heading h2, .rail-heading h2 { font-size: 20px; }
+  .resource-grid { grid-template-columns: 1fr; gap: 10px; }
+  .resource-card { padding: 18px; }
+  .dashboard-rail .progress-card { padding: 21px; }
+  .weekly-summary { gap: 24px; margin: 15px 0; }
+  .progress-ring { width: 113px; height: 113px; flex-basis: 113px; }
+  .focus-panel { padding: 0 2px; }
+  .section-heading h2 { font-size: 23px; }
+  .practice-details .loop-grid { margin: 0 15px; }
+  .provider-card { min-height: 105px; padding: 19px; }
+  .provider-card strong { margin: 0; }
+}
+@media (max-width: 390px) {
+  .page { padding: 18px 17px 28px; }
+  .topbar { padding: 0 17px; }
+  .dashboard-heading h1 { font-size: 31px; }
+  .practice-hero { padding: 24px; }
+  .practice-hero h2 { font-size: 36px; }
+  .practice-stat { padding: 16px 10px; }
+  .practice-stat > strong { font-size: 28px; }
+}
+@media (max-width: 340px) {
+  .dashboard-heading h1 { font-size: 29px; }
+  .practice-hero { padding: 22px; }
+  .practice-hero h2 { font-size: 33px; }
+  .practice-stat { padding: 15px 9px; }
+  .practice-stat > span { font-size: 17px; }
+  .weekly-summary { gap: 19px; }
+}

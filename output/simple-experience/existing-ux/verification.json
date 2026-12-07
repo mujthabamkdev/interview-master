@@ -1,0 +1,158 @@
+{
+  "passed": true,
+  "viewports": [
+    1440,
+    390,
+    320
+  ],
+  "timezone": "Asia/Kuala_Lumpur",
+  "observations": [
+    {
+      "name": "profile-desktop",
+      "width": 1440,
+      "height": 1000,
+      "pageHeight": 1000,
+      "overflow": false,
+      "visibleControls": 4
+    },
+    {
+      "name": "ai-voice-settings",
+      "width": 1440,
+      "height": 1000,
+      "pageHeight": 1395,
+      "overflow": false,
+      "visibleControls": 1
+    },
+    {
+      "name": "today-desktop",
+      "width": 1440,
+      "height": 1000,
+      "pageHeight": 1054,
+      "overflow": false,
+      "visibleControls": 0
+    },
+    {
+      "name": "panels-390",
+      "width": 390,
+      "height": 844,
+      "pageHeight": 844,
+      "overflow": false,
+      "visibleControls": 1
+    },
+    {
+      "name": "panels-320",
+      "width": 320,
+      "height": 844,
+      "pageHeight": 844,
+      "overflow": false,
+      "visibleControls": 1
+    },
+    {
+      "name": "toolkit-390",
+      "width": 390,
+      "height": 844,
+      "pageHeight": 1253,
+      "overflow": false,
+      "visibleControls": 1
+    },
+    {
+      "name": "toolkit-320",
+      "width": 320,
+      "height": 844,
+      "pageHeight": 1389,
+      "overflow": false,
+      "visibleControls": 1
+    },
+    {
+      "name": "library-desktop",
+      "width": 1440,
+      "height": 1000,
+      "pageHeight": 1603,
+      "overflow": false,
+      "visibleControls": 0
+    },
+    {
+      "name": "setup-desktop",
+      "width": 1440,
+      "height": 1000,
+      "pageHeight": 1000,
+      "overflow": false,
+      "visibleControls": 0
+    },
+    {
+      "name": "setup-mobile",
+      "width": 390,
+      "height": 844,
+      "pageHeight": 977,
+      "overflow": false,
+      "visibleControls": 0
+    },
+    {
+      "name": "interview-desktop",
+      "width": 1440,
+      "height": 1000,
+      "pageHeight": 1000,
+      "overflow": false,
+      "visibleControls": 3
+    },
+    {
+      "name": "interview-390",
+      "width": 390,
+      "height": 844,
+      "pageHeight": 844,
+      "overflow": false,
+      "visibleControls": 3
+    },
+    {
+      "name": "interview-320",
+      "width": 320,
+      "height": 844,
+      "pageHeight": 844,
+      "overflow": false,
+      "visibleControls": 3
+    },
+    {
+      "name": "report-desktop",
+      "width": 1440,
+      "height": 1000,
+      "pageHeight": 1526,
+      "overflow": false,
+      "visibleControls": 1
+    },
+    {
+      "name": "report-320",
+      "width": 320,
+      "height": 760,
+      "pageHeight": 2491,
+      "overflow": false,
+      "visibleControls": 1
+    },
+    {
+      "name": "privacy-settings",
+      "width": 1440,
+      "height": 960,
+      "pageHeight": 960,
+      "overflow": false,
+      "visibleControls": 3
+    },
+    {
+      "name": "profile-390",
+      "width": 390,
+      "height": 844,
+      "pageHeight": 953,
+      "overflow": false,
+      "visibleControls": 4
+    },
+    {
+      "name": "profile-320",
+      "width": 320,
+      "height": 844,
+      "pageHeight": 969,
+      "overflow": false,
+      "visibleControls": 4
+    }
+  ],
+  "runtimeErrors": [],
+  "externalRequests": [],
+  "scope": "Local synthetic browser evidence; not candidate usability, screen-reader or physical-device conformance."
+}

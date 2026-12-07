@@ -1,6 +1,6 @@
 # Interview Master
 
-A personal interview practice workspace built with Angular, TypeScript, and a local Fastify companion. Practice interview rounds, complete learning exercises, and review feedback tied to quotes from your answers.
+A voice-first AI interview practice app built with Angular, TypeScript, and a local Fastify companion. Hear one question at a time, answer aloud, receive a follow-up after a quiet pause, and review feedback grounded in your answers. Choose **Quick text drill** for an intentional written interview, or use typing recovery when voice is unavailable.
 
 ## Requirements
 
@@ -23,7 +23,33 @@ Open <http://127.0.0.1:4200>. This runs Angular on port 4200 and the companion o
 
 The companion loads `.env` from the current working directory on startup. Environment changes require a restart. `PORT` changes the companion port (1024–65535); update `proxy.conf.json` too when developing. `INTERVIEW_DATA_DIR` changes the vault directory from `.data`; it does not change the default speech model path.
 
-Use **Sign in** in the header, then choose **Sign in as local owner** in **Connections**. Review and confirm the profile before starting an interview. **Sign out** in the header or Connections locks the workspace and clears private data from the page while retaining the encrypted vault. This personal workspace does not require registration. Local owner unlock is always available and has no password. This is a single-owner application for a trusted OS account, not a multi-user or remotely exposed service. Sessions last 12 hours and are lost when the companion restarts.
+Choose **Continue as guest** on the sign-in screen to try five fixed interview questions. Enter your name, target role and experience; answers stay only in the current tab and are cleared on exit or reload. Guest practice has no AI assessment, provider setup, saved history or private workspace access.
+
+Choose **Unlock local workspace** to open this computer’s private workspace, or **Sign in with GitHub** when configured. Review and confirm your profile before starting a personalized interview. **Sign out** in the header locks the workspace while retaining its encrypted vault. Local owner access has no password; this mode is for a trusted, single-owner OS account. Sessions last 12 hours and are lost when the companion restarts.
+
+AI setup lives only in **Settings → AI & voice**: choose your provider, sign in with its CLI on the service computer, then select **Check selected AI**. That choice applies to the tutor and new interviews and is kept for the current browser tab. Resumed interviews retain their original provider.
+
+Completed rounds show a visual summary of saved scores, answer coverage and rubric levels when available. Examples, assessment evidence and transcript corrections remain available in expandable sections. Unscored answers are labeled rather than assigned a score.
+
+Choose **Quick text drill** in interview setup to practise without microphone or camera access. It defaults to five questions and allows one to ten before starting. The drill saves the confirmed target context and its version with the round; later profile edits do not rewrite it. Guided practice shows supported answer feedback and separately labeled coaching examples after submission or a skip. Strict mock withholds feedback and examples until you finish. After the selected questions, return to skipped questions or finish and open the usual saved report and linked correction. Drafts, pending answer retries and pauses survive reopening the saved session. AI failures retain answers without inventing a score.
+
+Before starting, create or select a named **reviewed target packet** with the role, company, date, resume/JD context, selected stages and saved work sample. Keep up to twenty editable, ordered questions and choose adaptive, candidate-authored or mixed practice. Each session/report retains its exact packet version and question source; later edits or deletion do not rewrite older sessions. Custom questions use guided/text practice and do not establish validated competency comparability. Earlier saved targets can also be reused.
+
+During a round, **Optional local candidate rehearsal** offers explicit camera recording with microphone inclusion chosen separately. Replay stays in the current tab, with five-minute/50 MiB limits; delete, pause or exit clears it. It is never uploaded or included in a report, backup or assessment. See [CR implementation and validation limits](docs/cr-implementation.md).
+
+Choose **Work sample discussion** to attach an exact saved code, written or diagram revision. Preview its content, hash and checks before starting, then explicitly save/share edits or select another saved revision during the interview. Unsaved edits stay private. Questions retain their original revision reference, while each answer preserves the saved artifact and checks used for its assessment, including after resume and encrypted restore. Browser reports, stale checks and restricted-container results are labeled separately. See [work sample deep dive](docs/work-sample-deep-dive.md).
+
+## Adaptive interview and tutor flow
+
+New workspaces start with an empty profile and learning queue. **Today** begins with a spoken introduction for your name, role, target date and practice time. Review and confirm these details before starting a round. Additional experience, stack and projects can be added in **Settings → Profile** or discussed with the voice tutor. AI profile suggestions remain proposals until you apply, review and save them.
+
+On an Apple Silicon Mac with [local live voice](#optional-live-voice-on-mac) installed, standalone spoken rounds open a call with Maya. Speak at any time, even while Maya is talking. English captions update as you speak. Ending the call saves its transcript for review. Guided rounds still use the selected AI provider for questions and answer assessments. Both paths share Maya’s interviewer persona, with a recruiter, practitioner or hiring-manager approach for the selected stage and a separate focus for each round. Live calls receive a bounded brief of the confirmed profile, relevant prior sessions, learner evidence and current conversation; guided follow-ups retain that history and panel continuity. Historical claims and assisted answers do not establish independent mastery, and exam prompts omit prior answer excerpts.
+
+Choose **Start voice tutor** in **Learning → Ask tutor** for a continuous spoken conversation. A quiet pause submits your message and the reply plays through an on-device English voice. The tutor uses your conversation, completed interviews and saved task work to explain concepts and adapt the next exercises. **Get tutor feedback** saves the current exercise and asks the tutor to review it. New tutor plans replace untouched tutor assignments while preserving completed tasks and saved work. The reference library is optional and is not automatically assigned as your personal plan.
+
+Independent practice checks also support spoken answers. They read back the transcript and require explicit confirmation before assessment; saving uncertain wording does not turn it into assessed knowledge. Completed voice rounds read a short debrief from supported saved feedback, and reports include **Hear your debrief**. Readback never requests a microphone. An AI startup failure remains visible and does not silently switch to fixed questions.
+
+Guided voice requires microphone permission and a ready Whisper companion. Pausing retains the draft; failed untranscribed audio must be retried or explicitly discarded before switching to typing. Hosted audio transfer additionally requires explicit consent, and withdrawing consent stops capture.
 
 ## Build and run locally
 
@@ -38,7 +64,7 @@ Open <http://127.0.0.1:4317>. The companion serves the compiled Angular applicat
 
 The root `vercel.json` explicitly selects Angular, installs with `npm ci`, runs `npm run build:web`, and publishes only `dist/web/browser`. The Node engine is restricted to the tested 22.x release line so deployment does not silently move to a new major version. Keep the Vercel Root Directory set to the repository root. `npm run build` remains the complete local frontend-and-companion build.
 
-This deploys the Angular frontend. Without an API base URL it remains a **frontend preview with temporary browser practice**: the hosted site does not connect to a visitor's localhost companion. To use the hosted API, set the Vercel build environment variable `INTERVIEW_API_BASE_URL` to the public API origin (for example, `https://api.example.com`, with no `/api` suffix), then redeploy. This URL is public frontend configuration; never put credentials or tokens in it. The API must be configured separately as described below.
+This deploys the Angular frontend. Without an API base URL it remains a **sign-in preview without a connected workspace**: the hosted site does not connect to a visitor's localhost companion. To use the hosted API, set the Vercel build environment variable `INTERVIEW_API_BASE_URL` to the public API origin (for example, `https://api.example.com`, with no `/api` suffix), then redeploy. This URL is public frontend configuration; never put credentials or tokens in it. The API must be configured separately as described below.
 
 For the frontend-only preview, keep any local companion on loopback. Do not upload a local vault, its encryption key, `.env`, or CLI authentication files to Vercel; `.vercelignore` excludes private data and generated files from CLI uploads. The hosted API requires its own dedicated key and persistent volume as described below.
 
@@ -53,6 +79,8 @@ npm run test:vercel -- https://your-deployment.vercel.app
 The check follows redirects, requires a successful HTML response, and confirms that the Interview Master Angular shell was served. If Vercel Authentication redirects the request to its login page, the check reports that deployment protection blocked public verification; run it from an authorized session or use Vercel's approved protection-bypass flow. It does not sign in, unlock a vault, or prove companion-backed features. `VERCEL_DEPLOYMENT_URL` (or `VERCEL_URL`) can be used instead of the positional URL for scripts and release jobs. Keep the URL for the deployment you actually intend to publish; a local build and a Vercel dashboard success message do not replace exercising that URL.
 
 ### Hosted companion deployment
+
+For the provisioned Oracle host, verified settings, Free Tier restrictions, and pending access/deployment work, see the [Oracle Cloud setup checkpoint](docs/oracle-setup.md).
 
 The repository includes a production-shaped Docker image and Compose file for a separately hosted companion API. This mode uses Supabase GitHub access tokens for per-user authentication and stores the encrypted SQLite vault in a persistent `/data` volume. It is a starting point for a controlled deployment; verify provider CLIs, speech dependencies, backups, limits, and monitoring on the target host before calling it production-ready.
 
@@ -88,16 +116,20 @@ Optionally set `INTERVIEW_ALLOWED_EMAILS` to comma-separated email addresses. Wh
 
 ## Model connections
 
-Install the CLI you intend to use and authenticate it outside the application, then check it in **Connections**. The companion searches these home-relative locations first and then `PATH`:
+Install the CLI you intend to use and authenticate it outside the application, then check it in **Settings → AI & voice**. The companion searches these home-relative locations first and then `PATH`:
 
-- **Codex:** `~/.local/bin/codex`, then `codex`. Requires the supported safe headless flags and a readable `auth.json` under `CODEX_HOME` or `~/.codex`. Run `codex login` outside the app. The adapter links only this authentication file into an isolated temporary home and checks `codex login status`; an environment API key alone does not satisfy this readiness check.
-- **Claude Code:** `~/.local/bin/claude`, then `claude`. Requires the supported safe headless flags and `ANTHROPIC_API_KEY`. Subscription OAuth credentials are intentionally not reused.
+- **Codex:** `~/.local/bin/codex`, then `codex`. Requires the supported safe headless flags. For the default connection, use a readable `auth.json` under `CODEX_HOME` or `~/.codex` and run `codex login` outside the app; only this authentication file is linked into the isolated home. For a separately configured Responses endpoint, set its URL and model explicitly in the private companion environment; endpoint authentication can use a dedicated API key, saved Codex login, or be disabled for an unauthenticated local proxy. Neither readiness path makes an inference request.
+- **Claude Code:** `~/.local/bin/claude`, then `claude`. The companion uses the CLI's existing local sign-in when available, or `ANTHROPIC_API_KEY`. Interview requests run with tools, hooks, plugins and MCP disabled; user/project settings are not loaded.
 - **OpenCode:** `~/.opencode/bin/opencode`, then `opencode`. Requires the standalone headless options and either an environment key (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, or `OPENCODE_API_KEY`) or authenticated metadata from `opencode auth list --format json --standalone`. Use `opencode auth login` outside the app when needed. Only its credential/state data directory is shared; project configuration and plugins are disabled.
-- **Antigravity:** `~/.local/bin/agy`, then `agy`. Requires the supported headless options and `GEMINI_API_KEY`. The adapter uses Gemini API authentication; cached Google account sign-in is not used.
+- **Antigravity:** `~/.local/bin/agy`, then `agy`. To use the CLI's signed-in account and included quota, leave `GEMINI_API_KEY` unset. On macOS the temporary home links the login Keychain without loading your CLI settings. AI credit overages are disabled for interview requests, which use a temporary working directory and deny CLI tools and MCP.
 
-The capability/auth checks submit no inference prompts. A CLI lacking a required safe headless option is marked unavailable; update or choose a compatible CLI. Readiness does not verify key validity, model access, quota, cost, or successful generation. These are checked on an actual turn, which may incur provider charges. Compatibility with every CLI version is not guaranteed.
+The capability/auth checks submit no inference prompts. A CLI lacking a required safe headless option is marked unavailable; update or choose a compatible CLI. Readiness does not verify credential validity, model access, quota, cost, or successful generation. These are checked on an actual turn, which may incur provider charges. Compatibility with every CLI version is not guaranteed.
 
-The adapters currently return an empty model catalog. Requests can supply an optional model identifier through the API, which is passed as one `--model` argument; otherwise the CLI's isolated default applies. Do not rely on a model configured in your normal user/project CLI configuration, which these adapters isolate or disable. Model identifiers must start with a letter or number and contain at most 120 letters, numbers, dots, underscores, colons, slashes, hashes, or hyphens.
+For a Codex custom Responses endpoint, set `INTERVIEW_CODEX_BASE_URL` and optionally `INTERVIEW_CODEX_MODEL` in the companion environment or untracked `.env`. HTTPS is supported; HTTP is allowed only for loopback addresses (`127.0.0.1`, `localhost`, or `[::1]`). If the endpoint needs a dedicated credential, set `INTERVIEW_CODEX_API_KEY`; it is passed only in the isolated Codex child environment, never as a command argument. For an unauthenticated local proxy, set `INTERVIEW_CODEX_REQUIRES_AUTH=false`; this also prevents the server's default OpenAI key or saved Codex auth from being sent to that endpoint. Otherwise, a saved Codex login is used when required. Optional `INTERVIEW_CODEX_USER_AGENT` and `INTERVIEW_CODEX_ORIGINATOR` support bounded client metadata. Do not put credentials in endpoint URLs. If that same endpoint also requires an `x-openai-actor-authorization` header, set `INTERVIEW_CODEX_ACTOR_AUTHORIZATION` to its complete existing header value in private companion configuration. The adapter forwards it through a dedicated child environment variable, never a command argument or browser response. User CLI headers are not imported automatically. These are server settings, never frontend runtime configuration. An explicit request model overrides the default. General user/project CLI configuration, plugins, hooks and unrelated endpoint variables remain isolated. Restart the companion after changing settings.
+
+For a custom Codex model catalog, set `INTERVIEW_CODEX_MODEL_CATALOG_URL` to the provider's `/models` URL on the same origin as `INTERVIEW_CODEX_BASE_URL`. The isolated CLI receives this explicit catalog setting. When copying an existing Codex setup, use its effective provider credential: `experimental_bearer_token`, when present, overrides the key in the saved login file. Put that token only in the private `INTERVIEW_CODEX_API_KEY` setting. The app does not import user CLI configuration automatically.
+
+The adapters currently return an empty model catalog to the app. Requests can supply an optional model identifier through the API, which is passed as one `--model` argument. Otherwise the companion uses `INTERVIEW_CODEX_MODEL` for Codex or `INTERVIEW_ANTIGRAVITY_MODEL` for Antigravity when configured, and the CLI's isolated default when unset. To pin Gemini Hydrogen, choose a slug shown by `agy models`, set `INTERVIEW_ANTIGRAVITY_MODEL` in the private companion environment, and restart the companion. Do not rely on a model configured in your normal user/project CLI configuration, which these adapters isolate or disable. Model identifiers must start with a letter or number and contain at most 120 letters, numbers, dots, underscores, colons, slashes, hashes, or hyphens.
 
 The harness runs in a temporary workspace with tools denied/disabled by its launch configuration; custom API endpoints and unrelated environment secrets are not forwarded. This depends on the installed CLI honoring those options. Generation allows two concurrent requests and has a 90-second process timeout. Invalid or failed model results are not saved as assessments. Keep secrets out of profile text and answers: the profile snapshot and interview conversation are sent to the selected provider for assessment.
 
@@ -109,7 +141,17 @@ Protect the data directory with your OS account permissions and disk encryption.
 
 The application's data controls export/import an encrypted JSON backup using a separate passphrase of at least 12 characters. Save the downloaded file and passphrase separately; there is no passphrase recovery. Portable backups include profile, interviews, and tasks, not CLI credentials, speech models, or the GitHub owner binding. Import updates matching records and adds archived ones; it does not remove existing records absent from the backup. Active exams must be completed before export, and portable backups have an 8 MB request-size limit. Larger vaults need a raw-directory/key backup.
 
-## Optional speech
+## Optional live voice on Mac
+
+With `uv` and Python 3.12 installed on Apple Silicon, run `npm run setup:live-voice`, then restart the companion. Setup downloads about 5.5 GB of verified model files into `.data/live-voice` (or `INTERVIEW_DATA_DIR/live-voice`). Calls use PersonaPlex’s NATF1 female voice and local English speech recognition. No cloud model runs during the call, and only the transcript is saved. Use the microphone button to mute, **More call controls** to pause or switch to typing, and **End call** to save. Panels and work-sample discussions use guided voice.
+
+Existing installations must rerun setup for the local Smart Turn v3.2 end-of-turn detector (an additional 8.7 MB); incomplete or older installations stay unavailable until updated. The detector and caption rules allow extra time for unfinished thoughts. **Thinking time** holds the interviewer until you resume speaking or choose **Keep going**. See [continuous-call behavior and measured limits](docs/mc03-continuous-voice.md).
+
+Interview setup offers **Live voice**, **Guided voice** and **Quick text drill** using separate service and browser readiness checks. Microphone permission, an optional camera check and your speaker-tone confirmation are shown independently. Text drills request no media. Unsupported hardware, missing assets, warming and busy services have distinct recovery states.
+
+After a native call, the saved report offers an explicit **Review saved transcript** action with status, cancellation and safe retry. Supported feedback cites exact saved answers and opens source-linked correction practice. Recording availability is labelled separately. Transcript corrections supersede prior assessment while preserving saved work. See [the core implementation, tests and remaining device/calibration limits](docs/huru-core-implementation.md).
+
+## Optional speech for guided rounds
 
 Install `whisper-cli` from whisper.cpp and `ffmpeg` on `PATH`, then download the approximately 75 MB English tiny model:
 
@@ -119,7 +161,9 @@ npm run setup:speech
 
 The setup command requires network access and writes `.data/models/ggml-tiny.en.bin`. Set `WHISPER_MODEL` to use another readable local model file. Once ready, dictation sends audio only to the loopback companion for local English transcription; temporary audio is removed afterward. Browser microphone permission is required. Recording stops after one minute, with a 5 MB server upload limit.
 
-If local speech is unavailable, the UI can use browser speech recognition where supported. That fallback may use the browser vendor's remote speech service, so do not assume it is private/local. Typing is always available.
+For the local female US English interviewer voice, install Piper 1.8 (`piper-tts`) on the companion’s `PATH` and run `npm run setup:voice` to download the verified Lessac voice model. Select **Check connection** to refresh voice availability. Speech is generated on the companion without a cloud service. If Piper is unavailable, the app prefers an on-device female US English browser voice; the available voices depend on the device. Set `INTERVIEW_PIPER_MODEL` to an absolute model path to explicitly select another installed Piper voice. Set `INTERVIEW_LIVE_VOICE` to an installed PersonaPlex voice ID (`NATF0`–`NATF3` or `NATM0`–`NATM3`) to override the live default. Restart the companion after changing these settings.
+
+Guided voice uses companion Whisper transcription. With a hosted companion, explicitly allow audio transcription in the introduction or interview setup before starting the microphone. Audio clips are transferred to that authenticated companion; temporary audio is removed after transcription. Withdrawing permission stops capture. If voice is unavailable, choose **Voice isn’t working** to recover by typing.
 
 ## Optional Docker labs
 
@@ -133,7 +177,7 @@ The build downloads a Node base image and Angular/RxJS dependencies. The optiona
 
 ## Checks
 
-See [TODO.md](TODO.md) for the current production-readiness findings and release gates.
+See [voice-first acceptance](docs/voice-first-acceptance.md) for the current voice-first implementation and verification checkpoint, and [TODO.md](TODO.md) for broader production-readiness findings and release gates.
 
 ```sh
 npm test
@@ -160,6 +204,22 @@ npm run test:e2e
 
 The browser test starts its own loopback fixture companion with an in-memory vault and fake provider responses; it does not use real model credentials or prove live-provider compatibility. Browser installation requires network access when Chromium is not already cached. Screenshots go to `output/qa/`.
 
+The adaptive browser regression uses a deterministic provider fixture and a disposable vault:
+
+```sh
+npm run test:adaptive
+```
+
+For a deliberate real-provider API check, including generation, a saved report and a tutor response, run:
+
+```sh
+npm run test:ai -- codex
+```
+
+This check uses a synthetic candidate and an in-memory vault, not your saved profile or interview data. It makes real model requests using the selected provider's configured credentials and quota. It is intentionally separate from the default fixture tests. Local verification does not deploy changes or establish hosted OAuth/provider readiness.
+
+After verifying no-charge provider access, `npm run test:voice:live` checks the built browser voice loop on macOS with the configured Codex provider and installed local Whisper/ffmpeg. It feeds generated speech through native Chromium recording, waits for automatic submission, and checks a live AI follow-up. Speech playback is simulated and the microphone input is synthetic; actual speaker audibility and physical microphone accuracy still require a device test. It uses an in-memory vault and does not change your saved workspace. Build first with `npm run build`.
+
 ## Project layout
 
 - `src/`: Angular application.
@@ -176,3 +236,9 @@ Apache License 2.0. See [LICENSE](LICENSE).
 ## Design acknowledgement
 
 The interface refinement follows **Unslop**, created by **Damir Sokolovsky (@heydamir)** and licensed under **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**. The guidance was adapted to Interview Master’s existing Angular interface, with larger type, stronger contrast, simpler copy, and a responsive navigation menu. Source: https://github.com/heydamir/unslop . No Unslop runtime code or generated images are bundled.
+
+## P2 rehearsal and reflection tools
+
+After unlocking, open **Interviews → Panel practice** for bound stages and handoffs; **Learning → Library → Communication and reflection** for English self-review, reviewer access and post-interview goals; or a saved report for explicitly selected review packets. Records participate in encrypted backup and owner deletion; reviewer grants are excluded from backups and restored packets remain revoked. Service quality shows redacted process-local counters. See [P2 scope and remaining acceptance gates](docs/p2-continuation.md); actual language quality, real-user usefulness and hosted acceptance remain unverified.
+
+P2 local workflows and verification: [panel/reviewer/goal controls and offline version gate](docs/p2-review-and-quality.md), [communication capture evaluation](docs/p2-communication-evaluation.md). Real-user and hosted acceptance remains open in TODO.md.

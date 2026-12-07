@@ -1,0 +1,509 @@
+{
+  "issues": [
+    {
+      "message": "Round CTA: keyboard focus has a visible outline",
+      "detail": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 110.46875,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    }
+  ],
+  "states": [
+    {
+      "name": "Login primary",
+      "normal": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 372,
+        "height": 44.390625,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(201, 230, 93)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgba(83, 99, 34, 0.16) 0px 2px 6px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 372,
+        "height": 44.390625,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Guest entry secondary",
+      "focused": {
+        "background": "rgb(255, 254, 250)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(180, 176, 192)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 372,
+        "height": 44.390625,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Guest disabled primary",
+      "disabled": {
+        "background": "rgb(246, 245, 248)",
+        "color": "rgb(107, 106, 120)",
+        "border": "rgb(180, 176, 192)",
+        "shadow": "none",
+        "opacity": "0.5",
+        "cursor": "not-allowed",
+        "radius": "10px",
+        "width": 231.140625,
+        "height": 44.390625,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(107, 106, 120)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Guest enabled primary",
+      "normal": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 284,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(201, 230, 93)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgba(83, 99, 34, 0.16) 0px 2px 6px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 284,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Guest primary focus",
+      "focused": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 284,
+        "height": 44,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Home primary",
+      "normal": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 207.25,
+        "height": 50,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(201, 230, 93)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgba(83, 99, 34, 0.16) 0px 2px 6px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 207.25,
+        "height": 50,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Home text action",
+      "focused": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(83, 99, 34)",
+        "border": "rgba(0, 0, 0, 0)",
+        "shadow": "rgb(255, 254, 250) 0px 0px 0px 2px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 139.40625,
+        "height": 44,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Drawer Settings 390",
+      "focused": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(199, 196, 212)",
+        "border": "rgba(0, 0, 0, 0)",
+        "shadow": "rgb(0, 0, 0) 0px 0px 0px 2px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "12px",
+        "width": 114.234375,
+        "height": 46,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(216, 242, 118)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Drawer close 390",
+      "focused": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(246, 244, 251)",
+        "border": "rgba(255, 255, 255, 0.25)",
+        "shadow": "rgb(0, 0, 0) 0px 0px 0px 2px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 44,
+        "height": 44,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(216, 242, 118)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Drawer Settings 320",
+      "focused": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(199, 196, 212)",
+        "border": "rgba(0, 0, 0, 0)",
+        "shadow": "rgb(0, 0, 0) 0px 0px 0px 2px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "12px",
+        "width": 114.234375,
+        "height": 46,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(216, 242, 118)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Drawer close 320",
+      "focused": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(246, 244, 251)",
+        "border": "rgba(255, 255, 255, 0.25)",
+        "shadow": "rgb(0, 0, 0) 0px 0px 0px 2px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 44,
+        "height": 44,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(216, 242, 118)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Settings tabs",
+      "active": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(83, 99, 34)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "none",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 100.921875,
+        "height": 46,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": false
+      },
+      "idle": {
+        "background": "rgba(0, 0, 0, 0)",
+        "color": "rgb(107, 106, 120)",
+        "border": "rgba(0, 0, 0, 0)",
+        "shadow": "none",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 111.75,
+        "height": 46,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(107, 106, 120)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Settings primary",
+      "normal": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 170.03125,
+        "height": 44.390625,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(201, 230, 93)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgba(83, 99, 34, 0.16) 0px 2px 6px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 170.03125,
+        "height": 44.390625,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Settings primary",
+      "focused": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 170.03125,
+        "height": 44.390625,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Calendar day",
+      "focused": {
+        "background": "rgb(241, 248, 216)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgb(83, 99, 34) 0px 0px 0px 1px inset",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 40.28125,
+        "height": 40,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Delete danger",
+      "normal": {
+        "background": "rgb(255, 255, 255)",
+        "color": "rgb(146, 63, 77)",
+        "border": "rgb(232, 203, 204)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 288,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(146, 63, 77)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(146, 63, 77)",
+        "color": "rgb(255, 255, 255)",
+        "border": "rgb(146, 63, 77)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 288,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(255, 255, 255)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Delete danger",
+      "focused": {
+        "background": "rgb(255, 255, 255)",
+        "color": "rgb(146, 63, 77)",
+        "border": "rgb(232, 203, 204)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 288,
+        "height": 44,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Round CTA",
+      "normal": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 110.46875,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      },
+      "hovered": {
+        "background": "rgb(201, 230, 93)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(83, 99, 34)",
+        "shadow": "rgba(83, 99, 34, 0.16) 0px 2px 6px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 110.46875,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Round CTA",
+      "focused": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "8px",
+        "width": 110.46875,
+        "height": 44,
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(39, 37, 54)",
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "Setup primary",
+      "focused": {
+        "background": "rgb(216, 242, 118)",
+        "color": "rgb(39, 37, 54)",
+        "border": "rgb(156, 175, 72)",
+        "shadow": "rgba(39, 37, 54, 0.07) 0px 1px 2px 0px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "10px",
+        "width": 145,
+        "height": 44.390625,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    },
+    {
+      "name": "Call danger",
+      "focused": {
+        "background": "rgb(146, 63, 77)",
+        "color": "rgb(255, 255, 255)",
+        "border": "rgba(0, 0, 0, 0)",
+        "shadow": "rgb(255, 254, 250) 0px 0px 0px 2px",
+        "opacity": "1",
+        "cursor": "pointer",
+        "radius": "50%",
+        "width": 52,
+        "height": 52,
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(83, 99, 34)",
+        "focusVisible": true
+      }
+    }
+  ],
+  "runtimeErrors": [],
+  "externalRequests": []
+}

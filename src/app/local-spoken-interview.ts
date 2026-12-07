@@ -1,0 +1,660 @@
+import { selectInterviewerVoice } from './interviewer-voice.js';
+
+/** Device capture + local-companion clip transcription. This is not a streaming STT provider. */
+export type SpokenPhase = 'off' | 'preparing' | 'listening' | 'thinking' | 'speaking' | 'paused' | 'error';
+export interface SpokenSnapshot {
+  active: boolean;
+  phase: SpokenPhase;
+  detail: string;
+  caption: string;
+  speaker: 'interviewer' | 'candidate';
+  wordStart: number;
+  wordLength: number;
+  turnId: string;
+  sequence: number;
+  firstAudioMs?: number;
+  cancelDispatchMs?: number;
+}
+export interface SpokenReply { question: string; turnId: string; complete: boolean; readAloud?: boolean; }
+export interface SpokenCaptureSpan { startedAt: number; endedAt: number; }
+interface SpokenCallbacks {
+  preferredVoiceURI?(): string | undefined;
+  retentionToken?(): number;
+  clip?(clip: Blob, turnId: string, durationMs: number, token: number): void;
+  synthesize?(text: string, signal: AbortSignal): Promise<Blob | undefined>;
+  transcribe(clip: Blob, signal: AbortSignal): Promise<string>;
+  submit(answer: string, turnId: string, signal: AbortSignal, span?: SpokenCaptureSpan): Promise<SpokenReply>;
+  draft(text: string): void;
+  change(state: SpokenSnapshot): void;
+}
+interface Capture {
+  retentionToken: number;
+  recorder: MediaRecorder;
+  chunks: Blob[];
+  startedAt: number;
+  segmentStartedAt: number;
+  segments: Blob[];
+  rotating: boolean;
+  lastVoiceAt: number;
+  lastPreviewAt: number;
+  voicedMs: number;
+  segmentVoicedMs: number;
+  firstVoiceAt?: number;
+  bytes: number;
+  cancelled: boolean;
+  ended: Promise<void>;
+  resolve(): void;
+}
+export const initialSpokenSnapshot = (): SpokenSnapshot => ({ active: false, phase: 'off', detail: '', caption: '', speaker: 'interviewer', wordStart: 0, wordLength: 0, turnId: '', sequence: 0 });
+
+/** One bounded local loop. No browser recognition, remote fallback, retained recording or credentials. */
+export class LocalSpokenInterview {
+  #state = initialSpokenSnapshot();
+  #generation = 0;
+  #playback = 0;
+  #stream?: MediaStream;
+  #context?: AudioContext;
+  #analyser?: AnalyserNode;
+  #samples?: Float32Array<ArrayBuffer>;
+  #monitor?: ReturnType<typeof setInterval>;
+  #sessionLimit?: ReturnType<typeof setTimeout>;
+  #sessionStartedAt = 0;
+  #playbackLimit?: ReturnType<typeof setTimeout>;
+  #playbackRequest?: AbortController;
+  #cancelVoiceWait?: () => void;
+  #capture?: Capture;
+  #operation?: AbortController;
+  #preview?: { controller: AbortController; pending: Promise<void> };
+  #pending: Promise<void> = Promise.resolve();
+  #draft = '';
+  #failedClips: Blob[] = [];
+  #failedHold = false;
+  #question = '';
+  #questionPending = false;
+  #turnId = '';
+  #hold = false;
+  #playbackOnly = false;
+  #silenceMs = 3000;
+  #lastTick = 0;
+  #noiseFloor = .004;
+  #turnEndedAt?: number;
+  #audioSpan?: SpokenCaptureSpan;
+
+  constructor(private readonly callbacks: SpokenCallbacks) {}
+  get state(): Readonly<SpokenSnapshot> { return this.#state; }
+
+  async start(question: string, turnId: string, draft = '', silenceMs = 3000, grantedStream?: MediaStream): Promise<void> {
+    this.stop();
+    this.#playbackOnly = false;
+    const generation = this.#generation;
+    this.#question = question;
+    this.#questionPending = true;
+    this.#turnId = turnId;
+    this.#draft = draft;
+    this.#silenceMs = Math.max(1500, Math.min(8000, silenceMs));
+    this.#set({ active: true, phase: 'preparing', detail: 'Requesting microphone access for the local spoken loop.', turnId });
+    try {
+      await this.#openMicrophone(generation, grantedStream);
+      if (!this.#current(generation) || this.#hold) return;
+      this.#sessionStartedAt = performance.now();
+      this.#scheduleSessionLimit(generation);
+      if (this.#questionPending) this.#speak(question, generation);
+      else this.#listen(generation);
+    } catch (error) {
+      if (this.#current(generation)) this.#fail(this.#message(error, 'Microphone setup failed. Use typed answers or retry spoken mode.'));
+    }
+  }
+
+  /** Device-only readback: never requests or reopens a microphone. */
+  readAloud(text: string): void {
+    this.stop();
+    if (!text.trim()) return;
+    this.#playbackOnly = true;
+    this.#question = text;
+    this.#questionPending = true;
+    this.#set({ active: true, phase: 'preparing', detail: 'Preparing on-device readback.' });
+    this.#speak(text, this.#generation);
+  }
+
+  /** Explicit barge-in: cancel local output before opening the candidate recorder. */
+  interrupt(): void {
+    if (!this.#state.active || !['speaking', 'preparing'].includes(this.#state.phase)) return;
+    if (this.#playbackOnly) { this.stop(); return; }
+    const at = performance.now();
+    this.#questionPending = false;
+    this.#cancelPlayback();
+    this.#set({ cancelDispatchMs: performance.now() - at, phase: 'preparing', detail: 'Interviewer interrupted. Opening your microphone after the playback tail.' });
+    const generation = this.#generation;
+    const playback = this.#playback;
+    this.#pending = this.#delay(250).then(() => { if (this.#current(generation) && playback === this.#playback && this.#stream) this.#listen(generation); });
+  }
+
+  async takeThinkingTime(): Promise<void> {
+    if (!this.#state.active) return;
+    if (this.#state.phase === 'thinking') {
+      if (this.#failedClips.length || !this.#operation) {
+        this.#hold = true;
+        await this.#pending;
+      }
+      return;
+    }
+    this.#hold = true;
+    this.#cancelPlayback();
+    const generation = this.#generation;
+    const capture = this.#capture;
+    if (capture && capture.voicedMs >= 250) {
+      this.#pending = this.#finishCapture(capture, generation, true);
+      await this.#pending;
+    } else {
+      // Invalidate an outstanding microphone grant as well as playback callbacks.
+      this.#generation++;
+      this.#discardCapture();
+      this.#releaseMicrophone();
+      this.#set({ phase: 'paused', detail: 'Microphone paused. Your draft is kept. Turn it on again when you are ready.' });
+    }
+  }
+
+  /** Replay the current prompt only after any candidate audio is safely held as a draft. */
+  async repeatQuestion(): Promise<void> {
+    if (!this.#state.active) return;
+    const turnId = this.#turnId;
+    const pausing = this.takeThinkingTime();
+    // takeThinkingTime may synchronously invalidate a pending microphone grant.
+    const generation = this.#generation;
+    await pausing;
+    await this.settle();
+    if (!this.#current(generation) || turnId !== this.#turnId || this.#failedClips.length || !['paused', 'error'].includes(this.#state.phase)) return;
+    this.#questionPending = true;
+    await this.resume();
+  }
+
+  async resume(draft?: string): Promise<void> {
+    if (!this.#state.active || !['paused', 'error'].includes(this.#state.phase)) return;
+    if (draft !== undefined) this.#draft = draft;
+    const generation = this.#generation;
+    if (this.#playbackOnly) { this.#hold = false; this.#speak(this.#question, generation); return; }
+    this.#sessionStartedAt = performance.now();
+    this.#scheduleSessionLimit(generation);
+    this.#hold = this.#failedClips.length > 0 && this.#failedHold;
+    this.#set({ phase: 'preparing', detail: 'Restarting the local microphone.' });
+    try {
+      if (this.#failedClips.length) {
+        await this.#processClips(this.#failedClips, generation, this.#failedHold, true);
+      } else {
+        await this.#openMicrophone(generation);
+        if (this.#current(generation)) {
+          if (this.#questionPending) this.#speak(this.#question, generation);
+          else this.#listen(generation);
+        }
+      }
+    } catch (error) {
+      if (this.#current(generation)) this.#fail(this.#message(error, 'Microphone could not resume. Your draft is kept.'));
+    }
+  }
+
+  stop(): void {
+    this.#generation++;
+    this.#hold = false;
+    this.#cancelPlayback();
+    this.#preview?.controller.abort();
+    this.#operation?.abort();
+    this.#operation = undefined;
+    this.#discardCapture();
+    this.#releaseMicrophone();
+    if (this.#sessionLimit) clearTimeout(this.#sessionLimit);
+    this.#sessionLimit = undefined;
+    this.#sessionStartedAt = 0;
+    this.#failedClips = [];
+    this.#failedHold = false;
+    this.#questionPending = false;
+    this.#draft = '';
+    this.#audioSpan = undefined;
+    this.#turnEndedAt = undefined;
+    this.#noiseFloor = .004;
+    this.#state = { ...initialSpokenSnapshot(), sequence: this.#state.sequence + 1 };
+    this.callbacks.change({ ...this.#state });
+  }
+
+  async settle(): Promise<void> {
+    const pending = this.#pending, preview = this.#preview?.pending;
+    await Promise.all([pending.catch(() => undefined), preview?.catch(() => undefined)]);
+  }
+  get hasUnsubmittedAudio(): boolean { return Boolean(this.#failedClips.length || this.#capture); }
+
+  #scheduleSessionLimit(generation: number): void {
+    if (this.#sessionLimit) clearTimeout(this.#sessionLimit);
+    const remaining = Math.max(0, 2 * 60 * 60 * 1000 - (performance.now() - this.#sessionStartedAt));
+    this.#sessionLimit = setTimeout(() => {
+      if (this.#current(generation)) this.#fail('Spoken mode reached its two-hour device limit. Your saved round can be resumed.');
+    }, remaining);
+  }
+
+  #current(generation: number): boolean { return generation === this.#generation && this.#state.active; }
+  #set(patch: Partial<SpokenSnapshot>): void {
+    this.#state = { ...this.#state, ...patch, sequence: this.#state.sequence + 1 };
+    this.callbacks.change({ ...this.#state });
+  }
+  #message(error: unknown, fallback: string): string { return error instanceof Error && error.message ? error.message : fallback; }
+  #delay(ms: number): Promise<void> { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+  async #openMicrophone(generation: number, grantedStream?: MediaStream): Promise<void> {
+    if (this.#stream) return;
+    const Context = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined' || !Context) throw new Error('This browser cannot run local pause detection. Use local dictation or typed answers.');
+    const stream = grantedStream ?? await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+    if (!this.#current(generation) || this.#hold) { stream.getTracks().forEach(track => track.stop()); return; }
+    if (!stream.getAudioTracks().length) { stream.getTracks().forEach(track => track.stop()); throw new Error('No audio input track was available. Check your microphone.'); }
+    this.#stream = stream;
+    const context = new Context();
+    this.#context = context;
+    if (context.state === 'suspended') await Promise.race([context.resume(), this.#delay(3000).then(() => { throw new Error('The browser paused audio processing. Retry with a user click or use typed answers.'); })]);
+    if (!this.#current(generation) || this.#hold) {
+      stream.getTracks().forEach(track => { try { track.stop(); } catch {} });
+      if (context.state !== 'closed') void context.close().catch(() => undefined);
+      return;
+    }
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 1024;
+    context.createMediaStreamSource(stream).connect(analyser);
+    this.#analyser = analyser;
+    this.#samples = new Float32Array(analyser.fftSize);
+    for (const track of stream.getAudioTracks()) track.addEventListener('ended', () => { if (this.#current(generation) && this.#stream === stream) this.#fail('Microphone disconnected. Your transcript is kept. Reconnect the device and resume spoken mode.'); }, { once: true });
+    this.#lastTick = performance.now();
+    this.#monitor = setInterval(() => this.#tick(generation), 50);
+  }
+
+  #tick(generation: number): void {
+    if (!this.#current(generation) || !this.#analyser || !this.#samples) return;
+    const now = performance.now(), delta = Math.min(150, Math.max(0, now - this.#lastTick));
+    this.#lastTick = now;
+    const capture = this.#capture;
+    if (!capture || this.#state.phase !== 'listening') return;
+    if(this.#context?.state==='suspended'){this.#fail('The browser suspended microphone analysis. Your transcript is kept; resume with a user click.');return;}
+    try{this.#analyser.getFloatTimeDomainData(this.#samples);}catch{this.#fail('Microphone analysis stopped. Reconnect your device and resume.');return;}
+    const rms = Math.sqrt(this.#samples.reduce((sum, sample) => sum + sample * sample, 0) / this.#samples.length);
+    const threshold = Math.max(.015, this.#noiseFloor * 3.2);
+    if (rms >= threshold) { capture.firstVoiceAt ??= now; capture.voicedMs += delta; capture.segmentVoicedMs += delta; capture.lastVoiceAt = now; }
+    else this.#noiseFloor = Math.max(.002, Math.min(.012, this.#noiseFloor * .98 + rms * .02));
+    if (capture.voicedMs >= 250 && now - capture.lastVoiceAt >= this.#silenceMs) {
+      this.#turnEndedAt = now;
+      this.#pending = this.#finishCapture(capture, generation, this.#hold);
+    } else if (now - capture.startedAt >= 10 * 60 * 1000) {
+      this.#pending = this.#finishCapture(capture, generation, true);
+    } else if (!capture.rotating && (now - capture.segmentStartedAt >= 55000 || capture.bytes > 4 * 1024 * 1024)) {
+      this.#rotateCapture(capture, generation);
+    } else if (capture.voicedMs >= 250 && now - capture.lastPreviewAt >= 5000) {
+      this.#previewCapture(capture, generation, now);
+    }
+  }
+
+  #listen(generation: number): void {
+    if (!this.#current(generation) || this.#hold || !this.#stream || this.#capture) return;
+    try {
+      let resolve!: () => void;
+      const recorder = new MediaRecorder(this.#stream);
+      const capture: Capture = { retentionToken: this.callbacks.retentionToken?.() ?? -1, recorder, chunks: [], startedAt: performance.now(), segmentStartedAt: performance.now(), segments: [], rotating: false, lastVoiceAt: performance.now(), lastPreviewAt: performance.now(), voicedMs: 0, segmentVoicedMs: 0, bytes: 0, cancelled: false, ended: new Promise<void>(done => { resolve = done; }), resolve: () => resolve() };
+      this.#capture = capture;
+      this.#startRecorder(capture, generation);
+      this.#set({ phase: 'listening', detail: `Listening. A ${this.#silenceMs / 1000}-second quiet pause sends your answer. Use thinking time for a longer pause. Provisional local transcript snapshots update about every five seconds after transcription; this is not word streaming.`, caption: this.#draft, speaker: 'candidate', wordStart: 0, wordLength: 0 });
+    } catch (error) { this.#fail(this.#message(error, 'Audio capture could not start. Use local dictation or typed answers.')); }
+  }
+
+  #startRecorder(capture: Capture, generation: number): void {
+    const recorder = capture.recorder;
+    recorder.ondataavailable = event => { if (!capture.cancelled && event.data.size) { capture.chunks.push(event.data); capture.bytes += event.data.size; } };
+    recorder.onstop = () => capture.resolve();
+    recorder.onerror = () => { capture.resolve(); if (this.#current(generation)) this.#fail('Audio capture failed. Your existing transcript is kept. Check the microphone and resume.'); };
+    recorder.start(250);
+  }
+
+  #sealSegment(capture: Capture): void {
+    const clip = new Blob(capture.chunks, { type: capture.recorder.mimeType || 'audio/webm' });
+    if (clip.size && capture.segmentVoicedMs > 0) {
+      capture.segments.push(clip);
+      this.callbacks.clip?.(clip, this.#turnId, performance.now() - capture.segmentStartedAt, capture.retentionToken);
+    }
+    capture.chunks = [];
+    capture.bytes = 0;
+    capture.segmentVoicedMs = 0;
+  }
+
+  /** Keep the microphone stream open across bounded, independently decodable clips. */
+  #rotateCapture(capture: Capture, generation: number): void {
+    capture.rotating = true;
+    this.#preview?.controller.abort();
+    const rotating = (async () => {
+      try {
+        capture.recorder.stop();
+        await Promise.race([capture.ended, this.#delay(2000).then(() => { throw new Error('The browser recorder did not finish.'); })]);
+        if (!this.#current(generation) || capture.cancelled || this.#capture !== capture) return;
+        this.#sealSegment(capture);
+        let resolve!: () => void;
+        capture.ended = new Promise<void>(done => { resolve = done; });
+        capture.resolve = () => resolve();
+        capture.recorder = new MediaRecorder(this.#stream!);
+        capture.segmentStartedAt = performance.now();
+        capture.lastPreviewAt = performance.now();
+        this.#startRecorder(capture, generation);
+      } catch (error) {
+        if (this.#current(generation)) this.#fail(this.#message(error, 'Audio capture could not continue.'));
+      } finally { capture.rotating = false; }
+    })();
+    this.#pending = rotating;
+  }
+
+  #previewCapture(capture: Capture, generation: number, at: number): void {
+    if (this.#preview || capture.cancelled || !capture.bytes || capture.bytes > 4 * 1024 * 1024) return;
+    capture.lastPreviewAt = at;
+    const clip = new Blob(capture.chunks, { type: capture.recorder.mimeType || 'audio/webm' });
+    if (!clip.size || clip.size > 4 * 1024 * 1024) return;
+    const controller = new AbortController();
+    const active = () => this.#current(generation) && this.#capture === capture && !capture.cancelled && !controller.signal.aborted && this.#state.phase === 'listening';
+    const preview = { controller, pending: Promise.resolve() };
+    this.#preview = preview;
+    // Cumulative container snapshots include the recording header. They are display-only:
+    // final transcription alone may update the answer draft, retained clip or submission.
+    preview.pending = Promise.resolve().then(async () => {
+      if (!active()) return;
+      try {
+        const text = (await this.callbacks.transcribe(clip, controller.signal)).trim().slice(0, 18000);
+        if (active() && text) this.#set({ caption: text, speaker: 'candidate', wordStart: 0, wordLength: 0, detail: capture.segments.length ? 'Provisional transcript of the current clip. Earlier clips are kept and will be joined after you finish speaking.' : 'Provisional local transcript snapshot. Updates are delayed by clip transcription, not streamed word by word. Keep speaking; the final transcript may change.' });
+      } catch {
+        if (active()) this.#set({ detail: 'Provisional local transcript unavailable for this snapshot. Keep speaking; the stopped clip will receive final local transcription.' });
+      }
+    }).finally(() => { if (this.#preview === preview) this.#preview = undefined; });
+  }
+
+  async #finishCapture(capture: Capture, generation: number, hold: boolean): Promise<void> {
+    if (this.#capture !== capture || !this.#current(generation)) return;
+    if (capture.rotating) await this.#pending;
+    if (this.#capture !== capture || !this.#current(generation)) return;
+    this.#capture = undefined;
+    this.#audioSpan = { startedAt: this.#audioSpan?.startedAt ?? capture.firstVoiceAt ?? capture.startedAt, endedAt: capture.lastVoiceAt };
+    this.#set({ phase: 'thinking', detail: 'Finalizing the local clip transcript. Provisional snapshots may differ from this final transcription.' });
+    try {
+      if (capture.recorder.state !== 'inactive') capture.recorder.stop();
+      await Promise.race([capture.ended, this.#delay(2000).then(() => { throw new Error('The browser recorder did not finish. The current clip was discarded.'); })]);
+      if (!this.#current(generation) || capture.cancelled) return;
+      this.#releaseMicrophone();
+      this.#sealSegment(capture);
+      if (!capture.segments.length) throw new Error('No audio was captured. Check the microphone and resume spoken mode.');
+      await this.#preview?.pending;
+      if (!this.#current(generation) || capture.cancelled) return;
+      await this.#processClips(capture.segments, generation, hold);
+    } catch (error) {
+      if (this.#current(generation)) {
+        if (capture.segments.length && !this.#failedClips.length) { this.#failedClips = [...capture.segments]; this.#failedHold = true; }
+        this.#fail(this.#message(error, 'The audio clip could not be completed. Your existing transcript is kept.'));
+      }
+    }
+  }
+
+  async #processClips(clips: Blob[], generation: number, hold: boolean, retry = false): Promise<void> {
+    await this.#preview?.pending;
+    if (!this.#current(generation)) return;
+    const operation = new AbortController();
+    this.#operation = operation;
+    this.#failedClips = [...clips];
+    this.#failedHold = hold || this.#hold;
+    this.#set({ phase: 'thinking', detail: 'Finalizing the local clip transcript. Provisional snapshots may differ from this final transcription.' });
+    let text = '';
+    while (this.#failedClips.length) {
+      const clip = this.#failedClips[0]!;
+      try { text = (await this.callbacks.transcribe(clip, operation.signal)).trim(); }
+      catch (error) {
+        if (this.#current(generation)) {
+          this.#failedHold ||= this.#hold;
+          this.#fail(`Local transcription failed. The clips are held in this tab for retry until you stop spoken mode. ${this.#message(error, '')}`);
+        }
+        return;
+      }
+      if (!this.#current(generation)) return;
+      // An unclear segment must never silently disappear from a longer answer.
+      if (!text && (retry || hold || this.#hold || clips.length > 1)) {
+        this.#failedHold ||= this.#hold;
+        this.#releaseMicrophone();
+        this.#set({ phase: 'paused', detail: 'No clear speech was recognized. Your draft is kept and the remaining clips are held in this tab for retry.' });
+        return;
+      }
+      this.#failedClips.shift();
+      if (/^(?:(?:please[, ]+)?(?:let me think|give me (?:a|one) (?:moment|minute)|i need (?:a|some) (?:moment|time)(?: to think)?|thinking time))[.!?\s]*$/i.test(text)) {
+        hold = true;
+        this.#failedHold = true;
+      } else if (text) {
+        this.#draft = [this.#draft, text].filter(Boolean).join(' ');
+        this.callbacks.draft(this.#draft);
+        if (this.#draft.length > 18000) {
+          this.#failedHold = true;
+          this.#fail('Your transcript exceeds the 18,000-character answer limit. It remains in the text box. Stop spoken mode and shorten it before sending.');
+          return;
+        }
+      }
+    }
+    if (this.#operation === operation) this.#operation = undefined;
+    this.#set({ caption: this.#draft, speaker: 'candidate', wordStart: 0, wordLength: 0 });
+    if (hold || this.#hold) {
+      this.#releaseMicrophone();
+      this.#set({ phase: 'paused', detail: hold && !this.#hold ? 'Microphone paused at the ten-minute recording limit. Your draft is kept. Turn it on again when ready.' : 'Microphone paused. Your draft is kept. Turn it on again when ready.' });
+      return;
+    }
+    if (!text) {
+      this.#set({ detail: 'No clear speech was recognized. No answer was submitted.' });
+      await this.#openMicrophone(generation);
+      if (this.#current(generation)) this.#listen(generation);
+      return;
+    }
+    if (this.#likelyClauseContinuation(text)) {
+      this.#set({ phase: 'preparing', detail: 'This clip may end mid-thought. Continuing to listen; use Take thinking time when you are ready to pause.' });
+      await this.#openMicrophone(generation);
+      if (this.#current(generation)) this.#listen(generation);
+      return;
+    }
+    await this.#submit(generation);
+  }
+
+  /** Conservative English connector check; this is not semantic end-of-turn detection. */
+  #likelyClauseContinuation(text: string): boolean {
+    const value = text.trim();
+    if (!value) return false;
+    if (/[,;:…]$/u.test(value)) return true;
+    const withoutSentencePunctuation = value.replace(/[.!?]+$/u, '').trim();
+    return /\b(?:and|but|because|if|when|while|unless|although|which|that|who|whose|where)$/iu.test(withoutSentencePunctuation);
+  }
+
+  async #submit(generation: number): Promise<void> {
+    if (!this.#draft.trim() || !this.#current(generation)) return;
+    this.#releaseMicrophone();
+    const operation = new AbortController();
+    this.#operation = operation;
+    this.#set({ phase: 'thinking', detail: 'Answer saved for submission. Waiting for the interview follow-up.' });
+    try {
+      const reply = await this.callbacks.submit(this.#draft, this.#turnId, operation.signal, this.#audioSpan);
+      if (!this.#current(generation)) return;
+      this.#draft = '';
+      this.#audioSpan = undefined;
+      this.#turnId = reply.turnId;
+      this.#question = reply.question;
+      this.#questionPending = true;
+      this.#set({ turnId: reply.turnId });
+      if (reply.complete) { if (reply.readAloud) this.readAloud(reply.question); else this.stop(); return; }
+      await this.#openMicrophone(generation);
+      if (this.#current(generation)) this.#speak(reply.question, generation);
+    } catch (error) {
+      if (this.#current(generation)) this.#fail(`The saved answer could not get a follow-up. Stop spoken mode and use Retry saved answer with the same turn. ${this.#message(error, '')}`);
+    }
+  }
+
+  #speak(text: string, generation: number): void {
+    if (!this.#current(generation) || this.#hold) return;
+    this.#discardCapture();
+    this.#cancelPlayback();
+    this.#questionPending = true;
+    this.#set({ phase: 'preparing', caption: text, speaker: 'interviewer', wordStart: 0, wordLength: 0, detail: 'Preparing the interviewer’s voice.' });
+    void this.#playQuestion(text, generation, this.#playback);
+  }
+
+  async #playQuestion(text: string, generation: number, playback: number): Promise<void> {
+    const active = () => this.#current(generation) && playback === this.#playback && !this.#hold;
+    if (this.callbacks.synthesize && !this.callbacks.preferredVoiceURI?.()) {
+      const controller = new AbortController();
+      this.#playbackRequest = controller;
+      let started = false;
+      try {
+        const audio = await this.callbacks.synthesize(text, controller.signal);
+        if (!active()) return;
+        if (audio) {
+          this.#watchPlayback(text, active);
+          await this.#playAudio(audio, controller.signal, () => {
+            if (!active() || started) return;
+            started = true;
+            this.#playbackStarted('the configured local voice');
+          });
+          if (active()) this.#playbackEnded(generation, active);
+          return;
+        }
+      } catch {
+        if (!active()) return;
+        if (started) { this.#fail('Local voice playback stopped. Resume to replay the question or use typed answers.'); return; }
+        this.#clearPlaybackLimit();
+      } finally {
+        if (this.#playbackRequest === controller) this.#playbackRequest = undefined;
+      }
+    }
+    if (active()) this.#playBrowserVoice(text, generation, active);
+  }
+
+  async #playAudio(wav: Blob, signal: AbortSignal, started: () => void): Promise<void> {
+    signal.throwIfAborted();
+    const audio = new Audio();
+    const source = URL.createObjectURL(wav);
+    let cancel: () => void = () => {};
+    try {
+      await new Promise<void>((resolve, reject) => {
+        cancel = () => { audio.pause(); reject(signal.reason); };
+        signal.addEventListener('abort', cancel, { once: true });
+        audio.onplaying = started;
+        audio.onended = () => resolve();
+        audio.onerror = () => reject(new Error('The browser could not play local speech.'));
+        audio.src = source;
+        audio.play().catch(reject);
+      });
+    } finally {
+      signal.removeEventListener('abort', cancel);
+      audio.onplaying = audio.onended = audio.onerror = null;
+      audio.pause();
+      audio.removeAttribute('src');
+      URL.revokeObjectURL(source);
+    }
+  }
+
+  #playBrowserVoice(text: string, generation: number, active: () => boolean): void {
+    const synthesis = window.speechSynthesis;
+    if (!synthesis || typeof SpeechSynthesisUtterance === 'undefined') { this.#fail('No on-device English voice is available. Use typed answers or local dictation; no remote voice was started.'); return; }
+    const ready = (): boolean => {
+      if (!active()) return false;
+      const voices = synthesis.getVoices().filter(item => item.localService && item.lang.toLowerCase().startsWith('en'));
+      const voice = selectInterviewerVoice(voices, this.callbacks.preferredVoiceURI?.());
+      if (!voice) return false;
+      this.#cancelVoiceWait?.();
+      this.#cancelVoiceWait = undefined;
+      this.#playUtterance(text, voice, generation, active);
+      return true;
+    };
+    if (ready()) return;
+    this.#set({ detail: 'Waiting for the browser to load an on-device English voice.' });
+    const timeout = setTimeout(() => {
+      if (active()) this.#fail('No on-device English voice is available. Use typed answers or local dictation; no remote voice was started.');
+    }, 2000);
+    this.#cancelVoiceWait = () => { clearTimeout(timeout); synthesis.removeEventListener?.('voiceschanged', ready); };
+    synthesis.addEventListener?.('voiceschanged', ready);
+    ready();
+  }
+
+  #playUtterance(text: string, voice: SpeechSynthesisVoice, generation: number, active: () => boolean): void {
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.rate = .9;
+    utterance.pitch = 1;
+    this.#watchPlayback(text, active);
+    utterance.onstart = () => { if (active()) this.#playbackStarted('the browser’s on-device voice'); };
+    utterance.onboundary = event => {
+      if (!active() || event.name !== 'word') return;
+      const length = event.charLength || (text.slice(event.charIndex).match(/^\S+/)?.[0].length ?? 0);
+      this.#set({ wordStart: event.charIndex, wordLength: length });
+    };
+    utterance.onend = () => { if (active()) this.#playbackEnded(generation, active); };
+    utterance.onerror = event => { if (active()) this.#fail(`On-device voice failed (${event.error}). Your transcript is kept. Resume or use typed answers.`); };
+    try { window.speechSynthesis.speak(utterance); }
+    catch (error) { if (active()) this.#fail(this.#message(error, 'On-device voice could not start. Resume to replay the question.')); }
+  }
+
+  #watchPlayback(text: string, active: () => boolean): void {
+    this.#playbackLimit = setTimeout(() => { if (active()) this.#fail('Voice playback did not complete. Resume spoken mode or use typed answers.'); }, Math.min(180000, Math.max(15000, text.length * 160)));
+  }
+
+  #clearPlaybackLimit(): void {
+    if (this.#playbackLimit) clearTimeout(this.#playbackLimit);
+    this.#playbackLimit = undefined;
+  }
+
+  #playbackStarted(voice: string): void {
+    this.#set({ phase: 'speaking', detail: `AI interviewer speaking through ${voice}. Microphone audio is not recorded during playback.`, ...(this.#turnEndedAt === undefined ? {} : { firstAudioMs: performance.now() - this.#turnEndedAt }) });
+  }
+
+  #playbackEnded(generation: number, active: () => boolean): void {
+    this.#clearPlaybackLimit();
+    this.#questionPending = false;
+    if (this.#playbackOnly) { this.stop(); return; }
+    this.#set({ phase: 'preparing', wordStart: 0, wordLength: 0, detail: 'Question finished. Opening your microphone after the playback tail.' });
+    this.#pending = this.#delay(250).then(() => { if (active()) this.#listen(generation); });
+  }
+
+  #cancelPlayback(): void {
+    this.#playback++;
+    this.#cancelVoiceWait?.();
+    this.#cancelVoiceWait = undefined;
+    this.#playbackRequest?.abort();
+    this.#playbackRequest = undefined;
+    this.#clearPlaybackLimit();
+    if (this.#state.active) window.speechSynthesis?.cancel();
+  }
+  #discardCapture(): void {
+    const capture = this.#capture;
+    this.#capture = undefined;
+    if (!capture) return;
+    this.#preview?.controller.abort();
+    capture.cancelled = true;
+    capture.chunks = [];
+    if (capture.recorder.state !== 'inactive') { try { capture.recorder.stop(); } catch { capture.resolve(); } }
+  }
+  #releaseMicrophone(): void {
+    if (this.#monitor) clearInterval(this.#monitor);
+    this.#monitor = undefined;
+    const stream = this.#stream;
+    this.#stream = undefined;
+    stream?.getTracks().forEach(track => { try { track.stop(); } catch {} });
+    const context = this.#context;
+    this.#context = undefined;
+    this.#analyser = undefined;
+    this.#samples = undefined;
+    if (context && context.state !== 'closed') void context.close().catch(() => undefined);
+  }
+  #fail(detail: string): void {
+    if (this.#capture?.segments.length) {
+      this.#failedClips = [...this.#capture.segments];
+      this.#failedHold = true;
+      detail += ' Earlier completed clips are held in this tab for retry; the unfinished clip may be incomplete.';
+    }
+    this.#generation++;
+    this.#cancelPlayback();
+    this.#preview?.controller.abort();
+    this.#operation?.abort();
+    this.#operation = undefined;
+    this.#discardCapture();
+    this.#releaseMicrophone();
+    if (this.#sessionLimit) clearTimeout(this.#sessionLimit);
+    this.#sessionLimit = undefined;
+    this.#set({ phase: 'error', detail });
+  }
+}
