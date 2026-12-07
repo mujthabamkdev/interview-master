@@ -84,7 +84,7 @@ try {
     assert.ok(box && box.width > 0 && box.x >= 0 && box.x + box.width <= width + 1, `Voice interview launch fits ${width}px.`);
   };
   const voiceHome = async () => {
-    assert.equal(await home.locator('textarea').count(), 0, 'Confirmed home is a voice interview launch surface, without a typing composer.');
+    assert.equal(await home.locator('textarea:visible').count(), 0, 'Confirmed home launches voice interviews; the optional coach composer stays closed.');
     assert.equal(await home.getByRole('button', { name: 'Send message', exact: true }).count(), 0);
     assert.equal(await home.getByRole('button', { name: /^(Start an interview|Continue round)$/ }).count(), 1, 'Home offers one primary interview launch or resume action.');
     await home.getByRole('button', { name: 'Open voice tutor', exact: true }).waitFor();
@@ -97,6 +97,7 @@ try {
   await dismissToast();
   await page.getByRole('heading', { name: 'Let’s get to know you', exact: true }).waitFor();
   assert.equal(await page.locator('input[name=name]').count(), 0, 'Unlock leads into conversation, without forcing the profile form.');
+  await home.getByRole('button', { name: 'Type', exact: true }).click();
   assert.equal(await button('Continue').isDisabled(), true);
   await input.fill('   ');
   assert.equal(await button('Continue').isDisabled(), true, 'Whitespace cannot advance the introduction.');
@@ -113,6 +114,7 @@ try {
   await navigate('Learning');
   assert.equal(new URL(page.url()).pathname, '/learning/tutor');
   const tutorInput = page.locator('#coach-message');
+  if (await button('Voice isn’t working').isVisible()) await button('Voice isn’t working').click();
   await tutorInput.waitFor();
   assert.equal(await page.locator('#coach-provider').count(), 0, 'Provider setup lives only in Settings.');
   await button('AI settings').waitFor();
@@ -142,6 +144,7 @@ try {
   assert.equal(saves.length, 0, 'Intake remains a draft until the candidate confirms.');
   noAI();
   await button('Change my details').click();
+  await home.getByRole('button', { name: 'Type', exact: true }).click();
   await home.getByText(/what should I call you/).last().waitFor();
   assert.equal(await review.count(), 0, 'Amending returns to the introduction.');
   assert.equal(saves.length, 0, 'Changing the draft never overwrites the backend profile.');
@@ -206,6 +209,7 @@ try {
   await home.getByRole('heading', { name: 'Practise one correction from your last round', exact: true }).waitFor();
   await voiceHome();
   await home.getByRole('button', { name: 'Open voice tutor', exact: true }).click();
+  if (await button('Voice isn’t working').isVisible()) await button('Voice isn’t working').click();
   await tutorInput.waitFor();
   assert.equal(await tutorInput.inputValue(), tutorDraft, 'After confirmation Learning preserves the separate tutor draft, without using the completed introduction answer.');
   await tutorInput.fill('');
@@ -249,6 +253,7 @@ try {
   await voiceHome();
   assert.equal(await home.getByText('Private unsent coach draft', { exact: true }).count(), 0);
   await home.getByRole('button', { name: 'Open voice tutor', exact: true }).click();
+  if (await button('Voice isn’t working').isVisible()) await button('Voice isn’t working').click();
   await tutorInput.waitFor();
   assert.equal(await tutorInput.inputValue(), '', 'Sign-out clears the private unsent tutor draft.');
   await navigate('Today');

@@ -54,7 +54,7 @@
 .is-typing .voice-stage .current-question { max-width: 48ch; margin-top: 12px; font-size: 25px; }
 
 /* Both voice and text actions stay reachable while the conversation scrolls. */
-.workspace-session.live-modal .interview-dock { position: static; flex: 0 0 auto; width: 100%; max-height: 52dvh; margin: 0; padding: 16px 0 max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); box-shadow: none; overflow: auto; }
+.workspace-session.live-modal .interview-dock { position: static; flex: 0 0 auto; min-height: 0; width: 100%; max-height: 52dvh; margin: 0; padding: 16px 0 max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); box-shadow: none; overflow: auto; }
 .room-response-controls { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
 .workspace-session.live-modal .answer-mode-tabs { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; margin: 0; padding: 4px; border: 1px solid var(--border); border-radius: 28px; background: var(--surface-soft); }
 .workspace-session.live-modal .answer-mode-tabs button { min-height: 40px; padding: 8px 14px; background: transparent; border: 0; color: var(--secondary); border-radius: 24px; font-size: 16px; line-height: 1.5; }
@@ -143,6 +143,7 @@
   .is-typing .voice-stage .current-question { font-size: 23px; }
   .conversation-tools { margin-top: 12px; }
   .room-response-controls { flex-direction: column; align-items: stretch; gap: 12px; }
+  .workspace-session.live-modal .room-response-controls > .answer-compose { flex: 0 0 auto; }
   .workspace-session.live-modal .spoken-controls { text-align: center; }
   .workspace-session.live-modal .microphone-action { width: 100%; }
   .workspace-session.live-modal .spoken-controls .field-note { max-width: none; margin: 8px 0 0; text-align: center; }
@@ -197,6 +198,21 @@
 @media (max-width: 380px) {
   .workspace-session.live-modal .interview-dock { max-height: 60dvh; }
 }
+/* Fit below the actual heading, including rehearsal/target context, without covering its toggle.
+   Browsers without anchor positioning keep the existing absolute panel placement. */
+@media (max-height: 500px) and (orientation: landscape) {
+  @supports (top: anchor(--guided-room-heading bottom)) {
+    .workspace-session.live-modal .live-heading { anchor-name: --guided-room-heading; }
+    .workspace-session.live-modal .live-heading .room-options-panel {
+      position: fixed;
+      inset: anchor(--guided-room-heading bottom) 8px calc(8px + var(--keyboard-inset, 0px)) auto;
+      width: min(400px, calc(100vw - 16px));
+      height: auto;
+      max-height: none;
+      box-sizing: border-box;
+    }
+  }
+}
 @media (prefers-reduced-motion: reduce) { .voice-orb *, .voice-orb.is-speaking .orb-wave i { animation: none !important; } }
 
 /* Text-only interview chat with an editable transcript and explicit send. */
@@ -242,6 +258,8 @@
 .candidate-caption.is-speaking .mic-wave > i:nth-child(3) { animation-delay: -160ms; }
 
 .workspace-session.live-modal .call-dock { position: relative; overflow: visible; padding-block: 12px max(12px, env(safe-area-inset-bottom)); }
+.workspace-session.live-modal .call-dock:has(.text-drill-actions) { overflow: auto; }
+.workspace-session.live-modal .call-text-control { width: auto; min-height: 44px; padding: 10px 14px; white-space: normal; }
 .call-controls { display: flex; justify-content: center; align-items: center; gap: 12px; }
 .call-compose { display: flex; gap: 10px; align-items: end; padding-bottom: 12px; }
 .call-compose .answer-input { display: block; width: 100%; }
@@ -300,3 +318,33 @@
 .rehearsal-controls video { display: block; width: min(100%, 480px); max-height: 320px; margin-block: .75rem; background: #111; }
 
 .question-work-sample-reference p { font-size: 14px; }
+
+/* Compact room status; device actions remain explicit user gestures. */
+.live-timer-pill { display:inline-flex; align-items:center; gap:8px; font-variant-numeric:tabular-nums; }
+.live-status-dot { width:8px; height:8px; border-radius:50%; background:#52c41a; }
+.live-status-dot.is-paused { background:#a6a3b0; }
+.room-toolbar { flex-wrap:wrap; }
+.report-section-block { scroll-margin-top:90px; }
+.report-section-block:focus-visible { outline:2px solid var(--accent-ink); outline-offset:4px; }
+
+.stage-corner-tools { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.room-transcript-drawer { max-height:45dvh; overflow:auto; padding:12px 16px; border:1px solid #dfe2e8; border-radius:12px; background:#fff; }
+.room-transcript-drawer:not([open]) { padding-block:8px; }
+@media(max-width:640px) { .stage-corner-tools { justify-content:flex-start; } .room-toolbar { gap:8px; } }
+
+/* Reserve a usable conversation surface when room context and controls wrap. */
+.workspace-session.live-modal .live-room-content { min-height: 120px; }
+.workspace-session.live-modal .round-heading > .field-note { max-height: 4.8em; overflow: auto; }
+.workspace-session.live-modal > :is(.rehearsal-controls, .room-transcript-drawer) { flex: 0 1 auto; min-height: 0; max-height: 25dvh; overflow: auto; }
+.native-question-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; margin-top: 12px; }
+.native-question-actions .field-note { flex-basis: 100%; margin: 0; }
+.native-question-actions .button { min-height: 44px; }
+
+/* Optional room panels are opened through the toolbar. */
+.workspace-session.live-modal > :is(.rehearsal-controls, .room-transcript-drawer):not([open]) { display: none; }
+
+.workspace-session.live-modal .stage-corner-tools { flex: 0 0 auto; flex-direction: row; height: auto; min-height: 0; }
+.workspace-session.live-modal .stage-corner-tools .button { width: auto; height: auto; flex-direction: row; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .workspace-session.live-modal .live-room-content { min-height: 40px; }
+}

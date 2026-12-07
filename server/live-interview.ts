@@ -118,10 +118,13 @@ export function registerLiveInterview(
       keep &&= saveCall;
       if (done) return done;
       clearTimeout(timeout);
-      socket.close();
-      if (keep) for (const frame of queue) engine.send(frame.input, frame.start, true);
-      queue.length = 0;
-      done = engine.release().then(released => {
+      // Publish cleanup ownership before close/flush callbacks can reenter.
+      done = Promise.resolve().then(() => {
+        socket.close();
+        if (keep) for (const frame of queue) engine.send(frame.input, frame.start, true);
+        queue.length = 0;
+        return engine.release();
+      }).then(released => {
         missing ||= !released;
         persist();
       }).finally(() => {
@@ -291,7 +294,7 @@ export function registerLiveInterview(
 
   app.get<{ Params: { id: string } }>('/api/interviews/:id/live-voice', { websocket: true }, (socket, request) => {
     const interview = load(request.ownerId, request.params.id);
-    if (!request.liveVoiceAuthorized || !interview?.liveVoice || interview.status !== 'active') {
+    if (!request.liveVoiceAuthorized?.() || !interview?.liveVoice || interview.status !== 'active') {
       socket.close(1008, 'No active live interview');
       return;
     }

@@ -67,7 +67,7 @@ export function configureAuth(app: FastifyInstance, store: VaultStore, env: Node
     const bearer = /^Bearer\s+([A-Za-z\d._~-]+)$/.exec(request.headers.authorization || '')?.[1];
     // Browser WebSockets cannot set Authorization. Accept the local token as a
     // subprotocol offer on this upgrade only; the server selects the fixed protocol.
-    const liveUpgrade = !remote && request.ws && request.routeOptions.url === '/api/interviews/:id/live-voice';
+    const liveUpgrade = !remote && request.ws && ['/api/interviews/:id/live-voice', '/api/interviews/:id/candidate-activity'].includes(request.routeOptions.url ?? '');
     const voiceToken = liveUpgrade
       ? new RegExp(`^${LIVE_VOICE_PROTOCOL},\\s*auth\\.([A-Za-z0-9_-]{43})$`).exec(request.headers['sec-websocket-protocol'] || '')?.[1]
       : undefined;

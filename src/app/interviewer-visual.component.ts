@@ -9,17 +9,19 @@ type FrameTrack = MediaStreamTrack & { requestFrame?: () => void };
   template: `
     <figure class="participant" [attr.data-phase]="phase" [attr.data-speaking]="speaking" [attr.data-mouth-level]="mouthLevel" [attr.data-visual-state]="state">
       <div class="portrait">
-        <canvas #canvas width="640" height="340" [class.surface-hidden]="state === 'ready'" role="img" aria-label="Maya, your interviewer"></canvas>
-        <video #video muted playsinline autoplay [class.surface-hidden]="state !== 'ready'" aria-label="Maya, your interviewer" (error)="unavailable()"></video>
-        <span class="name">Maya</span>
+        <canvas #canvas width="640" height="340" [class.surface-hidden]="state === 'ready'" role="img" aria-label="Maya, an original illustrated AI interviewer"></canvas>
+        <video #video muted playsinline autoplay [class.surface-hidden]="state !== 'ready'" aria-label="Maya, locally rendered AI avatar" (error)="unavailable()"></video>
+        <span class="name">Maya <span>AI interviewer</span></span>
       </div>
       <figcaption>
+        <span class="disclosure">AI-generated voice · original rendered avatar</span>
         <span class="speech" role="status">{{ speechState }}</span>
         @if (state === 'initializing') { <span class="notice" role="status">Getting ready…</span> }
         @if (state === 'unavailable') {
           <span class="notice" role="status">Video unavailable. Audio can continue.</span>
           <button type="button" (click)="retry()">Retry video</button>
         }
+        @if (reducedMotion) { <span class="notice">Static portrait · reduced motion</span> }
       </figcaption>
     </figure>`,
   styles: [`
@@ -29,6 +31,8 @@ type FrameTrack = MediaStreamTrack & { requestFrame?: () => void };
     canvas,video{display:block;width:100%;height:100%;object-fit:cover}
     .surface-hidden{position:absolute;visibility:hidden;pointer-events:none;inset:0}
     .name{position:absolute;left:12px;bottom:9px;background:#ffffffed;padding:4px 8px;border-radius:7px;font-size:14px;font-weight:700}
+    .name span{font-weight:400;font-size:14px;margin-left:5px}
+    .disclosure{width:100%;color:#526878}
     figcaption{display:flex;flex-wrap:wrap;gap:3px 8px;padding:7px 10px;font-size:14px;line-height:1.35}
     .speech{font-weight:600}.notice{color:#526878}
     button{font:inherit;color:#1d5872;background:#edf5f7;border:1px solid #b8d1db;border-radius:5px;padding:3px 6px;cursor:pointer}
@@ -39,6 +43,8 @@ type FrameTrack = MediaStreamTrack & { requestFrame?: () => void };
 export class InterviewerVisualComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() phase = 'idle';
   @Input() speaking = false;
+  /** Candidate microphone state; independent of interviewer output playback. */
+  @Input() muted = false;
   /** Actual output playback RMS, normalized by the caller. Zero for speech without sample access. */
   @Input() level = 0;
   @Output() visualReady = new EventEmitter<void>();
@@ -71,7 +77,8 @@ export class InterviewerVisualComponent implements AfterViewInit, OnChanges, OnD
     return !this.speaking || this.reducedMotion || document.hidden ? 0 : Math.round(Math.min(1, Math.max(0, Number.isFinite(this.level) ? this.level : 0)) * 100) / 100;
   }
   get speechState(): string {
-    if (this.speaking) return 'Maya is speaking';
+    if (this.speaking) return this.muted ? 'Maya is speaking · microphone muted' : 'Maya is speaking';
+    if (this.muted && this.phase === 'listening') return 'Microphone muted';
     switch (this.phase) {
       case 'listening': return 'Listening to you';
       case 'thinking': return 'Preparing a response';

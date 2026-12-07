@@ -1,0 +1,681 @@
+{
+  "schemaVersion": "mc04-11-grounded-voice-local-gate-v1",
+  "observedOn": "2026-12-07",
+  "baseRevision": "ce6599a1ef9beb3e8777e0667794f085a2330952",
+  "releaseDecision": "not verified; physical conversation and hosted exact-revision release remain open",
+  "unit": {
+    "total": 496,
+    "passed": 489,
+    "skipped": 7,
+    "failed": 0,
+    "cancelled": 0,
+    "phase": "preceding grounded-voice gate preserved in db76f09; latest narrow follow-up below"
+  },
+  "build": {
+    "passed": true,
+    "bundle": "main-THH45OHP.js",
+    "bundleSha256": "13774564c99c9303afc625f31ee0be05e27aea84363e8b265f39d10a0bf108e0",
+    "initialBundleWarning": "1.06MB;58.74kB above1MB warning;below2MB error",
+    "phase": "preceding grounded-voice gate preserved in db76f09; latest narrow follow-up below"
+  },
+  "affectedBrowserSuitesPassed": [
+    "speech-browser",
+    "voice-first-browser",
+    "spoken-practice-browser",
+    "spoken-tutor-browser",
+    "p0-media-browser",
+    "p1-media-browser",
+    "browser-smoke",
+    "interviewer-visual-browser"
+  ],
+  "interruptionFixture": {
+    "preRollMs": 640,
+    "continuationMs": 100,
+    "transcriptionRequests": 1,
+    "joinedWavBytes": 35564,
+    "submittedAnswers": 1,
+    "additionalMicrophoneForDetector": false,
+    "cancellationBeforeCapture": true,
+    "real": [
+      "production helper/controller/Angular",
+      "browser WAV decoding",
+      "canvas capture",
+      "video decoding"
+    ],
+    "synthetic": [
+      "microphone",
+      "detector results",
+      "STT results",
+      "recorder WAV",
+      "API question generator"
+    ],
+    "limitations": [
+      "no physical device or acoustic timing",
+      "no real WebM microphone container",
+      "no neural or model quality acceptance",
+      "no hosted release"
+    ]
+  },
+  "localQuestionModel": {
+    "model": "Qwen3-4B-Q4_K_M.gguf",
+    "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+    "baseline": {
+      "contractPass": 4,
+      "fullSemanticPass": 3,
+      "cases": 8
+    },
+    "thinkingGate": {
+      "contractPass": 2,
+      "fullSemanticPass": 0,
+      "cases": 3,
+      "remainingCasesNotRun": 5
+    },
+    "accepted": false,
+    "productAdapterAdded": false
+  },
+  "artifactSha256": {
+    "output/qa/mc04-11/grounded-voice/final-unit.log": "0c9a1d39fb2406e4701765526180147de872001281bc77812b3afd81c9d8ddbe",
+    "output/qa/mc04-11/grounded-voice/final-build.log": "c922e4e7890c3f65577bcabdc05705f431c10813e80e884157add1f0844e7216",
+    "output/qa/mc04-11/guided-browser/interruption/evidence.json": "e20eb71897d1b8c75ede4b51915ca8462dd375dafcb32999b5a2eb2964943b59",
+    "output/qa/mc04-11/local-decision-feasibility/baseline-evaluation.json": "6126c40b8ee5d7e3baa481e9ee13113c27de89ac34cf8533c7485338d7ffeca7",
+    "output/qa/mc04-11/local-decision-feasibility/thinking-mode/evaluation.json": "5659f98de075dd735e785036ea9cc7e5650ee98a678a8586151fecaad00a31d0",
+    "output/qa/mc04-11/guided-browser/native-webm/evidence.json": "925c324e27beec3689f1b2d1b211a4aa6579d2622a58b785c043431dfb8fdacb",
+    "output/qa/mc04-11/guided-browser/native-webm/run-result.json": "dd128557ab4e3fbf57084d0fbe855d99d227db5136ae45b4112de867b46e2065",
+    "output/qa/mc04-11/grounded-voice/remaining-browser/final-summary.json": "a4a20c1bb4214485255a6ff3305c0631ff44b9e66132f79bfb81d42f40cde592",
+    "output/qa/mc04-11/guided-device/metrics.json": "ba5f5e8dc70835f2cdd2a794f94446402a4a0e3875aecd9db551510c7a0ab411",
+    "output/qa/mc04-11/guided-device/result.md": "66159ef29c8b520a265d6f8b226b8e0ce1566f3269575f305e3db4c87f55ee9b",
+    "output/qa/mc04-11/grounded-voice/held-audio-unit.log": "e7ba80910242f08b204a950bcca1354ad73631b081956e6df1201d32ead19484",
+    "output/qa/mc04-11/grounded-voice/held-audio-build.log": "0accf9dd8ded924fc984f148bade3dcbc455c12dccd52ffce0c7b5fb53158b4b",
+    "output/qa/mc04-11/guided-browser/held-audio/evidence.json": "613bebf1050cdb2a838ee3aef34b4184839c40aa0513930776981db4c40fa20f",
+    "output/qa/mc04-11/guided-browser/held-audio/browser.log": "4a5de5f87824c3504697d87c586ba76dc2903dc42e4a4e95d118c0575b6f917a",
+    "output/qa/mc04-11/guided-browser/held-audio/run-result.json": "a947003e64b1e396ec5cf89144f72187abac984a11f3868fae12570c2ec27f13",
+    "output/qa/mc04-11/hosted-artifact-inspection.json": "205594379f423291f4333a6e57d6a10710df3acd58de5ce59f8655e5916c7e71",
+    "output/qa/mc04-11/guided-device-followup/muted-comparison-metadata.json": "1a48c24645e43594b211b0b632f2869c2a910acddf5e59f1134b572672dbbbd3",
+    "output/qa/mc04-11/guided-device-followup/muted-comparison-summary.json": "e795f980cb91091c1363c53a2322972f8cc02e034526b354ce14ed571e3dcb56",
+    "output/qa/mc04-11/final-current/final-summary.json": "2e2687c5b96321f8218f3d4034c0772f2121adbbc3a3e315c23e5ca6cca8d2cd",
+    "output/qa/mc04-11/final-current/inventory.json": "42aaf60900d666d3b5b9f19fcae21ada7cd32447de7abd8abdbbbb13a414ee94",
+    "output/qa/mc04-11/final-current/source-hashes-before.json": "4f3cfb058af81d9bdd845963bafda50f3c418f32f8a7529c89ea8ef7d0847eed",
+    "output/qa/mc04-11/final-current/source-hashes-after.json": "4f3cfb058af81d9bdd845963bafda50f3c418f32f8a7529c89ea8ef7d0847eed",
+    "output/qa/mc04-11/guided-device-followup/positive-two-references-metadata.json": "15490a1d08764ec64a65bb1af8df8a3561e95a2ef58de56dffc1cae902b3601c",
+    "output/qa/mc04-11/guided-device-followup/positive-two-references-summary.json": "b6ef9b91e8e815718dd318256a1c061acf200e6dfd46c5f3baeed280b05a5a3e",
+    "output/qa/mc04-11/supabase-free-tier-inspection.json": "c4975114eb31c21e93f984ea60a33666aff271a7d9e08a90210d4ca76a9e94d2",
+    "output/qa/mc04-11/input-endpoint-diagnostic/input-endpoint-summary.json": "d576f21f18965028da02b3b842ae3f0b2c0e6219a4b0b8cb9179f3f496775489",
+    "output/qa/mc04-11/input-endpoint-diagnostic/input-endpoint-metadata.json": "3d902e697acbf2c8b4f3990de6eb7fee5b73bfc5be0ca4d4e4400f34d4ed37a8"
+  },
+  "nativeWebmFixture": {
+    "passed": true,
+    "startedAt": "2026-12-07T07:05:53.254Z",
+    "endedAt": "2026-12-07T07:05:59.924Z",
+    "recorderMimeType": "audio/webm;codecs=opus",
+    "nativeDecode": {
+      "signature": "1a45dfa3",
+      "bytes": 23828,
+      "sampleRate": 24000,
+      "length": 95040,
+      "channels": 2,
+      "peak": 0.12696225941181183
+    },
+    "prefixBytes": 30720,
+    "prefixMilliseconds": 640,
+    "mergedWavBytes": 220844,
+    "transcriptionRequests": 1,
+    "submittedAnswers": 1,
+    "real": [
+      "Angular/controller/candidate-activity helper",
+      "local oscillator MediaStream",
+      "AudioWorklet PCM frames",
+      "MediaRecorder WebM/Opus encoding",
+      "AudioContext WebM decoding",
+      "production prefix merge"
+    ],
+    "synthetic": [
+      "oscillator input replaces getUserMedia microphone",
+      "neural activity results",
+      "silent muted readback WAV",
+      "STT and provider replies"
+    ],
+    "limitations": [
+      "No microphone or speaker hardware",
+      "No neural or transcription accuracy proof",
+      "Chromium desktop codec only"
+    ],
+    "sourceAndAssetStable": true,
+    "cleanup": {
+      "recordersInactive": true,
+      "socketsClosed": true,
+      "tracksAndContexts": "fixture-assisted teardown; automatic product cleanup not established by this case"
+    }
+  },
+  "fullBrowserInventory": {
+    "passed": 24,
+    "failed": 0,
+    "skipped": 0,
+    "additionalNativeWebmCasePassed": true,
+    "totalPassingBrowserChecks": 25,
+    "remainingSuites": 16,
+    "initialRemainingFailuresCorrected": 2,
+    "sourceAndAssetsStable": true,
+    "phase": "preceding grounded-voice gate preserved in db76f09",
+    "rerunForHeldAudioGuard": false
+  },
+  "guidedPhysicalMedia": {
+    "fixedSyntheticQuestions": true,
+    "externalProvidersDisabled": true,
+    "nativeModelStartupDisabled": true,
+    "actualLocalSpeechAndVad": true,
+    "deliberateSyntheticSpeakerAnswers": 2,
+    "highestQuestionObserved": 4,
+    "unexpectedAdvanceCause": "unproven; echo or ambient input not excluded",
+    "microphoneOffOnPauseObserved": true,
+    "resumeReachedListeningWithoutBusy": true,
+    "laterPauseSave": "not completed; no-clear-speech retry clip held",
+    "ownedTestTabClosed": true,
+    "retainedRecording": false,
+    "conversationAcceptancePassed": false,
+    "acousticSyncMeasured": false,
+    "modelQualityProved": false,
+    "cleanup": {
+      "harnessStopped": true,
+      "ownedChildrenRemaining": false,
+      "rawAudioOrTranscriptsSaved": false
+    }
+  },
+  "sourceVerification": {
+    "frozenFiles": 178,
+    "productionDrift": [],
+    "reviewedFixtureChanges": [
+      "tests/button-style-browser.mjs",
+      "tests/interviewer-visual-browser.mjs",
+      "tests/simple-experience-browser.mjs"
+    ],
+    "currentFiles": 196,
+    "newNativeWebmTest": true,
+    "snapshotSha256": "577e80924c1eaa8e7477d6abf22b60dc9bd642f7e4d18ccf5fad94082bca1459"
+  },
+  "heldAudioFollowUp": {
+    "afterRevision": "db76f09",
+    "statusAtVerification": "uncommitted narrow manual-Send guard and regressions",
+    "unit": {
+      "total": 501,
+      "passed": 494,
+      "skipped": 7,
+      "failed": 0,
+      "cancelled": 0,
+      "cleanEnvironment": true
+    },
+    "build": {
+      "passed": true,
+      "completedAt": "2026-12-07T07:37:48.509Z",
+      "includesServerTypeScript": true,
+      "bundle": "main-YGQBVJDS.js",
+      "bundleSha256": "49bc31668c0a53eb84f5a3f077b6d785efc68e43b5cc5643aa257274de20585e",
+      "initialBundleWarning": "1.06 MB;58.77 kB above 1 MB warning;below 2 MB error"
+    },
+    "browser": {
+      "file": "tests/guided-webm-interruption-browser.mjs",
+      "passed": true,
+      "startedAt": "2026-12-07T07:39:50.502Z",
+      "endedAt": "2026-12-07T07:39:59.346Z",
+      "onlyTargetedBrowserRerun": true,
+      "regression": {
+        "passed": true,
+        "recognizedDraft": "I isolated the cancellation boundary and verified that a stale response could not replace the latest result.",
+        "transcriptionRequests": 3,
+        "submittedAnswers": 1,
+        "heldWebmBytes": 11785,
+        "heldWebmSha256": "8efc665358f0eaa47d81a2562ed3ceea2ad78ee713ac1ee069015c857377f84d",
+        "retryMatchedHeldBytes": true,
+        "blockedManualSendCount": 2,
+        "resolvedBy": "explicit Discard recording and type",
+        "finalTranscriptionRequests": 4,
+        "finalSubmittedAnswers": 2
+      },
+      "real": [
+        "Angular/controller/candidate-activity helper",
+        "local oscillator MediaStream",
+        "AudioWorklet PCM frames",
+        "MediaRecorder WebM/Opus encoding",
+        "AudioContext WebM decoding",
+        "production prefix merge"
+      ],
+      "synthetic": [
+        "oscillator input replaces getUserMedia microphone",
+        "neural activity results",
+        "silent muted readback WAV",
+        "STT and provider replies"
+      ],
+      "sourceAndAssetHashesStable": true,
+      "sourceSha256": {
+        "dist/web/browser/index.html": "12c9f29fbbc3405646d3a6a041d8d37f01e8b0ac5bd64d53790109bbfca3a1b3",
+        "dist/web/browser/main-YGQBVJDS.js": "49bc31668c0a53eb84f5a3f077b6d785efc68e43b5cc5643aa257274de20585e",
+        "src/app/app.component.ts": "8a41bfaf245cf8527d3eeab9a0e7188a6a155bd70b8ff27b9afb6cff6b4adb08",
+        "src/app/app.component.html": "b4c51425e309ab086ae60371693b09444378cbe6433fff0802b1d5e0fab75e19",
+        "src/app/local-spoken-interview.ts": "454f7e851aac4809d813d13527e0c22455327f77b49bf38c6018524ea930436b",
+        "src/app/candidate-activity.ts": "a5ce1015e0c0f97445943042c9c63e27804d11943ec54ea800bce14fe603815b",
+        "public/live-voice-worklet.js": "fa519cb907fe70689b0b7caf5793481553ffe76b1d445a60bee21e170e68e30e",
+        "tests/browser-server.ts": "8e19f53ae3dc02347eb8e055232de81acb58df78cc78c30e98eb6600192e19af",
+        "tests/guided-webm-interruption-browser.mjs": "390b3f58155af642b703369d2972e4e5ba2233ba5b4e7b64d9d81465c162f188"
+      },
+      "cleanup": {
+        "recordersInactive": true,
+        "socketsClosed": true,
+        "tracksAndContexts": "fixture-assisted oscillator/track/context teardown; automatic product cleanup not proved"
+      },
+      "limitations": [
+        "No microphone or speaker hardware",
+        "No neural or transcription accuracy proof",
+        "Chromium desktop codec only",
+        "No echo-resilience or acoustic synchronization/latency proof",
+        "No hosted release"
+      ]
+    },
+    "mc04Checked": false,
+    "mc11Checked": false,
+    "physicalConversationAcceptancePassed": false,
+    "evidenceDirectory": "output/qa/mc04-11/guided-browser/held-audio/",
+    "sourceVerification": {
+      "trackedFiles": 196,
+      "changedSincePriorSnapshot": [
+        "src/app/app.component.ts",
+        "tests/guided-webm-interruption-browser.mjs",
+        "tests/local-spoken-interview.test.ts"
+      ],
+      "snapshotSha256": "ad41d0c12d87b35c9af770d3fcf1f8ad17113cb551bc7daa12d41ad5f0f7320b"
+    }
+  },
+  "hostedOracleAuditFollowUp": {
+    "observedOn": "2026-12-07",
+    "approximateBrowserObservationWindowUTC": "08:00–08:03",
+    "observationSource": "parent agent authenticated native Chrome read-only dashboard observations",
+    "authenticationCommand": "oci --profile INTERVIEW_FREE session refresh",
+    "authenticationResult": "failed; session no longer valid",
+    "browserAccount": "mujthabamkdev",
+    "identityDomain": "Default",
+    "browserSignInResult": "signed in; supersedes prior pending/invalid-credentials observation",
+    "currentTierVerified": true,
+    "currentTierVerificationScope": "dated authenticated Upgrade and Manage Payment dashboard labels; scoped compute/storage/backup quotas below; complete tenancy inventory not verified",
+    "plan": "Free Tier",
+    "accountType": "Promo",
+    "paymentMethodDisplayed": "--",
+    "upgradeAccountControlDisabled": true,
+    "subscription": {
+      "listedCount": 1,
+      "status": "Active",
+      "currency": "SGD",
+      "listAmountDisplayed": 0,
+      "detailCommitmentAmountDisplayed": 400,
+      "zeroSpendProved": false
+    },
+    "instance": {
+      "region": "Hyderabad",
+      "compartmentScope": "root",
+      "name": "interview-master-api",
+      "state": "Running",
+      "alwaysFreeLabelObserved": true,
+      "publicIp": "129.154.40.71",
+      "shape": "VM.Standard.E2.1.Micro",
+      "memoryGB": 1,
+      "imageType": "Canonical platform image",
+      "os": "Ubuntu 24.04",
+      "image": "Canonical-Ubuntu-24.04-2026.11.05-0",
+      "attachedBootVolumeGB": 47,
+      "attachedBlockVolumesListed": 0
+    },
+    "currentQuotaVerified": true,
+    "remainingAggregateFreeCapacityVerified": false,
+    "unverified": [
+      "networking and public IP eligibility",
+      "data transfer",
+      "attached services",
+      "resources in other compartments",
+      "same-revision hosted acceptance",
+      "model-provider zero-charge inference eligibility",
+      "supported full hosted media capacity"
+    ],
+    "hostedMutationPerformed": false,
+    "billingMutationPerformed": false,
+    "resourceMutationPerformed": false,
+    "releaseAcceptancePassed": false,
+    "scopedQuotaVerified": true,
+    "quotas": [
+      {
+        "limitName": "standard-e2-micro-core-count",
+        "region": "ap-hyderabad-1",
+        "availabilityDomain": "vWbo:AP-HYDERABAD-1-AD-1",
+        "compartment": "root",
+        "limit": 2,
+        "usage": 1,
+        "available": 1
+      },
+      {
+        "limitName": "total-free-storage-gb-regional",
+        "region": "ap-hyderabad-1",
+        "compartment": "root",
+        "unit": "GB",
+        "limit": 200,
+        "usage": 47,
+        "available": 153
+      },
+      {
+        "limitName": "free-backup-count",
+        "region": "ap-hyderabad-1",
+        "compartment": "root",
+        "limit": 5,
+        "usage": 0,
+        "available": 5
+      }
+    ],
+    "billingSafeguardDocumentation": "https://docs.oracle.com/en-us/iaas/Content/GSG/Tasks/signingup_topic-Sign_Up_for_Free_Oracle_Cloud_Promotion.htm"
+  },
+  "hostedArtifactInspection": {
+    "observed_date": "2026-12-07",
+    "method": "Read-only SSH; explicit approved identity; BatchMode=yes; IdentitiesOnly=yes; StrictHostKeyChecking=yes; UpdateHostKeys=no; existing known_hosts entries lines 5-7.",
+    "target_commit": "c33ea9ff004ae3f592e3265c30c3d79583539113",
+    "remote_current_realpath": "/opt/interview-master/releases/755caf4",
+    "remote_git_directory_present": false,
+    "release_label_matching_local_git_commit": "755caf449685d3845384cd1f9d89bf46351f26b7",
+    "label_caveat": "Directory label alone does not prove installed Git revision.",
+    "remote_compiled_js_count": 18,
+    "remote_sha256": {
+      "dist/server/server/index.js": "a6d4e981e6eac2fd3a702c3976cc9550d28d0cffd02d1f8173dc9cc6786c3bee",
+      "package-lock.json": "ea1399583a984cbbd5c325e504641e66999194c6e0a937cd0a927fbad6a8ad7c"
+    },
+    "local_available_compiled_js_count": 41,
+    "local_sha256": {
+      "dist/server/server/index.js": "d3db3777633f515c436a0b84bf5ae06b71685833830535fbc8ea458879360cd5",
+      "package-lock.json": "31fba8057c2bb22d760584db8a1500694e47168ed4f3c53be0bd6678d0ec0dae"
+    },
+    "local_build_caveat": "Existing compiled directory was read only; its build freshness was not established by this inspection.",
+    "result": "Remote installed backend is not equivalent to available local backend artifacts; same-revision hosted gate remains unproven.",
+    "actions_not_taken": [
+      "deployment",
+      "restart",
+      "resource or billing changes",
+      "inference",
+      "environment or credential contents read",
+      "key copying"
+    ]
+  },
+  "mutedPhysicalControl": {
+    "durationMs": 40002,
+    "microphoneDisabledMs": 20001,
+    "microphoneEnabledMs": 20001,
+    "readbackMuted": true,
+    "readbackPlaybackMs": 12903,
+    "question": 1,
+    "domSamples": 40,
+    "observedAnswerSubmissions": 0,
+    "subsequentSyntheticGenerations": 0,
+    "mouthMin": 0,
+    "mouthMax": 0,
+    "browserTranscriptionCompletions": 4,
+    "serverTranscriptionCompletions": 6,
+    "finalTranscriptionProved": false,
+    "postWindowRecorderError": "after intentional track stop; not product regression proof",
+    "cleanup": "owned tab closed, harness/worker/listener stopped",
+    "rawAudioOrTranscriptRetained": false,
+    "releaseAcceptancePassed": false
+  },
+  "finalCurrentBrowserGate": {
+    "testedCommit": "c33ea9ff004ae3f592e3265c30c3d79583539113",
+    "mainAsset": "dist/web/browser/main-YGQBVJDS.js",
+    "mainSha256": "49bc31668c0a53eb84f5a3f077b6d785efc68e43b5cc5643aa257274de20585e",
+    "existing": {
+      "total": 24,
+      "passed": 24,
+      "failed": 0,
+      "timedOut": 0,
+      "skipped": 0
+    },
+    "supplemental": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "timedOut": 0,
+      "skipped": 0
+    },
+    "initialAttempt": {
+      "total": 25,
+      "passed": 23,
+      "failed": 2,
+      "causes": {
+        "tests/auth-loading.mjs": "Runner port 5037 occupied (EADDRINUSE), before app assertions.",
+        "tests/p1-media-browser.mjs": "Runner port 5061 rejected by Node undici as bad port, before app assertions."
+      }
+    },
+    "retries": [
+      {
+        "file": "tests/auth-loading.mjs",
+        "code": 0,
+        "timedOut": false,
+        "port": 50016,
+        "command": "AUTH_LOADING_PORT=50016 node tests/auth-loading.mjs",
+        "startedAt": "2026-12-07T08:35:27.099Z",
+        "endedAt": "2026-12-07T08:35:31.896Z",
+        "elapsedMs": 4797,
+        "log": "output/qa/mc04-11/final-current/port-retries/auth-loading.log"
+      },
+      {
+        "file": "tests/p1-media-browser.mjs",
+        "code": 0,
+        "timedOut": false,
+        "port": 50064,
+        "command": "P1_MEDIA_TEST_PORT=50064 node tests/p1-media-browser.mjs",
+        "startedAt": "2026-12-07T08:35:31.899Z",
+        "endedAt": "2026-12-07T08:35:45.577Z",
+        "elapsedMs": 13678,
+        "log": "output/qa/mc04-11/final-current/port-retries/p1-media-browser.log"
+      }
+    ],
+    "sourceTestAssetFiles": 189,
+    "sourceTestAssetDrift": [],
+    "engines": {
+      "chromium": "151.0.7922.34",
+      "chrome": "158.0.8127.108"
+    },
+    "existingSuiteEngineCounts": {
+      "chromium": 12,
+      "chrome": 12
+    },
+    "supplementalEngine": "chromium",
+    "limitations": [
+      "Existing suites use one configured engine each, not all suites on every engine. No Firefox, WebKit, real mobile device or assistive-technology conformance coverage.",
+      "Local in-memory/synthetic API, speech, detector and provider fixtures. No actual provider requests, hosted flow, model accuracy, microphone/speaker hardware or physical conversation proved.",
+      "Native WebM supplemental uses real oscillator MediaStream, AudioWorklet, MediaRecorder WebM/Opus encoding and decode; neural results/STT/readback/provider replies are synthetic.",
+      "Native WebM resource cleanup is fixture-assisted and does not independently prove automatic product teardown.",
+      "No unit/build repeat; current source unit/build results were supplied by parent and are not counted as newly run here."
+    ]
+  },
+  "controlledAcousticAttempt": {
+    "microphoneGatedDuringInterviewerPlayback": true,
+    "defaultEchoOrBargeInTest": false,
+    "piperPlayingMs": 955,
+    "piperEndedMs": 13411,
+    "microphoneEnabledMs": 13751,
+    "mouthMin": 0,
+    "mouthMax": 0.38,
+    "reference1StartMs": 45737,
+    "reference1EndMs": 52002,
+    "reference2Played": false,
+    "questionDuringWindow": 1,
+    "recognizedReferenceSubmissionProved": false,
+    "pauseRequestedMs": 110255,
+    "observerSafetyStopMs": 120003,
+    "pauseUiAfterWindow": "paused; no recording indicator",
+    "laterActivity": "outside measured observer window; not attributable",
+    "releaseAcceptancePassed": false,
+    "rawAudioOrTranscriptRetained": false,
+    "mouthMeasurement": "normalized DOM level; not independently measured raw RMS",
+    "speechActiveVadResultDuringReference": false,
+    "segmentOnlyReferenceWerExcluded": true,
+    "observedTurnPosts": 0,
+    "cleanup": "owned tab closed; harness, workers and listener stopped"
+  },
+  "hostedSupabaseAuditFollowUp": {
+    "observationDate": "2026-12-07",
+    "observationTime": "Approximately 09:11–09:14 UTC, from native Chrome tool observations; dashboard usage itself may lag",
+    "source": "Root agent observation of authenticated native Chrome Supabase dashboard; read-only",
+    "organization": {
+      "name": "MJ",
+      "id": "dxhpyorxtgwuvzpwzmrr"
+    },
+    "project": {
+      "name": "Interview Master",
+      "id": "moqbbljirnvsnflwdggo",
+      "status": "Healthy",
+      "compute": "Nano",
+      "region": "Sydney"
+    },
+    "billing": {
+      "plan": "Free",
+      "spendCapEnabled": true,
+      "dashboardStatement": "You won't be charged any extra for usage",
+      "overQuotaBehavior": "Quota restriction/read-only",
+      "invoices": "None yet",
+      "paymentMethods": "None"
+    },
+    "usageCycle": {
+      "start": "2026-12-01",
+      "end": "2027-01-01",
+      "scope": "All projects"
+    },
+    "usage": {
+      "databaseGB": {
+        "used": 0.027,
+        "included": 0.5,
+        "detailMaxMB": 25.68
+      },
+      "logIngestionGB": {
+        "used": 0.001,
+        "included": 1
+      },
+      "egressGB": {
+        "used": 0,
+        "included": 5
+      },
+      "cachedEgressGB": {
+        "used": 0,
+        "included": 5
+      },
+      "monthlyActiveUsers": {
+        "used": 1,
+        "included": 50000
+      },
+      "thirdPartyMonthlyActiveUsers": {
+        "used": 0,
+        "included": 50000
+      },
+      "storageGB": {
+        "used": 0,
+        "included": 1
+      },
+      "realtimePeakConnections": {
+        "used": 0,
+        "included": 200
+      },
+      "realtimeMessages": {
+        "used": 0,
+        "included": 2000000
+      },
+      "edgeInvocations": {
+        "used": 0,
+        "included": 500000
+      },
+      "logQueryGB": {
+        "used": 0,
+        "included": 100
+      }
+    },
+    "limitsExceeded": false,
+    "freshnessCaveat": "Usage may lag one hour; MAU may lag 24 hours. Values are dashboard observations, not lifetime guarantees.",
+    "scopeResult": "Resolves current Supabase free-plan/billing/remaining-capacity verification gate only. Exact frontend/backend revision alignment, hosted voice capacity/isolation and zero-charge inference eligibility remain unresolved.",
+    "mutationsPerformed": false,
+    "observationTimestampProvenance": {
+      "healthyProjectToolResultUTC": "2026-12-07T09:11:20Z",
+      "billingToolResultUTC": "2026-12-07T09:13:43Z",
+      "usageToolResultUTC": "2026-12-07T09:14:03Z"
+    }
+  },
+  "passivePhysicalInputDiagnostic": {
+    "metadata": {
+      "deliveries": 19,
+      "events": 342,
+      "dropped": 0,
+      "lastEventMs": 90001,
+      "snapshotActive": true,
+      "stopEventPresent": false
+    },
+    "reference": {
+      "requestedMs": 55922,
+      "startedMs": 55926,
+      "failedMs": 61963,
+      "endedEventPresent": false
+    },
+    "interviewerPlayback": {
+      "playingMs": 933,
+      "vadSpeechMs": 3175,
+      "pauseRequestMs": 3176,
+      "recorderStartMs": 3176,
+      "soundSourceProven": false
+    },
+    "endpoint": {
+      "analyserReads": 1737,
+      "aboveThresholdReads": 600,
+      "thresholdRange": [
+        0.015,
+        0.018453163511939534
+      ],
+      "rmsRange": [
+        0.0009073674913400393,
+        0.49231970400396086
+      ],
+      "maxSampledEstimatedQuietMs": 2258,
+      "maxSampledEstimatedQuietAfterReferenceFailureMs": 1107,
+      "postFailureQuietUpperBoundApproxMs": 2110,
+      "exactLongestQuietWindowKnown": false,
+      "quietBoundMethod": "Maximum sampled quiet duration plus maximum interval to the next one-second sample; assumes continuous valid analyser observation. Not raw per-read timing.",
+      "voicedLatchReachedBeforeReference": true,
+      "reconstructedVoicedMsAt4001": 298.5,
+      "reconstructedVoicedMsAt90001": 30000.5
+    },
+    "withinWindow": {
+      "previewSuccesses": 15,
+      "finalTranscriptions": 0,
+      "turnPosts": 0,
+      "explicitFinishRequests": 0,
+      "pauseRequests": 0,
+      "questionNumbers": [
+        1
+      ],
+      "recorderRotationMs": [
+        58192,
+        58195
+      ]
+    },
+    "serverLifetime": {
+      "generations": 2,
+      "openingGenerations": 1,
+      "nonOpeningGenerations": 1,
+      "successfulTranscriptions": 19,
+      "syntheses": 3,
+      "vadReady": 3,
+      "laterEventsAttributedToReference": false
+    },
+    "cleanup": {
+      "gracefulStop": true,
+      "harnessAbsent": true,
+      "candidateWorkerAbsent": true,
+      "listenerAbsent": true
+    },
+    "limits": [
+      "No exact safety-stop timestamp delivered: saved snapshot remains active at 90001ms and has no stop event. Parent observed no microphone indicator afterward; distinguish this UI observation from persisted telemetry.",
+      "Reference failed rather than ended; acoustic completeness and sound source are unproven.",
+      "Meter floor, threshold, quiet and voiced values reconstruct product logic, not private state. Aggregation cannot identify exact longest quiet interval.",
+      "Repeated RMS threshold crossings after reference failure are consistent with quiet-timer resets and explain continued listening under the current endpoint rule. They do not identify the sound source.",
+      "Later Q2, final decoding and Pause observations occurred outside bounded numeric telemetry; server logs lack timestamps for exact alignment.",
+      "Foreground app/window changes are parent observations; visibility/focus events were not collected.",
+      "No transcript, audio, credentials or session identifier persisted in this summary."
+    ],
+    "releaseAcceptancePassed": false
+  }
+}

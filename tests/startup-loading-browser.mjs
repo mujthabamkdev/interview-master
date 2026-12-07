@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -32,7 +33,7 @@ try {
       if (failNext) return route.fulfill({ status: 503, json: { error: 'Synthetic provider connection unavailable.' } });
       return new Promise(resolve => held.push(async () => { try { await route.fulfill({ status: 503, json: { error: 'Late cancelled response.' } }); } catch {} finally { resolve(); } }));
     }
-    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: false, destination: 'unavailable', message: 'Synthetic speech disabled.' } });
+    if (url.pathname === '/api/speech') return route.fulfill({ json: speechReadiness() });
     if (url.pathname === '/runtime-config.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.__INTERVIEW_API_BASE__ = "";' });
     const root = process.env.STARTUP_LOADING_WEB_ROOT;
     if (root && !url.pathname.startsWith('/api/')) {
@@ -72,11 +73,11 @@ try {
   const progress = page.locator('.session-start-progress');
   await progress.waitFor();
   assert.equal(await button('Starting interview…').isDisabled(), true);
-  assert.match(await progress.getByRole('status').innerText(), /preparing the opening question/);
+  assert.match(await progress.getByRole('status').innerText(), /Preparing your opening question/i);
   assert.equal(await progress.locator('.auth-spinner').isVisible(), true);
   assert.match(await progress.locator('.auth-spinner').evaluate(el => getComputedStyle(el).animationName), /auth-spin/);
   await page.waitForTimeout(16000);
-  assert.match(await progress.getByRole('status').innerText(), /Still waiting/);
+  assert.match(await progress.getByRole('status').innerText(), /Still preparing your interview/);
   await page.waitForTimeout(30000);
   assert.match(await progress.getByRole('status').innerText(), /longer than usual/);
   assert.equal(starts, 1, 'Elapsed feedback never retries automatically.');
