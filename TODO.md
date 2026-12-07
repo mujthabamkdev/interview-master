@@ -4,9 +4,9 @@ Last checked: 2026-12-07
 
 ## Current checkpoint and next priorities — December 7, 2026
 
-**Locally complete:** UX-01–UX-12, MC-06–MC-08, CR-01 (reusable target packets), CR-02 (Quick text drill), CR-03 (local candidate rehearsal), CR-04 (candidate-controlled work-sample deep dive), CR-10 (content-free local quality signals), and **HURU-F01/F02/F03/F04/F06 and HURU-U01–U06/U09/U10**. The latest ten-item slice adds reachable call controls, evidence navigation and retries, named target workflows, a searchable question catalog with exposure tracking, direct typed onboarding and readable activity data. These are local implementation closures; real speech quality, physical-device, calibration and hosted-release gates remain open. Across the masterclass and competitive follow-up lists, **20 MC items and 5 CR items remain open**; **11 of the 24 Huru feature/UI findings remain open**. Overlapping findings refine existing workflows and should not be counted as separate product features.
+**Locally complete:** UX-01–UX-12, MC-06–MC-08, CR-01 (reusable target packets), CR-02 (Quick text drill), CR-03 (local candidate rehearsal), CR-04 (candidate-controlled work-sample deep dive), CR-10 (content-free local quality signals), and **HURU-F01/F02/F03/F04/F06 and HURU-U01–U11**. The latest batch completes ten implementation steps: searchable history with focused report navigation, concrete Today recommendations, guest answer export and a question-coverage inventory. HURU-F05 remains open for domain review and content depth. These are local implementation closures; real speech quality, physical-device, calibration and hosted-release gates remain open. Across the masterclass and competitive follow-up lists, **20 MC items and 5 CR items remain open**; **8 of the 24 Huru feature/UI findings remain open**. Overlapping findings refine existing workflows and should not be counted as separate product features.
 
-**Latest verification, December 7:** `npm test` passes **554 of 563 tests**, with 9 platform/environment/opt-in skips and zero failures. Server typechecking and Angular build pass; the initial bundle is approximately 1.21 MB, about 207 kB above its 1 MB warning budget. Local Chromium checks cover call controls/full captions, report navigation/retry, target/catalog workflows, frontend regressions and offline preview. See [the ten-item implementation and proof](docs/top-ten-todo-implementation.md) for exact commands and retained limits. The [Huru core checkpoint](docs/huru-core-implementation.md) and [MC-06–MC-08 checkpoint](docs/mc06-08-implementation.md) remain historical evidence. Synthetic devices, saved transcripts and mock evaluators do not establish physical audio quality, accurate grading or learning benefit.
+**Latest verification, December 7:** `npm test` passes **576 of 585 tests**, with 9 platform/environment/opt-in skips and zero failures. Server typechecking and Angular build pass; the initial bundle is approximately 1.23 MB, about 232 kB above its 1 MB warning budget. Local Chromium checks cover combined history filters/report restoration, Today source recovery, guest export/cleanup and existing call/catalog/home flows; frontend regressions and offline preview pass. See [the next ten implementation steps and proof](docs/next-ten-todo-implementation.md) and [the prior ten-item slice](docs/top-ten-todo-implementation.md). The [Huru core checkpoint](docs/huru-core-implementation.md) and [MC-06–MC-08 checkpoint](docs/mc06-08-implementation.md) remain historical evidence. Synthetic devices, saved transcripts and mock evaluators do not establish physical audio quality, accurate grading or learning benefit.
 
 Recommended priority order:
 
@@ -14,8 +14,8 @@ Recommended priority order:
 2. **P0 — CR-08 / MC-25: assessment calibration and transfer evidence.** Prepare held-out answers and comparable novel retests for blinded rubric review, then obtain the required human/candidate evidence. Include ambiguous-language/citation review of MC-06 and the new post-call assessments. Code tests establish evidence validation and persistence; they do not establish accurate grading or learning benefit. Participant contact and external studies require separate authorization.
 3. **P0 — MC-04: visible interviewer acceptance.** Verify the disclosed visual participant against actual speech/state timing, document voice/asset rights and record the required real-device demonstration. Keep this open until its acceptance evidence exists; an SVG/state treatment alone does not complete the video requirement.
 4. **P0 release gate — MC-11 and hosted verification.** Exercise the intended frontend/API revision end to end: saved records across relock, allowlist denial, account isolation/deletion, recovery and declared browser/device support. Preserve the December 4 successful callback/reload evidence. Current local changes are not covered by older published-shell checks; provider and deployment actions still require authorization and verified zero-cost limits.
-5. **Next local implementation — HURU-F05: reviewed question depth.** The catalog and exposure lifecycle are implemented; domain review and sufficient unseen depth for promised checks remain open. Preserve separately assessed turns where semantic follow-up lineage is unavailable.
-6. **Next UX — HURU-U07/U08:** searchable history and clearer empty/recovery states remain open. Named targets, setup context, answer navigation/retry and accessible activity now have local implementation proof; candidate usefulness remains unverified.
+5. **Next local implementation — HURU-F05: reviewed question depth.** Catalog, exposure lifecycle and the coverage/review inventory are implemented. The inventory records 34 prompts, zero domain-reviewed prompts and insufficient three-check depth; domain review and sufficient unseen depth for promised checks remain open. Preserve separately assessed turns where semantic follow-up lineage is unavailable.
+6. **Next queued implementation — HURU-F09/F10:** explicit language support and local-time practice planning remain queued. HURU-U07/U08/U11 history, Today recovery and guest retention now have local proof; candidate usefulness remains unverified. Keep HURU-U12 styling maintenance behind remaining behavior work.
 
 CR-01, CR-03 and CR-10 are locally implemented. CR-05–CR-09 have implemented code paths but remain open for independent content review, candidate usability, trained-human grading and consented outcome evidence. Source-link verification was unavailable in this environment. Preserve physical-device and hosted acceptance gates. Existing no-charge rules apply throughout; this priority list authorizes no paid provider test, cloud upgrade or external outreach.
 
@@ -301,11 +301,12 @@ Research source: [AI interview practice competitor study](output/competitive-res
   - **Source anchors:** `src/app/app.component.html:666`; `shared/role-packs.ts:35`; `server/diagnostics.ts:46`.
 
 - [ ] **HURU-F05 — P1 — Deepen reviewed role and question coverage.**
+  - **Inventory implemented locally December 7:** Actual eight-pack/17-competency/34-prompt coverage and zero domain-reviewed prompts are disclosed in the target editor. [Inventory and gaps](docs/question-coverage-inventory.md) retain unverified sources, uncalibrated levels and insufficient unseen depth. Only the first implementation step closes; domain review and the remaining F05 steps stay open.
   - **Extends / dependencies:** Extend CR-05 and MC-17/MC-20/MC-21/MC-26; preserve existing eight packs, seventeen competencies and adaptive probing.
   - **Reviewed current state:** There are eight technology-oriented role packs and seventeen competencies, including Quality engineering and Screen/HR/work-sample coverage. A deeper reviewed bank for independent checks remains useful; adaptive generation does not establish that depth.
   - **Implementation areas:** shared/role-packs.ts and current content-snapshot helpers; server/diagnostics.ts and server/interviewer-context.ts; tests/role-pack-coverage.test.ts and content/diagnostic/prompt fixtures.
   - **Implementation steps:**
-    - [ ] Inventory current coverage and needs-domain-review provenance. Prioritize depth within supported engineering roles and declared levels/stages, including failure, trade-off, behavioral and work-sample variants, rather than claiming missing packs already present.
+    - [x] Inventory current coverage and needs-domain-review provenance. Prioritize depth within supported engineering roles and declared levels/stages, including failure, trade-off, behavioral and work-sample variants, rather than claiming missing packs already present.
     - [ ] For each authored item define expected observable evidence, anchored rubric, difficulty, safe follow-up probes, reviewer/status, original authorship or compatible license, review date and known limits.
     - [ ] Calculate the unseen bank depth required by promised diagnostics/retests. Label exhausted/insufficient coverage honestly and avoid generated-count claims as a substitute for expert review.
     - [ ] Keep historical item/rubric/content snapshots immutable and score them against their recorded versions. Any company/process guide needs a public attributable source, as-of date and uncertainty.
@@ -484,26 +485,28 @@ Research source: [AI interview practice competitor study](output/competitive-res
   - **Verification scope:** Pending/failed/unassessed reports contain no fabricated score; unsupported quotes fail validation; strict coaching remains hidden until completion. Verify full answer-group scope, correction invalidation, supported next drill, factual rewrite labels and no duplicated step numbers.
   - **Source anchors:** `src/app/app.component.ts:2050`.
 
-- [ ] **HURU-U07 — P2 — Search and filter interview history.**
+- [x] **HURU-U07 — P2 — Search and filter interview history.**
+  - **Implemented and locally verified December 7:** Combined frozen-metadata filters, stable filter/report URLs, focused reports, answer deep links and list scroll/focus restoration have unit and Chromium coverage, including loading/error/empty/malformed recovery. See [next ten implementation steps and proof](docs/next-ten-todo-implementation.md). Human/device/calibration and hosted acceptance gates remain separate.
   - **Extends / dependencies:** Extend UX-12/MC-30/CR-01; use F03 target snapshot metadata, not the mutable active profile.
   - **Reviewed UI requirement:** Filter by role/target, round, date, mode and assessment state. Use a focused report detail with an obvious back action; the current report is rendered below the complete session list.
   - **Implementation areas:** src/app/app.component.ts/.html; existing stable route/history helpers and saved interview list; session-style/UX browser fixtures.
   - **Implementation steps:**
-    - [ ] Filter history by role/target, round, date, participation mode and assessment state, with clear filters, genuine no-results state and loading/error placeholders distinct from real zero counts.
-    - [ ] Keep query/filter state in the existing stable URLs. Open a focused report detail separately from the complete session list and provide Back to results restoring filters/scroll.
-    - [ ] Derive searchable metadata from frozen saved sessions, preserving deleted/renamed target labels and unassessed-versus-zero distinctions. Start client-side; add owner-scoped pagination only if actual dataset size requires it.
-  - **Verification required (not run by this planning update):** Combined filters, malformed query recovery, clear/no-results, deep links, reload/back restoration, stale targets and empty/loading states work without leaking another owner’s data or creating extra primary navigation destinations.
+    - [x] Filter history by role/target, round, date, participation mode and assessment state, with clear filters, genuine no-results state and loading/error placeholders distinct from real zero counts.
+    - [x] Keep query/filter state in the existing stable URLs. Open a focused report detail separately from the complete session list and provide Back to results restoring filters/scroll.
+    - [x] Derive searchable metadata from frozen saved sessions, preserving deleted/renamed target labels and unassessed-versus-zero distinctions. Start client-side; add owner-scoped pagination only if actual dataset size requires it.
+  - **Verification scope:** Combined filters, malformed query recovery, clear/no-results, deep links, reload/back restoration, stale targets and empty/loading states work without leaking another owner’s data or creating extra primary navigation destinations.
   - **Source anchors:** `src/app/app.component.html:212`.
 
-- [ ] **HURU-U08 — P2 — Make Today’s recommendation concrete.**
+- [x] **HURU-U08 — P2 — Make Today’s recommendation concrete.**
+  - **Implemented and locally verified December 7:** One read-only recommendation reuses existing round/check/correction/task/diagnostic precedence, displays saved context and exact evidence, and revalidates source identity with stale-reference recovery and strict-mode guards. See [next ten implementation steps and proof](docs/next-ten-todo-implementation.md). Human/device/calibration and hosted acceptance gates remain separate.
   - **Extends / dependencies:** Refine completed UX-08 using MC-08/MC-15/MC-16; do not replace current recommendation logic.
   - **Reviewed UI requirement:** Keep the existing main action. Name the resumable round and show the last supported correction or due independent check before secondary activity charts. Recommendation logic already exists.
   - **Implementation areas:** src/app/app.component.ts todayTitle/todayReason/todayAction/continueToday(); Today template and existing interviewer-home/learning browser fixtures.
   - **Implementation steps:**
-    - [ ] Surface the existing named resumable round, source correction or due independent check and its reason ahead of activity charts. Keep one main action and show target context when known.
-    - [ ] Reuse existing recommendation eligibility/precedence and Start interview entry; do not create a second task queue or regenerate a plan merely because this UI renders.
-    - [ ] Handle stale/deleted/foreign source references with a recoverable action while preserving unfinished work and strict-mode restrictions. Keep promotional cards out of the primary task surface.
-  - **Verification required (not run by this planning update):** Verify active-round, due-check, correction, queued-practice and diagnostic branches against existing policy; source links open the right context, unavailable references recover safely, and repeated rendering creates no task or assessment.
+    - [x] Surface the existing named resumable round, source correction or due independent check and its reason ahead of activity charts. Keep one main action and show target context when known.
+    - [x] Reuse existing recommendation eligibility/precedence and Start interview entry; do not create a second task queue or regenerate a plan merely because this UI renders.
+    - [x] Handle stale/deleted/foreign source references with a recoverable action while preserving unfinished work and strict-mode restrictions. Keep promotional cards out of the primary task surface.
+  - **Verification scope:** Verify active-round, due-check, correction, queued-practice and diagnostic branches against existing policy; source links open the right context, unavailable references recover safely, and repeated rendering creates no task or assessment.
   - **Source anchors:** `src/app/app.component.ts:592`.
 
 - [x] **HURU-U09 — P2 — Label job context where practice starts.**
@@ -530,15 +533,16 @@ Research source: [AI interview practice competitor study](output/competitive-res
   - **Verification scope:** All seven displayed days and totals are available without the image/color; loading is not zero; incomparable scores never form a trend. Synthetic semantics/browser checks precede later human screen-reader validation.
   - **Source anchors:** `src/app/app.component.html:138`.
 
-- [ ] **HURU-U11 — P2 — Let guests retain their own work.**
+- [x] **HURU-U11 — P2 — Let guests retain their own work.**
+  - **Implemented and locally verified December 7:** Guest copy/plain-text export includes exact answers and unsaved drafts, selectable clipboard recovery, download/URL cleanup and explicit clear-on-exit/restart confirmation without provider calls or silent retention. See [next ten implementation steps and proof](docs/next-ten-todo-implementation.md). Human/device/calibration and hosted acceptance gates remain separate.
   - **Extends / dependencies:** Extend UX-01/MC-09/MC-30 without changing truthful no-AI-assessment guest scope.
   - **Reviewed UI requirement:** Offer Copy answers or a local text export before exiting/restarting. An explicit reviewed account-transfer flow can follow. Keep the truthful no-AI-assessment label.
   - **Implementation areas:** src/app/guest-practice.component.ts/.html; tests/guest-practice.test.ts and guest/UX browser fixtures.
   - **Implementation steps:**
-    - [ ] Before guest exit/restart, offer Copy answers or a local plain-text export containing the candidate’s questions/answers and chosen non-sensitive context, without invented scores or automatic account creation.
-    - [ ] Handle clipboard denial with selectable text or download, keep work visible on failure, and revoke temporary object URLs. Do not add a network/provider request for export.
-    - [ ] Retain existing clear-on-exit/restart behavior. Any later account transfer needs its own scope preview and explicit confirmation; do not silently retain guest answers beyond the chosen lifecycle.
-  - **Verification required (not run by this planning update):** Export exact answers including empty/skipped states, preserve work on failed copy/download and perform no network/model call. Exit/restart still clears state; repeated exports revoke URLs and never assert AI assessment.
+    - [x] Before guest exit/restart, offer Copy answers or a local plain-text export containing the candidate’s questions/answers and chosen non-sensitive context, without invented scores or automatic account creation.
+    - [x] Handle clipboard denial with selectable text or download, keep work visible on failure, and revoke temporary object URLs. Do not add a network/provider request for export.
+    - [x] Retain existing clear-on-exit/restart behavior. Any later account transfer needs its own scope preview and explicit confirmation; do not silently retain guest answers beyond the chosen lifecycle.
+  - **Verification scope:** Export exact answers including empty/skipped states, preserve work on failed copy/download and perform no network/model call. Exit/restart still clears state; repeated exports revoke URLs and never assert AI assessment.
   - **Source anchors:** `src/app/guest-practice.component.html:44`; `src/app/guest-practice.component.html:62`.
 
 - [ ] **HURU-U12 — P3 — Consolidate styling after the flow fixes.**
