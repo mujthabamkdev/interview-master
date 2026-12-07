@@ -48,10 +48,43 @@ test('speech status discloses the authenticated audio destination and temporary 
   try {
     const response = await app.inject('/api/speech');
     assert.equal(response.statusCode, 200);
-    assert.deepEqual(response.json(), {
+    const { capabilities, ...legacy } = response.json();
+    assert.deepEqual(legacy, {
       ready: true, engine: 'whisper.cpp', destination: 'hosted', retention: 'temporary',
       message: 'Hosted speech is ready. Audio is sent to the authenticated companion and temporary files are removed after transcription.',
     });
+    assert.equal(capabilities.version, 'voice-capabilities-v1');
+    assert.equal(capabilities.transcription.state, 'ready');
+    assert.equal(capabilities.transcription.destination, 'hosted');
+    assert.equal(capabilities.native.state, 'unavailable');
+    assert.equal(capabilities.playback.engine, 'browser');
+    assert.match(capabilities.playback.reason, /requires.*browser speech voice/);
+  } finally { await app.close(); }
+});
+
+test('voice capabilities do not confuse warm-up, occupied services and unsupported hardware', async () => {
+  const app = Fastify();
+  let state: 'unsupported' | 'assets_missing' | 'warming' | 'busy' | 'ready' | 'unavailable' = 'unsupported';
+  let warmed = 0;
+  await registerSpeechRoutes(app, async () => ({ ready: false, state: 'assets_missing', engine: 'whisper.cpp', destination: 'companion', retention: 'temporary', message: 'Install local speech assets.', model: '/fixture/model' }), undefined,
+    () => ({ state, reason: `Fixture ${state}`, languages: ['en'], destination: 'companion' }), async () => { warmed++; state = 'warming'; return false; });
+  try {
+    for (const next of ['unsupported', 'assets_missing', 'warming', 'busy', 'ready', 'unavailable'] as const) {
+      state = next;
+      const result = (await app.inject('/api/speech')).json();
+      assert.equal(result.capabilities.native.state, next);
+      assert.equal(result.capabilities.transcription.state, 'assets_missing');
+      assert.equal(result.liveVoice, ['ready', 'warming'].includes(next) ? next : undefined);
+      assert.equal(warmed, 0, 'Reading service status must not start inference.');
+    }
+    for (const blocked of ['unsupported', 'assets_missing', 'busy'] as const) {
+      state = blocked;
+      assert.equal((await app.inject({ method: 'POST', url: '/api/speech/live-voice/retry' })).statusCode, 409);
+    }
+    state = 'unavailable';
+    assert.equal((await app.inject({ method: 'POST', url: '/api/speech/live-voice/retry' })).statusCode, 202);
+    assert.equal(warmed, 1);
+    assert.equal((await app.inject('/api/speech')).json().capabilities.native.state, 'warming');
   } finally { await app.close(); }
 });
 

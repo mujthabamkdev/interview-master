@@ -269,3 +269,34 @@
 @media (prefers-reduced-motion: reduce) {
   .candidate-caption.is-speaking .mic-wave > i { animation: none; transform: none; }
 }
+
+/* Deliberate text sessions share the room without requiring audio controls. */
+.text-drill-setup { margin-block: 1rem; }
+.text-drill-setup label { display: grid; gap: .5rem; font-weight: 600; }
+.text-drill-setup input { max-width: 8rem; padding: .65rem; font: inherit; }
+.text-drill-setup details, .text-drill-coaching { overflow-wrap: anywhere; }
+.text-drill-coaching article { border: 1px solid var(--border, #dedee3); border-radius: 12px; padding: 1rem; margin-block: 1rem; background: var(--surface, #fff); }
+.text-drill-coaching aside { border-inline-start: 3px solid #7c6aad; padding-inline-start: 1rem; margin-block-start: 1rem; }
+.text-drill-actions { display: flex; flex-wrap: wrap; gap: .6rem; width: 100%; min-width: 0; }
+.text-drill-actions p { flex-basis: 100%; margin: .3rem 0; }
+.text-drill-actions button { max-width: 100%; white-space: normal; }
+@media (max-width: 600px) { .text-drill-actions button { flex: 1 1 140px; } .text-drill-coaching article { padding: .75rem; } }
+
+.text-drill-setup select { min-width: 0; width: 100%; max-width: 100%; padding: .65rem; font: inherit; }
+
+/* Saved artifact evidence stays readable in both typed and guided rounds. */
+.attached-work-sample,.setup-work-sample-preview{min-width:0;padding:16px;border:1px solid var(--border,#ddd);border-radius:12px;margin:12px 0;background:var(--surface,#fff)}
+.work-sample-viewer,.question-work-sample-reference{min-width:0;overflow-wrap:anywhere}
+.work-sample-viewer pre{max-height:320px;max-width:100%;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:13px}
+.question-work-sample-reference{font-size:12px;color:var(--muted,#595959);border-left:2px solid var(--border,#ddd);padding-left:10px;margin:8px 0}
+.shared-workbench{display:grid;gap:10px;min-width:0}.shared-workbench textarea,.shared-workbench select{box-sizing:border-box;width:100%;min-width:0}.shared-workbench .button{justify-self:start;max-width:100%;white-space:normal}
+
+.packet-setup fieldset { min-width: 0; padding: 1rem; border: 1px solid var(--border, #d8dce3); border-radius: 12px; }
+.packet-setup label { display: grid; gap: .4rem; margin-block: .75rem; }
+.packet-setup input[type="checkbox"], .rehearsal-controls input[type="checkbox"] { width: auto; }
+.packet-setup .button-row, .rehearsal-controls .button-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; }
+.packet-context { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow: auto; }
+.packet-question { border-top: 1px solid var(--border, #d8dce3); padding-block: .5rem; }
+.rehearsal-controls video { display: block; width: min(100%, 480px); max-height: 320px; margin-block: .75rem; background: #111; }
+
+.question-work-sample-reference p { font-size: 14px; }

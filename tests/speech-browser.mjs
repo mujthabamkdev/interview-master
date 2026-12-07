@@ -103,6 +103,7 @@ try {
   localReady = true; // Simulate setup finishing after the workspace was loaded.
   await page.locator('.sidebar .settings-link').click();
   await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'AI & voice', exact: true }).click();
+  await page.getByText('Interview service', {exact:true}).click();
   const refreshedSpeech = page.waitForResponse(response => response.url() === base + '/api/speech');
   await page.getByRole('button', { name: 'Check connection', exact: true }).click();
   await refreshedSpeech;

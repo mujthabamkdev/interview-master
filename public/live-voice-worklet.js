@@ -14,6 +14,8 @@ class InterviewAudio extends AudioWorkletProcessor {
     this.outputIsActive = false;
     this.candidateSpeaking = false;
     this.outputTail = 0;
+    this.levelSamples = 0;
+    this.lastOutputLevel = 0;
     this.port.onmessage = ({ data }) => {
       if (data instanceof ArrayBuffer) {
         if (this.candidateSpeaking) return;
@@ -22,6 +24,11 @@ class InterviewAudio extends AudioWorkletProcessor {
           return;
         }
         this.playback.push(new Int16Array(data));
+      } else if (data.type === 'clear-playback') {
+        this.playback.length = 0;
+        this.playbackOffset = 0;
+        this.buffering = true;
+        this.outputTail = 0;
       } else if (data.type === 'mute') {
         this.muted = data.muted;
         if (this.muted) {
@@ -76,6 +83,15 @@ class InterviewAudio extends AudioWorkletProcessor {
     if (outputEnergy / speaker.length > .009 ** 2) this.outputTail = sampleRate * .18;
     else this.outputTail = Math.max(0, this.outputTail - speaker.length);
     const interviewerSpeaking = this.outputTail > 0;
+    // Report rendered PCM, not queued model audio. At most 25 level updates per
+    // second, with an immediate zero when playback is cleared or runs dry.
+    this.levelSamples += speaker.length;
+    const outputLevel = Math.min(1, Math.sqrt(outputEnergy / speaker.length) * 5);
+    if (this.levelSamples >= sampleRate / 25 || (this.lastOutputLevel > 0 && outputLevel === 0)) {
+      this.levelSamples = 0;
+      this.lastOutputLevel = outputLevel;
+      this.port.postMessage({ type: 'playback-level', level: outputLevel });
+    }
     if (candidateSpeaking !== this.inputIsActive || interviewerSpeaking !== this.outputIsActive) {
       this.inputIsActive = candidateSpeaking;
       this.outputIsActive = interviewerSpeaking;

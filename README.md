@@ -1,6 +1,6 @@
 # Interview Master
 
-A voice-first AI interview practice app built with Angular, TypeScript, and a local Fastify companion. Hear one question at a time, answer aloud, receive a follow-up after a quiet pause, and review feedback grounded in your answers. Typing is a recovery option when voice is unavailable or you choose **Voice isn’t working**.
+A voice-first AI interview practice app built with Angular, TypeScript, and a local Fastify companion. Hear one question at a time, answer aloud, receive a follow-up after a quiet pause, and review feedback grounded in your answers. Choose **Quick text drill** for an intentional written interview, or use typing recovery when voice is unavailable.
 
 ## Requirements
 
@@ -30,6 +30,14 @@ Choose **Unlock local workspace** to open this computer’s private workspace, o
 AI setup lives only in **Settings → AI & voice**: choose your provider, sign in with its CLI on the service computer, then select **Check selected AI**. That choice applies to the tutor and new interviews and is kept for the current browser tab. Resumed interviews retain their original provider.
 
 Completed rounds show a visual summary of saved scores, answer coverage and rubric levels when available. Examples, assessment evidence and transcript corrections remain available in expandable sections. Unscored answers are labeled rather than assigned a score.
+
+Choose **Quick text drill** in interview setup to practise without microphone or camera access. It defaults to five questions and allows one to ten before starting. The drill saves the confirmed target context and its version with the round; later profile edits do not rewrite it. Guided practice shows supported answer feedback and separately labeled coaching examples after submission or a skip. Strict mock withholds feedback and examples until you finish. After the selected questions, return to skipped questions or finish and open the usual saved report and linked correction. Drafts, pending answer retries and pauses survive reopening the saved session. AI failures retain answers without inventing a score.
+
+Before starting, create or select a named **reviewed target packet** with the role, company, date, resume/JD context, selected stages and saved work sample. Keep up to twenty editable, ordered questions and choose adaptive, candidate-authored or mixed practice. Each session/report retains its exact packet version and question source; later edits or deletion do not rewrite older sessions. Custom questions use guided/text practice and do not establish validated competency comparability. Earlier saved targets can also be reused.
+
+During a round, **Optional local candidate rehearsal** offers explicit camera recording with microphone inclusion chosen separately. Replay stays in the current tab, with five-minute/50 MiB limits; delete, pause or exit clears it. It is never uploaded or included in a report, backup or assessment. See [CR implementation and validation limits](docs/cr-implementation.md).
+
+Choose **Work sample discussion** to attach an exact saved code, written or diagram revision. Preview its content, hash and checks before starting, then explicitly save/share edits or select another saved revision during the interview. Unsaved edits stay private. Questions retain their original revision reference, while each answer preserves the saved artifact and checks used for its assessment, including after resume and encrypted restore. Browser reports, stale checks and restricted-container results are labeled separately. See [work sample deep dive](docs/work-sample-deep-dive.md).
 
 ## Adaptive interview and tutor flow
 
@@ -136,6 +144,12 @@ The application's data controls export/import an encrypted JSON backup using a s
 ## Optional live voice on Mac
 
 With `uv` and Python 3.12 installed on Apple Silicon, run `npm run setup:live-voice`, then restart the companion. Setup downloads about 5.5 GB of verified model files into `.data/live-voice` (or `INTERVIEW_DATA_DIR/live-voice`). Calls use PersonaPlex’s NATF1 female voice and local English speech recognition. No cloud model runs during the call, and only the transcript is saved. Use the microphone button to mute, **More call controls** to pause or switch to typing, and **End call** to save. Panels and work-sample discussions use guided voice.
+
+Existing installations must rerun setup for the local Smart Turn v3.2 end-of-turn detector (an additional 8.7 MB); incomplete or older installations stay unavailable until updated. The detector and caption rules allow extra time for unfinished thoughts. **Thinking time** holds the interviewer until you resume speaking or choose **Keep going**. See [continuous-call behavior and measured limits](docs/mc03-continuous-voice.md).
+
+Interview setup offers **Live voice**, **Guided voice** and **Quick text drill** using separate service and browser readiness checks. Microphone permission, an optional camera check and your speaker-tone confirmation are shown independently. Text drills request no media. Unsupported hardware, missing assets, warming and busy services have distinct recovery states.
+
+After a native call, the saved report offers an explicit **Review saved transcript** action with status, cancellation and safe retry. Supported feedback cites exact saved answers and opens source-linked correction practice. Recording availability is labelled separately. Transcript corrections supersede prior assessment while preserving saved work. See [the core implementation, tests and remaining device/calibration limits](docs/huru-core-implementation.md).
 
 ## Optional speech for guided rounds
 

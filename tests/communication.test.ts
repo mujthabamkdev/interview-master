@@ -61,3 +61,14 @@ test('older encrypted archives without P2 fields remain importable',async()=>{
  assert.equal((await f.call('GET','/api/profile')).json().name,'Older archive candidate');assert.deepEqual((await f.call('GET','/api/feedback')).json(),{packets:[],reflections:[]});assert.deepEqual((await f.call('GET','/api/communication')).json().reviews,[]);assert.deepEqual((await f.call('GET','/api/panels')).json().loops,[]);
  }finally{await f.close();}
 });
+
+test('optional delivery review requires adequate recognition and exact transcript evidence',async()=>{
+ const f=await fixture();try{
+ f.store.put(f.owner,'interviews','interview',completed());
+ const cue={kind:'organization',quote:'I chose expiry',note:'State the tradeoff after this decision.'};
+ assert.equal((await f.call('POST','/api/communication',{...review,deliveryReview:{recognitionQuality:'uncertain',cues:[cue]}})).statusCode,400);
+ assert.equal((await f.call('POST','/api/communication',{...review,deliveryReview:{recognitionQuality:'adequate',cues:[{...cue,quote:'fabricated'}]}})).statusCode,400);
+ assert.equal((await f.call('POST','/api/communication',{...review,deliveryReview:{recognitionQuality:'adequate',cues:[cue]}})).statusCode,200);
+ assert.deepEqual(f.store.list(f.owner,'learner-observations'),[]);
+ }finally{await f.close();}
+});

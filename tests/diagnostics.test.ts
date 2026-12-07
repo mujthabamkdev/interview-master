@@ -12,7 +12,7 @@ const competency = backend.competencies[0]!;
 const supported = (answer: string, score = 80, rawRubric?: unknown): ModelResult => {
   const rubric=rawRubric as {dimensions:{id:string}[]}|undefined,level=score>=75?3:1;
   const evidence=[{quote:answer,observation:'Exact candidate evidence in this deterministic fixture.'}];
-  return {question:'',done:true,assessment:{status:'assessed',score,confidence:'medium',strengths:['Names a concrete boundary.'],improvements:['Verify the recovery path.'],evidence,dimensionScores:rubric?.dimensions.map(dimension=>({dimensionId:dimension.id,level,evidence})),nextExercise:'Test the unknown outcome.',rubricVersion:'diagnostic-v1'}};
+  return {question:'',done:true,evaluator:{evaluator:'codex:deterministic-fixture',modelVersion:'deterministic-fixture'},assessment:{status:'assessed',score,confidence:'medium',strengths:['Names a concrete boundary.'],improvements:['Verify the recovery path.'],evidence,dimensionScores:rubric?.dimensions.map(dimension=>({dimensionId:dimension.id,level,evidence})),nextExercise:'Test the unknown outcome.',rubricVersion:'diagnostic-v1'}};
 };
 async function fixture(generate: AppOptions['generate'] = async input => supported(input.turns[0]!.answer!,80,input.assessmentContext?.rubric)) {
   const store = new VaultStore(':memory:', Buffer.alloc(32, 34));
@@ -521,4 +521,195 @@ test('a supported diagnostic gap launches an unseen linked retrieval and persist
     assert.deepEqual(restoredEvidence.backup, sourceEvidence.backup);
     assert.deepEqual(restoredEvidence.state.competencies, sourceEvidence.state.competencies);
   } finally { await f.close(); await target.close(); }
+});
+
+test('assessed saved correction updates its original objective and the next novel check across restore', async () => {
+  let calls=0;
+  const f=await fixture(async input=>supported(input.turns[0]!.answer!,++calls===1?40:85,input.assessmentContext?.rubric)), restored=await fixture();
+  try {
+    const diagnostic=await f.start();
+    const baseline=(await f.answer(diagnostic.checks[0].id)).json() as RecallCheck;
+    const original=f.store.list<LearningTask>(f.owner,'tasks').find(task=>task.targetObservationId===baseline.learnerObservationId)!;
+    const text='I now persist one stable key and reconcile the durable outcome before retrying.';
+    const artifact=(await f.call('POST','/api/practice/artifacts',{taskId:original.id,kind:'text',content:{text}})).json();
+    const review=await f.call('POST',`/api/practice/artifacts/${artifact.id}/review`,{requestId:'assessed-correction',competencyId:baseline.competencyId,assistance:'hint'});
+    assert.equal(review.statusCode,200,review.body);
+    const assessed=await f.answer(review.json().id,text,{assistance:'hint'});
+    assert.equal(assessed.json().status,'assessed',assessed.body);
+    const corrected=assessed.json() as RecallCheck;
+    const task=f.store.get<LearningTask>(f.owner,'tasks',original.id)!;
+    assert.equal(task.targetObservationId,baseline.learnerObservationId,'Preserve the original gap.');
+    assert.equal(task.targetAttemptId,corrected.learnerAttemptId,'The latest assessed correction is the next retest source.');
+    assert.equal(task.completed,false,'Assessment does not complete candidate work.');
+    assert.equal(f.store.list(f.owner,'tasks').length,1,'Do not spawn another objective for a revision of the same work.');
+    assert.ok((await f.call('GET','/api/learner-evidence')).json().state.competencies.every((item:any)=>item.mastery==='not-established'));
+    // User-marked completion is independent of the pending demonstration of competence.
+    f.store.put(f.owner,'tasks',task.id,{...task,completed:true});
+    const check=await f.call('POST','/api/retrieval',{requestId:'after-assessed-correction',competencyId:baseline.competencyId,targetObservationId:baseline.learnerObservationId});
+    assert.equal(check.statusCode,200,check.body);
+    assert.equal(check.json().targetObservationId,baseline.learnerObservationId);
+    assert.equal(check.json().retestOfAttemptId,corrected.learnerAttemptId);
+    assert.equal(check.json().requiresIndependent,true);
+    assert.equal(check.json().exposure,'unseen-bank-item');
+    const passphrase='assessed correction chain fixture';
+    const backup=(await f.call('POST','/api/export',{passphrase})).json();
+    const imported=await restored.call('POST','/api/import',{passphrase,backup});
+    assert.equal(imported.statusCode,200,imported.body);
+    assert.equal(restored.store.get<LearningTask>(restored.owner,'tasks',task.id)?.targetAttemptId,corrected.learnerAttemptId);
+    assert.equal(restored.store.get<RecallCheck>(restored.owner,'recall-checks',check.json().id)?.retestOfAttemptId,corrected.learnerAttemptId);
+  } finally {await f.close();await restored.close();}
+});
+
+test('exhausted or previously interviewed prompts cannot be issued as novel transfer checks', async () => {
+  for(const exposure of ['recall','interview'] as const){
+    const f=await fixture(async input=>supported(input.turns[0]!.answer!,40,input.assessmentContext?.rubric));
+    try {
+      const diagnostic=await f.start();
+      const baseline=(await f.answer(diagnostic.checks[0].id)).json() as RecallCheck;
+      if(exposure==='recall')for(const [index,question]of competency.questionPrompts.entries())f.store.put(f.owner,'recall-checks',`exposed-${index}`,{...baseline,id:`exposed-${index}`,itemId:`legacy-${index}`,question});
+      else f.store.put(f.owner,'interviews','earlier-exposure',{id:'earlier-exposure',provider:'codex',round:'technical',mode:'learn',durationMinutes:10,createdAt:'2026-01-01',updatedAt:'2026-01-01',status:'completed',integrity:[],profileSnapshot:f.profile,turns:competency.questionPrompts.map((question,index)=>({id:`exposure-${index}`,question:question.toUpperCase().replaceAll(' ','  '),at:'2026-01-01'}))});
+      const before=f.store.list(f.owner,'recall-checks').length;
+      const result=await f.call('POST','/api/retrieval',{requestId:`exhausted-${exposure}`,competencyId:baseline.competencyId});
+      assert.equal(result.statusCode,409,result.body);
+      assert.match(result.json().error,/no unseen question remains/i);
+      assert.equal(f.store.list(f.owner,'recall-checks').length,before,'No repeated transfer item is saved.');
+      const legacy={...baseline,id:'legacy-transfer',purpose:'retrieval' as const,status:'awaiting_answer' as const,answer:undefined,assessment:undefined,requiresIndependent:true,exposure:'repeated-item' as const};
+      f.store.put(f.owner,'recall-checks',legacy.id,legacy);
+      assert.equal((await f.answer(legacy.id)).statusCode,409,'Older restored repeated checks cannot bypass novelty.');
+    }finally{await f.close();}
+  }
+});
+
+test('a completed targeted report opens an assessed correction and a fresh linked retest', async () => {
+  const f=await fixture(async input=>input.turns.length?supported(input.turns.at(-1)!.answer!,40,input.assessmentContext?.rubric):{question:competency.questionPrompts[0]!,done:false,assessment:{status:'not_assessed',strengths:[],improvements:[],evidence:[],nextExercise:'',rubricVersion:'anchored-v1',reason:'No answer yet.'}});
+  const restored=await fixture();
+  try {
+    const start=await f.call('POST','/api/interviews',{provider:'codex',model:'requested-alias',round:'technical',mode:'exam',durationMinutes:10,textDrill:{questionCount:1}});
+    assert.equal(start.statusCode,200,start.body);
+    const interview=start.json();
+    const answered=await f.call('POST',`/api/interviews/${interview.id}/turn`,{turnId:interview.turns[0].id,answer:'I retry immediately without recording an idempotency boundary.'});
+    assert.equal(answered.statusCode,200,answered.body);
+    assert.equal(answered.json().interview.turns[0].assessment,undefined,'Exam feedback is withheld.');
+    assert.equal(f.store.list(f.owner,'tasks').length,0,'No practice objective leaks during the exam.');
+    const completed=await f.call('POST',`/api/interviews/${interview.id}/complete`,{});
+    assert.equal(completed.statusCode,200,completed.body);
+    const turn=completed.json().turns[0];
+    assert.equal(turn.assessmentEvaluator.modelVersion,'deterministic-fixture','Keep resolved adapter identity rather than requested alias.');
+    assert.equal(turn.assessmentTarget.exposure,'novel');
+    const task=f.store.list<LearningTask>(f.owner,'tasks').find(item=>item.sessionId===interview.id)!;
+    assert.ok(task.targetObservationId&&task.targetAttemptId&&task.competencyId);
+    const memory=(await f.call('GET','/api/learning-plan')).json().memory;
+    assert.ok(memory.observations.some((item:any)=>item.source.sessionId===interview.id&&item.source.observationId===task.targetObservationId));
+    const text='I would persist a stable retry identity before dispatch.';
+    const artifact=(await f.call('POST','/api/practice/artifacts',{taskId:task.id,kind:'text',content:{text}})).json();
+    const review=await f.call('POST',`/api/practice/artifacts/${artifact.id}/review`,{requestId:'report-correction',competencyId:task.competencyId,assistance:'hint'});
+    assert.equal(review.statusCode,200,review.body);
+    const correction=await f.answer(review.json().id,text,{assistance:'hint'});
+    assert.equal(correction.json().status,'assessed',correction.body);
+    const current=f.store.get<LearningTask>(f.owner,'tasks',task.id)!;
+    assert.equal(current.targetAttemptId,correction.json().learnerAttemptId);
+    assert.equal(f.store.list(f.owner,'tasks').length,1);
+    const retest=await f.call('POST','/api/retrieval',{requestId:'report-transfer',competencyId:task.competencyId,targetObservationId:task.targetObservationId});
+    assert.equal(retest.statusCode,200,retest.body);
+    assert.equal(retest.json().retestOfAttemptId,correction.json().learnerAttemptId);
+    assert.notEqual(retest.json().question,turn.question);
+    assert.equal((await f.call('POST',`/api/retrieval/${retest.json().id}/reveal`,{})).statusCode,409);
+    const transferred=await f.answer(retest.json().id,'I persist the same idempotency boundary and reconcile the unknown outcome.');
+    assert.equal(transferred.json().status,'assessed',transferred.body);
+    const original=f.store.get<any>(f.owner,'learner-observations',task.targetObservationId!)!;
+    const revised=f.store.get<any>(f.owner,'learner-attempts',correction.json().learnerAttemptId)!;
+    const tested=f.store.get<any>(f.owner,'learner-attempts',transferred.json().learnerAttemptId)!;
+    assert.equal(revised.identity.difficultyId,original.identity.difficultyId);
+    assert.equal(tested.identity.difficultyId,original.identity.difficultyId);
+    assert.equal(tested.retestOfAttemptId,revised.id);
+    const passphrase='completed report correction fixture';
+    const backup=(await f.call('POST','/api/export',{passphrase})).json();
+    const imported=await restored.call('POST','/api/import',{passphrase,backup});
+    assert.equal(imported.statusCode,200,imported.body);
+    const saved=(await restored.call('GET',`/api/interviews/${interview.id}`)).json();
+    assert.deepEqual(saved.turns[0].assessmentTarget,turn.assessmentTarget);
+    assert.deepEqual(saved.turns[0].assessmentEvaluator,turn.assessmentEvaluator);
+    assert.equal(restored.store.get<LearningTask>(restored.owner,'tasks',task.id)?.targetAttemptId,current.targetAttemptId);
+  }finally{await f.close();await restored.close();}
+});
+
+test('a direct interview-gap retest preserves difficulty before any saved correction',async()=>{
+  const f=await fixture(async input=>input.turns.length?supported(input.turns.at(-1)!.answer!,40,input.assessmentContext?.rubric):{question:competency.questionPrompts[0]!,done:false,assessment:{status:'not_assessed',strengths:[],improvements:[],evidence:[],nextExercise:'',rubricVersion:'anchored-v1',reason:'No answer yet.'}});
+  try{
+    const start=await f.call('POST','/api/interviews',{provider:'codex',round:'technical',mode:'exam',durationMinutes:10,textDrill:{questionCount:1}});
+    const interview=start.json();
+    assert.equal((await f.call('POST',`/api/interviews/${interview.id}/turn`,{answer:'I retry without persisting a stable identity.'})).statusCode,200);
+    assert.equal((await f.call('POST',`/api/interviews/${interview.id}/complete`,{})).statusCode,200);
+    const task=f.store.list<LearningTask>(f.owner,'tasks').find(item=>item.sessionId===interview.id)!;
+    const baseline=f.store.get<any>(f.owner,'learner-attempts',task.targetAttemptId!)!;
+    const check=await f.recall('direct-report-gap',task.competencyId!);
+    assert.equal(check.difficultyId,baseline.identity.difficultyId);
+    const answered=await f.answer(check.id);
+    assert.equal(answered.json().status,'assessed',answered.body);
+    const attempt=f.store.get<any>(f.owner,'learner-attempts',answered.json().learnerAttemptId)!;
+    assert.equal(attempt.identity.difficultyId,baseline.identity.difficultyId);
+    assert.equal(attempt.retestOfAttemptId,baseline.id);
+  }finally{await f.close();}
+});
+
+test('legacy content snapshots restore without a rubric and cannot be silently regraded',async()=>{
+  let calls=0;
+  const source=await fixture(async()=>{calls++;return {question:competency.questionPrompts[0]!,done:false,assessment:{status:'not_assessed',strengths:[],improvements:[],evidence:[],nextExercise:'',rubricVersion:'anchored-v1',reason:'No answer yet.'}};}),restored=await fixture(async()=>{calls++;throw new Error('A missing historical rubric must stop before evaluation.');});
+  try{
+    const created=await source.call('POST','/api/interviews',{provider:'codex',round:'technical',mode:'learn',durationMinutes:10,textDrill:{questionCount:1}});
+    assert.equal(created.statusCode,200,created.body);
+    const legacy=created.json();
+    for(const pack of legacy.contentSnapshot.packs)for(const item of pack.competencies)delete item.rubric;
+    source.store.put(source.owner,'interviews',legacy.id,legacy);
+    const passphrase='legacy rubric snapshot fixture';
+    const exported=await source.call('POST','/api/export',{passphrase});
+    assert.equal(exported.statusCode,200,exported.body);
+    const imported=await restored.call('POST','/api/import',{passphrase,backup:exported.json()});
+    assert.equal(imported.statusCode,200,imported.body);
+    const response=await restored.call('POST',`/api/interviews/${legacy.id}/turn`,{answer:'Keep this older answer without changing its evaluation basis.'});
+    assert.equal(response.statusCode,409,response.body);
+    assert.match(response.json().error,/original competency rubric is unavailable/i);
+    assert.equal(response.json().interview.turns[0].assessment.status,'not_assessed');
+    assert.equal(response.json().interview.turns[0].answer,'Keep this older answer without changing its evaluation basis.');
+    assert.equal(calls,1,'Do not evaluate an old answer against the current catalog.');
+  }finally{await source.close();await restored.close();}
+});
+
+test('successful novel linked retest resolves only its original gap and stops selecting that task',async()=>{
+ let calls=0;
+ const f=await fixture(async input=>{const result=supported(input.turns[0]!.answer!,++calls===1?35:100,input.assessmentContext?.rubric);result.assessment.confidence='high';return result;});
+ try{
+  const diagnostic=await f.start(),baseline=(await f.answer(diagnostic.checks[0].id)).json() as RecallCheck;
+  const task=f.store.list<LearningTask>(f.owner,'tasks').find(item=>item.targetObservationId===baseline.learnerObservationId)!;
+  const text='I reconcile the persisted operation before another retry.';
+  const artifact=(await f.call('POST','/api/practice/artifacts',{taskId:task.id,kind:'text',content:{text}})).json();
+  const review=(await f.call('POST',`/api/practice/artifacts/${artifact.id}/review`,{requestId:'resolve-correction',competencyId:baseline.competencyId,assistance:'hint'})).json();
+  const correction=(await f.answer(review.id,text,{assistance:'hint'})).json();
+  const check=await f.call('POST','/api/retrieval',{requestId:'resolve-transfer',competencyId:baseline.competencyId,targetObservationId:baseline.learnerObservationId});
+  assert.equal(check.statusCode,200,check.body);
+  const successful=await f.answer(check.json().id);assert.equal(successful.statusCode,200,successful.body);
+  const evidence=(await f.call('GET','/api/learner-evidence')).json().backup;
+  const {linkedRetestState}=await import('../server/learning.js');
+  assert.deepEqual(linkedRetestState(evidence,baseline.learnerObservationId!),{status:'resolved',correctionAttemptId:correction.learnerAttemptId,retestAttemptId:successful.json().learnerAttemptId});
+  const next=await f.call('POST','/api/retrieval',{requestId:'after-resolution',competencyId:baseline.competencyId});
+  assert.equal(next.statusCode,200,next.body);assert.equal(next.json().targetObservationId,undefined);assert.equal(next.json().requiresIndependent,undefined);
+  const preserved=f.store.get<LearningTask>(f.owner,'tasks',task.id)!;assert.equal(preserved.completed,false);assert.equal(preserved.targetObservationId,baseline.learnerObservationId);
+ }finally{await f.close();}
+});
+
+test('latest assessed correction follows saved chronology across artifact kinds',async()=>{
+ const f=await fixture(async input=>supported(input.turns[0]!.answer!,40,input.assessmentContext?.rubric));
+ try{
+  const diagnostic=await f.start(),baseline=(await f.answer(diagnostic.checks[0].id)).json() as RecallCheck;
+  const task=f.store.list<LearningTask>(f.owner,'tasks').find(item=>item.targetObservationId===baseline.learnerObservationId)!;
+  let last:any;
+  for(const [index,kind]of ['code','code','text'].entries()){
+   const content=kind==='code'?{code:`const boundary = ${index};`}:{text:'I reconcile the saved outcome before retrying.'};
+   const artifact=(await f.call('POST','/api/practice/artifacts',{taskId:task.id,kind,content})).json();
+   f.store.put(f.owner,'artifacts',artifact.id,{...artifact,createdAt:`2026-01-0${index+1}`});
+   const review=await f.call('POST',`/api/practice/artifacts/${artifact.id}/review`,{requestId:`cross-kind-${index}`,competencyId:baseline.competencyId,assistance:'hint'});assert.equal(review.statusCode,200,review.body);
+   last=(await f.answer(review.json().id,kind==='code'?content.code!:content.text!,{assistance:'hint'})).json();
+  }
+  assert.equal(f.store.get<LearningTask>(f.owner,'tasks',task.id)?.targetAttemptId,last.learnerAttemptId);
+ }finally{await f.close();}
 });

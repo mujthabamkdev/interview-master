@@ -133,6 +133,8 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
         <label>Reviewer display name <input [(ngModel)]="reviewDisplayName" maxlength="120"></label>
         <label>Review dimension <select [(ngModel)]="reviewDimension"><option value="correctness">Correctness</option><option value="reasoning">Reasoning</option><option value="communication">Communication</option><option value="tradeoffs">Tradeoffs</option></select></label>
         <label>Rubric comment <textarea [(ngModel)]="reviewComment" maxlength="4000" rows="3"></textarea></label>
+        <label>Exact quote supporting your comment <textarea [(ngModel)]="reviewQuote" maxlength="2000" rows="2"></textarea></label>
+        <p class="source-note">Quote only the selected answer or artifact. Leave blank for an opinion without quoted evidence.</p>
         <label class="consent"><input type="checkbox" [(ngModel)]="reviewConsent"> I consent to saving this attributed comment for the packet owner.</label>
         <button type="button" [disabled]="busy || !reviewConsent || !reviewDisplayName.trim() || !reviewComment.trim()" (click)="submitReviewerComment()">Submit rubric comment</button>
         <div *ngFor="let entry of review.comments" class="evidence-row"><strong>{{dimensionName(entry.dimension)}}</strong><p>{{entry.comment}}</p><p class="source-note">{{entry.displayName || entry.source}} · {{entry.createdAt | date:'medium'}}</p></div>
@@ -153,6 +155,14 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
       <label>Reviewed transcript <textarea [(ngModel)]="correctedTranscript" maxlength="18000" rows="4"></textarea></label>
       <label>Technical vocabulary and code-switch notes <textarea [(ngModel)]="vocabulary" maxlength="2000" rows="2"></textarea></label>
       <label>Your communication comfort <select [(ngModel)]="clarity"><option value="unsure">Unsure</option><option value="needs-practice">Needs practice</option><option value="comfortable">Comfortable</option></select></label>
+      <label class="consent"><input type="checkbox" [(ngModel)]="deliverySelected"> Add my own delivery note</label>
+      <ng-container *ngIf="deliverySelected">
+        <p>{{communication?.coverage?.delivery}}</p>
+        <label class="consent"><input type="checkbox" [(ngModel)]="recognitionAdequate"> I reviewed the transcript and its recognition is adequate for this note.</label>
+        <label>Delivery focus <select [(ngModel)]="deliveryKind"><option value="organization">Answer organization</option><option value="self-reported-interruption">My reported interruption</option><option value="playback-request">Passage I want to revisit</option></select></label>
+        <label>Exact transcript quote <textarea [(ngModel)]="deliveryQuote" maxlength="2000" rows="2"></textarea></label>
+        <label>My actionable note <textarea [(ngModel)]="deliveryNote" maxlength="2000" rows="2"></textarea></label>
+      </ng-container>
       <button type="button" [disabled]="busy || !selectedAnswer || !correctedTranscript.trim()" (click)="saveCommunication()">Save my language review</button>
       <p>This review does not change assessment or mastery. To invalidate an inaccurate assessment, use the report correction control.</p>
       <p *ngIf="!communication?.reviews?.length" class="source-note">No communication reviews yet.</p>
@@ -160,6 +170,7 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
         <h3>English review</h3><p class="source-note">Candidate-reviewed · {{review.at | date:'medium'}} · {{sourceTitle(review.interviewId)}}</p>
         <p>{{sourceQuestion(review.interviewId, review.turnId)}}</p><blockquote>{{review.correctedTranscript}}</blockquote>
         <dl class="evidence-facts"><div><dt>Your communication comfort</dt><dd>{{comfortName(review.clarity)}}</dd></div><div><dt>Your vocabulary and code-switch notes</dt><dd>{{review.vocabulary || 'None recorded.'}}</dd></div></dl>
+        <div *ngFor="let cue of review.deliveryReview?.cues" class="evidence-row"><blockquote>{{cue.quote}}</blockquote><p>{{cue.note}}</p><p class="source-note">Your delivery note · Audio timing unavailable · Does not change competence scores.</p></div>
         <button class="destructive" type="button" [disabled]="busy" (click)="act('/api/communication/'+review.id,undefined,'DELETE')">Delete review</button>
       </article>
     </section>
@@ -199,8 +210,10 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
     <p>Create a private packet from one answer, then grant reviewer access. Nothing is public. Revoking clears packet content, but cannot recall manually shared copies.</p>
     <p *ngIf="interviewId" class="source-note">Showing packets for {{sourceTitle(interviewId)}}.</p>
     <label>Report <select aria-label="Report" [(ngModel)]="packetSource" (ngModelChange)="resetPacketAnswer()"><option value="">Choose a completed report</option><option *ngFor="let session of reportSessions" [value]="session.id">{{session.title}} — {{session.date}}</option></select></label>
-    <label>Answer to include <select aria-label="Answer to include" [(ngModel)]="packetTurn" (ngModelChange)="packetConsent = false" [disabled]="!packetSource"><option value="">Choose one answer</option><option *ngFor="let source of packetAnswers" [value]="source.id">{{source.question}}</option></select></label>
+    <label>Answer to include <select aria-label="Answer to include" [(ngModel)]="packetTurn" (ngModelChange)="packetConsent = false; packetExcerpt = ''" [disabled]="!packetSource"><option value="">Choose one answer</option><option *ngFor="let source of packetAnswers" [value]="source.id">{{source.question}}</option></select></label>
     <div *ngIf="selectedPacketAnswer as source" class="evidence-row"><h3>Answer preview</h3><p>{{source.question}}</p><blockquote>{{source.answer}}</blockquote><p class="source-note">The packet saves the reviewed transcript when a report correction exists.</p></div>
+    <label>Share only this exact excerpt (optional)<textarea [(ngModel)]="packetExcerpt" (ngModelChange)="packetConsent = false" maxlength="18000" rows="3"></textarea></label>
+    <p class="source-note">Leave blank to include the full selected answer. An excerpt must appear exactly in the reviewed answer above.</p>
     <label class="consent"><input type="checkbox" [(ngModel)]="packetConsent"> I consent to creating this selected local packet.</label>
     <button type="button" [disabled]="busy || !packetConsent || !selectedPacketAnswer" (click)="savePacket()">Create selected packet</button>
     <p *ngIf="!reportPackets.length" class="source-note">No packets yet. Creating one does not send it.</p>
@@ -244,6 +257,9 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
       </div>
       <div *ngFor="let entry of packet.comments" class="evidence-row">
         <strong>{{dimensionName(entry.dimension)}}</strong><p>{{entry.comment}}</p><p class="source-note">Reviewer: {{entry.source}} · {{entry.createdAt | date:'medium'}}</p><p>How feedback was obtained: {{entry.disclosure}}</p>
+        <blockquote *ngIf="entry.evidence">{{entry.evidence.quote}}</blockquote>
+        <p *ngIf="entry.candidateFeedback" class="source-note">Your feedback: {{entry.candidateFeedback.usefulness}}{{entry.candidateFeedback.disputed ? ' · Disputed' : ''}} {{entry.candidateFeedback.reason || ''}}</p>
+        <div class="tool-nav"><button type="button" [disabled]="busy" (click)="rateFeedback(packet.id,entry.id,'useful',undefined)">Useful</button><button type="button" [disabled]="busy" (click)="rateFeedback(packet.id,entry.id,'not-useful',undefined)">Not useful</button><button type="button" [disabled]="busy" (click)="rateFeedback(packet.id,entry.id,undefined,!entry.candidateFeedback?.disputed)">{{entry.candidateFeedback?.disputed ? 'Clear dispute' : 'Dispute feedback'}}</button></div>
         <p *ngIf="entry.reported" class="limitations">Flagged by you as inappropriate.</p>
         <button type="button" [disabled]="busy || entry.reported" (click)="act('/api/feedback/packets/'+packet.id+'/comments/'+entry.id+'/report',{reason:'Candidate flagged this comment as inappropriate.'})">Flag inappropriate feedback</button>
       </div>
@@ -274,6 +290,7 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
 })
 export class ExpansionComponent implements OnInit, OnChanges {
   private static nextId = 0;
+  private workspaceGeneration = 0;
   readonly titleId = 'expansion-title-' + ExpansionComponent.nextId++;
   @Input() token = '';
   @Input() api = '';
@@ -299,12 +316,13 @@ export class ExpansionComponent implements OnInit, OnChanges {
   busy = false; message = ''; panels: PanelLoop[] = []; feedback: FeedbackState = {packets: [], reflections: []}; communication: any; operations: any;
   goalReview?:{id:string;expectedGoal:string;proposedGoal:string;reflectionUpdatedAt:string};
   reviewerCode='';reviewReference='';recipientReview:any;private recipientPath='';
-  reviewDisplayName='';reviewDimension='reasoning';reviewComment='';reviewConsent=false;private commentRequestId='';private commentRequestBody='';
+  reviewDisplayName='';reviewDimension='reasoning';reviewComment='';reviewQuote='';reviewConsent=false;private commentRequestId='';private commentRequestBody='';
   grantForms:Record<string,{reviewerCode:string;hours:number;consent:boolean}>={};packetGrants:Record<string,any[]>={};
   grantForm(id:string){return this.grantForms[id]??= {reviewerCode:'',hours:24,consent:false};}
   validGrantHours(id:string){const hours=this.grantForm(id).hours;return Number.isInteger(hours)&&hours>=1&&hours<=168;}
   panelTitle = 'My panel rehearsal'; panelSession = ''; fatigue = 0; timeManagement = '';
   communicationSource = ''; correctedTranscript = ''; vocabulary = ''; clarity = 'unsure';
+  deliverySelected=false;recognitionAdequate=false;deliveryKind='organization';deliveryQuote='';deliveryNote='';packetExcerpt='';
   packetSource = ''; packetTurn = ''; packetConsent = false; reviewer = ''; disclosure = ''; dimension = 'reasoning'; comment = '';
   unexpectedTopics = ''; difficultMoments = ''; goals = ''; reflectionConsent = false; editingReflection = '';
 
@@ -333,7 +351,15 @@ export class ExpansionComponent implements OnInit, OnChanges {
 
   ngOnInit() { void this.refresh(); }
   ngOnChanges(changes: SimpleChanges) {
-    if(changes['token']){this.goalReview=undefined;this.reviewerCode='';this.reviewReference='';this.clearRecipientReview();this.reviewDisplayName='';this.reviewComment='';this.grantForms={};this.packetGrants={};}
+    if(changes['token']){
+      const generation=++this.workspaceGeneration;
+      this.busy=false;this.message='';this.panels=[];this.feedback={packets:[],reflections:[]};this.communication=undefined;this.operations=undefined;
+      this.goalReview=undefined;this.reviewerCode='';this.reviewReference='';this.clearRecipientReview();this.reviewDisplayName='';this.reviewComment='';this.reviewDimension='reasoning';this.grantForms={};this.packetGrants={};this.packetTool={};
+      this.communicationSource='';this.resetCommunicationDraft();this.deliveryKind='organization';this.packetSource='';this.resetPacketAnswer();this.reviewer='';this.disclosure='';this.comment='';this.newReflection();
+      this.panelTitle='My panel rehearsal';this.panelSession='';this.fatigue=0;this.timeManagement='';
+      if(!changes['sessions'])this.sessions=[];if(!changes['learningPlan'])this.learningPlan=undefined;if(!changes['stories'])this.stories=[];
+      if(this.token)void Promise.resolve().then(()=>{if(generation===this.workspaceGeneration)return this.refresh();});
+    }
     if (changes['area'] || changes['interviewId']) { this.packetSource = ''; this.resetPacketAnswer(); this.reviewer = ''; this.disclosure = ''; this.comment = ''; }
   }
   isCompletedSession(id:string){return this.sessions.some(session=>session.id===id);}
@@ -343,8 +369,8 @@ export class ExpansionComponent implements OnInit, OnChanges {
   sourceTitle(id: string) { const session = this.sessions.find(item => item.id === id); return session ? session.title + (session.date ? ' — ' + session.date : '') : 'Source interview is not available in this view'; }
   sourceTitles(ids: string[]) { return ids.map(id => this.sourceTitle(id)).join('; '); }
   sourceQuestion(interviewId: string, turnId: string) { return this.sessions.find(item => item.id === interviewId)?.turns?.find((turn: any) => turn.id === turnId)?.question || 'Source answer is not available in this view.'; }
-  resetCommunicationDraft() { this.correctedTranscript = ''; this.vocabulary = ''; this.clarity = 'unsure'; }
-  resetPacketAnswer() { this.packetTurn = ''; this.packetConsent = false; }
+  resetCommunicationDraft() { this.correctedTranscript = ''; this.vocabulary = ''; this.clarity = 'unsure';this.deliverySelected=false;this.recognitionAdequate=false;this.deliveryQuote='';this.deliveryNote=''; }
+  resetPacketAnswer() { this.packetTurn = ''; this.packetConsent = false;this.packetExcerpt=''; }
   artifactPreview(packet: FeedbackPacket) {
     const artifact = packet.snapshot?.artifact;
     if (!artifact) return '';
@@ -358,62 +384,63 @@ export class ExpansionComponent implements OnInit, OnChanges {
   }
 
   async request(path: string, body?: unknown, method = 'GET') {
-    const token=this.token;
+    const token=this.token,generation=this.workspaceGeneration;
     const response = await fetch(this.api + path, {method, headers: {Authorization: 'Bearer ' + this.token, ...(body === undefined ? {} : {'Content-Type': 'application/json'})}, ...(body === undefined ? {} : {body: JSON.stringify(body)})});
     const result = await response.json();
-    if(token!==this.token)throw new Error('Workspace changed. This response was discarded.');
+    if(token!==this.token||generation!==this.workspaceGeneration)throw new Error('Workspace changed. This response was discarded.');
     if (!response.ok) throw Object.assign(new Error(result.error || 'Request failed.'),{status:response.status});
     return result;
   }
   async refresh() {
-    if (this.busy) return;
-    this.busy = true; const token = this.token;
+    if (this.busy || !this.token) return;
+    this.busy = true; const token = this.token,generation=this.workspaceGeneration;
     try {
       const results = await Promise.all(['/api/panels', '/api/feedback', '/api/communication', '/api/operations'].map(path => this.request(path)));
-      if (this.token !== token) return;
+      if (this.token !== token||generation!==this.workspaceGeneration) return;
       this.panels = results[0].loops; this.feedback = results[1]; this.communication = results[2]; this.operations = results[3]; this.message = 'Saved work refreshed.';
-    } catch (error) { this.message = (error as Error).message; } finally { this.busy = false; }
+    } catch (error) { if(generation!==this.workspaceGeneration)return false;this.message = (error as Error).message; } finally { if(generation===this.workspaceGeneration)this.busy = false; }
   }
   async act(path: string, body?: unknown, method = 'POST') {
     if (this.busy) return false;
-    this.busy = true;
-    try { await this.request(path, body, method); this.changed.emit(); this.busy = false; await this.refresh(); return true; }
-    catch (error) { this.message = (error as Error).message; return false; } finally { this.busy = false; }
+    this.busy = true;const generation=this.workspaceGeneration;
+    try { await this.request(path, body, method); this.changed.emit(); if(generation!==this.workspaceGeneration)return false;this.busy = false; await this.refresh(); return generation===this.workspaceGeneration; }
+    catch (error) { if(generation!==this.workspaceGeneration)return false;this.message = (error as Error).message; return false; } finally { if(generation===this.workspaceGeneration)this.busy = false; }
   }
   async reviewProfileGoal(reflection:CandidateReflection){
-    if(this.busy)return;this.busy=true;this.goalReview=undefined;
+    if(this.busy)return;this.busy=true;const generation=this.workspaceGeneration;this.goalReview=undefined;
     try{const profile=await this.request('/api/profile');this.goalReview={id:reflection.id,expectedGoal:profile.goal,proposedGoal:reflection.goals,reflectionUpdatedAt:reflection.updatedAt};this.message='Review the current and proposed goals before confirming.';}
-    catch(error){this.message=(error as Error).message;}finally{this.busy=false;}
+    catch(error){if(generation!==this.workspaceGeneration)return;this.message=(error as Error).message;}finally{if(generation===this.workspaceGeneration)this.busy=false;}
   }
   async applyProfileGoal(){const review=this.goalReview;if(!review)return;const saved=await this.act('/api/feedback/reflections/'+encodeURIComponent(review.id)+'/apply-goal',{consent:true,expectedGoal:review.expectedGoal,reflectionUpdatedAt:review.reflectionUpdatedAt,reflectionGoal:review.proposedGoal});if(saved){this.goalReview=undefined;this.message='Profile goal replaced with your reflection wording.';}}
-  async loadReviewerCode(){if(this.busy)return;this.busy=true;try{this.reviewerCode=(await this.request('/api/feedback/reviewer-code')).code;this.message='Share this code with the packet owner to request access.';}catch(error){this.message=(error as Error).message;}finally{this.busy=false;}}
-  async loadReviewerGrants(packetId:string){if(this.busy)return;this.busy=true;try{const result=await this.request('/api/feedback/packets/'+encodeURIComponent(packetId)+'/grants');this.packetGrants[packetId]=result.grants;}catch(error){this.message=(error as Error).message;}finally{this.busy=false;}}
+  async loadReviewerCode(){if(this.busy)return;this.busy=true;const generation=this.workspaceGeneration;try{this.reviewerCode=(await this.request('/api/feedback/reviewer-code')).code;this.message='Share this code with the packet owner to request access.';}catch(error){if(generation!==this.workspaceGeneration)return;this.message=(error as Error).message;}finally{if(generation===this.workspaceGeneration)this.busy=false;}}
+  async loadReviewerGrants(packetId:string){if(this.busy)return;this.busy=true;const generation=this.workspaceGeneration;try{const result=await this.request('/api/feedback/packets/'+encodeURIComponent(packetId)+'/grants');this.packetGrants[packetId]=result.grants;}catch(error){if(generation!==this.workspaceGeneration)return;this.message=(error as Error).message;}finally{if(generation===this.workspaceGeneration)this.busy=false;}}
   async createReviewerGrant(packetId:string){
-    const form=this.grantForm(packetId);if(this.busy||!form.consent||!this.validGrantHours(packetId)||!form.reviewerCode.trim())return;this.busy=true;
+    const form=this.grantForm(packetId);if(this.busy||!form.consent||!this.validGrantHours(packetId)||!form.reviewerCode.trim())return;this.busy=true;const generation=this.workspaceGeneration;
     try{const grant=await this.request('/api/feedback/packets/'+encodeURIComponent(packetId)+'/grants',{consent:true,reviewerCode:form.reviewerCode.trim(),expiresInHours:form.hours},'POST');this.packetGrants[packetId]=[...(this.packetGrants[packetId]||[]).filter(item=>item.id!==grant.id),grant];form.consent=false;this.message='Reviewer access granted. The reference contains identifiers only; the recipient must sign in.';}
-    catch(error){this.message=(error as Error).message;}finally{this.busy=false;}
+    catch(error){if(generation!==this.workspaceGeneration)return;this.message=(error as Error).message;}finally{if(generation===this.workspaceGeneration)this.busy=false;}
   }
-  async revokeReviewerGrant(packetId:string,grantId:string){if(this.busy)return;this.busy=true;try{await this.request('/api/feedback/packets/'+encodeURIComponent(packetId)+'/grants/'+encodeURIComponent(grantId),undefined,'DELETE');this.packetGrants[packetId]=(this.packetGrants[packetId]||[]).map(item=>item.id===grantId?{...item,revokedAt:new Date().toISOString()}:item);this.message='Reviewer access revoked.';}catch(error){this.message=(error as Error).message;}finally{this.busy=false;}}
-  clearRecipientReview(){this.recipientReview=undefined;this.recipientPath='';this.reviewConsent=false;this.commentRequestId='';this.commentRequestBody='';}
+  async revokeReviewerGrant(packetId:string,grantId:string){if(this.busy)return;this.busy=true;const generation=this.workspaceGeneration;try{await this.request('/api/feedback/packets/'+encodeURIComponent(packetId)+'/grants/'+encodeURIComponent(grantId),undefined,'DELETE');this.packetGrants[packetId]=(this.packetGrants[packetId]||[]).map(item=>item.id===grantId?{...item,revokedAt:new Date().toISOString()}:item);this.message='Reviewer access revoked.';}catch(error){if(generation!==this.workspaceGeneration)return;this.message=(error as Error).message;}finally{if(generation===this.workspaceGeneration)this.busy=false;}}
+  clearRecipientReview(){this.recipientReview=undefined;this.recipientPath='';this.reviewConsent=false;this.reviewQuote='';this.commentRequestId='';this.commentRequestBody='';}
   private decodedReviewPath(){
     const reference=this.reviewReference.trim();if(!/^[A-Za-z0-9_-]{1,2000}$/.test(reference))throw new Error('Enter a valid review reference.');
     let value:any;try{value=JSON.parse(atob(reference.replace(/-/g,'+').replace(/_/g,'/')));}catch{throw new Error('The review reference could not be read.');}
     if(value?.v!==1||Object.keys(value).sort().join(',')!=='grant,issuer,packet,v'||!['issuer','packet','grant'].every(key=>typeof value[key]==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(value[key])))throw new Error('The review reference is invalid.');
     return '/api/feedback/review/'+[value.issuer,value.packet,value.grant].map(encodeURIComponent).join('/');
   }
-  async loadRecipientReview(){if(this.busy)return;this.busy=true;this.recipientReview=undefined;const reference=this.reviewReference;try{const path=this.decodedReviewPath();const result=await this.request(path);if(reference!==this.reviewReference)return;this.recipientPath=path;this.recipientReview=result;this.reviewConsent=false;this.message='Selected material loaded for authenticated review.';}catch(error){this.message=(error as Error).message;}finally{this.busy=false;}}
+  async loadRecipientReview(){if(this.busy)return;this.busy=true;const generation=this.workspaceGeneration;this.recipientReview=undefined;const reference=this.reviewReference;try{const path=this.decodedReviewPath();const result=await this.request(path);if(reference!==this.reviewReference)return;this.recipientPath=path;this.recipientReview=result;this.reviewConsent=false;this.message='Selected material loaded for authenticated review.';}catch(error){if(generation!==this.workspaceGeneration)return;this.message=(error as Error).message;}finally{if(generation===this.workspaceGeneration)this.busy=false;}}
   async submitReviewerComment(){
     if(this.busy||!this.recipientReview||!this.recipientPath||!this.reviewConsent||!this.reviewDisplayName.trim()||!this.reviewComment.trim())return;
-    this.busy=true;const path=this.recipientPath,reference=this.reviewReference;
-    const body={consent:true,dimension:this.reviewDimension,comment:this.reviewComment.trim(),displayName:this.reviewDisplayName.trim()};
+    this.busy=true;const generation=this.workspaceGeneration;const path=this.recipientPath,reference=this.reviewReference;
+    const body={consent:true,dimension:this.reviewDimension,comment:this.reviewComment.trim(),displayName:this.reviewDisplayName.trim(),...(this.reviewQuote.trim()?{evidence:{quote:this.reviewQuote.trim()}}:{})};
     const fingerprint=JSON.stringify([path,body]);if(fingerprint!==this.commentRequestBody){this.commentRequestBody=fingerprint;this.commentRequestId=crypto.randomUUID();}
     try{await this.request(path+'/comments',{...body,requestId:this.commentRequestId},'POST');if(reference!==this.reviewReference)return;this.reviewComment='';this.reviewConsent=false;this.commentRequestId='';this.commentRequestBody='';const updated=await this.request(path);if(reference!==this.reviewReference)return;this.recipientReview=updated;this.message='Attributed rubric comment saved.';}
-    catch(error){if([401,403,404].includes((error as Error & {status?:number}).status??0))this.clearRecipientReview();this.message=(error as Error).message;}finally{this.busy=false;}
+    catch(error){if(generation!==this.workspaceGeneration)return;if([401,403,404].includes((error as Error & {status?:number}).status??0))this.clearRecipientReview();this.message=(error as Error).message;}finally{if(generation===this.workspaceGeneration)this.busy=false;}
   }
-  saveCommunication() { const source = this.selectedAnswer; if (source && this.correctedTranscript.trim()) void this.act('/api/communication', {consent: true, interviewId: source.interviewId, turnId: source.id, language: 'en', correctedTranscript: this.correctedTranscript, vocabulary: this.vocabulary, clarity: this.clarity}); }
+  saveCommunication() { const source = this.selectedAnswer; if(this.deliverySelected&&(!this.recognitionAdequate||!this.deliveryQuote.trim()||!this.correctedTranscript.includes(this.deliveryQuote.trim())||!this.deliveryNote.trim())){this.message='Review recognition and provide an exact transcript quote and actionable note.';return;} if (source && this.correctedTranscript.trim()) void this.act('/api/communication', {consent: true, interviewId: source.interviewId, turnId: source.id, language: 'en', correctedTranscript: this.correctedTranscript, vocabulary: this.vocabulary, clarity: this.clarity,...(this.deliverySelected?{deliveryReview:{recognitionQuality:'adequate',cues:[{kind:this.deliveryKind,quote:this.deliveryQuote.trim(),note:this.deliveryNote.trim()}]}}:{})}); }
+  rateFeedback(packetId:string,commentId:string,usefulness:string|undefined,disputed:boolean|undefined){const prior=this.feedback.packets.find(packet=>packet.id===packetId)?.comments.find(comment=>comment.id===commentId)?.candidateFeedback;void this.act('/api/feedback/packets/'+packetId+'/comments/'+commentId+'/feedback',{usefulness:usefulness??prior?.usefulness??'unsure',disputed:disputed??prior?.disputed??false,...(prior?.reason?{reason:prior.reason}:{})},'PUT');}
   async savePacket() {
     if (!this.packetConsent || !this.selectedPacketAnswer) return;
-    const saved = await this.act('/api/feedback/packets', {consent: true, kind: 'report', sourceId: this.packetSource, turnIds: [this.packetTurn]});
+    const saved = await this.act('/api/feedback/packets', {consent: true, kind: 'report', sourceId: this.packetSource, turnIds: [this.packetTurn],...(this.packetExcerpt.trim()?{excerpts:[{turnId:this.packetTurn,quote:this.packetExcerpt.trim()}]}:{})});
     if (saved) this.packetConsent = false;
   }
   async saveReflection() {

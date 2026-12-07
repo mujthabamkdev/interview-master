@@ -1,0 +1,120 @@
+{
+  "createdAt": "2026-12-07T02:09:03.186Z",
+  "passed": true,
+  "hardware": {
+    "cpu": "Apple M4 Pro",
+    "cores": 12,
+    "memoryBytes": 25769803776,
+    "arch": "arm64"
+  },
+  "runtime": {
+    "os": "darwin",
+    "kernel": "27.2.0",
+    "node": "v22.23.4"
+  },
+  "syntheticAnswers": [
+    "I owned the retry design for a notification service. I stored an idempotency key and the result in one transaction. Retries returned the original result. We tested concurrent requests and a response lost after commit.",
+    "Let me clarify my decision. We compared a unique database constraint with a distributed lock. I chose the constraint because it kept correctness inside the transaction. The tradeoff was extra storage, and we measured duplicate deliveries."
+  ],
+  "method": {
+    "input": "macOS say WAV -> real browser AudioBufferSourceNode -> MediaStreamDestination -> production capture worklet; Chrome fake-device microphone permission path",
+    "output": "passive analyser of real production worklet output; no physical microphone/speaker measurement",
+    "network": "loopback only; inference and say sandbox deny network",
+    "relevance": "keyword check against generated candidate answer; human interview quality and semantic timing remain unvalidated",
+    "rmsThreshold": 0.009
+  },
+  "model": {
+    "name": "PersonaPlex 7B q4",
+    "bytes": 5233143505,
+    "modifiedAt": "2026-12-06T07:55:11.701Z",
+    "voice": "NATF1"
+  },
+  "ffmpeg": "ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers",
+  "browser": "151.0.7922.34",
+  "firstRenderedNonquietFromReadyMs": 905,
+  "holdSilent": true,
+  "answerRelatedFollowup": " So you were the one who made the decision to add concurrency checking for the auth notification",
+  "bargeInDetectionFromInputMs": 231,
+  "renderedQuietFromVadMs": 37,
+  "metrics": {
+    "opens": 1,
+    "releases": 1,
+    "frames": 562,
+    "workerReady": 1,
+    "controls": [
+      {
+        "action": "hold",
+        "at": 1796609382917
+      },
+      {
+        "action": "resume",
+        "at": 1796609384208
+      },
+      {
+        "action": "interrupt",
+        "at": 1796609419617
+      }
+    ],
+    "connections": [
+      {
+        "callId": "91b028b3-1949-4c73-8bfd-c1425513ebe9",
+        "at": 1796609350634
+      },
+      {
+        "callId": "91b028b3-1949-4c73-8bfd-c1425513ebe9",
+        "at": 1796609419932
+      }
+    ],
+    "disconnects": 1
+  },
+  "savedTranscript": [
+    {
+      "id": "91b028b3-1949-4c73-8bfd-c1425513ebe9:0",
+      "question": "I\u2019m Maya. What technical decision did you own in a recent project, and why did you make it?",
+      "at": "2026-12-07T02:09:35.079Z",
+      "answeredAt": "2026-12-07T02:09:44.839Z",
+      "answer": "the the retry design for a notification service i stored an idempatency key in the result in one transaction retries returned the original result we tested concurrent requests and a response lost after to commit",
+      "answerStartElapsedSeconds": 9,
+      "answerEndElapsedSeconds": 23,
+      "answerElapsedSeconds": 23
+    },
+    {
+      "id": "91b028b3-1949-4c73-8bfd-c1425513ebe9:1",
+      "question": "So you were the one who made the decision to add concurrency checking for the auth notification",
+      "at": "2026-12-07T02:09:59.319Z",
+      "answeredAt": "2026-12-07T02:10:03.479Z",
+      "answer": "let me clarify my decision we compare the unique database constraint with a distributed lork i chose the constraint because it kept correctness inside the transaction the tridaof was extra storage and we measured duplicate deliveries",
+      "answerStartElapsedSeconds": 28,
+      "answerEndElapsedSeconds": 43,
+      "answerElapsedSeconds": 43
+    }
+  ],
+  "connectionIds": [
+    "91b028b3-1949-4c73-8bfd-c1425513ebe9",
+    "91b028b3-1949-4c73-8bfd-c1425513ebe9"
+  ],
+  "pageErrors": [],
+  "externalRequests": [],
+  "schemaVersion": 1,
+  "rawReportSha256": "2dec829550972b1a1310b1b36ac588d2f7277f6ec960660ac756fadc545eec82",
+  "browserAudioSummary": {
+    "worklets": 1,
+    "captureFrames": 562,
+    "tracks": [
+      {
+        "enabled": true,
+        "state": "ended"
+      }
+    ],
+    "contexts": [
+      "closed",
+      "closed"
+    ]
+  },
+  "limitations": [
+    "Real Angular, WebSocket, audio graph, worklet, VAD, ASR and PersonaPlex inference; generated microphone input and a passive browser analyser replace physical microphone/speaker measurement.",
+    "First rendered audio excludes model warm-up and call prefill; interruption timing includes browser capture and loopback transport but excludes physical speaker latency.",
+    "Two synthetic answers and a keyword relevance assertion do not establish interview quality. The follow-up added auth/concurrency-check wording absent from the answer, and captions contain recognition errors.",
+    "This successful run preceded the final delayed-caption thinking-hold correction; that correction is covered separately by production-order lifecycle regressions."
+  ]
+}

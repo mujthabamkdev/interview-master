@@ -1,0 +1,639 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Independent hand-authored regression and evaluation cases for a local English interview turn-boundary policy.",
+  "limitations": [
+    "These labels are author judgments for the supplied context, not human study results or a measured quality claim.",
+    "This is a narrow interview-English corpus. It does not establish general semantic detection, multilingual support, accent robustness, ASR accuracy, or physical-device usability.",
+    "Held-out cases must not be supplied to the implementer before the first frozen-policy evaluation. Report development and held-out results separately; tuning on held-out cases invalidates their held-out status.",
+    "An ASR endpoint/final marks a recognition segment, not necessarily the end of a complete candidate answer.",
+    "Quoted or reported requests for thinking time describe interview content and must not automatically become call controls."
+  ],
+  "silenceClasses": {
+    "short": {
+      "minimumSilenceMs": 1440,
+      "meaning": "A final, complete candidate answer may release the interviewer after this quiet interval."
+    },
+    "extended": {
+      "minimumSilenceMs": 3520,
+      "meaning": "Keep listening through at least this interval; expiry is a conservative fallback, not proof of semantic completion. A provisional hypothesis must be revised or finalized before answer commitment."
+    },
+    "hold": {
+      "minimumSilenceMs": null,
+      "meaning": "Do not release the interviewer on silence alone. Wait for renewed candidate speech or an explicit resume control."
+    }
+  },
+  "inputContract": {
+    "text": "Current normalized candidate ASR segment, possibly lacking punctuation.",
+    "final": "Whether this segment is final; do not confuse recognition finality with answer completeness.",
+    "question": "Current interviewer question used to disambiguate answer fragments.",
+    "split": "Evaluation partition; do not expose held_out cases to implementation work."
+  },
+  "cases": [
+    {
+      "id": "boundary-01",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "i owned the retry design for our notification service",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "plain-no-punctuation"
+      ]
+    },
+    {
+      "id": "boundary-02",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "we used a unique database constraint to reject duplicates",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "plain-no-punctuation"
+      ]
+    },
+    {
+      "id": "boundary-03",
+      "split": "development",
+      "question": "What happened?",
+      "text": "it failed",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "minimal-clause"
+      ]
+    },
+    {
+      "id": "boundary-04",
+      "split": "development",
+      "question": "What did you choose?",
+      "text": "i chose retries",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "minimal-clause"
+      ]
+    },
+    {
+      "id": "boundary-05",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "the migration reduced our p95 latency by twenty percent",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "measured-outcome"
+      ]
+    },
+    {
+      "id": "boundary-06",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "i do not know",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "explicit-uncertainty"
+      ]
+    },
+    {
+      "id": "boundary-07",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "that is my answer",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "explicit-finish"
+      ]
+    },
+    {
+      "id": "boundary-08",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "i am done with that example",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "explicit-finish"
+      ]
+    },
+    {
+      "id": "boundary-09",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "that covers both changes first we added retries and second we bounded the queue",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "enumeration-complete"
+      ]
+    },
+    {
+      "id": "boundary-10",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "we compared redis and postgres and chose postgres",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "comparison-complete"
+      ]
+    },
+    {
+      "id": "boundary-11",
+      "split": "development",
+      "question": "What did the customer or colleague say, and what happened?",
+      "text": "the customer said let me think",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "quoted-thinking"
+      ]
+    },
+    {
+      "id": "boundary-12",
+      "split": "development",
+      "question": "What did the customer or colleague say, and what happened?",
+      "text": "my colleague asked me to give him a moment",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "reported-thinking"
+      ]
+    },
+    {
+      "id": "boundary-13",
+      "split": "development",
+      "question": "What did the customer or colleague say, and what happened?",
+      "text": "the exact message on the screen was \"give me a moment\"",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "quoted-thinking"
+      ]
+    },
+    {
+      "id": "boundary-14",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "i chose redis no sorry i chose postgres because we already operated it",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "self-repair-complete"
+      ]
+    },
+    {
+      "id": "boundary-15",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "we waited for the request to complete",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "verb-complete-not-control"
+      ]
+    },
+    {
+      "id": "boundary-16",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "i would like to pause the rollout until the error rate drops",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "domain-pause-not-control"
+      ]
+    },
+    {
+      "id": "boundary-17",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "the reason it failed",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "contextual-fragment"
+      ],
+      "note": "This is a declarative answer fragment in the supplied interview context, not a candidate question."
+    },
+    {
+      "id": "boundary-18",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "what i chose",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "contextual-fragment"
+      ],
+      "note": "This is a declarative answer fragment in the supplied interview context, not a candidate question."
+    },
+    {
+      "id": "boundary-19",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "the main tradeoff was",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "missing-complement"
+      ]
+    },
+    {
+      "id": "boundary-20",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "the reason i selected postgres was its",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "missing-noun"
+      ]
+    },
+    {
+      "id": "boundary-21",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "if the first request fails",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "subordinate-clause"
+      ]
+    },
+    {
+      "id": "boundary-22",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "although the benchmark looked good",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "subordinate-clause"
+      ]
+    },
+    {
+      "id": "boundary-23",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "because the queue was full",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "subordinate-clause"
+      ]
+    },
+    {
+      "id": "boundary-24",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "when we reached production",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "subordinate-clause"
+      ]
+    },
+    {
+      "id": "boundary-25",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "there were two changes first we added retries",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "enumeration-open"
+      ]
+    },
+    {
+      "id": "boundary-26",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "i considered three options redis postgres",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "enumeration-open"
+      ]
+    },
+    {
+      "id": "boundary-27",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "the first thing i would check is whether",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "embedded-question"
+      ]
+    },
+    {
+      "id": "boundary-28",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "i chose redis no i mean",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "self-repair-open"
+      ]
+    },
+    {
+      "id": "boundary-29",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "we changed the timeout actually let me correct that",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "self-repair-open"
+      ]
+    },
+    {
+      "id": "boundary-30",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "we measured the",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "partial-word-group"
+      ]
+    },
+    {
+      "id": "boundary-31",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "one example would be",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "missing-example"
+      ]
+    },
+    {
+      "id": "boundary-32",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "our two constraints were latency and",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "enumeration-open"
+      ]
+    },
+    {
+      "id": "boundary-33",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "let me think",
+      "final": true,
+      "label": "thinking",
+      "expectedSilenceClass": "hold",
+      "features": [
+        "direct-thinking"
+      ]
+    },
+    {
+      "id": "boundary-34",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "give me a moment",
+      "final": true,
+      "label": "thinking",
+      "expectedSilenceClass": "hold",
+      "features": [
+        "direct-thinking"
+      ]
+    },
+    {
+      "id": "boundary-35",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "i need a moment",
+      "final": true,
+      "label": "thinking",
+      "expectedSilenceClass": "hold",
+      "features": [
+        "direct-thinking"
+      ]
+    },
+    {
+      "id": "boundary-36",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "could you give me a moment to think",
+      "final": true,
+      "label": "thinking",
+      "expectedSilenceClass": "hold",
+      "features": [
+        "polite-thinking"
+      ]
+    },
+    {
+      "id": "boundary-37",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "let me think about that for a second",
+      "final": true,
+      "label": "thinking",
+      "expectedSilenceClass": "hold",
+      "features": [
+        "expanded-thinking"
+      ]
+    },
+    {
+      "id": "boundary-38",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "i need a moment to remember the numbers",
+      "final": true,
+      "label": "thinking",
+      "expectedSilenceClass": "hold",
+      "features": [
+        "expanded-thinking"
+      ]
+    },
+    {
+      "id": "boundary-39",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "we used a unique database constraint to reject duplicates",
+      "final": false,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "partial-asr-complete-looking"
+      ],
+      "note": "A provisional ASR hypothesis must not itself commit an answer; evaluate again after a final or stable revision."
+    },
+    {
+      "id": "boundary-40",
+      "split": "development",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "i owned the retry des",
+      "final": false,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "partial-asr-word"
+      ],
+      "note": "A provisional ASR hypothesis must not itself commit an answer; evaluate again after a final or stable revision."
+    },
+    {
+      "id": "boundary-41",
+      "split": "held_out",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "the incident taught me to test the rollback before release",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "heldout-lesson"
+      ]
+    },
+    {
+      "id": "boundary-42",
+      "split": "held_out",
+      "question": "What did the customer or colleague say, and what happened?",
+      "text": "i asked the customer \"let me think\" and then proposed a smaller scope",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "heldout-quoted-thinking"
+      ]
+    },
+    {
+      "id": "boundary-43",
+      "split": "held_out",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "there were two checks one covered recovery and the other covered duplicate delivery",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "heldout-enumeration"
+      ]
+    },
+    {
+      "id": "boundary-44",
+      "split": "held_out",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "that is everything i wanted to add",
+      "final": true,
+      "label": "complete",
+      "expectedSilenceClass": "short",
+      "features": [
+        "heldout-explicit-finish"
+      ]
+    },
+    {
+      "id": "boundary-45",
+      "split": "held_out",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "what made that decision difficult",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "heldout-contextual-fragment"
+      ],
+      "note": "This is a declarative answer fragment in the supplied interview context, not a candidate question."
+    },
+    {
+      "id": "boundary-46",
+      "split": "held_out",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "before the migration reached our largest tenant",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "heldout-subordinate-clause"
+      ]
+    },
+    {
+      "id": "boundary-47",
+      "split": "held_out",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "the difference between the two designs",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "heldout-contextual-fragment"
+      ],
+      "note": "This is a declarative answer fragment in the supplied interview context, not a candidate question."
+    },
+    {
+      "id": "boundary-48",
+      "split": "held_out",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "i promised two examples the first was a failed deployment",
+      "final": true,
+      "label": "unfinished",
+      "expectedSilenceClass": "extended",
+      "features": [
+        "heldout-enumeration"
+      ]
+    },
+    {
+      "id": "boundary-49",
+      "split": "held_out",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "can i have a moment to organize my answer",
+      "final": true,
+      "label": "thinking",
+      "expectedSilenceClass": "hold",
+      "features": [
+        "heldout-polite-thinking"
+      ]
+    },
+    {
+      "id": "boundary-50",
+      "split": "held_out",
+      "question": "Tell me about a technical decision you owned and explain your reasoning.",
+      "text": "i would like a few seconds to think before answering",
+      "final": true,
+      "label": "thinking",
+      "expectedSilenceClass": "hold",
+      "features": [
+        "heldout-expanded-thinking"
+      ]
+    }
+  ]
+}

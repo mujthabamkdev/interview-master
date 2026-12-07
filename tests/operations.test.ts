@@ -78,3 +78,38 @@ test('semantic event counters are owner scoped and never double count inference 
   assert.deepEqual(monitor.snapshot('owner').events,{failedAssessments:0,planChanges:0,mediaFailures:0});
   monitor.clear('second');assert.deepEqual(monitor.snapshot('second').events,{failedAssessments:0,planChanges:0,mediaFailures:0});
 });
+
+test('operational counters expire after a fixed local lifetime',async()=>{
+ const monitor=createOperationsMonitor({retentionMs:5});
+ monitor.note('owner','plan-changed');assert.equal(monitor.snapshot('owner').events.planChanges,1);
+ await new Promise(resolve=>setTimeout(resolve,10));
+ assert.equal(monitor.snapshot('owner').events.planChanges,0);assert.equal(monitor.snapshot('owner').expiresAt,null);
+});
+
+test('journey counters accept only bounded authenticated enum signals and never interview content',async()=>{
+ const monitor=createOperationsMonitor();const app=Fastify();app.decorateRequest('ownerId','');
+ app.addHook('onRequest',async req=>{if(req.headers.authorization==='Bearer quality-a')req.ownerId='a';else if(req.headers.authorization==='Bearer quality-b')req.ownerId='b';});
+ await registerOperationsRoutes(app,monitor);
+ const signal=(payload:unknown,authorization='Bearer quality-a')=>app.inject({method:'POST',url:'/api/operations/events',headers:{authorization},payload});
+ try{
+  assert.equal((await signal({event:'first-question'},'')).statusCode,401);
+  const secret='PRIVATE ANSWER RESUME TOKEN';
+  for(const payload of [{event:secret},{event:'first-question',answer:secret},{event:'first-question',resume:secret},{event:'first-question',elapsedSeconds:2},{event:'usefulness'},{event:['first-question']},{}]){
+   const response=await signal(payload);assert.equal(response.statusCode,400,response.body);assert.ok(!response.body.includes(secret));
+  }
+  const events=['setup-completed','first-question','session-completed','session-resumed','speech-permission-failed','transcription-failed','answer-retry','correction-started','retest-attempt'];
+  for(const event of events)assert.equal((await signal({event})).statusCode,200);
+  await signal({event:'session-resumed'});const report=monitor.snapshot('a');
+  assert.equal(report.journey['session-resumed'],2);for(const event of events.filter(value=>value!=='session-resumed'))assert.equal(report.journey[event as keyof typeof report.journey],1);
+  assert.deepEqual(report.buckets,[]);assert.deepEqual(report.events,{failedAssessments:0,planChanges:0,mediaFailures:0});assert.equal(Object.values(monitor.snapshot('b').journey).reduce((a,b)=>a+b,0),0);
+  report.journey['first-question']=100;assert.equal(monitor.snapshot('a').journey['first-question'],1);
+  monitor.clear('a');assert.equal(Object.values(monitor.snapshot('a').journey).reduce((a,b)=>a+b,0),0);assert.equal(monitor.snapshot('a').expiresAt,null);
+ }finally{await app.close();}
+});
+
+test('journey signals share fixed operational expiry and never extend retention',async()=>{
+ const monitor=createOperationsMonitor({retentionMs:30});monitor.note('a','first-question');const expiresAt=monitor.snapshot('a').expiresAt;
+ monitor.note('a','session-resumed');assert.equal(monitor.snapshot('a').expiresAt,expiresAt);
+ await new Promise(resolve=>setTimeout(resolve,45));assert.equal(monitor.snapshot('a').journey['first-question'],0);assert.equal(monitor.snapshot('a').expiresAt,null);
+ monitor.note('a','first-question');assert.equal(monitor.snapshot('a').journey['first-question'],1);monitor.clear('a');
+});

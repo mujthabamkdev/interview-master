@@ -1,8 +1,8 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isRemoteDeployment } from './auth.js';
-import { LIVE_VOICE_FRAME_BYTES, type LiveVoiceStatus } from '../shared/live-voice.js';
+import { LIVE_VOICE_FRAME_BYTES, type LiveVoiceStatus, type VoiceServiceCapability } from '../shared/live-voice.js';
 
 type CallOutput = {
   ready(): void;
@@ -11,7 +11,8 @@ type CallOutput = {
 };
 
 export type CandidateCaption = { text: string; start: number; end: number; final: boolean };
-type VoiceCaptions = { interviewer?: string; candidate?: CandidateCaption[]; candidateSpeaking?: boolean };
+type VoiceCaptions = { interviewer?: string; candidate?: CandidateCaption[]; candidateSpeaking?: boolean; phase?: 'listening' | 'thinking' | 'speaking' | 'holding'; interrupted?: boolean };
+export type VoiceControlAction = 'hold' | 'resume' | 'interrupt';
 
 export class LiveVoiceEngine {
   private process?: ChildProcessWithoutNullStreams;
@@ -38,6 +39,20 @@ export class LiveVoiceEngine {
     return this.ready || this.output ? 'ready' : 'warming';
   }
 
+  get capability(): VoiceServiceCapability {
+    const state = !this.supported ? 'unsupported' : !this.hasVoiceAssets() ? 'assets_missing'
+      : this.output || this.onRelease ? 'busy' : !this.process ? 'unavailable' : this.ready ? 'ready' : 'warming';
+    const reasons = {
+      unsupported: 'Live voice requires the local companion on Apple Silicon macOS. Use Guided voice when available, or Quick text drill.',
+      assets_missing: 'Live voice assets are missing or incomplete. Run the local live-voice setup before choosing this mode.',
+      warming: 'The local live voice model is warming up. Refresh readiness when it finishes.',
+      busy: 'The local live voice service is handling another call. Wait until it is free.',
+      ready: 'The local live voice service is ready. Microphone access and output still need checking on this device.',
+      unavailable: 'The local live voice worker is stopped. Retry service readiness to warm it again.',
+    };
+    return { state, reason: reasons[state], languages: ['en'], destination: 'companion' };
+  }
+
   async available(): Promise<boolean> {
     // A stopped worker must not leave the companion unavailable until restart.
     // Retry once per request; concurrent callers share the same warm-up.
@@ -47,11 +62,11 @@ export class LiveVoiceEngine {
     return !!(await this.startup) && !!this.process;
   }
 
-  open(prompt: string, output: CallOutput): boolean {
+  open(prompt: string, output: CallOutput, opening?: string): boolean {
     if (!this.process || !this.ready || this.output) return false;
     this.ready = false;
     this.output = output;
-    this.process.stdin.write('\x00' + JSON.stringify(prompt) + '\n');
+    this.process.stdin.write('\x00' + JSON.stringify({ prompt, opening }) + '\n');
     return true;
   }
 
@@ -61,6 +76,13 @@ export class LiveVoiceEngine {
     header[0] = captionsOnly ? 3 : 1;
     header.writeUInt32LE(start, 1);
     this.process?.stdin.write(Buffer.concat([header, input]));
+  }
+
+  control(action: VoiceControlAction): boolean {
+    if (action !== 'hold' && action !== 'resume' && action !== 'interrupt') return false;
+    if (!this.output || !this.process || this.onRelease) return false;
+    this.process.stdin.write(Buffer.from([4, { hold: 0, resume: 1, interrupt: 2 }[action]]));
+    return true;
   }
 
   async release(): Promise<boolean> {
@@ -88,7 +110,17 @@ export class LiveVoiceEngine {
   }
 
   private hasVoiceAssets(): boolean {
-    return /^(?:NAT[FM][0-3])$/.test(this.voice) && existsSync(resolve(this.assets, 'installed')) && existsSync(resolve(this.assets, 'voices', `${this.voice}.npz`));
+    if (!/^(?:NAT[FM][0-3])$/.test(this.voice)
+      || !existsSync(resolve(this.assets, 'voices', `${this.voice}.npz`))
+      || !existsSync(resolve(this.assets, 'smart-turn-v3.2-cpu.onnx'))) return false;
+    const required = ['venv/bin/python', 'model.q4.safetensors', 'tokenizer-e351c8d8-checkpoint125.safetensors',
+      'tokenizer_spm_32k_3.model', 'silero_vad.onnx',
+      'sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8/model.int8.onnx',
+      'sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8/tokens.txt'];
+    if (required.some(path => !existsSync(resolve(this.assets, path)))) return false;
+    try {
+      return readFileSync(resolve(this.assets, 'installed'), 'utf8').trim() === 'personaplex-natf1-streaming-captions-smart-turn-v3.2';
+    } catch { return false; }
   }
 
   private warm(): Promise<boolean> {

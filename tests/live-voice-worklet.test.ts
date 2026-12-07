@@ -19,6 +19,7 @@ function audioWorklet() {
   const worklet = new Worklet({ processorOptions: { frameSamples } });
   return {
     messages,
+    clear() { port.onmessage({ data: { type: 'clear-playback', speaking: false } }); },
     speech(speaking: boolean) { port.onmessage({ data: { type: 'candidate-activity', speaking } }); },
     queue(value: number) { port.onmessage({ data: new Int16Array(frameSamples).fill(value).buffer }); },
     render(quanta = 1, mic = 0) {
@@ -67,4 +68,16 @@ test('mic noise cannot interrupt Jack; confirmed speech interrupts playback and 
   audio.speech(false);
   for (let i = 0; i < 4; i++) audio.queue(5000);
   assert.deepEqual(audio.render(), [5000], 'playback resumes after confirmed speech ends');
+});
+
+
+test('explicit playback clear silences queued output while microphone capture continues', () => {
+  const audio = audioWorklet();
+  for (let i = 0; i < 8; i++) audio.queue(4000);
+  assert.deepEqual(audio.render(), [4000]);
+  audio.clear();
+  assert.ok(audio.render(30, .2).every(value => value === 0));
+  const frames = audio.messages.filter(value => value instanceof ArrayBuffer) as ArrayBuffer[];
+  assert.ok(frames.length > 0);
+  assert.ok(new Int16Array(frames.at(-1)!, 0, frameSamples).some(value => value > 0));
 });

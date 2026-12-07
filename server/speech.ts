@@ -7,7 +7,7 @@ import { delimiter, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { StringDecoder } from 'node:string_decoder';
 import { z } from 'zod';
-import type { LiveVoiceStatus } from '../shared/live-voice.js';
+import type { LiveVoiceStatus, VoiceCapabilities, VoiceServiceCapability } from '../shared/live-voice.js';
 
 const AUDIO_MAX_OUTPUT = 1024 * 1024;
 const FFMPEG_TIMEOUT_MS = 20_000;
@@ -21,6 +21,7 @@ let transcribing = false;
 export type SpeechDestination = 'companion' | 'hosted';
 export interface SpeechStatus {
   ready: boolean;
+  state?: VoiceServiceCapability['state'];
   engine: 'whisper.cpp';
   destination: SpeechDestination;
   retention: 'temporary';
@@ -90,6 +91,7 @@ export async function speechStatus(env: NodeJS.ProcessEnv = process.env): Promis
     : 'Local speech is ready. Audio is sent to this computer’s companion and temporary files are removed after transcription.';
   return {
     ready: !!whisper && !!ffmpeg && !!sandbox && available,
+    state: !whisper || !ffmpeg || !available ? 'assets_missing' : !sandbox ? 'unsupported' : 'ready',
     engine: 'whisper.cpp',
     destination,
     retention: 'temporary',
@@ -187,12 +189,32 @@ function sanitizeTranscript(transcript: string): string {
   return transcript.split(/\r?\n/).filter(line => !/^\s*(?:\[(?:BLANK_AUDIO|SILENCE|NO_SPEECH|no audio)\]\s*)+$/.test(line)).join('\n').trim();
 }
 
-export async function registerSpeechRoutes(app: FastifyInstance, statusFor: typeof speechStatus = speechStatus, env?: NodeJS.ProcessEnv, liveVoiceStatus?: () => LiveVoiceStatus) {
+export async function registerSpeechRoutes(app: FastifyInstance, statusFor: typeof speechStatus = speechStatus, env?: NodeJS.ProcessEnv, liveVoiceStatus?: () => LiveVoiceStatus | VoiceServiceCapability, warmLiveVoice?: () => Promise<boolean>) {
   let synthesizing = false;
+  app.post('/api/speech/live-voice/retry', async (_request, reply) => {
+    const native = liveVoiceStatus?.();
+    if (!native || typeof native === 'string' || ['unsupported', 'assets_missing', 'busy'].includes(native.state) || !warmLiveVoice) {
+      return reply.code(409).send({ error: typeof native === 'object' ? native.reason : 'Live voice cannot warm on this companion.' });
+    }
+    // Warm only installed local assets, without blocking on the model load.
+    if (native.state === 'unavailable') void warmLiveVoice().catch(() => undefined);
+    return reply.code(202).send({ ok: true });
+  });
   app.get('/api/speech', async () => {
     const [status, voice] = await Promise.all([statusFor(), env && piperVoice(env)]);
-    const liveVoice = liveVoiceStatus?.();
-    return { ready: status.ready, engine: status.engine, destination: status.destination, retention: status.retention, message: status.message, ...(voice && { playback: 'piper' }), ...(liveVoice && liveVoice !== 'unavailable' && { liveVoice }) };
+    const nativeStatus = liveVoiceStatus?.();
+    const native: VoiceServiceCapability = typeof nativeStatus === 'object' ? nativeStatus : {
+      state: nativeStatus === 'ready' || nativeStatus === 'warming' ? nativeStatus : 'unavailable',
+      reason: nativeStatus === 'ready' ? 'The live voice service is ready; device checks are separate.' : nativeStatus === 'warming' ? 'The live voice service is warming up.' : 'Live voice is unavailable on this companion.',
+      languages: ['en'], destination: 'companion',
+    };
+    const capabilities: VoiceCapabilities = {
+      version: 'voice-capabilities-v1', native,
+      transcription: { state: transcribing ? 'busy' : status.ready ? 'ready' : status.state ?? 'unavailable', reason: transcribing ? 'The transcription service is busy. Wait for the current clip to finish.' : status.message, languages: ['en'], destination: status.destination },
+      playback: { state: synthesizing ? 'unavailable' : 'ready', engine: voice ? 'piper' : 'browser', destination: voice ? 'companion' : 'browser', languages: ['en'], reason: synthesizing ? 'Local speech playback is busy.' : voice ? 'Local speech playback is ready; confirm the speaker tone on your device.' : 'Guided voice requires an available English browser speech voice. Check output readiness on this device.' },
+    };
+    const liveVoice: LiveVoiceStatus = native.state === 'ready' || native.state === 'warming' ? native.state : 'unavailable';
+    return { ready: status.ready, engine: status.engine, destination: status.destination, retention: status.retention, message: status.message, ...(voice && { playback: 'piper' }), ...(liveVoice !== 'unavailable' && { liveVoice }), capabilities };
   });
   app.post('/api/speech/synthesize', { bodyLimit: 32 * 1024 }, async (request, reply) => {
     const parsed = synthesisInput.safeParse(request.body);

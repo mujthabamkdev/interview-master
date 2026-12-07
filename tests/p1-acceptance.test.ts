@@ -58,7 +58,7 @@ test('P1 acceptance v1: document tool instructions stay inside untrusted prompt 
   assert.equal(data.profile.resumeText, injected);
   assert.equal(data.profile.jobDescription, injected);
   assert.deepEqual(data.turns, []);
-  assert.deepEqual(data.rolePacks.map((pack: { id: string }) => pack.id), ['backend', 'behavioral']);
+  assert.deepEqual(data.rolePacks.map((pack: { id: string }) => pack.id), ['backend', 'behavioral','interview-stages']);
 });
 
 for (const mode of ['learn', 'exam'] as const) test(`P1 acceptance v1: ${mode} thinking time and repeat preserve candidate work without inference`, async () => {

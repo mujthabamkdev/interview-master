@@ -48,6 +48,7 @@ const recordFields = {
   candidateResponse: z.string().max(20000),
   candidateQuote: quoteText,
   assistance: evidenceAssistanceSchema,
+  exposure: z.enum(['novel', 'repeated', 'unknown']).optional(),
   uncertainty: evidenceUncertaintySchema,
   evaluation: evidenceEvaluationSchema,
   at: z.string().min(1).max(80),

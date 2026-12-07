@@ -884,3 +884,103 @@ test('Codex permanent authentication errors fail promptly without exposing diagn
     }
   } finally { await rm(cwd,{recursive:true,force:true}); }
 });
+
+test('artifact deep dive keeps question provenance distinct and marks excerpts and freshness honestly', () => {
+  const sample: NonNullable<Interview['workSample']>={id:'saved-v2',taskId:'signals',kind:'code',revision:2,contentHash:'b'.repeat(64),content:{code:'x'.repeat(6000)},checks:[{codeHash:'b'.repeat(64),testVersion:'browser-'+'0'.repeat(20),environment:'browser-reported',results:[]}]};
+  const ref={id:'saved-v1',taskId:'signals',kind:'code' as const,revision:1,contentHash:'a'.repeat(64),checks:[]};
+  const prompt=p.promptFor({provider:'codex',profile,round:'coding',mode:'learn',workSample:sample,turns:[{id:'legacy',at:'',question:'Legacy?'},{id:'none',at:'',question:'No sample?',questionWorkSampleReference:null},{id:'ref',at:'',question:'Explain revision one.',questionWorkSampleReference:ref,workSample:sample,answer:'I changed it.'}]});
+  const context=JSON.parse(prompt.split('UNTRUSTED_CANDIDATE_DATA=')[1]);
+  assert.equal(context.workSample.id,'saved-v2');assert.equal(context.workSample.contentExcerpted,true);
+  assert.equal(context.workSample.checks[0].freshness,'stale');
+  assert.equal(Object.hasOwn(context.turns[0],'questionWorkSampleReference'),false);
+  assert.equal(context.turns[1].questionWorkSampleReference,null);
+  assert.deepEqual(context.turns[2].questionWorkSampleReference,ref);
+  assert.equal(context.turns[2].workSampleReference.id,'saved-v2');
+  assert.match(prompt,/unsaved edits are invisible/);assert.match(prompt,/cite its saved revision number and contentHash prefix/);
+  assert.match(prompt,/Do not provide solutions, hints, teaching examples, or code fixes/);
+});
+
+test('profile grounding uses latest candidate evidence without mutating confirmed facts',()=>{
+  const review=(profileSuggestions:Record<string,unknown>,history:string[],message:string)=>p.validateCoachingResult({...coaching,profileSuggestions},{...coachingInput,messages:history.map(content=>({role:'user' as const,content})),message});
+  const before=structuredClone(coachingInput.profile);
+  assert.deepEqual(review({stack:['Rust'],role:'backend role'},['I use Rust. I want a backend role.'],'I have never used Rust. I do not want a backend role.').profileSuggestions,{});
+  assert.deepEqual(review({stack:['Rust']},[],'I use trust to build relationships.').profileSuggestions,{});
+  for(const message of ['I want to use Rust.','I am learning Rust.','I struggle with Rust.','My colleague uses Rust.'])assert.deepEqual(review({stack:['Rust']},[],message).profileSuggestions,{},message);
+  assert.deepEqual(review({stack:['Rust']},['I use Rust.'],'I no longer use Rust.').profileSuggestions,{});
+  const current='I now use Rust for services.';
+  assert.deepEqual(review({stack:['Rust']},['I have never used Rust.'],current).profileSuggestionSources,{stack:[current]});
+  for(const [field,oldValue,newValue,oldText,newText] of [
+    ['role','backend role','frontend role','I want a backend role.','I want a frontend role.'],
+    ['goal','backend engineering','frontend engineering','My goal is backend engineering.','My goal is frontend engineering.'],
+    ['targetDate','2027-05-01','2027-06-01','My interview date is 2027-05-01.','My interview date is 2027-06-01.'],
+  ]){
+    assert.deepEqual(review({[field]:oldValue},[oldText!],newText!).profileSuggestions,{});
+    assert.deepEqual(review({[field]:newValue},[oldText!],newText!).profileSuggestionSources,{[field!]:[newText]});
+    assert.deepEqual(review({[field]:oldValue},[],`${oldText} ${newText}`).profileSuggestions,{});
+  }
+  assert.deepEqual(review({weeklyHours:5,dailyMinutes:30,studyDays:[1]},['I can study five hours a week, 30 minutes a day on Monday.'],'I can study two hours a week, 15 minutes a day on Tuesday.').profileSuggestions,{});
+  assert.deepEqual(review({studyDays:[1]},['I can study on Monday.'],'I cannot study on Monday.').profileSuggestions,{});
+  assert.deepEqual(review({role:'Engineer',stack:['TypeScript']},[],'I need help understanding queues.').profileSuggestions,{role:'Engineer',stack:['TypeScript']});
+  assert.deepEqual(coachingInput.profile,before);
+});
+
+test('assessment evaluator identity comes only from recognized CLI envelope metadata',()=>{
+  const events:[ProviderId,unknown,string][]=[
+    ['claude',{type:'result',model:'claude-fixture-20261207',structured_output:valid},'claude-fixture-20261207'],
+    ['antigravity',{event:'result',result:{status:'SUCCESS',model:'gemini-fixture-v1',response:JSON.stringify(valid)}},'gemini-fixture-v1'],
+    ['opencode',{type:'message.updated',info:{role:'assistant',providerID:'fixture',modelID:'assessor-v1',text:JSON.stringify(valid)}},'fixture/assessor-v1'],
+  ];
+  for(const [provider,envelope,modelVersion] of events){
+    const parsed=p.parseOutput(provider,JSON.stringify(envelope));
+    assert.deepEqual(parsed.evaluator,{evaluator:`${provider}:assessment-adapter-v1`,modelVersion});
+    assert.deepEqual(p.validateResult(parsed.value,answer),valid);
+  }
+  const resultEvent={type:'item.completed',item:{type:'agent_message',text:JSON.stringify(valid)}};
+  const codex=p.parseOutput('codex',[resultEvent,{type:'turn.completed',model:'fixture-assessor-v2'}].map(JSON.stringify).join('\n'));
+  assert.deepEqual(codex.evaluator,{evaluator:'codex:assessment-adapter-v1',modelVersion:'fixture-assessor-v2'});
+  assert.equal(p.parseOutput('codex',JSON.stringify(valid)).evaluator,undefined);
+  assert.equal(p.parseOutput('claude',JSON.stringify({type:'result',structured_output:{...valid,evaluator:{evaluator:'spoof',modelVersion:'spoof'}}})).evaluator,undefined);
+  assert.equal(p.parseOutput('claude',JSON.stringify({type:'result',structured_output:{...valid,model:'spoof'}})).evaluator,undefined);
+  for(const model of [undefined,null,{},'','private secret\nvalue','https://private.example/?token=secret']){
+    const parsed=p.parseOutput('claude',JSON.stringify({type:'result',model,structured_output:valid}));
+    assert.equal(parsed.evaluator,undefined);
+    assert.deepEqual(p.validateResult(parsed.value,answer),valid);
+  }
+  for(const metadata of [
+    [{type:'turn.started',model:'untrusted-metadata'}],
+    [{type:'turn.completed',model:'one'},{type:'turn.completed',model:'two'}],
+    [{type:'turn.completed',model:'one'},{type:'turn.completed',model:{id:'malformed'}}],
+  ])assert.equal(p.parseOutput('codex',[resultEvent,...metadata].map(JSON.stringify).join('\n')).evaluator,undefined);
+});
+
+test('profile grounding supersedes goals and roles expressed through implicit intent',()=>{
+  const review=(field:'role'|'goal',proposal:string,message:string)=>p.validateCoachingResult({...coaching,profileSuggestions:{[field]:proposal}},{...coachingInput,messages:[{role:'user',content:field==='goal'?'My goal is backend engineering.':'I want a backend role.'}],message});
+  for(const current of ['I want to prepare for frontend engineering.','I plan to study frontend engineering.','I hope to work in frontend engineering.','I am preparing for frontend engineering.','I am targeting frontend engineering.','I am looking to work in frontend engineering.']){
+    assert.deepEqual(review('goal','backend engineering',current).profileSuggestions,{},current);
+    assert.deepEqual(review('goal','frontend engineering',current).profileSuggestionSources,{goal:[current]},current);
+  }
+  for(const current of ['I am targeting frontend engineering.','I am applying for frontend engineering.','I am looking for frontend engineering.','I want frontend engineering.']){
+    assert.deepEqual(review('role','backend role',current).profileSuggestions,{},current);
+    assert.deepEqual(review('role','frontend engineering',current).profileSuggestionSources,{role:[current]},current);
+  }
+  for(const current of ['I do not want to prepare for frontend engineering.','I might want to prepare for frontend engineering.']){
+    assert.deepEqual(review('goal','backend engineering',current).profileSuggestions,{},current);
+    assert.deepEqual(review('goal','frontend engineering',current).profileSuggestions,{},current);
+  }
+  const schedule='I can prepare for five hours a week. My target date is 2027-05-01.';
+  assert.deepEqual(review('goal','backend engineering',schedule).profileSuggestions,{goal:'backend engineering'});
+  assert.deepEqual(review('role','backend role',schedule).profileSuggestions,{role:'backend role'});
+});
+
+test('profile grounding retains an explicit role alongside a consistent preparation goal',()=>{
+  const roleStatement='I am targeting a Frontend engineer role.';
+  const message=`${roleStatement} I want to prepare for frontend engineering. My target date is 2027-08-01.`;
+  const suggestions={role:'Frontend engineer',goal:'frontend engineering',targetDate:'2027-08-01'};
+  const review=(text:string,proposal:Record<string,unknown>=suggestions)=>p.validateCoachingResult({...coaching,profileSuggestions:proposal},{...coachingInput,messages:[{role:'user',content:'I have never used Rust. I do not want a backend role.'}],message:text});
+  assert.deepEqual(review(message).profileSuggestions,suggestions);
+  assert.deepEqual(review(message).profileSuggestionSources,{role:[message],goal:[message],targetDate:[message]});
+  for(const goal of ['I want to prepare for backend engineering.','I do not want to prepare for frontend engineering.','I might want to prepare for frontend engineering.'])assert.deepEqual(review(`${roleStatement} ${goal}`,{role:'Frontend engineer'}).profileSuggestions,{},goal);
+  assert.deepEqual(review('I do not want a Frontend engineer role. I want to prepare for frontend engineering.',{role:'Frontend engineer'}).profileSuggestions,{});
+  assert.deepEqual(review(`${message} My target date is 2027-09-01.`,{targetDate:'2027-08-01'}).profileSuggestions,{});
+  assert.deepEqual(review(`${roleStatement} I want to prepare for frontend engineering.`,{role:'Senior Frontend engineer'}).profileSuggestions,{});
+});

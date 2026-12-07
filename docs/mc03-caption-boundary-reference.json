@@ -1,0 +1,530 @@
+{
+  "createdAt": "2026-12-07T02:15:18.397Z",
+  "method": "Actual worker TurnBoundary class; independent hand-authored English captions; no audio or learned-model quality claim",
+  "workerSha256": "323e6b82185c08f445c7c232e0e368837c02d2a5bcc24bbdbda0b0f5b7b0f1fd",
+  "corpusSha256": "13a64eec983d99deeab6b9f14602631092b20dfe51f0310af09975c12531c006",
+  "limitations": [
+    "These labels are author judgments for the supplied context, not human study results or a measured quality claim.",
+    "This is a narrow interview-English corpus. It does not establish general semantic detection, multilingual support, accent robustness, ASR accuracy, or physical-device usability.",
+    "Held-out cases must not be supplied to the implementer before the first frozen-policy evaluation. Report development and held-out results separately; tuning on held-out cases invalidates their held-out status.",
+    "An ASR endpoint/final marks a recognition segment, not necessarily the end of a complete candidate answer.",
+    "Quoted or reported requests for thinking time describe interview content and must not automatically become call controls."
+  ],
+  "partitions": [
+    {
+      "split": "development",
+      "total": 40,
+      "passed": 40,
+      "prematureShortReleases": 0
+    },
+    {
+      "split": "held_out",
+      "total": 10,
+      "passed": 4,
+      "prematureShortReleases": 6
+    }
+  ],
+  "results": [
+    {
+      "id": "boundary-01",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-02",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-03",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-04",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-05",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-06",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-07",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-08",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-09",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-10",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-11",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-12",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-13",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-14",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-15",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-16",
+      "split": "development",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-17",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-18",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-19",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-20",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-21",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-22",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-23",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-24",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-25",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-26",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-27",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-28",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-29",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-30",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-31",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-32",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-33",
+      "split": "development",
+      "label": "thinking",
+      "expected": "hold",
+      "predicted": "hold",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-34",
+      "split": "development",
+      "label": "thinking",
+      "expected": "hold",
+      "predicted": "hold",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-35",
+      "split": "development",
+      "label": "thinking",
+      "expected": "hold",
+      "predicted": "hold",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-36",
+      "split": "development",
+      "label": "thinking",
+      "expected": "hold",
+      "predicted": "hold",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-37",
+      "split": "development",
+      "label": "thinking",
+      "expected": "hold",
+      "predicted": "hold",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-38",
+      "split": "development",
+      "label": "thinking",
+      "expected": "hold",
+      "predicted": "hold",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-39",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-40",
+      "split": "development",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "extended",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-41",
+      "split": "held_out",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-42",
+      "split": "held_out",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-43",
+      "split": "held_out",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-44",
+      "split": "held_out",
+      "label": "complete",
+      "expected": "short",
+      "predicted": "short",
+      "passed": true,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-45",
+      "split": "held_out",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "short",
+      "passed": false,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-46",
+      "split": "held_out",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "short",
+      "passed": false,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-47",
+      "split": "held_out",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "short",
+      "passed": false,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-48",
+      "split": "held_out",
+      "label": "unfinished",
+      "expected": "extended",
+      "predicted": "short",
+      "passed": false,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-49",
+      "split": "held_out",
+      "label": "thinking",
+      "expected": "hold",
+      "predicted": "short",
+      "passed": false,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    },
+    {
+      "id": "boundary-50",
+      "split": "held_out",
+      "label": "thinking",
+      "expected": "hold",
+      "predicted": "short",
+      "passed": false,
+      "protectsMinimumPause": true,
+      "boundedFallback": true
+    }
+  ],
+  "durationMs": 1.375457999529317
+}
