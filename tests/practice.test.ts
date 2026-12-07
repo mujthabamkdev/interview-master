@@ -115,7 +115,10 @@ test('stories require grounded candidate facts and confirmation before rehearsal
     importedState.stories[0].sourceQuote='Unrelated statement';
     assert.throws(()=>practiceStateSchema.parse(importedState),'Restored stories must retain grounded source statements.');
     assert.equal((await f.call('GET', `/api/practice/stories/${saved.json().id}/prompts`)).statusCode, 409);
-    const confirmed = await f.call('PUT', '/api/practice/stories', { ...story, id: saved.json().id, confirmed: true });
+    const confirmedOptOut = await f.call('PUT', '/api/practice/stories', { ...story, id: saved.json().id, confirmed: true });
+    assert.equal(confirmedOptOut.statusCode, 200);
+    assert.equal((await f.call('GET', `/api/practice/stories/${saved.json().id}/prompts`)).statusCode, 409, 'Confirmation alone does not authorize practice use.');
+    const confirmed = await f.call('PUT', '/api/practice/stories', { ...story, id: saved.json().id, confirmed: true, useInPractice:true });
     assert.equal(confirmed.statusCode, 200);
     const prompts = await f.call('GET', `/api/practice/stories/${saved.json().id}/prompts`);
     assert.equal(prompts.statusCode, 200);
@@ -428,4 +431,39 @@ test('encrypted backup retains practice provenance and requires fresh outcome co
     for (const field of ['artifacts', 'stories', 'delivery', 'outcomes', 'corrections']) assert.deepEqual(cleared[field], [], field);
     assert.equal(cleared.consent, undefined);
   } finally { await source.close(); await target.close(); }
+});
+
+test('historical browser checks survive curriculum changes and restore while new submissions require the current suite', async () => {
+  const { createArtifactRevision, recordArtifactCheck, exportPracticeState, importPracticeState, artifactCheckFreshness } = await import('../server/practice.js');
+  const store = new VaultStore(':memory:', Buffer.alloc(32, 53));
+  const task = curriculum.find(item=>item.tests)!;
+  const original = task.tests!;
+  try {
+    const artifact = createArtifactRevision(store,'old',{taskId:task.id,kind:'code',content:{code:'return 1;'}});
+    const oldVersion = `browser-${createHash('sha256').update(original).digest('hex').slice(0,20)}`;
+    const checked=recordArtifactCheck(store,'old',artifact.id,{testVersion:oldVersion,environment:'browser-reported',results:[{name:'fixture check',passed:true}]});
+    task.tests=original+'\n// synthetic suite revision';
+    const saved=exportPracticeState(store,'old');
+    assert.equal(artifactCheckFreshness(task.id,checked.checks[0]),'stale');
+    importPracticeState(store,'restored',saved);
+    assert.deepEqual(exportPracticeState(store,'restored').artifacts[0],checked);
+    assert.throws(()=>recordArtifactCheck(store,'restored',artifact.id,{testVersion:oldVersion,environment:'browser-reported',results:[]}),/Test version/);
+    const forged=structuredClone(saved);forged.artifacts[0].checks[0].results[0].passed=false;
+    assert.equal(practiceStateSchema.safeParse(forged).success,false,'Historical evidence still requires its exact check id.');
+    assert.equal(artifactCheckFreshness(task.id,{testVersion:'angular-rxjs-v1:sha256:'+'a'.repeat(64),environment:'restricted-container'}),'unverified');
+  } finally { task.tests=original;store.close(); }
+});
+
+test('practice response exposes current browser versions without adding them to encrypted state', async () => {
+  const f=await fixture();
+  try {
+    const response=await f.call('GET','/api/practice');
+    assert.equal(response.statusCode,200);
+    const state=response.json();
+    assert.equal(state.browserTestVersions[artifactInput.taskId],browserVersion);
+    const {browserTestVersions:versions,...encryptedState}=state;
+    assert.ok(Object.values(versions).every(version=>/^browser-[a-f0-9]{20}$/.test(String(version))));
+    assert.equal(practiceStateSchema.safeParse(encryptedState).success,true);
+    assert.equal(practiceStateSchema.safeParse(state).success,false);
+  } finally {await f.close();}
 });

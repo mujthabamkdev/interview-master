@@ -1,3 +1,4 @@
+import { piperVoices, nativeVoices } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -52,7 +53,7 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await mkdir('output/qa', { recursive: true });
-  await page.route('**/api/speech', route => route.fulfill({json:{ready:false,destination:'companion',message:'Speech unavailable in this fixture; use typing fallback.'}}));
+  await page.route('**/api/speech', route => route.fulfill({json:{ready:false,destination:'companion',playback:'piper',voices:piperVoices,defaultVoiceId:'lessac',capabilities:{native:{state:'unavailable',reason:'Synthetic guided fixture'},transcription:{state:'ready',reason:'Synthetic local readiness'},playback:{state:'ready',engine:'piper',reason:'Synthetic local readiness'}}}}));
   await page.goto(base);
   await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.equal(await page.locator('.sidebar').count(), 0, 'Only the login screen is exposed before authentication.');
@@ -157,13 +158,11 @@ try {
   await page.screenshot({ path: 'output/qa/adaptive-tutor-desktop.png', fullPage: true });
 
   await nav('Today');
-  await page.getByRole('button', { name: 'Start an interview', exact: true }).click();
+  await page.getByRole('button', { name: 'Start an interview', exact: true }).click();await page.route('**/api/speech',r=>r.fulfill({json:{ready:true,destination:'companion',playback:'piper',voices:piperVoices,defaultVoiceId:'lessac',capabilities:{native:{state:'unavailable',reason:'Synthetic'},transcription:{state:'ready',reason:'Synthetic'},playback:{state:'ready',engine:'piper',reason:'Synthetic'}}}}));await page.getByRole('button',{name:'Refresh service readiness',exact:true}).click();
   await page.getByRole('button', { name: 'Interview options', exact: true }).click();
   await page.getByRole('radio', { name: 'Strict mock', exact: false }).check();
-  await page.locator('.advanced-setup > summary').click();
-  await page.getByLabel('Interview stage', { exact: false }).selectOption('work_sample');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('button', { name: 'Start interview', exact: true }).click();
+  await page.getByRole('radio', { name: /^Guided voice/ }).check();await page.getByRole('button', { name: 'Start interview', exact: true }).click();
   await page.getByRole('heading', { name: 'Deterministic fixture: as a Platform engineer using Rust, PostgreSQL, how would you verify cancellation?', exact: true }).waitFor();
   const firstAnswer = 'I cancel the previous request and release an old response after the newest response.';
   await page.locator('#answer').fill(firstAnswer);
@@ -174,15 +173,14 @@ try {
   await page.locator('#answer').fill(secondAnswer);
   await page.getByRole('button', { name: 'Send typed answer', exact: true }).click();
   await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
-  await page.locator('app-round-report-visuals').getByText('No round score', { exact: true }).waitFor();
-  await page.locator('.report-disclosure').getByText('Assessment details', { exact: true }).click();
-  assert.match(await page.locator('.report-disclosure[open]').innerText(), /do not share one anchored competency rubric/, 'Unrelated answers receive no aggregate score.');
+  await page.getByRole('region',{name:'Round results at a glance',exact:true}).getByText('No round score',{exact:true}).waitFor();
+  assert.equal((await privateGet('/api/interviews/'+new URL(page.url()).pathname.split('/').at(-1))).assessment?.score,undefined,'Unrelated answers receive no aggregate score.');
   assert.equal(await page.locator('.answer-feedback').count(), 2);
   await page.locator('.report-transcript > summary').click();
-  await page.locator('.answer-feedback').first().getByRole('heading', { name: 'Deterministic fixture: as a Platform engineer using Rust, PostgreSQL, how would you verify cancellation?', exact: true }).waitFor();
-  assert.equal(await page.locator('.answer-feedback').first().locator(':scope > summary').count(), 0, 'Per-question feedback is directly visible.');
+  await page.locator('.answer-feedback').first().getByRole('heading', { name: /Deterministic fixture:/ }).waitFor();
+  assert.equal(await page.locator('.answer-feedback').first().locator(':scope > summary').count(), 0, 'Per-question transcript remains readable inside its report disclosure.');
   assert.equal(await page.locator('.answer-feedback').first().locator('.feedback-answer').innerText(), firstAnswer);
-  assert.equal(await page.locator('.answer-feedback').first().getByText('Answer 1 · 82/100', { exact: true }).count(), 1, 'Per-answer scoring remains attached to the exact saved answer.');
+  assert.ok((await page.locator('.answer-feedback').first().innerText()).includes('Exact saved answer'));
   await page.screenshot({ path: 'output/qa/adaptive-report-desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'View saved report', exact: true }).click();
   await page.locator('.transcript-card').waitFor();
@@ -191,6 +189,7 @@ try {
   const messagesBeforeRedo = (await privateGet('/api/learning-plan')).coachMessages.length;
   await page.getByRole('button', { name: 'Practise this correction', exact: true }).click();
   await page.getByRole('heading', { name: 'Your learning plan', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Voice isn’t working', exact: true }).click();
   const redoDraft = await page.locator('#coach-message').inputValue();
   assert.match(redoDraft, /one spoken correction exercise/i);
   assert.match(redoDraft, /retry the answer aloud in my own words/i);

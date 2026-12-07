@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -38,7 +39,7 @@ try {
       return route.fulfill({ json: { text: interruptionAnswer } });
     }
     if (/^\/api\/interviews\/[^/]+\/turn$/.test(url.pathname) && route.request().method() === 'POST') submittedAnswers.push(route.request().postDataJSON());
-    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: true, liveVoice: 'ready', playback: 'piper', destination: 'companion', message: 'Synthetic local voice fixture.' } });
+    if (url.pathname === '/api/speech') return route.fulfill({ json: speechReadiness({ native: 'ready' }) });
     return route.continue();
   });
   await context.routeWebSocket('**/*', socket => { external.push('unexpected real socket'); socket.close(); });
@@ -142,12 +143,13 @@ try {
   const activeVideos = () => page.evaluate(() => visualProbe.videoTracks.filter(track => track.readyState === 'live').length);
   const activity = (speaking, level) => page.evaluate(({ speaking, level }) => { const worklet = visualProbe.worklets.at(-1); worklet.emit({ type: 'activity', candidateSpeaking: false, interviewerSpeaking: speaking }); worklet.emit({ type: 'playback-level', level }); }, { speaking, level });
   await page.goto(base + '/#/today'); await button('Start an interview').click();
+  await page.getByRole('radio', { name: /^Guided voice/ }).check();
   const createdResponse = page.waitForResponse(response => response.url() === base + '/api/interviews' && response.request().method() === 'POST');
   await button('Start interview').click();
   const created = await createdResponse, guided = await created.json();
   assert.equal(created.status(), 200);
   assert.equal(createdInputs.length, 1);
-  assert.equal(Object.hasOwn(createdInputs[0], 'liveVoice'), false, 'Ordinary new interviews do not request native live voice, even when its readiness is ready');
+  assert.equal(Object.hasOwn(createdInputs[0], 'liveVoice'), false, 'Explicit guided interviews do not request native live voice, even when its readiness is ready');
   assert.equal(Object.hasOwn(guided, 'liveVoice'), false, 'Generated guided interview retains its actual response mode');
   assert.equal(guided.turns.length, 1, 'Guided startup obtains the generated opening question');
   assert.match(guided.turns[0].question, /Backend Engineer.*request boundary/);
@@ -182,7 +184,7 @@ try {
   await button('Use audio only').click(); assert.equal(await participant().count(), 0); assert.equal(await activeVideos(), 0);
   assert.equal(await page.evaluate(() => visualProbe.micTracks.at(-1).stopped), false, 'Guided visual toggle leaves microphone running');
   assert.equal(await page.evaluate(() => visualProbe.audios.at(-1).paused), false, 'Guided audio-only leaves readback running');
-  await button('Show AI interviewer').click(); await videoReady(); await mouth(.3);
+  await button('Show interviewer').click(); await videoReady(); await mouth(.3);
   assert.equal(await page.evaluate(() => visualProbe.micRequests), guidedMic);
   await page.screenshot({ path: `${output}/guided-desktop.png` });
   // Synthetic neural result, real helper/controller/Angular integration. Keep
@@ -220,7 +222,7 @@ try {
     view.setUint8(3840, 99); visualProbe.worklets.at(-1).emit(input);
     visualProbe.sockets.at(-1).event({ type: 'candidate-activity', speaking: true });
   });
-  await page.locator('.voice-orb[data-state="listening"]').waitFor(); await mouth(0);
+  await page.locator('app-interviewer-visual .participant[data-phase="listening"]').waitFor(); await mouth(0);
   await wait(async () => await frame() === guidedClosed, 'Neural speech immediately closes decoded mouth');
   assert.equal(await page.evaluate(() => visualProbe.audios.at(-1).paused), true, 'Neural rise cancels the playing Audio');
   const interruptionOrder = await page.evaluate(() => visualProbe.order);
@@ -260,7 +262,7 @@ try {
   observations.push('Synthetic neural ready/FIFO results travel through the production candidate-activity helper, controller and Angular: authenticated transport shares one microphone, a rising result cancels playback before capture, the bounded 640 ms prefix and decoded recorder continuation form one STT WAV and one submitted answer, followed by the next generated question. This validates integration, not neural model accuracy.');
   await page.evaluate(() => visualProbe.audios.at(-1).end()); await mouth(0); await button('Turn microphone off').waitFor();
   await wait(async () => await frame() === guidedClosed, 'Ended guided readback closes decoded mouth');
-  await button('Turn microphone off').click(); await page.locator('.voice-orb[data-state="paused"]').waitFor(); await mouth(0);
+  await button('Turn microphone off').click(); await page.locator('app-interviewer-visual .participant[data-phase="paused"]').waitFor(); await mouth(0);
   assert.ok(await page.evaluate(() => visualProbe.micTracks.every(track => track.stopped)), 'Guided pause releases microphones');
   assert.ok(await page.evaluate(() => visualProbe.sockets.every(socket => socket.readyState === 3) && visualProbe.worklets.every(node => node.port.closeCount === 1 && node.disconnected)), 'Guided microphone pause closes all detector sockets, ports and nodes');
   // Browser synthesis exposes no samples: speaking/boundaries must remain static.
@@ -269,10 +271,10 @@ try {
   await button('Repeat question').click(); await page.locator('.room-options > summary').click();
   await wait(() => page.evaluate(() => !!visualProbe.currentSpeech), 'On-device synthesis fallback');
   await page.evaluate(() => { visualProbe.outputSamples = [1]; visualProbe.currentSpeech.onstart?.(); visualProbe.currentSpeech.onboundary?.({ name: 'word', charIndex: 0, charLength: 3 }); });
-  await page.locator('.voice-orb[data-state="speaking"]').waitFor(); await mouth(0);
+  await page.locator('app-interviewer-visual .participant[data-phase="speaking"]').waitFor(); await mouth(0);
   await wait(async () => await frame() === guidedClosed, 'Unmetered browser synthesis remains static while speaking');
   await page.evaluate(() => visualProbe.currentSpeech.onend?.()); await button('Turn microphone off').waitFor(); await mouth(0);
-  await button('Turn microphone off').click(); await page.locator('.voice-orb[data-state="paused"]').waitFor();
+  await button('Turn microphone off').click(); await page.locator('app-interviewer-visual .participant[data-phase="paused"]').waitFor();
   // Unsupported output analysis must preserve readback and a closed mouth.
   companionPlayback = true;
   await page.evaluate(() => visualProbe.unsupportedMeter = true);
@@ -280,7 +282,7 @@ try {
   if (await page.locator('.room-options').getAttribute('open') === null) await page.locator('.room-options > summary').click();
   await button('Repeat question').click(); await page.locator('.room-options > summary').click();
   await wait(() => page.evaluate(count => visualProbe.audios.length === count + 1, audioCount), 'Unmetered local readback');
-  await page.evaluate(() => visualProbe.audios.at(-1).begin()); await page.locator('.voice-orb[data-state="speaking"]').waitFor(); await mouth(0);
+  await page.evaluate(() => visualProbe.audios.at(-1).begin()); await page.locator('app-interviewer-visual .participant[data-phase="speaking"]').waitFor(); await mouth(0);
   await wait(async () => await frame() === guidedClosed, 'Unsupported output graph stays static while readback continues');
   await page.evaluate(() => visualProbe.sockets.at(-1).event({ type: 'ready' }));
   await page.getByText('Speak to interrupt Maya.', { exact: true }).waitFor();
@@ -365,7 +367,7 @@ try {
   await button('Use audio only').click(); assert.equal(await participant().count(), 0);
   assert.equal(await activeVideos(), 0, 'Audio-only stops real canvas video tracks');
   assert.equal(await page.evaluate(() => visualProbe.micTracks.at(-1).stopped), false, 'Visual toggle leaves microphone running');
-  await button('Mute microphone').waitFor(); await button('Show AI interviewer').click(); await videoReady();
+  await button('Mute microphone').waitFor(); await button('Show interviewer').click(); await videoReady();
   assert.equal(await page.evaluate(() => visualProbe.micRequests), micCount, 'Visual recreation does not request microphone again');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByText('Static portrait · reduced motion', { exact: true }).waitFor(); assert.equal(await activeVideos(), 0);

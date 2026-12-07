@@ -48,10 +48,45 @@ test('speech status discloses the authenticated audio destination and temporary 
   try {
     const response = await app.inject('/api/speech');
     assert.equal(response.statusCode, 200);
-    assert.deepEqual(response.json(), {
+    const { capabilities, voices, defaultVoiceId, ...legacy } = response.json();
+    assert.deepEqual(legacy, {
       ready: true, engine: 'whisper.cpp', destination: 'hosted', retention: 'temporary',
       message: 'Hosted speech is ready. Audio is sent to the authenticated companion and temporary files are removed after transcription.',
     });
+    assert.deepEqual(voices, []);
+    assert.equal(defaultVoiceId, 'lessac');
+    assert.equal(capabilities.version, 'voice-capabilities-v1');
+    assert.equal(capabilities.transcription.state, 'ready');
+    assert.equal(capabilities.transcription.destination, 'hosted');
+    assert.equal(capabilities.native.state, 'unavailable');
+    assert.equal(capabilities.playback.engine, 'browser');
+    assert.match(capabilities.playback.reason, /requires.*browser speech voice/);
+  } finally { await app.close(); }
+});
+
+test('voice capabilities do not confuse warm-up, occupied services and unsupported hardware', async () => {
+  const app = Fastify();
+  let state: 'unsupported' | 'assets_missing' | 'warming' | 'busy' | 'ready' | 'unavailable' = 'unsupported';
+  let warmed = 0;
+  await registerSpeechRoutes(app, async () => ({ ready: false, state: 'assets_missing', engine: 'whisper.cpp', destination: 'companion', retention: 'temporary', message: 'Install local speech assets.', model: '/fixture/model' }), undefined,
+    () => ({ state, reason: `Fixture ${state}`, languages: ['en'], destination: 'companion' }), async () => { warmed++; state = 'warming'; return false; });
+  try {
+    for (const next of ['unsupported', 'assets_missing', 'warming', 'busy', 'ready', 'unavailable'] as const) {
+      state = next;
+      const result = (await app.inject('/api/speech')).json();
+      assert.equal(result.capabilities.native.state, next);
+      assert.equal(result.capabilities.transcription.state, 'assets_missing');
+      assert.equal(result.liveVoice, ['ready', 'warming'].includes(next) ? next : undefined);
+      assert.equal(warmed, 0, 'Reading service status must not start inference.');
+    }
+    for (const blocked of ['unsupported', 'assets_missing', 'busy'] as const) {
+      state = blocked;
+      assert.equal((await app.inject({ method: 'POST', url: '/api/speech/live-voice/retry' })).statusCode, 409);
+    }
+    state = 'unavailable';
+    assert.equal((await app.inject({ method: 'POST', url: '/api/speech/live-voice/retry' })).statusCode, 202);
+    assert.equal(warmed, 1);
+    assert.equal((await app.inject('/api/speech')).json().capabilities.native.state, 'warming');
   } finally { await app.close(); }
 });
 
@@ -187,4 +222,32 @@ test('Whisper non-speech marker lines are omitted without changing candidate pro
 test('Piper defaults to en-US female speech and preserves an explicit model path', () => {
   assert.equal(speechTesting.piperModelPath({ INTERVIEW_DATA_DIR: '/fixture' }), '/fixture/models/en_US-lessac-medium.onnx');
   assert.equal(speechTesting.piperModelPath({ INTERVIEW_PIPER_MODEL: '/custom/en_US-joe-medium.onnx' }), '/custom/en_US-joe-medium.onnx');
+});
+
+
+test('guided speech rejects unknown IDs and unavailable selections without substitution', async () => {
+  const app = Fastify();
+  await registerSpeechRoutes(app, async () => ({ ready: false, engine: 'whisper.cpp', destination: 'companion', retention: 'temporary', message: 'Unavailable', model: '/fixture' }), { INTERVIEW_DATA_DIR: '/missing-voices' });
+  try {
+    for (const voiceId of ['../joe', '/tmp/model.onnx', 'robot']) {
+      assert.equal((await app.inject({ method: 'POST', url: '/api/speech/synthesize', payload: { text: 'Hello', voiceId } })).statusCode, 400);
+    }
+    for (const voiceId of ['lessac', 'joe']) {
+      assert.equal((await app.inject({ method: 'POST', url: '/api/speech/synthesize', payload: { text: 'Hello', voiceId } })).statusCode, 503);
+    }
+    assert.deepEqual((await app.inject('/api/speech')).json().voices, []);
+  } finally { await app.close(); }
+});
+
+test('curated model resolver preserves selected identity and rejects unverified overrides', async () => {
+  assert.equal(speechTesting.defaultPiperVoiceId({ INTERVIEW_PIPER_MODEL: '/custom/en_US-joe-medium.onnx' }), 'joe');
+  assert.equal(await speechTesting.piperVoice({ INTERVIEW_PIPER_MODEL: '/custom/robot.onnx' }, 'lessac'), undefined);
+  assert.equal(await speechTesting.piperVoice({}, '../joe'), undefined);
+  const root = await mkdtemp(join(tmpdir(), 'voice-integrity-'));
+  try {
+    await mkdir(join(root, 'models'));
+    await writeFile(join(root, 'models/en_US-joe-medium.onnx'), 'unverified model');
+    await writeFile(join(root, 'models/en_US-joe-medium.onnx.json'), '{}');
+    assert.equal(await speechTesting.piperVoice({ INTERVIEW_DATA_DIR: root }, 'joe'), undefined);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });

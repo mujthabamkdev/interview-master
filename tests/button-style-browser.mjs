@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -156,7 +157,7 @@ try {
     const url = new URL(route.request().url());
     if (url.origin !== base) { external.push(url.origin); return route.abort('blockedbyclient'); }
     if (url.pathname === '/runtime-config.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.__INTERVIEW_API_BASE__ = "";' });
-    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: false, destination: 'companion', liveVoice: 'unavailable', message: 'Button style fixture: speech unavailable.' } });
+    if (url.pathname === '/api/speech') return route.fulfill({ json: speechReadiness() });
     return route.continue();
   });
   await context.routeWebSocket('**/*', socket => { external.push('websocket:' + socket.url()); socket.close(); });

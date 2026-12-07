@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -34,7 +35,7 @@ try {
     const request = route.request(), url = new URL(request.url());
     if (url.origin !== base) { external.push(url.origin); await route.abort(); return; }
     if (url.pathname === '/api/speech') {
-      await route.fulfill({ json: { ready: false, destination: 'unavailable', message: 'Speech unavailable in synthetic fixture.', retention: 'temporary' } });
+      await route.fulfill({ json: speechReadiness() });
       return;
     }
     if (url.pathname === '/api/speech/transcribe') { deviceRequests.push('transcription'); await route.abort(); return; }
@@ -97,6 +98,7 @@ try {
   await dismissToast();
   await page.getByRole('heading', { name: 'Let’s get to know you', exact: true }).waitFor();
   assert.equal(await page.locator('input[name=name]').count(), 0, 'Unlock leads into conversation, without forcing the profile form.');
+  if (await button('Voice isn’t working').isVisible()) await button('Voice isn’t working').click();
   assert.equal(await button('Continue').isDisabled(), true);
   await input.fill('   ');
   assert.equal(await button('Continue').isDisabled(), true, 'Whitespace cannot advance the introduction.');
@@ -113,6 +115,7 @@ try {
   await navigate('Learning');
   assert.equal(new URL(page.url()).pathname, '/learning/tutor');
   const tutorInput = page.locator('#coach-message');
+  if (await button('Voice isn’t working').isVisible()) await button('Voice isn’t working').click();
   await tutorInput.waitFor();
   assert.equal(await page.locator('#coach-provider').count(), 0, 'Provider setup lives only in Settings.');
   await button('AI settings').waitFor();
@@ -142,6 +145,7 @@ try {
   assert.equal(saves.length, 0, 'Intake remains a draft until the candidate confirms.');
   noAI();
   await button('Change my details').click();
+  if (await button('Voice isn’t working').isVisible()) await button('Voice isn’t working').click();
   await home.getByText(/what should I call you/).last().waitFor();
   assert.equal(await review.count(), 0, 'Amending returns to the introduction.');
   assert.equal(saves.length, 0, 'Changing the draft never overwrites the backend profile.');
@@ -180,7 +184,7 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Turn microphone on', exact: true }).count(), 1, 'The voice call offers a clear microphone control when local speech is unavailable.');
   assert.equal(await page.getByRole('button', { name: /read.*aloud/i }).count(), 0, 'The interview room does not expose a separate read-aloud control.');
   assert.equal(await page.getByRole('heading', { name: 'For your Platform engineer goal, explain a request boundary you owned.', exact: true }).count(), 1);
-  assert.deepEqual(await page.evaluate(() => window.fixtureDeviceRequests), [], 'Unavailable local speech does not request a microphone or browser speech.');
+  assert.deepEqual(await page.evaluate(() => window.fixtureDeviceRequests), ['getUserMedia'], 'Only explicit interview Start requests a microphone; denial uses typing without browser recognition.');
   await page.screenshot({ path: 'output/simple-experience/existing-home/live.png', fullPage: true });
   const firstTranscript = 'I cancel the previous request and make sure a stale response cannot replace the latest result.';
   await page.locator('#answer').fill(firstTranscript);
@@ -203,6 +207,7 @@ try {
   await page.getByRole('heading', { name: 'Ready for your next interview?', exact: true }).waitFor();
   await voiceHome();
   await home.getByRole('button', { name: 'Open voice tutor', exact: true }).click();
+  if (await button('Voice isn’t working').isVisible()) await button('Voice isn’t working').click();
   await tutorInput.waitFor();
   assert.equal(await tutorInput.inputValue(), tutorDraft, 'After confirmation Learning preserves the separate tutor draft, without using the completed introduction answer.');
   await tutorInput.fill('');
@@ -246,6 +251,7 @@ try {
   await voiceHome();
   assert.equal(await home.getByText('Private unsent coach draft', { exact: true }).count(), 0);
   await home.getByRole('button', { name: 'Open voice tutor', exact: true }).click();
+  if (await button('Voice isn’t working').isVisible()) await button('Voice isn’t working').click();
   await tutorInput.waitFor();
   assert.equal(await tutorInput.inputValue(), '', 'Sign-out clears the private unsent tutor draft.');
   await navigate('Today');

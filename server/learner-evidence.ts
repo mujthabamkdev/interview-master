@@ -26,6 +26,7 @@ const observationInputSchema = z.object({
   candidateResponse: learnerObservationSchema.shape.candidateResponse,
   candidateQuote: learnerObservationSchema.shape.candidateQuote,
   assistance: learnerObservationSchema.shape.assistance,
+  exposure: learnerObservationSchema.shape.exposure,
   uncertainty: learnerObservationSchema.shape.uncertainty,
   evaluation: learnerObservationSchema.shape.evaluation,
   attemptId: learnerObservationSchema.shape.attemptId,
@@ -41,6 +42,7 @@ const attemptInputSchema = z.object({
   candidateResponse: learnerAttemptSchema.shape.candidateResponse,
   candidateQuote: learnerAttemptSchema.shape.candidateQuote,
   assistance: learnerAttemptSchema.shape.assistance,
+  exposure: learnerAttemptSchema.shape.exposure,
   uncertainty: learnerAttemptSchema.shape.uncertainty,
   evaluation: learnerAttemptSchema.shape.evaluation,
   targetObservationId: learnerAttemptSchema.shape.targetObservationId,
@@ -88,7 +90,7 @@ function sameIdentity(a: LearnerAttempt | LearnerObservation, b: LearnerAttempt 
 function sameProvenance(a: LearnerAttempt | LearnerObservation, b: LearnerAttempt | LearnerObservation): boolean {
   return sameIdentity(a, b) && a.assessmentGroupId === b.assessmentGroupId && a.sourceKind === b.sourceKind && canonical(a.sourceIds) === canonical(b.sourceIds)
     && a.candidateResponse === b.candidateResponse && a.candidateQuote === b.candidateQuote
-    && a.assistance === b.assistance && a.uncertainty === b.uncertainty;
+    && a.assistance === b.assistance && a.exposure === b.exposure && a.uncertainty === b.uncertainty;
 }
 function assertOwner(owner: string) {
   if (typeof owner !== 'string' || !owner.trim() || owner.length > 200) throw new Error('A valid evidence owner is required.');
@@ -106,6 +108,11 @@ function validateAttempt(record: LearnerAttempt) {
   }
 }
 
+/** Placeholder identities cannot establish comparable assessment support. */
+export function resolvedIdentity(value: string | undefined): boolean {
+  return Boolean(value?.trim() && !/(?:unresolved|unknown|default|unspecified)/i.test(value));
+}
+
 /** Only independently assessed, certain candidate answers with quoted support qualify. */
 export function supportsMasteryEvidence(observation: LearnerObservation): boolean {
   const parsed = learnerObservationSchema.parse(observation);
@@ -114,7 +121,9 @@ export function supportsMasteryEvidence(observation: LearnerObservation): boolea
     && parsed.candidateQuote.trim().length > 0
     && parsed.evaluation.status === 'assessed'
     && parsed.evaluation.outcome === 'demonstrated'
+    && [parsed.evaluation.evaluator, parsed.evaluation.modelVersion, parsed.evaluation.rubricVersion].every(resolvedIdentity)
     && parsed.assistance === 'none'
+    && parsed.exposure === 'novel'
     && parsed.uncertainty === 'none';
 }
 
@@ -258,7 +267,19 @@ export function rebuildLearnerState(store: VaultStore, owner: string, at?: strin
   const supersededIds = new Set(observations.flatMap(observation => observation.supersedesObservationIds ?? []));
   const competencies = [...grouped.values()].map(items => {
     const first = items[0]!;
-    const supported = items.filter(item => !supersededIds.has(item.id) && supportsMasteryEvidence(item));
+    // Select one evaluation cohort; incompatible scorers cannot jointly establish support.
+    const cohorts = new Map<string, LearnerObservation[]>();
+    for (const item of items.filter(item => !supersededIds.has(item.id) && supportsMasteryEvidence(item))) {
+      const evaluation = item.evaluation;
+      if (evaluation.status !== 'assessed') continue;
+      const key = JSON.stringify([evaluation.evaluator, evaluation.modelVersion, evaluation.rubricVersion]);
+      cohorts.set(key, [...(cohorts.get(key) ?? []), item]);
+    }
+    const counts = (cohort: LearnerObservation[]) => ({ items: new Set(cohort.map(item => item.identity.itemId)).size, groups: new Set(cohort.map(item => item.assessmentGroupId)).size });
+    const supported = [...cohorts.values()].sort((a,b) => {
+      const ac=counts(a),bc=counts(b);
+      return Number(bc.items>=2&&bc.groups>=2)-Number(ac.items>=2&&ac.groups>=2) || bc.items-ac.items || bc.groups-ac.groups || a[0]!.id.localeCompare(b[0]!.id);
+    })[0] ?? [];
     const distinctItems = new Set(supported.map(item => item.identity.itemId));
     const distinctGroups = new Set(supported.map(item => item.assessmentGroupId));
     return {

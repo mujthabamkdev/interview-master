@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -33,7 +34,7 @@ try {
     const url = new URL(route.request().url());
     if (url.origin !== base) { external.push(url.origin); return route.abort(); }
     if (url.pathname === '/runtime-config.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.__INTERVIEW_API_BASE__ = "";' });
-    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: true, playback: 'piper', destination: 'companion', message: 'Synthetic local speech fixture.' } });
+    if (url.pathname === '/api/speech') return route.fulfill({ json: speechReadiness() });
     if (url.pathname === '/api/speech/synthesize') return route.fulfill({ contentType: 'audio/wav', body: silenceWave });
     if (url.pathname === '/api/speech/transcribe') { transcriptions.push(Buffer.from(route.request().postDataJSON().base64, 'base64')); return route.fulfill({ json: { text: transcriptions.length === 3 || transcriptions.length === 4 ? '' : answer } }); }
     if (/^\/api\/interviews\/[^/]+\/turn$/.test(url.pathname) && route.request().method() === 'POST') submitted.push(route.request().postDataJSON());
@@ -95,7 +96,9 @@ try {
   const button = name => page.getByRole('button', { name, exact: true });
   await page.goto(base + '/#/today'); await button('Start an interview').click();
   const creation = page.waitForResponse(response => response.url() === base + '/api/interviews' && response.request().method() === 'POST');
-  await button('Start interview').click(); const guided = await (await creation).json(); assert.equal(Object.hasOwn(guided, 'liveVoice'), false);
+  await button('Start interview').click();
+  await page.locator('.voice-stage').waitFor();
+  if (await button('Use audio only').isVisible()) await button('Use audio only').click(); const guided = await (await creation).json(); assert.equal(Object.hasOwn(guided, 'liveVoice'), false);
   await page.locator('.voice-orb[data-state="speaking"]').waitFor();
   await wait(() => page.evaluate(() => webmProbe.sockets.length === 1), 'Production candidate-activity helper connected');
   const transport = await page.evaluate(() => ({ url: webmProbe.sockets[0].url, protocols: webmProbe.sockets[0].protocols }));

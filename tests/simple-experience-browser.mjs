@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -53,7 +54,7 @@ const newPage = async ({ disconnected = false } = {}) => {
     if (url.origin !== base) { external.push(url.origin); return route.abort('blockedbyclient'); }
     if (disconnected && url.pathname.startsWith('/api/')) return route.abort('failed');
     if (url.pathname === '/runtime-config.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.__INTERVIEW_API_BASE__ = "";' });
-    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: false, destination: 'companion', liveVoice: 'unavailable', message: 'Synthetic fixture: voice unavailable, use typing.' } });
+    if (url.pathname === '/api/speech') return route.fulfill({ json: speechReadiness() });
     return route.continue();
   });
   await context.routeWebSocket('**/*', socket => { external.push('websocket:' + socket.url()); socket.close(); });
@@ -191,6 +192,7 @@ try {
   assert.equal(await provider.inputValue(), 'claude', 'Selected provider survives reload');
   await page.locator('.sidebar nav').getByRole('button', { name: 'Learning', exact: true }).click();
   await button('Ask tutor').click();
+  await button('Voice isn’t working').click();
   await page.locator('#coach-message').waitFor();
   assert.equal(await page.locator('#settings-provider,#coach-provider,.harness-select,.provider-card').count(), 0, 'Tutor has no provider chooser');
   await page.locator('.sidebar nav').getByRole('button', { name: 'Today', exact: true }).click();
@@ -230,7 +232,7 @@ try {
   const created = await (await createdResponse).json();
   assert.equal(Object.hasOwn(created, 'liveVoice'), false, 'Default creation preserves guided practice rather than a legacy native/typed round');
   await page.getByLabel('Typing fallback · voice unavailable', { exact: true }).waitFor();
-  assert.equal(await page.evaluate(() => window.__mediaRequests), microphonesBeforeRecovery, 'Unavailable companion transcription offers typing without requesting a microphone');
+  assert.equal(await page.evaluate(() => window.__mediaRequests), microphonesBeforeRecovery + 1, 'Explicit Start requests microphone once; denied permission offers typing without browser recognition');
   const id = created.id;
   await page.locator('#answer').fill('I cancelled stale requests and verified the latest response won.');
   await button('Send typed answer').click();

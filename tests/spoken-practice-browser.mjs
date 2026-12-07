@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -30,7 +31,7 @@ try {
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
     if (url.origin !== base) { external.push(url.origin); await route.abort(); return; }
-    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: true, destination: speechDestination, retention: 'temporary', message: 'Synthetic speech fixture.' } });
+    if (url.pathname === '/api/speech') return route.fulfill({ json: speechReadiness({ destination: speechDestination, playback: 'browser' }) });
     if (url.pathname === '/api/speech/transcribe') {
       clips.push(request.postDataJSON());
       return route.fulfill(failTranscription ? { status: 503, json: { error: 'Synthetic transcription failure' } } : { json: { text: transcript } });
@@ -57,7 +58,7 @@ try {
     window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { fixture.recognitionStarts++; } };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     Object.defineProperty(window, 'speechSynthesis', { value: {
-      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Device fixture voice' }],
+      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Ava (Enhanced)', voiceURI: 'fixture-enhanced-ava' }],
       cancel() { fixture.cancels++; fixture.currentSpeech = null; },
       speak(utterance) { fixture.voices.push(utterance.text); fixture.currentSpeech = utterance; },
     } });

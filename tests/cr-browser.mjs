@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
+const base='http://127.0.0.1:4348';
+const server=spawn(process.execPath,['--import','tsx','tests/text-drill-browser-server.ts'],{env:{PATH:process.env.PATH,HOME:process.env.HOME,NODE_ENV:'test',TEXT_DRILL_BROWSER_PORT:'4348'},stdio:['ignore','pipe','pipe']});
+let browser,logs='';server.stdout.on('data',c=>logs+=c);server.stderr.on('data',c=>logs+=c);
+try {
+ for(let n=0;n<150;n++){try{if((await fetch(base+'/api/health')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
+ browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:320,height:850}});page.setDefaultTimeout(15000);
+ await page.route('**/api/speech',r=>r.fulfill({json:{ready:false,message:'Local fixture only'}}));
+ await page.addInitScript(()=>{window.__capture=0;navigator.mediaDevices.getUserMedia=async()=>{window.__capture++;throw new Error('Fixture permission denied');};});
+ await page.goto(base);await page.getByRole('button',{name:'Unlock local workspace',exact:true}).click();
+ await page.waitForFunction(()=>sessionStorage.getItem('im-access-token'));
+ const headers={authorization:'Bearer '+await page.evaluate(()=>sessionStorage.getItem('im-access-token'))};
+ const profile=await (await page.request.get(base+'/api/profile',{headers})).json();
+ assert.equal((await page.request.put(base+'/api/profile',{headers,data:{...profile,name:'Packet candidate',role:'Backend Engineer',confirmed:true,targetDate:'2027-06-01',weeklyHours:5}})).status(),200);
+ await page.reload();await page.getByRole('button',{name:'Start an interview',exact:true}).click();
+ await page.getByRole('radio',{name:/Quick text drill/}).check();
+ await page.getByRole('button',{name:'Create packet',exact:true}).click();await page.getByLabel('Packet name',{exact:true}).fill('Reusable candidate target');
+ await page.getByRole('button',{name:'Add question',exact:true}).click();await page.getByLabel('Question 1',{exact:true}).fill('How do you protect a cancellation boundary?');
+ await page.getByLabel('I reviewed this target context, stages and questions.',{exact:true}).check();
+ const saved=page.waitForResponse(r=>r.url().endsWith('/api/target-packets')&&r.request().method()==='POST');await page.getByRole('button',{name:'Save reviewed packet',exact:true}).click();const response=await saved;assert.equal(response.status(),200,await response.text());
+ const packet=await response.json();assert.equal(packet.version,1);assert.equal(await page.locator('.packet-setup select').first().inputValue(),packet.id);
+ await page.getByRole('button',{name:'Review / edit packet',exact:true}).click();await page.getByLabel('Packet name',{exact:true}).fill('Reviewed second version');await page.getByLabel('I reviewed this target context, stages and questions.',{exact:true}).check();
+ const updated=page.waitForResponse(r=>r.url().endsWith('/api/target-packets/'+packet.id)&&r.request().method()==='PUT');await page.getByRole('button',{name:'Save reviewed packet',exact:true}).click();assert.equal((await updated).status(),200);
+ assert.equal(await page.evaluate(()=>window.__capture),0,'Packet review never requests capture');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Mobile setup fits viewport');
+ await page.locator('.packet-setup select').nth(1).selectOption('candidate');await page.getByLabel('Number of questions',{exact:true}).fill('1');
+ const opening=page.waitForResponse(r=>r.url().endsWith('/api/interviews')&&r.request().method()==='POST');
+ await page.getByRole('button',{name:'Start text drill',exact:true}).click();const started=await (await opening).json();assert.equal(started.targetPacket.packet.id,packet.id);assert.equal(started.targetPacket.packet.version,2);assert.equal(started.targetPacket.questionMode,'candidate');assert.equal(started.turns[0].question,'How do you protect a cancellation boundary?');await page.locator('#answer').waitFor();
+ await page.getByText('Optional local candidate rehearsal',{exact:true}).click();assert.equal(await page.evaluate(()=>window.__capture),0);
+ assert.equal(await page.getByRole('button',{name:'Start local rehearsal',exact:true}).isDisabled(),true);
+ await page.getByLabel('Allow camera for this rehearsal',{exact:true}).check();await page.getByRole('button',{name:'Start local rehearsal',exact:true}).click();
+ await page.locator('.rehearsal-controls [role=alert]').waitFor();assert.equal(await page.evaluate(()=>window.__capture),1,'Explicit rehearsal start alone requests media');
+ await page.getByRole('button',{name:'Delete / cancel rehearsal',exact:true}).click();assert.equal(await page.locator('.rehearsal-controls video').count(),0);
+ await mkdir('output/qa',{recursive:true});await page.screenshot({path:'output/qa/cr-rehearsal-mobile.png',fullPage:true});
+ await page.locator('#answer').fill('I cancel obsolete requests, retain a generation marker, and assert that delayed older results never overwrite the current response.');await page.getByRole('button',{name:'Send answer',exact:true}).click();await page.getByRole('button',{name:'Finish text drill',exact:true}).click();await page.getByRole('heading',{name:'Round complete',exact:true}).waitFor();
+ await page.getByText(/Reviewed second version · version 2/).first().waitFor();
+ const report=await (await page.request.get(base+'/api/interviews/'+started.id,{headers})).json();assert.equal(report.status,'completed');assert.equal(report.targetPacket.packet.version,2);assert.equal(report.turns[0].questionSource.kind,'candidate');
+ const removed=await page.request.delete(base+'/api/target-packets/'+packet.id,{headers,data:{expectedVersion:2}});assert.equal(removed.status(),200);
+ const retained=await (await page.request.get(base+'/api/interviews/'+started.id,{headers})).json();assert.equal(retained.targetPacket.packet.name,'Reviewed second version','Deleting a named packet preserves its saved report snapshot');
+ console.log('CR browser: packet create/edit/review/delete, mobile layout and capture default-off passed');
+} catch(error){console.error(logs);throw error;}finally{await browser?.close();server.kill('SIGTERM');}

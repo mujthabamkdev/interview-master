@@ -1,6 +1,9 @@
 import { DeepgramVoice, DeepgramVoiceError } from './deepgram-voice.js';
 import type { VaultStore } from './store.js';
 import type { FastifyInstance } from 'fastify';
+import { createHash } from 'node:crypto';
+import { basename } from 'node:path';
+import { PIPER_VOICES } from '../shared/character-voices.js';
 import { spawn } from 'node:child_process';
 import { access, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
@@ -9,20 +12,27 @@ import { delimiter, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { StringDecoder } from 'node:string_decoder';
 import { z } from 'zod';
-import type { LiveVoiceStatus } from '../shared/live-voice.js';
+import type { LiveVoiceStatus, VoiceCapabilities, VoiceServiceCapability } from '../shared/live-voice.js';
 
 const AUDIO_MAX_OUTPUT = 1024 * 1024;
 const FFMPEG_TIMEOUT_MS = 20_000;
 const WHISPER_TIMEOUT_MS = 90_000;
 const PIPER_TIMEOUT_MS = 15_000;
 const SPEECH_WAV_LIMIT = 12 * 1024 * 1024;
-const synthesisInput = z.object({ text: z.string().trim().min(1).max(3000), provider: z.enum(['piper','deepgram']).optional(), voice: z.string().max(100).optional(), cloudConsent: z.boolean().optional() }).strict();
+const synthesisInput = z.object({
+  text: z.string().trim().min(1).max(3000),
+  voiceId: z.string().min(1).max(64).optional(),
+  provider: z.enum(['piper', 'deepgram']).optional(),
+  voice: z.string().min(1).max(128).optional(),
+  cloudConsent: z.boolean().optional(),
+}).strict();
 const AUDIO_KILL_GRACE_MS = 400;
 let transcribing = false;
 
 export type SpeechDestination = 'companion' | 'hosted';
 export interface SpeechStatus {
   ready: boolean;
+  state?: VoiceServiceCapability['state'];
   engine: 'whisper.cpp';
   destination: SpeechDestination;
   retention: 'temporary';
@@ -58,12 +68,39 @@ function piperModelPath(env: NodeJS.ProcessEnv): string {
     : resolve(env.INTERVIEW_DATA_DIR || '.data', 'models', 'en_US-lessac-medium.onnx');
 }
 
-async function piperVoice(env: NodeJS.ProcessEnv) {
+const voiceHashes: Record<string, [string, string]> = {
+  lessac: ['5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f', 'efe19c417bed055f2d69908248c6ba650fa135bc868b0e6abb3da181dab690a0'],
+  joe: ['abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2', '9b91a652090ffa8a49e36569afa9acc8ead2b3a22a950e8e6ca11914f3e85d56'],
+};
+const verifiedFiles = new Map<string, { key: string; digest: string }>();
+async function verifiedFile(path: string, expected: string) {
+  const info = await stat(path);
+  if (!info.isFile()) return false;
+  const key = `${info.size}:${info.mtimeMs}:${info.ctimeMs}:${info.ino}`;
+  let cached = verifiedFiles.get(path);
+  if (cached?.key !== key) {
+    cached = { key, digest: createHash('sha256').update(await readFile(path)).digest('hex') };
+    verifiedFiles.set(path, cached);
+  }
+  return cached.digest === expected;
+}
+function defaultPiperVoiceId(env: NodeJS.ProcessEnv) {
+  return PIPER_VOICES.find(voice => basename(piperModelPath(env)) === `en_US-${voice.id}-medium.onnx`)?.id ?? 'lessac';
+}
+
+async function piperVoice(env: NodeJS.ProcessEnv, voiceId = defaultPiperVoiceId(env)) {
   if (speechDestination(env) !== 'companion') return;
-  const modelPath = piperModelPath(env);
+  if (!Object.hasOwn(voiceHashes, voiceId)) return;
+  // An explicit override must identify a curated model; never substitute an unknown voice.
+  const override = env.INTERVIEW_PIPER_MODEL?.trim();
+  if (override && !PIPER_VOICES.some(voice => basename(override) === `en_US-${voice.id}-medium.onnx`)) return;
+  const modelPath = override && basename(override) === `en_US-${voiceId}-medium.onnx`
+    ? resolve(override) : resolve(env.INTERVIEW_DATA_DIR || '.data', 'models', `en_US-${voiceId}-medium.onnx`);
   try {
     const [model, config] = await Promise.all([realpath(modelPath), realpath(modelPath + '.json')]);
     await Promise.all([access(model, constants.R_OK), access(config, constants.R_OK)]);
+    const hashes = voiceHashes[voiceId]!;
+    if (!(await verifiedFile(model, hashes[0])) || !(await verifiedFile(config, hashes[1]))) return;
     const [piper, sandbox] = await Promise.all([binary('piper'), sandboxBinary()]);
     if (!piper || !sandbox) return;
     const executable = await realpath(piper);
@@ -92,6 +129,7 @@ export async function speechStatus(env: NodeJS.ProcessEnv = process.env): Promis
     : 'Local speech is ready. Audio is sent to this computer’s companion and temporary files are removed after transcription.';
   return {
     ready: !!whisper && !!ffmpeg && !!sandbox && available,
+    state: !whisper || !ffmpeg || !available ? 'assets_missing' : !sandbox ? 'unsupported' : 'ready',
     engine: 'whisper.cpp',
     destination,
     retention: 'temporary',
@@ -189,13 +227,23 @@ function sanitizeTranscript(transcript: string): string {
   return transcript.split(/\r?\n/).filter(line => !/^\s*(?:\[(?:BLANK_AUDIO|SILENCE|NO_SPEECH|no audio)\]\s*)+$/.test(line)).join('\n').trim();
 }
 
-export async function registerSpeechRoutes(app: FastifyInstance, statusFor: typeof speechStatus = speechStatus, env?: NodeJS.ProcessEnv, liveVoiceStatus?: () => LiveVoiceStatus, store?: VaultStore) {
+export async function registerSpeechRoutes(app: FastifyInstance, statusFor: typeof speechStatus = speechStatus, env?: NodeJS.ProcessEnv, liveVoiceStatus?: () => LiveVoiceStatus | VoiceServiceCapability, warmLiveVoice?: () => Promise<boolean>, store?: VaultStore) {
   const deepgram = new DeepgramVoice(env ?? process.env, store);
   let synthesizing = false;
+  app.post('/api/speech/live-voice/retry', async (_request, reply) => {
+    const native = liveVoiceStatus?.();
+    if (!native || typeof native === 'string' || ['unsupported', 'assets_missing', 'busy'].includes(native.state) || !warmLiveVoice) {
+      return reply.code(409).send({ error: typeof native === 'object' ? native.reason : 'Live voice cannot warm on this companion.' });
+    }
+    // Warm only installed local assets, without blocking on the model load.
+    if (native.state === 'unavailable') void warmLiveVoice().catch(() => undefined);
+    return reply.code(202).send({ ok: true });
+  });
   app.get('/api/speech/voices', async request => {
-    const voice = env && await piperVoice(env);
+    const installed = await Promise.all(PIPER_VOICES.map(async voice => env && await piperVoice(env, voice.id) ? voice : undefined));
+    const voices = installed.filter(voice => voice !== undefined);
     return {providers:[
-      {id:'piper',name:'Piper (on this computer)',ready:!!voice,message:voice?'Installed local voice available.':'Install Piper and a local voice model to enable playback.',voices:voice?[{id:'installed',name:'Installed Piper voice',language:'en-US'}]:[]},
+      {id:'piper',name:'Piper (on this computer)',ready:voices.length>0,message:voices.length?'Installed local voices available.':'Install Piper and a local voice model to enable playback.',voices:voices.map(voice=>({id:voice.id,name:voice.name,language:'en-US'}))},
       {id:'browser',name:'Browser (on this device)',ready:true,message:'Available on-device voices are supplied by your browser.',voices:[]},
       deepgram.status(request.ownerId),
     ]};
@@ -210,13 +258,28 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
     try{return await deepgram.discover(request.ownerId);}catch(error){return reply.code(error instanceof DeepgramVoiceError?error.status:503).send({error:error instanceof DeepgramVoiceError?error.message:'Deepgram voice discovery failed.'});}
   });
   app.get('/api/speech', async () => {
-    const [status, voice] = await Promise.all([statusFor(), env && piperVoice(env)]);
-    const liveVoice = liveVoiceStatus?.();
-    return { ready: status.ready, engine: status.engine, destination: status.destination, retention: status.retention, message: status.message, ...(voice && { playback: 'piper' }), ...(liveVoice && liveVoice !== 'unavailable' && { liveVoice }) };
+    const [status, installed] = await Promise.all([statusFor(), Promise.all(PIPER_VOICES.map(async voice => env && await piperVoice(env, voice.id) ? voice : undefined))]);
+    const voices = installed.filter(voice => voice !== undefined);
+    const defaultVoiceId = env ? defaultPiperVoiceId(env) : 'lessac';
+    const voice = voices.length > 0;
+    const nativeStatus = liveVoiceStatus?.();
+    const native: VoiceServiceCapability = typeof nativeStatus === 'object' ? nativeStatus : {
+      state: nativeStatus === 'ready' || nativeStatus === 'warming' ? nativeStatus : 'unavailable',
+      reason: nativeStatus === 'ready' ? 'The live voice service is ready; device checks are separate.' : nativeStatus === 'warming' ? 'The live voice service is warming up.' : 'Live voice is unavailable on this companion.',
+      languages: ['en'], destination: 'companion',
+    };
+    const capabilities: VoiceCapabilities = {
+      version: 'voice-capabilities-v1', native,
+      transcription: { state: transcribing ? 'busy' : status.ready ? 'ready' : status.state ?? 'unavailable', reason: transcribing ? 'The transcription service is busy. Wait for the current clip to finish.' : status.message, languages: ['en'], destination: status.destination },
+      playback: { state: synthesizing ? 'unavailable' : 'ready', engine: voice ? 'piper' : 'browser', destination: voice ? 'companion' : 'browser', languages: ['en'], reason: synthesizing ? 'Local speech playback is busy.' : voice ? 'Local speech playback is ready; confirm the speaker tone on your device.' : 'Guided voice requires an available natural English browser speech voice (enhanced, premium, or neural). Check output readiness on this device.' },
+    };
+    const liveVoice: LiveVoiceStatus = native.state === 'ready' || native.state === 'warming' ? native.state : 'unavailable';
+    return { voices, defaultVoiceId, ready: status.ready, engine: status.engine, destination: status.destination, retention: status.retention, message: status.message, ...(voice && { playback: 'piper' }), ...(liveVoice !== 'unavailable' && { liveVoice }), capabilities };
   });
   app.post('/api/speech/synthesize', { bodyLimit: 32 * 1024 }, async (request, reply) => {
     const parsed = synthesisInput.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Voice playback requires 1 to 3000 characters of text.' });
+    if (parsed.data.voiceId && !PIPER_VOICES.some(voice => voice.id === parsed.data.voiceId)) return reply.code(400).send({ error: 'Unknown character voice.' });
     if (synthesizing) return reply.code(409).send({ error: 'The local voice is busy.' });
     synthesizing = true;
     const controller = new AbortController();
@@ -226,8 +289,10 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
     reply.raw.once('close', onClose);
     try {
       if(parsed.data.provider==='deepgram'){const audio=await deepgram.synthesize(request.ownerId,parsed.data.text,parsed.data.voice,parsed.data.cloudConsent===true,controller.signal);return reply.type('audio/wav').send(audio);}
-      if(parsed.data.voice && parsed.data.voice!=='installed')return reply.code(400).send({error:'Choose the installed Piper voice.'});
-      const voice = env && await piperVoice(env);
+      const selectedVoice = parsed.data.voiceId ?? parsed.data.voice;
+      if(selectedVoice && !PIPER_VOICES.some(voice=>voice.id===selectedVoice))return reply.code(400).send({error:'Unknown character voice.'});
+      const voice = env && await piperVoice(env, selectedVoice);
+
       if (!voice) return reply.code(503).send({ error: 'The configured local voice is unavailable.' });
       const audio = await withAudioWorkspace(async directory => {
         const input = join(directory, 'prompt.txt');
@@ -292,4 +357,4 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
   });
 }
 
-export const speechTesting = { piperModelPath, sanitizeTranscript, runAudioProcess, parserEnvironment, sandboxCommand, withAudioWorkspace, limits: { ffmpegMs: FFMPEG_TIMEOUT_MS, whisperMs: WHISPER_TIMEOUT_MS } };
+export const speechTesting = { piperVoice, defaultPiperVoiceId, piperModelPath, sanitizeTranscript, runAudioProcess, parserEnvironment, sandboxCommand, withAudioWorkspace, limits: { ffmpegMs: FFMPEG_TIMEOUT_MS, whisperMs: WHISPER_TIMEOUT_MS } };

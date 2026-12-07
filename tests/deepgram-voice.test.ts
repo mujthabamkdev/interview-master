@@ -61,7 +61,7 @@ test('speech routes save owner keys without API access and release synthesis loc
  const app = Fastify(); app.addHook('preHandler', async request => { request.ownerId = String(request.headers['x-test-owner'] || 'alice'); });
  let fetches = 0;
  t.mock.method(globalThis, 'fetch', async () => { fetches++; return json(catalog); });
- await registerSpeechRoutes(app, undefined, { NODE_ENV: 'test' }, undefined, store);
+ await registerSpeechRoutes(app, undefined, { NODE_ENV: 'test' }, undefined, undefined, store);
  t.after(async () => { await app.close(); store.close(); });
  let result = await app.inject({ method: 'POST', url: '/api/speech/providers/deepgram', payload: { apiKey: 'secret-alice' } });
  assert.equal(result.statusCode, 200); assert.doesNotMatch(result.body, /secret-alice/); assert.equal(fetches, 0);
@@ -76,3 +76,16 @@ test('speech routes save owner keys without API access and release synthesis loc
  result = await app.inject({ method: 'POST', url: '/api/speech/synthesize', payload: { text: 'Hello', provider: 'deepgram', endpoint: 'https://evil' } }); assert.equal(result.statusCode, 400);
  result = await app.inject({ method: 'DELETE', url: '/api/speech/providers/deepgram' }); assert.equal(result.statusCode, 200); assert.equal(result.json().configured, false);
 });
+
+ test('speech merge preserves curated character IDs and the fifth native warm callback', async t => {
+ const { default: Fastify } = await import('fastify');
+ const { registerSpeechRoutes } = await import('../server/speech.js');
+ const app = Fastify(); let warms = 0;
+ await registerSpeechRoutes(app, undefined, { NODE_ENV: 'test' }, () => ({state:'unavailable',reason:'Stopped',languages:['en'],destination:'companion'}), async () => { warms++; return false; });
+ t.after(() => app.close());
+ assert.equal((await app.inject({method:'POST',url:'/api/speech/live-voice/retry'})).statusCode,202);
+ assert.equal(warms,1);
+ for (const voiceId of ['lessac','joe']) assert.equal((await app.inject({method:'POST',url:'/api/speech/synthesize',payload:{text:'Hello',voiceId}})).statusCode,503);
+ assert.equal((await app.inject({method:'POST',url:'/api/speech/synthesize',payload:{text:'Hello',voiceId:'installed'}})).statusCode,400);
+ assert.equal((await app.inject({method:'POST',url:'/api/speech/synthesize',payload:{text:'Hello',voiceId:'lessac',endpoint:'https://evil'}})).statusCode,400);
+ });

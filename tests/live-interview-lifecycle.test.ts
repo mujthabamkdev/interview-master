@@ -1,213 +1,57 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { setImmediate as nextTick } from 'node:timers/promises';
+import { randomUUID } from 'node:crypto';
+import { setImmediate as tick } from 'node:timers/promises';
 import test from 'node:test';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
-import { LIVE_VOICE_INPUT_BYTES, LIVE_VOICE_PREPARATION_TIMEOUT_MS } from '../shared/live-voice.js';
+import { LIVE_VOICE_CONNECT_TIMEOUT_MS } from '../shared/live-voice.js';
 import { registerLiveInterview } from '../server/live-interview.js';
 import type { LiveVoiceEngine } from '../server/live-voice-engine.js';
 import type { Interview } from '../shared/types.js';
 
-// In-memory sockets only: no listening port, native worker or provider calls.
+// The merged transport retains a ready worker across reconnects. Model warm-up is
+// explicit through /api/speech/live-voice/retry; it no longer runs inside sockets.
 class Socket extends EventEmitter {
-  OPEN = 1;
-  readyState = 1;
-  bufferedAmount = 0;
-  events: unknown[] = [];
+  OPEN = 1; readyState = 1; bufferedAmount = 0; events: any[] = [];
   send(value: string) { this.events.push(JSON.parse(value)); }
-  close() {
-    if (this.readyState === 3) return;
-    this.readyState = 3;
-    this.emit('close');
-  }
+  close() { if(this.readyState === 3)return; this.readyState = 3; this.emit('close'); }
+}
+function fixture() {
+  let route!: (socket: WebSocket, request: unknown) => void;
+  const app = {addHook(){},log:{error(){}},get(_path:string,_options:unknown,handler:typeof route){route=handler;}} as unknown as FastifyInstance;
+  let opens=0,releases=0,authorized=true,available=true;
+  let release:()=>Promise<boolean>=async()=>true;
+  const engine = {available(){assert.fail('Socket creation must not load a model');},resolveVoice(){return undefined;},open(){opens++;return available;},release(){releases++;return release();},shutdown(){},send(){}} as unknown as LiveVoiceEngine;
+  const current={id:'synthetic',liveVoice:true,status:'active',round:'technical',mode:'learn',durationMinutes:30,turns:[],profileSnapshot:{role:'Engineer',stack:[],projects:[],gaps:[]}} as unknown as Interview;
+  const stop=registerLiveInterview(app,engine,owner=>owner==='owner-a'?current:undefined,()=>assert.fail('No audio to persist'),()=>true);
+  return {stop,current,connect(callId=randomUUID(),owner='owner-a'){
+    const socket=new Socket();route(socket as unknown as WebSocket,{ownerId:owner,params:{id:current.id},query:{callId},liveVoiceAuthorized:()=>authorized});return socket;
+  },setAuthorized(value:boolean){authorized=value;},setAvailable(value:boolean){available=value;},setRelease(value:()=>Promise<boolean>){release=value;},get opens(){return opens;},get releases(){return releases;}};
 }
 
-test('reentrant close shares cleanup and reconnect stays blocked only until release finishes', async () => {
-  let route!: (socket: WebSocket, request: unknown) => void;
-  const app = { addHook() {}, log: { error() {} }, get(_path: string, _options: unknown, handler: typeof route) { route = handler; } } as unknown as FastifyInstance;
-  let releases = 0, opens = 0;
-  let finish!: (flushed: boolean) => void;
-  const engine = {
-    async available() { return true; },
-    open() { opens++; return true; },
-    release() { releases++; return new Promise<boolean>(resolve => { finish = resolve; }); },
-    shutdown() {},
-  } as unknown as LiveVoiceEngine;
-  const current = { id: 'synthetic', liveVoice: true, status: 'active', round: 'technical', mode: 'learn',
-    durationMinutes: 30, turns: [], profileSnapshot: { role: 'Engineer', stack: [], projects: [], gaps: [] } } as unknown as Interview;
-  const stop = registerLiveInterview(app, engine, () => current, () => assert.fail('No audio to persist'), () => true);
-  const connect = () => {
-    const socket = new Socket();
-    route(socket as unknown as WebSocket, { ownerId: 'owner-a', params: { id: current.id }, liveVoiceAuthorized: () => true });
-    return socket;
-  };
-  const first = connect();
-  await stop('other-owner');
-  assert.equal(first.readyState, 1, 'Another owner cannot release this call');
-  assert.match(JSON.stringify(connect().events), /Live voice is busy/, 'An active call retains exclusive ownership');
-  const stopping = stop('owner-a');
-  await Promise.resolve();
-  assert.equal(first.readyState, 3);
-  assert.equal(releases, 1, 'Synchronous close cannot start a second worker release');
-  const busy = connect();
-  assert.match(JSON.stringify(busy.events), /Live voice is busy/);
-  assert.equal(opens, 1, 'Never steal an occupied worker');
-  const stoppingAgain = stop('owner-a');
-  finish(true);
-  await Promise.all([stopping, stoppingAgain]);
-  const second = connect();
-  await nextTick();
-  assert.equal(opens, 2, 'Completed cleanup unlocks the singleton call');
-  assert.deepEqual(second.events, []);
-  const ending = stop('owner-a');
-  await Promise.resolve();
-  finish(true); await ending;
-  assert.equal(releases, 2);
+test('reentrant close shares release and keeps a worker exclusive until cleanup completes',async()=>{
+  const f=fixture();let finish!:(value:boolean)=>void;f.setRelease(()=>new Promise(resolve=>{finish=resolve;}));
+  const first=f.connect();await f.stop('another-owner');assert.equal(first.readyState,1);
+  assert.match(JSON.stringify(f.connect().events),/busy/);
+  const ending=f.stop('owner-a');await Promise.resolve();assert.equal(first.readyState,3);assert.equal(f.releases,1);
+  const again=f.stop('owner-a');assert.match(JSON.stringify(f.connect().events),/busy/);assert.equal(f.opens,1);
+  finish(true);await Promise.all([ending,again]);
+  f.setRelease(async()=>true);const next=f.connect();assert.equal(next.readyState,1);assert.equal(f.opens,2);
+  await f.stop('owner-a');assert.equal(f.releases,2);
 });
 
-
-function warmingFixture() {
-  let route!: (socket: WebSocket, request: unknown) => void;
-  const app = { addHook() {}, log: { error() {} }, get(_path: string, _options: unknown, handler: typeof route) { route = handler; } } as unknown as FastifyInstance;
-  let authorized = true, allowed = true, releases = 0, opens = 0, warms = 0;
-  const finishes: ((available: boolean) => void)[] = [];
-  let current: Interview | undefined = { id: 'synthetic', liveVoice: true, status: 'active', round: 'technical', mode: 'learn',
-    durationMinutes: 30, turns: [], profileSnapshot: { role: 'Engineer', stack: [], projects: [], gaps: [] } } as unknown as Interview;
-  const engine = {
-    available() { warms++; return new Promise<boolean>(resolve => { finishes.push(resolve); }); },
-    open() { opens++; return true; },
-    async release() { releases++; return true; }, shutdown() {},
-  } as unknown as LiveVoiceEngine;
-  const stop = registerLiveInterview(app, engine, owner => owner === 'owner-a' ? current : undefined,
-    () => assert.fail('No microphone audio to persist'), () => allowed);
-  return {
-    connect(owner = 'owner-a') {
-      const socket = new Socket();
-      route(socket as unknown as WebSocket, { ownerId: owner, params: { id: 'synthetic' }, liveVoiceAuthorized: () => authorized });
-      return socket;
-    },
-    finish(value = true, index = finishes.length - 1) { finishes[index]!(value); }, stop,
-    invalidate(kind: string) {
-      if (kind === 'auth') authorized = false;
-      else if (kind === 'lock') allowed = false;
-      else if (kind === 'deleted') current = undefined;
-      else if (kind === 'typing') current!.liveVoice = false;
-      else current!.status = 'completed';
-    },
-    get opens() { return opens; }, get warms() { return warms; }, get releases() { return releases; },
-  };
-}
-
-test('an unavailable worker retry warms before opening and reserves exclusive ownership', async () => {
-  const f = warmingFixture();
-  const first = f.connect();
-  assert.equal(f.warms, 1, 'The socket retries available() rather than rejecting a stopped worker');
-  assert.equal(f.opens, 0);
-  assert.equal(first.listenerCount('close'), 1, 'Attach disconnect handlers before awaiting warmup');
-  assert.equal(first.listenerCount('message'), 1);
-  first.emit('message', Buffer.from('not audio'), true); // Ignore input before readiness.
-  const concurrent = f.connect();
-  assert.match(JSON.stringify(concurrent.events), /busy/);
-  assert.equal(f.warms, 1, 'Another waiter must not share or steal the reserved call');
-  f.finish(); await nextTick();
-  assert.equal(f.opens, 1);
-  assert.equal(first.readyState, 1);
-  assert.match(JSON.stringify(f.connect().events), /busy/, 'A warmed active call remains exclusive');
-  await f.stop('owner-a');
-  assert.equal(f.releases, 1);
+test('an unavailable worker is rejected without implicit model warm-up',()=>{
+  const f=fixture();f.setAvailable(false);const socket=f.connect();assert.equal(socket.readyState,3);assert.equal(f.opens,1);assert.equal(f.releases,0);assert.match(JSON.stringify(socket.events),/unavailable/);
 });
 
-test('disconnect while warming never opens or releases a worker owned by a newer call', async () => {
-  const f = warmingFixture();
-  const first = f.connect();
-  first.close(); await nextTick();
-  assert.equal(f.releases, 0, 'Cancellation before engine.open must not release shared worker state');
-  const next = f.connect();
-  f.finish(true, 0); await nextTick();
-  assert.equal(f.opens, 0, 'Late warmup completion cannot revive a disconnected call or steal a new reservation');
-  f.finish(true, 1); await nextTick();
-  assert.equal(f.opens, 1);
-  assert.equal(next.readyState, 1);
-  await f.stop('owner-a');
+test('an expired authorization cannot claim the worker',()=>{
+  const f=fixture();f.setAuthorized(false);assert.equal(f.connect().readyState,3);assert.equal(f.opens,0);assert.equal(f.releases,0);
 });
 
-for (const kind of ['auth', 'lock', 'deleted', 'typing', 'completed']) {
-  test(`warmup revalidates ${kind} before claiming the engine`, async () => {
-    const f = warmingFixture();
-    const socket = f.connect();
-    f.invalidate(kind); f.finish(); await nextTick();
-    assert.equal(f.opens, 0);
-    assert.equal(f.releases, 0);
-    assert.equal(socket.readyState, 3);
-    await f.stop('owner-a');
-  });
-}
-
-test('failed warmup frees the reservation so another retry can recover', async () => {
-  const f = warmingFixture();
-  const first = f.connect();
-  f.finish(false); await nextTick();
-  assert.equal(first.readyState, 3);
-  assert.equal(f.opens, 0);
-  const retry = f.connect();
-  f.finish(); await nextTick();
-  assert.equal(f.opens, 1);
-  assert.deepEqual(retry.events, []);
-  await f.stop('owner-a');
-});
-
-
-test('warmup uses the existing preparation deadline and ignores completion after timeout', async t => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const f = warmingFixture();
-  const socket = f.connect();
-  t.mock.timers.tick(LIVE_VOICE_PREPARATION_TIMEOUT_MS - 1);
-  assert.equal(socket.readyState, 1);
-  t.mock.timers.tick(1); await nextTick();
-  assert.match(JSON.stringify(socket.events), /too long to connect/);
-  assert.equal(socket.readyState, 3);
-  assert.equal(f.releases, 0);
-  f.finish(); await nextTick();
-  assert.equal(f.opens, 0);
-  await f.stop('owner-a');
-});
-
-test('an initially unauthorized socket never warms or claims the worker', () => {
-  const f = warmingFixture();
-  f.invalidate('auth');
-  assert.equal(f.connect().readyState, 3);
-  assert.equal(f.warms, 0);
-  assert.equal(f.opens, 0);
-});
-
-
-test('deferred warmup captures refreshed elapsed progress from cloned store records', async () => {
-  let route!: (socket: WebSocket, request: unknown) => void;
-  const app = { addHook() {}, log: { error() {} }, get(_path: string, _options: unknown, handler: typeof route) { route = handler; } } as unknown as FastifyInstance;
-  let finish!: (available: boolean) => void;
-  let output!: Parameters<LiveVoiceEngine['open']>[1];
-  let stored = { id: 'synthetic', liveVoice: true, status: 'active', round: 'technical', mode: 'learn',
-    elapsedSeconds: 5, durationMinutes: 30, turns: [],
-    profileSnapshot: { role: 'Engineer', stack: [], projects: [], gaps: [] } } as unknown as Interview;
-  const engine = {
-    available() { return new Promise<boolean>(resolve => { finish = resolve; }); },
-    open(_prompt: string, callbacks: typeof output) { output = callbacks; return true; },
-    send() {}, async release() { return true; }, shutdown() {},
-  } as unknown as LiveVoiceEngine;
-  const stop = registerLiveInterview(app, engine, () => structuredClone(stored),
-    (_owner, value) => { stored = structuredClone(value); }, () => true);
-  const socket = new Socket();
-  route(socket as unknown as WebSocket, { ownerId: 'owner-a', params: { id: stored.id }, liveVoiceAuthorized: () => true });
-  stored = { ...stored, elapsedSeconds: 45 }; // A save-progress request completes while availability waits.
-  finish(true); await nextTick();
-  output.ready();
-  output.frame(undefined, { candidate: [{ text: 'I checked the plan.', start: 1_000, end: 2_000, final: true }] });
-  for (let index = 0; index < 13; index++) socket.emit('message', Buffer.alloc(LIVE_VOICE_INPUT_BYTES), true);
-  await stop('owner-a');
-  assert.equal(stored.turns.length, 1);
-  assert.equal(stored.turns[0]!.answerStartElapsedSeconds, 46);
-  assert.equal(stored.turns[0]!.answerEndElapsedSeconds, 47);
-  assert.equal(stored.turns[0]!.answerElapsedSeconds, 47);
-  assert.equal(stored.elapsedSeconds, 47, 'Account for the call duration after refreshed saved progress');
+test('prefill timeout releases ownership and permits a new call identity',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});const f=fixture();const socket=f.connect();
+  t.mock.timers.tick(LIVE_VOICE_CONNECT_TIMEOUT_MS-1);assert.equal(socket.readyState,1);
+  t.mock.timers.tick(1);await tick();assert.equal(socket.readyState,3);assert.match(JSON.stringify(socket.events),/too long to connect/);assert.equal(f.releases,1);
+  const retry=f.connect();assert.equal(retry.readyState,1);assert.equal(f.opens,2);await f.stop('owner-a');
 });

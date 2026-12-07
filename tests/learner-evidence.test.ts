@@ -27,6 +27,7 @@ const baseObservation = (key: string, itemId: string, extras: Record<string, unk
   candidateResponse: 'I would validate the request and return a typed error.',
   candidateQuote: 'validate the request',
   assistance: 'none' as const,
+  exposure: 'novel' as const,
   uncertainty: 'none' as const,
   evaluation: assessed,
   ...extras,
@@ -40,6 +41,7 @@ const baseAttempt = (key: string, itemId: string, extras: Record<string, unknown
   candidateResponse: 'I would validate the request and return a typed error.',
   candidateQuote: 'validate the request',
   assistance: 'none' as const,
+  exposure: 'novel' as const,
   uncertainty: 'none' as const,
   evaluation: { status: 'not-assessed' as const, reason: 'Awaiting evaluation.' },
   ...extras,
@@ -193,4 +195,36 @@ test('attempts preserve remediation targets and retest links with owner-checked 
     assert.equal(exportLearnerEvidence(store, 'owner').attempts.length, 2);
     assert.throws(() => appendLearnerAttempt(store, 'other-owner', baseAttempt('cross-owner-retest', 'item-c', { retestOfAttemptId: initial.id, remediationType: 'retest' })), { statusCode: 409 });
   } finally { store.close(); }
+});
+
+test('incompatible evaluator, model and rubric cohorts cannot jointly establish mastery',()=>{
+ for(const field of ['evaluator','modelVersion','rubricVersion'] as const){
+  const store=new VaultStore(':memory:',Buffer.alloc(32,9));
+  try {
+   appendLearnerObservation(store,'owner',baseObservation('first','item-a'));
+   appendLearnerObservation(store,'owner',baseObservation('second','item-b',{evaluation:{...assessed,[field]:'different-version'}}));
+   const state=rebuildLearnerState(store,'owner');
+   assert.equal(state.competencies[0]?.mastery,'not-established');
+   assert.equal(state.competencies[0]?.distinctSupportedItems,1);
+   appendLearnerObservation(store,'owner',baseObservation('third','item-c'));
+   assert.equal(rebuildLearnerState(store,'owner').competencies[0]?.mastery,'supported');
+  }finally{store.close();}
+ }
+});
+test('placeholder evaluator identities retain activity without supporting mastery',()=>{
+ const store=new VaultStore(':memory:',Buffer.alloc(32,9));
+ try{
+  for(const [index,modelVersion] of ['unresolved','unknown','default'].entries())appendLearnerObservation(store,'owner',baseObservation(`placeholder-${index}`,`item-${index}`,{evaluation:{...assessed,modelVersion}}));
+  const state=rebuildLearnerState(store,'owner').competencies[0]!;
+  assert.equal(state.mastery,'not-established');assert.equal(state.observationIds.length,3);assert.equal(state.supportedObservationIds.length,0);
+ }finally{store.close();}
+});
+
+test('legacy, unknown and repeated exposure cannot establish mastery',()=>{
+ const store=new VaultStore(':memory:',Buffer.alloc(32,9));
+ try{
+  for(const [index,exposure] of [undefined,'unknown','repeated'].entries())appendLearnerObservation(store,'owner',baseObservation(`exposure-${index}`,`item-${index}`,{exposure}));
+  const state=rebuildLearnerState(store,'owner').competencies[0]!;
+  assert.equal(state.mastery,'not-established');assert.equal(state.observationIds.length,3);assert.equal(state.supportedObservationIds.length,0);
+ }finally{store.close();}
 });

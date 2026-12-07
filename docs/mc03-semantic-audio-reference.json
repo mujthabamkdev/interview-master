@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-12-07T02:06:59.269728+00:00",
+  "method": {
+    "input": "Independent hand-authored English text synthesized by installed macOS say",
+    "voice": "Samantha",
+    "wordsPerMinute": 175,
+    "network": "sandbox-exec (deny network*) covers synthesis, conversion and inference",
+    "workerClass": "SemanticTurn extracted by AST, without importing PersonaPlex or loading its weights",
+    "speechActivity": "Oracle segmentation: trimmed generated PCM frames marked speaking, followed by eight quiet frames; real Silero VAD is not exercised",
+    "quietFrames": 8,
+    "frameMs": 80,
+    "threshold": "Actual worker decision; no threshold tuning or replacement classifier"
+  },
+  "setup": {
+    "python": "3.12.12",
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "cpu": "Apple M4 Pro",
+    "packages": {
+      "numpy": "2.2.6",
+      "onnxruntime": "1.23.2",
+      "transformers": "4.57.3"
+    },
+    "ffmpeg": "ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers"
+  },
+  "model": {
+    "path": ".data/live-voice/smart-turn-v3.2-cpu.onnx",
+    "sha256": "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f",
+    "bytes": 8679182,
+    "providers": [
+      "CPUExecutionProvider"
+    ],
+    "sessionLoadMs": 17.561959000886418
+  },
+  "workerSha256": "097fc4bd5f7e77639a549181355f23956d914251c7f0c979683c29087e12b693",
+  "semanticClassSha256": "bb8ddb2014160cd98b9f73b7894f547cda30e7e03c6b953a8ca0a3159c959d38",
+  "limitations": [
+    "Synthetic text labels are author judgments, not human conversational annotations.",
+    "Text-to-speech can give unfinished clauses a final intonation; errors may reflect this mismatch.",
+    "One installed English synthesis voice, twelve cases, no accents, background noise, echo or physical microphone.",
+    "This evaluates SemanticTurn alone, not combined caption rules, ASR, VAD, browser playback or duplex response quality.",
+    "Inference timings include feature extraction and run alongside other local work; they are not end-to-end call latency.",
+    "No examples or thresholds are altered after observing predictions; all mismatches are retained."
+  ],
+  "cases": [
+    {
+      "id": "synthetic-audio-01",
+      "text": "I documented the rollback procedure before we deployed.",
+      "expected": "complete",
+      "durationMs": 3118.875,
+      "pcmSha256": "4657e1b7ec757548362bef43708c4e5d9144ea6b7f4c4eec2224da6df344b1f3",
+      "probability": 0.9854345321655273,
+      "inferenceMs": 122.48420900141355,
+      "prediction": "complete",
+      "matched": true
+    },
+    {
+      "id": "synthetic-audio-02",
+      "text": "Our error rate fell from five percent to less than one percent.",
+      "expected": "complete",
+      "durationMs": 3238.25,
+      "pcmSha256": "fc93aafe7e04553c49a7ac4b997ff8799a3e4a752a894e65103b227ecb35fc65",
+      "probability": 0.9308329224586487,
+      "inferenceMs": 23.762540993629955,
+      "prediction": "complete",
+      "matched": true
+    },
+    {
+      "id": "synthetic-audio-03",
+      "text": "The customer accepted the smaller scope and we shipped on Friday.",
+      "expected": "complete",
+      "durationMs": 3298.375,
+      "pcmSha256": "6d147d1289084ef3e8d1cca6413d12f7aa2599921d3619be0b7d06a8d5fcd999",
+      "probability": 0.9870367050170898,
+      "inferenceMs": 24.387707991991192,
+      "prediction": "complete",
+      "matched": true
+    },
+    {
+      "id": "synthetic-audio-04",
+      "text": "I preferred the simpler design because the team could maintain it.",
+      "expected": "complete",
+      "durationMs": 3124.25,
+      "pcmSha256": "8fe8c96d95370d93d630b25b23c2816bee4d3b6845ca99faedd4a326bbcd3fa1",
+      "probability": 0.20124173164367676,
+      "inferenceMs": 24.31812501163222,
+      "prediction": "unfinished",
+      "matched": false
+    },
+    {
+      "id": "synthetic-audio-05",
+      "text": "We tested both the successful request and the recovery after a crash.",
+      "expected": "complete",
+      "durationMs": 3790.4166666666665,
+      "pcmSha256": "c83112b476cae4b6fa35cbc8ae72bfaa7ecdfe78a22231f1b1aff89eec66539b",
+      "probability": 0.9893293380737305,
+      "inferenceMs": 23.987833003047854,
+      "prediction": "complete",
+      "matched": true
+    },
+    {
+      "id": "synthetic-audio-06",
+      "text": "That is all I wanted to explain about the incident.",
+      "expected": "complete",
+      "durationMs": 2628.5416666666665,
+      "pcmSha256": "0659b0f761730da43006316b38a7ffc18a32dfc05a0835125675cda664101ec4",
+      "probability": 0.9854345321655273,
+      "inferenceMs": 23.927083995658904,
+      "prediction": "complete",
+      "matched": true
+    },
+    {
+      "id": "synthetic-audio-07",
+      "text": "The reason the second deployment failed was",
+      "expected": "unfinished",
+      "durationMs": 2316.0,
+      "pcmSha256": "489b950d0def5ad0035c6afc4b30129ed93ae0cd1a69450156b7e094f4e71fa0",
+      "probability": 0.9816229343414307,
+      "inferenceMs": 23.726208004518412,
+      "prediction": "complete",
+      "matched": false
+    },
+    {
+      "id": "synthetic-audio-08",
+      "text": "If the database connection disappears during the transaction",
+      "expected": "unfinished",
+      "durationMs": 3165.6666666666665,
+      "pcmSha256": "6373b989c09ad6aa416be5f3f9da86de721cfac1de89bde9ed367e82c6d60d07",
+      "probability": 0.9729918241500854,
+      "inferenceMs": 24.128374992869794,
+      "prediction": "complete",
+      "matched": false
+    },
+    {
+      "id": "synthetic-audio-09",
+      "text": "I would compare the two approaches by measuring",
+      "expected": "unfinished",
+      "durationMs": 2401.25,
+      "pcmSha256": "611665e2b601ed669b8793cba7600bb43ce284f76b7d629fa21e0a5a65f34e5e",
+      "probability": 0.9808988571166992,
+      "inferenceMs": 24.30225000716746,
+      "prediction": "complete",
+      "matched": false
+    },
+    {
+      "id": "synthetic-audio-10",
+      "text": "There were three failures, the first was a timeout, the second was",
+      "expected": "unfinished",
+      "durationMs": 3879.9583333333335,
+      "pcmSha256": "13deabde1d5f056ca99f824705e85834d91163af66fa9e0c7854ab16cbd3f40b",
+      "probability": 0.8971817493438721,
+      "inferenceMs": 24.460417000227608,
+      "prediction": "complete",
+      "matched": false
+    },
+    {
+      "id": "synthetic-audio-11",
+      "text": "I initially chose the cache, but on reflection I would",
+      "expected": "unfinished",
+      "durationMs": 3103.0833333333335,
+      "pcmSha256": "00f871637906b2535668e0ab8c948e7ffb62f65ba56eab25effe796ad17c6b5e",
+      "probability": 0.03952997922897339,
+      "inferenceMs": 24.38645799702499,
+      "prediction": "unfinished",
+      "matched": true
+    },
+    {
+      "id": "synthetic-audio-12",
+      "text": "Before we could release the updated service",
+      "expected": "unfinished",
+      "durationMs": 2263.5,
+      "pcmSha256": "f9e29feee0a4d86606b0ed284782713651b5c0da782631f4ba9b4d116737c221",
+      "probability": 0.9870367050170898,
+      "inferenceMs": 24.143749993527308,
+      "prediction": "complete",
+      "matched": false
+    }
+  ],
+  "summary": {
+    "cases": 12,
+    "matched": 6,
+    "mismatched": 6,
+    "executionErrors": 0,
+    "confusion": {
+      "complete->complete": 5,
+      "complete->unfinished": 1,
+      "unfinished->complete": 5,
+      "unfinished->unfinished": 1
+    },
+    "inferenceMs": {
+      "minimum": 23.726208004518412,
+      "median": 24.223000000347383,
+      "maximum": 122.48420900141355
+    },
+    "evaluationPassed": false
+  }
+}

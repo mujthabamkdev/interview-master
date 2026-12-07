@@ -146,3 +146,20 @@ test('grant consent, lifetime, self-review, and bounded active and total counts 
  assert.equal((await f.call('POST',`/api/feedback/packets/${next.id}/grants`,{consent:true,reviewerCode:peer,expiresInHours:1})).statusCode,409);
  }finally{await f.close();}
 });
+
+test('excerpt scope, quote notes, candidate usefulness and per-grant write limits',async()=>{
+ const f=await fixture();try{
+ const source=await selectedPacket(f);
+ const response=await f.call('POST','/api/feedback/packets',{consent:true,kind:'report',sourceId:source.sourceId,turnIds:['selected'],excerpts:[{turnId:'selected',quote:'answer'}]});
+ assert.equal(response.statusCode,200);const p=response.json();assert.equal(p.snapshot.items[0].answer,'answer');
+ const g=await grantTo(f,p.id),url=reviewPath(g);
+ const invalid=await f.call('POST',url+'/comments',{...reviewComment,evidence:{itemId:'selected',quote:'Selected'}},'b');assert.equal(invalid.statusCode,400);
+ const posted=await f.call('POST',url+'/comments',{...reviewComment,evidence:{itemId:'selected',quote:'answer'}},'b');assert.equal(posted.statusCode,200);
+ const id=posted.json().comments[0].id;
+ const feedbackUrl=`/api/feedback/packets/${p.id}/comments/${id}/feedback`;
+ assert.equal((await f.call('PUT',feedbackUrl,{usefulness:'useful',disputed:true},'b')).statusCode,404);
+ assert.equal((await f.call('PUT',feedbackUrl,{usefulness:'useful',disputed:true})).json().comments[0].candidateFeedback.disputed,true);
+ for(let i=0;i<4;i++)assert.equal((await f.call('POST',url+'/comments',{...reviewComment,requestId:`00000000-0000-4000-8000-00000000000${i}`},'b')).statusCode,200);
+ assert.equal((await f.call('POST',url+'/comments',{...reviewComment,requestId:'00000000-0000-4000-8000-000000000009'},'b')).statusCode,429);
+ }finally{await f.close();}
+});

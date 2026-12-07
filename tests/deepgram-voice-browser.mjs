@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -27,7 +28,7 @@ const voices = [
 let configured = false, discovered = false, failDiscovery = false, failSave = true, voiceReads = 0;
 const deepgram = () => ({ id: 'deepgram', name: 'Deepgram', configured, ready: configured && discovered, message: !configured ? 'Add a Deepgram API key to list available voices.' : discovered ? 'Synthetic cloud voice available.' : 'Load available voices before speaking.', voices: discovered ? voices : [] });
 const providers = () => ({ providers: [
-  { id: 'piper', name: 'Piper (on this computer)', ready: true, message: 'Installed local voice available.', voices: [{ id: 'installed', name: 'Installed Piper voice', language: 'en-US' }] },
+  { id: 'piper', name: 'Piper (on this computer)', ready: true, message: 'Installed local voice available.', voices: [{ id: 'joe', name: 'Joe', language: 'en-US' }] },
   { id: 'browser', name: 'Browser (on this device)', ready: true, message: 'Device voice available.', voices: [] },
   deepgram(),
 ] });
@@ -71,7 +72,7 @@ try {
       return route.fulfill({ json: deepgram() });
     }
     if (url.pathname === '/api/speech/synthesize') { syntheses.push(request.postDataJSON()); return route.fulfill({ status: 503, json: { error: 'Synthesis is disabled in this fixture.' } }); }
-    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: true, destination: 'companion', playback: 'piper', message: 'Synthetic local speech ready.' } });
+    if (url.pathname === '/api/speech') return route.fulfill({ json: speechReadiness({ defaultVoiceId: 'joe' }) });
     if (url.pathname.startsWith('/api/local-models')) return route.fulfill({ json: { runtime: 'missing', message: 'Optional runtime is absent.', models: [], catalog: [] } });
     if (url.pathname.startsWith('/api/')) return route.fulfill({ response: await route.fetch({ url: base + url.pathname + url.search }) });
     const path = url.pathname === '/' || !url.pathname.split('/').at(-1).includes('.') ? 'index.html' : url.pathname.slice(1);
@@ -105,11 +106,17 @@ try {
   await settings();
   const provider = page.locator('#voice-provider'), voice = page.locator('#speech-voice');
   assert.equal(await provider.inputValue(), 'piper', 'Piper remains the default interviewer voice.');
-  await wait(async () => assert.equal(await voice.inputValue(), 'installed'));
+  await wait(async () => assert.equal(await page.getByRole('combobox', { name: 'Interviewer and tutor voice', exact: true }).inputValue(), 'joe'));
   assert.ok(voiceReads > 0, 'Settings reads provider availability.');
   assert.deepEqual(mutations, [], 'Opening settings does not save credentials or discover cloud voices.');
   assert.deepEqual(syntheses, [], 'Opening settings never synthesizes speech.');
   assert.equal(await page.evaluate(() => window.voiceFixture.microphoneRequests), 0, 'Opening Settings never requests a microphone.');
+  await provider.selectOption('browser');
+  assert.equal(await page.getByRole('combobox', { name: 'Interviewer and tutor voice', exact: true }).inputValue(), '', 'An empty Browser provider clears the previous Piper voice instead of retaining a different provider.');
+  assert.equal(await button('Preview voice').isDisabled(), true, 'A provider with no qualifying voices cannot preview the prior provider.');
+  assert.deepEqual(syntheses, [], 'Switching to an unavailable voice provider does not synthesize.');
+  await provider.selectOption('piper');
+  assert.equal(await page.getByRole('combobox', { name: 'Interviewer and tutor voice', exact: true }).inputValue(), 'lessac');
   await provider.selectOption('deepgram');
   const key = page.locator('#deepgram-api-key');
   assert.equal(await key.getAttribute('type'), 'password');
@@ -143,7 +150,7 @@ try {
   const learning = () => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Learning', exact: true }).click();
   await learning();
   await button('Start voice tutor').click();
-  await page.locator('.coach-panel').getByText('Allow interviewer text to be sent to Deepgram in AI & voice settings first.', { exact: true }).first().waitFor();
+  await page.locator('.coach-panel').getByText(/Allow interviewer text to be sent to Deepgram in AI & voice settings first\./).first().waitFor();
   assert.deepEqual(syntheses, [], 'Absent consent blocks the real tutor synthesis path before any request.');
   assert.equal(await page.evaluate(() => window.voiceFixture.browserSpeech), 0, 'Missing cloud consent does not silently speak through a different provider.');
   await settings();
@@ -153,7 +160,7 @@ try {
   await page.screenshot({ path: `${output}/deepgram-selected.png`, fullPage: true });
   await learning();
   await button('Start voice tutor').click();
-  await page.locator('.coach-panel').getByText('Synthesis is disabled in this fixture.', { exact: true }).first().waitFor();
+  await page.locator('.coach-panel').getByText(/Synthesis is disabled in this fixture\./).first().waitFor();
   assert.equal(syntheses.length, 1, 'An explicit voice tutor start with consent sends one mocked request.');
   assert.equal(syntheses[0].provider, 'deepgram');
   assert.equal(syntheses[0].voice, voices[1].id);
@@ -168,7 +175,7 @@ try {
   await wait(async () => assert.equal(await page.locator('#deepgram-cloud-consent').isChecked(), false, 'Removing the key clears cloud consent.'));
   assert.equal(await voice.isDisabled(), true, 'Removing the key clears discovered voices.');
   await provider.selectOption('piper');
-  assert.equal(await voice.inputValue(), 'installed', 'The local Piper voice remains selectable after cloud setup is removed.');
+  assert.equal(await page.getByRole('combobox', { name: 'Interviewer and tutor voice', exact: true }).inputValue(), 'lessac', 'The local Piper voice remains selectable after cloud setup is removed.');
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Voice settings fit mobile width.');
   await page.screenshot({ path: `${output}/piper-mobile.png`, fullPage: true });

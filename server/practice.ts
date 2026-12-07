@@ -6,7 +6,7 @@ import { curriculum } from '../shared/curriculum.js';
 import type { Interview, LearningTask, Profile } from '../shared/types.js';
 import type { RecallCheck } from './diagnostics.js';
 import { goalFingerprint } from './learner-identity.js';
-import { rolePacks, selectRolePacks } from '../shared/role-packs.js';
+import { companyProcessGuides, rolePacks, selectRolePacks } from '../shared/role-packs.js';
 import { appendLearnerObservation, rebuildLearnerState } from './learner-evidence.js';
 
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -25,10 +25,20 @@ const browserTestVersion = (taskId: string) => {
   const exercise = curriculum.find(item => item.id === taskId && item.tests);
   return exercise?.tests ? `browser-${createHash('sha256').update(exercise.tests).digest('hex').slice(0,20)}` : undefined;
 };
+export const browserTestVersions = (): Record<string,string> => Object.fromEntries(curriculum.flatMap(task => {
+  const version = browserTestVersion(task.id);
+  return version ? [[task.id,version]] : [];
+}));
+export function artifactCheckFreshness(taskId: string, check: {testVersion:string;environment:'browser-reported'|'restricted-container'}): 'current'|'stale'|'unverified' {
+  if(check.environment==='restricted-container')return 'unverified';
+  const version=browserTestVersion(taskId);
+  return version && check.testVersion===version ? 'current' : 'stale';
+}
 const checkId = (artifactId: string, testVersion: string, environment: 'browser-reported'|'restricted-container', results: {name:string;passed:boolean}[], error?: string) => `check-${hash([artifactId,testVersion,environment,results,error]).slice(0,48)}`;
 const artifactChecksMatch = (artifact: {id:string;taskId:string;kind:'code'|'diagram'|'text';contentHash:string}, checks: z.infer<typeof checkSchema>[]) => checks.every(check => {
   if (artifact.kind !== 'code' || check.codeHash !== artifact.contentHash || check.id !== checkId(artifact.id,check.testVersion,check.environment,check.results,check.error)) return false;
-  if (check.environment === 'browser-reported') return check.testVersion === browserTestVersion(artifact.taskId);
+  // Historical checks retain integrity even when the curriculum suite changes.
+  if (check.environment === 'browser-reported') return /^browser-[a-f0-9]{20}$/.test(check.testVersion);
   return (artifact.taskId === 'signals' || artifact.taskId === 'race') && /^angular-rxjs-v1:sha256:[a-f0-9]{64}$/.test(check.testVersion);
 });
 export const artifactSchema = z.object({ id: bounded(100), taskId: bounded(120), kind: z.enum(['code','diagram','text']), content: contentSchema, contentHash: bounded(64), revision: z.number().int().min(1), createdAt: bounded(80), checks: z.array(checkSchema).max(50) }).strict().superRefine((artifact, ctx) => {
@@ -40,8 +50,8 @@ export const artifactSchema = z.object({ id: bounded(100), taskId: bounded(120),
 });
 export type ArtifactRevision = z.infer<typeof artifactSchema>;
 const supportedStoryCompetencies = new Set(rolePacks.flatMap(pack=>pack.competencies.map(competency=>competency.id)));
-const storyInput = z.object({ id: bounded(100).optional(), title: bounded(200).min(1), situation: bounded(1500).min(1), action: bounded(2000).min(1), ownership: bounded(1000).min(1), tradeoffs: bounded(1500), outcome: bounded(1500).optional(), competencies: z.array(bounded(100).min(1)).min(1).max(8).refine(ids=>new Set(ids).size===ids.length&&ids.every(id=>supportedStoryCompetencies.has(id)),{message:'Story competencies must be unique supported competency IDs.'}), sourceQuote: bounded(8000).min(1), confirmed: z.boolean() }).strict();
-const storyFacts = (story: Pick<z.infer<typeof storyInput>,'situation'|'action'|'ownership'|'tradeoffs'|'outcome'|'sourceQuote'>) => [story.situation,story.action,story.ownership,story.tradeoffs,story.outcome].every(value=>!value||story.sourceQuote.includes(value));
+const storyInput = z.object({ id: bounded(100).optional(), title: bounded(200).min(1), situation: bounded(1500).min(1), task: bounded(1500).optional().default(''), action: bounded(2000).min(1), ownership: bounded(1000).min(1), tradeoffs: bounded(1500), outcome: bounded(1500).optional(), competencies: z.array(bounded(100).min(1)).min(1).max(8).refine(ids=>new Set(ids).size===ids.length&&ids.every(id=>supportedStoryCompetencies.has(id)),{message:'Story competencies must be unique supported competency IDs.'}), sourceQuote: bounded(8000).min(1), confirmed: z.boolean(), useInPractice: z.boolean().optional().default(false) }).strict();
+const storyFacts = (story: Pick<z.infer<typeof storyInput>,'situation'|'task'|'action'|'ownership'|'tradeoffs'|'outcome'|'sourceQuote'>) => [story.situation,story.task,story.action,story.ownership,story.tradeoffs,story.outcome].every(value=>!value||story.sourceQuote.includes(value));
 const missingOutcomePrompt='What outcome did you actually observe? It is fine to say it was not measured.';
 const storySchema = storyInput.extend({ id: bounded(100).min(1), updatedAt: bounded(80), missing: z.array(bounded(100)).max(5) }).superRefine((story,ctx)=>{
   if(!storyFacts(story))ctx.addIssue({code:z.ZodIssueCode.custom,path:['sourceQuote'],message:'Story facts must appear in the candidate source statement.'});
@@ -180,8 +190,8 @@ function deliveryFor(interview: Interview, corrections: z.infer<typeof correctio
   return deliverySchema.parse({id:`delivery-${hash([interview.id,interview.updatedAt,corrections]).slice(0,48)}`,interviewId:interview.id,createdAt:new Date().toISOString(),methodVersion:'observable-delivery-v1',suggestions:suggestions.slice(0,8),note:'Optional transcript structure coaching. Transcription may be inaccurate; corrections invalidate prior assessment for the corrected turn. Audio timing, interruptions, accent, emotion, honesty, personality, disability and camera use are not inferred or graded. No universal speaking-rate target is used.'});
 }
 export async function registerPracticeRoutes(app: FastifyInstance, store: VaultStore) {
-  app.get('/api/role-packs', async request => ({ packs:rolePacks, selected:selectRolePacks(store.get(request.ownerId,'profile','main')), note:'Original discussion prompts and rubrics. Only the explicitly listed JavaScript browser and Angular/RxJS container exercises have executable environments.' }));
-  app.get('/api/practice',async request=>exportPracticeState(store,request.ownerId));
+  app.get('/api/role-packs', async request => ({ packs:rolePacks, selected:selectRolePacks(store.get(request.ownerId,'profile','main')), companyProcessGuides, note:'Original discussion prompts and rubrics. Linked sources ground lessons; they are not copied question banks. Only explicitly listed exercises have executable environments.' }));
+  app.get('/api/practice',async request=>({...exportPracticeState(store,request.ownerId),browserTestVersions:browserTestVersions()}));
   app.get('/api/practice/measurements',async request=>{
     if(!store.get<z.infer<typeof consentSchema>>(request.ownerId,'outcome-consent','main')?.enabled)throw Object.assign(new Error('Choose learning-outcome collection before viewing source-linked measurements.'),{statusCode:409});
     return {version:'source-measurements-v1',source:'owner-scoped-saved-assessments',studyEvidence:false,note:'These rows are source-linked assessment records, not validated learning outcomes or study evidence. Assistance remains visible; assisted or unassessed work does not establish independent ability.',rows:sourceMeasurements(store,request.ownerId)};
@@ -207,7 +217,7 @@ export async function registerPracticeRoutes(app: FastifyInstance, store: VaultS
   app.delete('/api/practice/stories/:id',async request=>{store.delete(request.ownerId,'stories',(request.params as {id:string}).id);return {ok:true};});
   app.get('/api/practice/stories/:id/prompts',async request=>{
     const story=store.get<z.infer<typeof storySchema>>(request.ownerId,'stories',(request.params as {id:string}).id);
-    if(!story?.confirmed)throw Object.assign(new Error('Review and confirm this story before rehearsal.'),{statusCode:409});
+    if(!story?.confirmed||!story.useInPractice)throw Object.assign(new Error('Confirm this story and opt in to practice use before rehearsal.'),{statusCode:409});
     return {storyId:story.id,competencies:story.competencies,prompts:['Describe a decision you made under uncertainty.','Tell me about a trade-off you would reconsider today.','Describe a time your contribution changed a team outcome.'],followups:[`In “${story.title}”, what did you personally do and what did others own?`,...story.missing,'What would you change if the time or reliability constraint changed?'],note:'Recall the real event aloud. These are prompts, not a script or invented achievement.'};
   });
   app.post('/api/practice/delivery',async request=>{

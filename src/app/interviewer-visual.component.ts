@@ -16,10 +16,10 @@ type FrameTrack = MediaStreamTrack & { requestFrame?: () => void };
       <figcaption>
         <span class="disclosure">AI-generated voice · original rendered avatar</span>
         <span class="speech" role="status">{{ speechState }}</span>
-        @if (state === 'initializing') { <span class="notice" role="status">Preparing avatar…</span> }
+        @if (state === 'initializing') { <span class="notice" role="status">Getting ready…</span> }
         @if (state === 'unavailable') {
-          <span class="notice" role="status">Animated avatar unavailable. Audio can continue.</span>
-          <button type="button" (click)="retry()">Retry avatar</button>
+          <span class="notice" role="status">Video unavailable. Audio can continue.</span>
+          <button type="button" (click)="retry()">Retry video</button>
         }
         @if (reducedMotion) { <span class="notice">Static portrait · reduced motion</span> }
       </figcaption>
@@ -32,11 +32,12 @@ type FrameTrack = MediaStreamTrack & { requestFrame?: () => void };
     .surface-hidden{position:absolute;visibility:hidden;pointer-events:none;inset:0}
     .name{position:absolute;left:12px;bottom:9px;background:#ffffffed;padding:4px 8px;border-radius:7px;font-size:14px;font-weight:700}
     .name span{font-weight:400;font-size:14px;margin-left:5px}
+    .disclosure{width:100%;color:#526878}
     figcaption{display:flex;flex-wrap:wrap;gap:3px 8px;padding:7px 10px;font-size:14px;line-height:1.35}
-    .disclosure{width:100%;color:#526878}.speech{font-weight:600}.notice{color:#526878}
+    .speech{font-weight:600}.notice{color:#526878}
     button{font:inherit;color:#1d5872;background:#edf5f7;border:1px solid #b8d1db;border-radius:5px;padding:3px 6px;cursor:pointer}
     button:focus-visible{outline:2px solid #246b90;outline-offset:2px}
-    @media(max-width:600px){:host{width:min(200px,100%)}.name{left:7px;bottom:6px;padding:3px 6px;font-size:14px}.name span{font-size:14px}figcaption{font-size:14px;padding:5px 7px}}
+    @media(max-width:600px){:host{width:min(200px,100%)}.name{left:7px;bottom:6px;padding:3px 6px;font-size:14px}figcaption{font-size:14px;padding:5px 7px}}
   `]
 })
 export class InterviewerVisualComponent implements AfterViewInit, OnChanges, OnDestroy {
@@ -93,12 +94,13 @@ export class InterviewerVisualComponent implements AfterViewInit, OnChanges, OnD
   ngAfterViewInit(): void {
     this.initialized = true;
     this.media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.reducedMotion = this.media.matches;
     this.media.addEventListener('change', this.motionChanged);
     document.addEventListener('visibilitychange', this.visibilityChanged);
     window.addEventListener('pagehide', this.pageHidden);
     window.addEventListener('pageshow', this.pageShown);
     // Defer state/output updates beyond the parent's initial change detection.
-    queueMicrotask(() => { this.reducedMotion = !!this.media?.matches; this.retry(); });
+    queueMicrotask(() => this.retry());
   }
   ngOnChanges(): void { if (this.initialized) this.scheduleDraw(); }
   retry(): void {

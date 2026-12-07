@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -22,9 +23,7 @@ try {
     if (new URL(route.request().url()).origin !== base) { outside.push(route.request().url()); await route.abort(); return; }
     await route.fallback();
   });
-  await page.route('**/api/speech', route => route.fulfill({ json: {
-    ready: false, destination: 'companion', message: 'Local speech is unavailable in this browser fixture.', retention: 'temporary',
-  } }));
+  await page.route('**/api/speech', route => route.fulfill({ json: speechReadiness() }));
   await page.route('**/api/native-labs', route => route.fulfill({ json: { ready: false, exercises: {}, message: 'No runner in this fixture.' } }));
   await page.route('**/api/practice/artifacts/*/review', async route => { reviews.push(route.request().postDataJSON()); await route.continue(); });
   const nav = name => page.locator('.sidebar nav').getByRole('button', { name, exact: true }).click();
@@ -60,6 +59,7 @@ try {
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
   await page.getByRole('heading', { name: 'Ready for your next interview?', exact: true }).waitFor();
   await nav('Learning');
+  await page.getByRole('button', { name: 'Voice isn’t working', exact: true }).click();
   await page.locator('#coach-message').fill('Add a focused overload drill.');
   await page.getByRole('button', { name: 'Send to tutor', exact: true }).click();
   await openTask();
@@ -127,7 +127,7 @@ try {
   const assessed = page.waitForResponse(response => response.url().includes('/api/retrieval/') && response.request().method() === 'POST');
   await workbench.getByRole('button', { name: 'Assess this saved revision', exact: true }).click();
   assert.equal((await assessed).status(), 200);
-  await page.locator('#recall-check').getByText('platform.rollout.v1', { exact: false }).waitFor();
+  await page.locator('#recall-check').getByRole('heading', { name: /Review this saved text revision against Observable rollout and recovery/ }).waitFor();
   assert.equal(reviews.at(-1).competencyId, 'platform.rollout.v1');
   checks = (await get('/api/diagnostics')).checks;
   assert.ok(checks.some(item => item.artifactKind === 'text' && item.status === 'assessed'));
@@ -146,12 +146,12 @@ try {
   await page.locator('#answer').waitFor();
   await page.locator('.speech-error[role="alert"]').waitFor();
   await page.locator('.room-options > summary').click();
-  await page.locator('.answer-history > summary').filter({ hasText: 'Attached work sample' }).click();
-  const sample = page.locator('.answer-history').filter({ hasText: 'Attached work sample' });
-  await sample.getByText(revised.content.note, { exact: false }).waitFor();
+  const sample = page.locator('.attached-work-sample');
+  await sample.getByRole('heading', { name: /Attached work sample/ }).waitFor();
+  await sample.getByText(revised.content.note, { exact: false }).first().waitFor();
   assert.ok((await sample.innerText()).includes('Client → Queue'));
   assert.ok((await sample.innerText()).includes(revised.contentHash));
-  await sample.getByText(revised.content.note, { exact: false }).scrollIntoViewIfNeeded();
+  await sample.getByText(revised.content.note, { exact: false }).first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: '/private/tmp/p1-workbench-shared-diagram.png', fullPage: true });
   await page.locator('.room-options > summary').click();
   await page.getByRole('button', { name: 'End interview', exact: true }).click();

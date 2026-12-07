@@ -1,12 +1,12 @@
 # Interview Master
 
-A voice-first AI interview practice app built with Angular, TypeScript, and a local Fastify companion. Hear one question at a time, answer aloud, receive a follow-up after a quiet pause, and review feedback grounded in your answers. Typing is a recovery option when voice is unavailable or you choose **Voice isn’t working**.
+A voice-first AI interview practice app built with Angular, TypeScript, and a local Fastify companion. Hear one question at a time, answer aloud, receive a follow-up after a quiet pause, and review feedback grounded in your answers. Choose **Quick text drill** for an intentional written interview, or use typing recovery when voice is unavailable.
 
 ## Requirements
 
 - Node.js **22.22.3 or newer in the 22.x series** and npm (see `package.json` engines).
 - macOS Keychain access, or a persistent `INTERVIEW_VAULT_KEY` in the companion environment. On other operating systems this key is required: use exactly 32 random bytes encoded as 64 hexadecimal characters or base64. Keep it outside source control and retain a secure backup.
-- For interview questions and assessments, a compatible, separately installed Codex or Antigravity CLI with supported authentication. Ollama is an optional alternative for offline inference; it is not required for Piper speech.
+- For AI assessments, one compatible, separately installed model CLI with supported authentication. No model is bundled.
 - For a hosted deployment, a separately hosted companion API with persistent storage, Supabase GitHub OAuth, and a separately managed vault key. See [Hosted companion deployment](#hosted-companion-deployment).
 
 ## Install and develop
@@ -30,6 +30,14 @@ Choose **Unlock local workspace** to open this computer’s private workspace, o
 AI setup lives only in **Settings → AI & voice**: choose your provider, sign in with its CLI on the service computer, then select **Check selected AI**. That choice applies to the tutor and new interviews and is kept for the current browser tab. Resumed interviews retain their original provider.
 
 Completed rounds show a visual summary of saved scores, answer coverage and rubric levels when available. Examples, assessment evidence and transcript corrections remain available in expandable sections. Unscored answers are labeled rather than assigned a score.
+
+Choose **Quick text drill** in interview setup to practise without microphone or camera access. It defaults to five questions and allows one to ten before starting. The drill saves the confirmed target context and its version with the round; later profile edits do not rewrite it. Guided practice shows supported answer feedback and separately labeled coaching examples after submission or a skip. Strict mock withholds feedback and examples until you finish. After the selected questions, return to skipped questions or finish and open the usual saved report and linked correction. Drafts, pending answer retries and pauses survive reopening the saved session. AI failures retain answers without inventing a score.
+
+Before starting, create or select a named **reviewed target packet** with the role, company, date, resume/JD context, selected stages and saved work sample. Keep up to twenty editable, ordered questions and choose adaptive, candidate-authored or mixed practice. Each session/report retains its exact packet version and question source; later edits or deletion do not rewrite older sessions. Custom questions use guided/text practice and do not establish validated competency comparability. Earlier saved targets can also be reused.
+
+During a round, **Optional local candidate rehearsal** offers explicit camera recording with microphone inclusion chosen separately. Replay stays in the current tab, with five-minute/50 MiB limits; delete, pause or exit clears it. It is never uploaded or included in a report, backup or assessment. See [CR implementation and validation limits](docs/cr-implementation.md).
+
+Choose **Work sample discussion** to attach an exact saved code, written or diagram revision. Preview its content, hash and checks before starting, then explicitly save/share edits or select another saved revision during the interview. Unsaved edits stay private. Questions retain their original revision reference, while each answer preserves the saved artifact and checks used for its assessment, including after resume and encrypted restore. Browser reports, stale checks and restricted-container results are labeled separately. See [work sample deep dive](docs/work-sample-deep-dive.md).
 
 ## Local model setup
 
@@ -69,7 +77,7 @@ Deepgram sends the text being read to an external service. Enable the text-shari
 
 New workspaces start with an empty profile and learning queue. **Today** begins with a spoken introduction for your name, role, target date and practice time. Review and confirm these details before starting a round. Additional experience, stack and projects can be added in **Settings → Profile** or discussed with the voice tutor. AI profile suggestions remain proposals until you apply, review and save them.
 
-New spoken rounds use guided voice with Maya: the selected model supplies questions and answer assessments, and a local voice reads the questions. A quiet pause submits your answer. Each round uses a recruiter, practitioner or hiring-manager approach for the selected stage, and follow-ups retain relevant profile, learning and conversation context. Experimental native conversational calls remain disabled for new rounds because interview-role and answer-dependent follow-up checks have not passed. Historical claims and assisted answers do not establish independent mastery, and exam prompts omit prior answer excerpts.
+On an Apple Silicon Mac with [local live voice](#optional-live-voice-on-mac) installed, standalone spoken rounds open a call with Maya. Speak at any time, even while Maya is talking. English captions update as you speak. Ending the call saves its transcript for review. Guided rounds still use the selected AI provider for questions and answer assessments. Both paths share Maya’s interviewer persona, with a recruiter, practitioner or hiring-manager approach for the selected stage and a separate focus for each round. Live calls receive a bounded brief of the confirmed profile, relevant prior sessions, learner evidence and current conversation; guided follow-ups retain that history and panel continuity. Historical claims and assisted answers do not establish independent mastery, and exam prompts omit prior answer excerpts.
 
 Choose **Start voice tutor** in **Learning → Ask tutor** for a continuous spoken conversation. A quiet pause submits your message and the reply plays through an on-device English voice. The tutor uses your conversation, completed interviews and saved task work to explain concepts and adapt the next exercises. **Get tutor feedback** saves the current exercise and asks the tutor to review it. New tutor plans replace untouched tutor assignments while preserving completed tasks and saved work. The reference library is optional and is not automatically assigned as your personal plan.
 
@@ -169,7 +177,13 @@ The application's data controls export/import an encrypted JSON backup using a s
 
 ## Optional live voice on Mac
 
-The experimental Apple Silicon native voice setup is retained for development: with `uv` and Python 3.12 installed, `npm run setup:live-voice` downloads about 5.5 GB of verified model files into `.data/live-voice` (or `INTERVIEW_DATA_DIR/live-voice`). Its PersonaPlex voice has not passed the interview-role and answer-dependent follow-up checks, so new interviews use guided voice instead. Use the local text-model setup above for interview generation; downloading native voice assets does not make the interview ready.
+With `uv` and Python 3.12 installed on Apple Silicon, run `npm run setup:live-voice`, then restart the companion. Setup downloads about 5.5 GB of verified model files into `.data/live-voice` (or `INTERVIEW_DATA_DIR/live-voice`). Calls offer natural female (NATF1) and male (NATM1) voices, with local English speech recognition. Voice selection changes the sound; Maya remains the interviewer. Choose a **Live call voice** in **Settings → AI & voice** or the interview setup; that choice stays fixed while reconnecting a call. No cloud model runs during the call, and only the transcript is saved. Use the microphone button to mute, **More call controls** to pause or switch to typing, and **End call** to save. Panels and work-sample discussions use guided voice.
+
+Existing installations must rerun setup for the local Smart Turn v3.2 end-of-turn detector (an additional 8.7 MB); incomplete or older installations stay unavailable until updated. The detector and caption rules allow extra time for unfinished thoughts. **Thinking time** holds the interviewer until you resume speaking or choose **Keep going**. See [continuous-call behavior and measured limits](docs/mc03-continuous-voice.md).
+
+Interview setup offers **Live voice**, **Guided voice** and **Quick text drill** using separate service and browser readiness checks. Microphone permission, an optional camera check and your speaker-tone confirmation are shown independently. Text drills request no media. Unsupported hardware, missing assets, warming and busy services have distinct recovery states.
+
+After a native call, the saved report offers an explicit **Review saved transcript** action with status, cancellation and safe retry. Supported feedback cites exact saved answers and opens source-linked correction practice. Recording availability is labelled separately. Transcript corrections supersede prior assessment while preserving saved work. See [the core implementation, tests and remaining device/calibration limits](docs/huru-core-implementation.md).
 
 ## Optional speech for guided rounds
 
@@ -181,7 +195,9 @@ npm run setup:speech
 
 The setup command requires network access and writes `.data/models/ggml-tiny.en.bin`. Set `WHISPER_MODEL` to use another readable local model file. Once ready, dictation sends audio only to the loopback companion for local English transcription; temporary audio is removed afterward. Browser microphone permission is required. Recording stops after one minute, with a 5 MB server upload limit.
 
-For the local female US English interviewer voice, install Piper 1.8 (`piper-tts`) on the companion’s `PATH` and run `npm run setup:voice` to download the verified Lessac voice model. Select **Check connection** to refresh voice availability. Speech is generated on the companion without a cloud service. If Piper is unavailable, the app prefers an on-device female US English browser voice; the available voices depend on the device. Set `INTERVIEW_PIPER_MODEL` to an absolute model path to explicitly select another installed Piper voice. Set `INTERVIEW_LIVE_VOICE` to an installed PersonaPlex voice ID (`NATF0`–`NATF3` or `NATM0`–`NATM3`) to override the live default. Restart the companion after changing these settings.
+For natural local speech, install Piper 1.8 (`piper-tts`) on the companion’s `PATH` and run `npm run setup:voice` to install the verified Lessac and Joe voice models (about 126 MB combined). Select **Check connection** to refresh availability, then choose **Interviewer & tutor voice** and **Preview voice** in **Settings → AI & voice** or interview setup. That selection applies to introductions, guided questions, tutoring and read-aloud, and is remembered on the device. Preview never requests a microphone. Only installed verified neural models and explicitly marked enhanced, premium, natural or neural local English device voices are offered; basic, novelty and robotic voices are excluded. If a selected voice fails or is removed, playback stops and asks you to retry or choose another voice. It never substitutes a basic voice.
+
+`INTERVIEW_PIPER_MODEL` can select an installed curated Lessac or Joe model as the default; the exact model and config checksums must match. `INTERVIEW_LIVE_VOICE` sets the live default to an installed natural PersonaPlex voice ID (`NATF0`–`NATF3` or `NATM0`–`NATM3`). The user can select another installed voice before a call. Restart the companion after changing environment settings. See [voice sources and licensing](docs/voice-models.md).
 
 Guided voice uses companion Whisper transcription. With a hosted companion, explicitly allow audio transcription in the introduction or interview setup before starting the microphone. Audio clips are transferred to that authenticated companion; temporary audio is removed after transcription. Withdrawing permission stops capture. If voice is unavailable, choose **Voice isn’t working** to recover by typing.
 

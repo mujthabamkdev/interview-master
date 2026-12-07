@@ -6,16 +6,16 @@ import { LiveVoiceEngine } from '../server/live-voice-engine.js';
 import { VaultStore } from '../server/store.js';
 import type { Interview } from '../shared/types.js';
 
-test('new interviews use grounded questions until native conversational verification passes', () => {
+test('native voice requires an explicit live choice and ready eligibility', () => {
   const source = readFileSync('src/app/app.component.ts', 'utf8');
   const body = source.match(/get useNativeVoice\(\): boolean \{([\s\S]*?)\n  \}/)![1]!;
   const native = new Function(body);
-  for (const nativeVoiceStatus of ['unavailable', 'warming', 'ready']) {
-    const state = { usesHostedSpeech: false, nativeVoiceStatus, panelId: '', interviewSettings: { stage: 'technical' } };
-    assert.equal(native.call(state), false);
-    assert.equal(native.call({ ...state, panelId: 'panel' }), false);
-    assert.equal(native.call({ ...state, interviewSettings: { stage: 'work_sample' } }), false);
-    assert.equal(native.call({ ...state, usesHostedSpeech: true }), false);
+  for (const participationMode of ['live', 'guided', 'text']) {
+    for (const nativeVoiceEligible of [false, true]) {
+      const state = { participationMode, nativeVoiceEligible, quickTextDrill: false };
+      assert.equal(native.call(state), participationMode === 'live' && nativeVoiceEligible);
+      assert.equal(native.call({ ...state, quickTextDrill: true }), false);
+    }
   }
 });
 
@@ -57,30 +57,34 @@ test('returning to voice saves the draft first and leaves typing intact on failu
   assert.equal(state.answer, 'Keep this draft');
 });
 
-test('resuming a guided round preserves its grounded questions and mode', async () => {
+test('restoring a saved round preserves its voice choice without converting it at startup', async () => {
   const source = readFileSync('src/app/app.component.ts', 'utf8');
-  const body = source.match(/async resumeInterview\(raw: any\): Promise<void> \{([\s\S]*?)    this.stopTutorMedia\(\);/)![1]!;
+  const body = source.match(/async resumeInterview\(raw: any\): Promise<void> \{([\s\S]*?)    this.questionVoice/)![1]!;
   const resume = new Function(`return async function (raw, location) {${body}}`)();
   let attempted = 0;
   const state = {
     nativeVoiceStatus: 'unavailable', usesHostedSpeech: false, accessToken: 'same-owner', sessionStartGeneration: 0,
+    rehearsal: {discard() {}}, stopTutorMedia() {}, stopSpokenInterview() {}, setAudioRetention() {},
     routeToken: () => '#/today',
     async request() { attempted++; throw new Error('Voice startup failed'); },
     notify(message: string) { assert.equal(message, 'Voice startup failed'); },
     errorText(error: unknown) { return (error as Error).message; },
   };
-  await resume.call(state, { id: 'legacy' }, { hash: '#/today' });
-  assert.equal(attempted, 0);
-  for (const raw of [{ id: 'typing', liveVoice: false }, { id: 'panel', panelId: 'panel' }, { id: 'sample', workSample: {} }, { id: 'stage', settings: { stage: 'work_sample' } }]) {
-    await resume.call(state, raw, { hash: '#/today' });
+  for (const liveVoice of [true, false, undefined]) {
+    const restored = { ...state, sessionLiveVoice: !liveVoice, answerMode: 'stale' };
+    await resume.call(restored, { id: 'saved', liveVoice }, { hash: '#/today' });
+    assert.equal(restored.sessionLiveVoice, liveVoice);
+    assert.equal(restored.answerMode, liveVoice === false ? 'type' : 'speak');
   }
-  assert.equal(attempted, 0, 'Saved guided and typing rounds are not silently converted');
+  assert.equal(attempted, 0, 'Restoring saved state must not silently request native conversion');
 });
 
 test('typing recovery can explicitly return to the same call without losing saved work', async () => {
   const original = LiveVoiceEngine.prototype.available;
+  const originalCapability = Object.getOwnPropertyDescriptor(LiveVoiceEngine.prototype, 'capability')!;
   let ready = true;
   LiveVoiceEngine.prototype.available = async () => ready;
+  Object.defineProperty(LiveVoiceEngine.prototype, 'capability', { configurable: true, get: () => ({ state: 'ready', reason: 'Synthetic local readiness; no model started.', languages: ['en'], destination: 'companion' }) });
   const store = new VaultStore(':memory:', Buffer.alloc(32, 14));
   const app = await buildApp({ store, staticRoot: false, env: { NODE_ENV: 'test' }, generate: async () => { throw new Error('No provider calls allowed'); } });
   try {
@@ -117,11 +121,14 @@ test('typing recovery can explicitly return to the same call without losing save
     assert.equal(typed.json().liveVoice, false);
     assert.equal(typed.json().draft, round.draft);
     assert.equal((await resume()).json().liveVoice, true);
+    // Exercise an actual typing-to-live conversion; live-to-live retries skip readiness by design.
+    assert.equal((await app.inject({method:'POST',url:`/api/interviews/${round.id}/typing`,headers})).statusCode,200);
     let entered!: () => void;
     let release!: (ready: boolean) => void;
     const checking = new Promise<void>(resolve => { entered = resolve; });
     LiveVoiceEngine.prototype.available = () => { entered(); return new Promise(resolve => { release = resolve; }); };
-    const pending = resume();
+    // Fastify injection is a lazy thenable: assimilate it before waiting for readiness.
+    const pending = Promise.resolve(resume());
     await checking;
     try {
       assert.equal((await resume()).statusCode, 409, 'Concurrent returns cannot overwrite the round');
@@ -146,5 +153,6 @@ test('typing recovery can explicitly return to the same call without losing save
     assert.equal((await app.inject({ method: 'POST', url: '/api/interviews/missing/live-voice', headers })).statusCode, 404);
   } finally {
     await app.close(); store.close(); LiveVoiceEngine.prototype.available = original;
+    Object.defineProperty(LiveVoiceEngine.prototype, 'capability', originalCapability);
   }
 });

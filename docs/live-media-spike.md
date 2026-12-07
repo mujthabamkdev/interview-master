@@ -19,13 +19,15 @@ The fixture completed 32 logical sessions × 8 events (256 transitions) locally.
 
 The shared contract requires explicit transport, input/output streaming, transcript streaming, semantic turn detection, barge-in, cancellation, reconnect, language/voice coverage, session and concurrency limits, and audio/transcript destinations. `http-batch` cannot claim streaming. Barge-in requires streaming output plus cancellation. A session records a stable turn ID; stale transcript events are ignored. Cancellation returns the session to idle and discards post-cancel audio. Closing is idempotent.
 
-The existing application currently has a narrow batch path: browser `MediaRecorder` sends a stopped clip to the companion or hosted API for Whisper transcription, and browser speech synthesis reads the interviewer question. It does not provide continuous audio, semantic turn detection, provider audio output, or a live interviewer video participant. The destination is local companion storage/transcription in local mode and the authenticated hosted API in remote mode; any recording retention must remain an explicit product choice.
+At the time of the December 1 spike, the application had a narrow batch path: browser `MediaRecorder` sent a stopped clip to the companion or hosted API for Whisper transcription, and browser speech synthesis read the interviewer question. That path does not provide continuous audio, semantic turn detection, provider audio output, or a live interviewer video participant. The destination is local companion storage/transcription in local mode and the authenticated hosted API in remote mode; any recording retention must remain an explicit product choice.
+
+December 7 update: a separate local native path now streams audio and captions with interruption, thinking-time controls and transient reconnect. See [MC-03 implementation and native reference measurements](mc03-continuous-voice.md). Physical-device and semantic-quality acceptance remain open; the deterministic MC-02 results below remain historical dispatch measurements.
 
 ## Comparison and recommendation
 
 | Option | Transport/turn features to verify | Voices/languages and limits | Data destination | Result |
 | --- | --- | --- | --- | --- |
-| Existing narrow Fastify + Angular adapter | Batch only today; can host a WebSocket/WebRTC adapter, explicit cancellation and reconnect | Declared by selected provider; current local Whisper path is English-only | Companion in local mode; hosted API in remote mode | Lowest integration cost; use as the typed seam |
+| Existing narrow Fastify + Angular adapter | Batch path measured December 1; later native streaming update linked above | Declared by selected provider; local Whisper batch path is English-only | Companion in local mode; hosted API in remote mode | Lowest integration cost; use as the typed seam |
 | LiveKit Agents pattern | WebRTC transport, VAD/semantic turn detection, interruption handling, reconnect and participant events | Must verify selected STT/TTS/LLM voices, language list, session and concurrency quotas | Depends on selected deployment/provider; must be measured and disclosed | Strong candidate for a transport spike; no local acceptance run yet |
 | Pipecat pattern | Provider-independent frame pipeline, transport adapters, turn/interrupt events and cancellation | Must verify each STT/TTS service and the self-hosted resource envelope | Depends on transport and provider; framework does not make hosting free | Useful comparison; introduces a separate runtime and should earn that complexity |
 

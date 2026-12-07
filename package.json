@@ -33,6 +33,8 @@
     "test:p2": "node tests/p2-browser.mjs && node tests/p2-panel-browser.mjs && node tests/p2-reviewer-browser.mjs",
     "evaluate:p2": "node --import tsx scripts/check-p2-quality.ts",
     "evaluate:communication": "node --import tsx scripts/check-communication.ts",
+    "evaluate:cr08": "node --import tsx scripts/check-cr08.ts",
+    "test:cr": "node tests/cr-browser.mjs",
     "test:ux": "node tests/ui-ux-browser.mjs",
     "test:controls": "node src/app/ui-controls/controls.browser.mjs",
     "start:local": "node scripts/start-local.mjs"

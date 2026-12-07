@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -26,7 +27,7 @@ try {
     await route.fallback();
   });
   let speechDestination = 'companion';
-  await page.route(base + '/api/speech', route => route.fulfill({ json: { ready: true, destination: speechDestination, message: 'Deterministic speech fixture.', retention: 'temporary' } }));
+  await page.route(base + '/api/speech', route => route.fulfill({ json: speechReadiness({ destination: speechDestination, playback: 'browser' }) }));
   const transcriptionReplies = [];
   await page.route(base + '/api/speech/transcribe', route => route.fulfill({ json: { text: transcriptionReplies.shift() || 'I delayed the stale response and verified cancellation preserves the newest answer.' } }));
   await page.route(base + '/api/interviews/*/turn', async route => { submitted.push(route.request().postDataJSON()); await route.fallback(); });
@@ -35,7 +36,7 @@ try {
     window.SpeechRecognition = class { start() { fixture.browserRecognition++; } };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     Object.defineProperty(window, 'speechSynthesis', { value: {
-      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Device fixture voice' }],
+      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Ava (Enhanced)', voiceURI: 'fixture-enhanced-ava' }],
       cancel() { fixture.cancels++; fixture.currentSpeech = null; },
       speak(utterance) { fixture.voices.push(utterance.text); fixture.currentSpeech = utterance;  },
     } });
@@ -127,6 +128,8 @@ try {
   await button('Continue').click();
   const microphoneRequestsAtSetup = await page.evaluate(() => window.mediaFixture.microphoneRequests);
   await button('Start interview').click();
+  await page.locator('.voice-stage').waitFor();
+  if (await button('Use audio only').isVisible()) await button('Use audio only').click();
   await page.locator('.voice-stage').waitFor();
   assert.equal(await page.locator('.voice-stage').isVisible(), true);
   assert.equal(await page.locator('.voice-transcript').evaluate(el => el.tagName), 'DETAILS');
@@ -243,6 +246,8 @@ try {
   await button('Continue').click();
   const beforeHosted = await page.evaluate(() => window.mediaFixture.microphoneRequests);
   await button('Start interview').click();
+  await page.locator('.voice-stage').waitFor();
+  if (await button('Use audio only').isVisible()) await button('Use audio only').click();
   await page.locator('.speech-error').waitFor();
   assert.equal(await page.evaluate(() => window.mediaFixture.microphoneRequests), beforeHosted, 'Hosted audio consent is required before a device request.');
   const consent = page.getByRole('checkbox', {name:'Allow audio transcription by my hosted companion',exact:true});

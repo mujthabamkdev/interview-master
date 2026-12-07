@@ -19,6 +19,7 @@ function audioWorklet() {
   const worklet = new Worklet({ processorOptions: { frameSamples } });
   return {
     messages,
+    clear() { port.onmessage({ data: { type: 'clear-playback', speaking: false } }); },
     speech(speaking: boolean) { port.onmessage({ data: { type: 'candidate-activity', speaking } }); },
     queue(value: number) { port.onmessage({ data: new Int16Array(frameSamples).fill(value).buffer }); },
     render(quanta = 1, mic = 0) {
@@ -69,22 +70,14 @@ test('mic noise cannot interrupt Jack; confirmed speech interrupts playback and 
   assert.deepEqual(audio.render(), [5000], 'playback resumes after confirmed speech ends');
 });
 
-test('avatar amplitude follows rendered output, not queued frames or microphone noise', () => {
+
+test('explicit playback clear silences queued output while microphone capture continues', () => {
   const audio = audioWorklet();
-  const levels = () => audio.messages.filter((event: any) => event?.type === 'playback-level') as { level: number }[];
-  audio.render(10, .5);
-  assert.ok(levels().every(event => event.level === 0), 'Microphone energy cannot animate the interviewer');
-  for (let i = 0; i < 3; i++) audio.queue(1000);
-  audio.render(10);
-  assert.equal(levels().at(-1)!.level, 0, 'Queued audio waiting for buffering is silent');
-  audio.queue(1000); audio.render(10);
-  const quiet = levels().at(-1)!.level;
-  assert.ok(quiet > 0 && quiet < .5);
-  audio.speech(true); audio.render();
-  assert.equal(levels().at(-1)!.level, 0, 'Interruption immediately closes the rendered mouth');
-  audio.speech(false);
-  for (let i = 0; i < 4; i++) audio.queue(8000);
-  audio.render(10);
-  assert.ok(levels().at(-1)!.level > quiet, 'Mouth responds to actual output amplitude');
-  assert.ok(levels().length <= 8, 'Amplitude reporting is bounded rather than every audio quantum');
+  for (let i = 0; i < 8; i++) audio.queue(4000);
+  assert.deepEqual(audio.render(), [4000]);
+  audio.clear();
+  assert.ok(audio.render(30, .2).every(value => value === 0));
+  const frames = audio.messages.filter(value => value instanceof ArrayBuffer) as ArrayBuffer[];
+  assert.ok(frames.length > 0);
+  assert.ok(new Int16Array(frames.at(-1)!, 0, frameSamples).some(value => value > 0));
 });

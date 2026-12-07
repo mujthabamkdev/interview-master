@@ -9,14 +9,33 @@ const port = Number(process.env.SPEECH_TEST_PORT || 4323), base = `http://127.0.
 const server = spawn(process.execPath, ['--import', 'tsx', 'tests/browser-server.ts'], {
   env: { ...process.env, SMOKE_PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'],
 });
-let logs = '', browser, page;
-server.stdout.on('data', data => logs += data);
+let logs = '', stdout = '', browser, page, serverFailure;
+server.stdout.on('data', data => { stdout += data; logs += data; });
 server.stderr.on('data', data => logs += data);
-try {
-  for (let i = 0; ; i++) {
-    try { assert.equal((await fetch(base + '/api/health')).status, 200); break; }
-    catch (error) { if (i === 100) throw error; await new Promise(resolve => setTimeout(resolve, 100)); }
+server.on('error', error => { serverFailure = error; });
+server.on('exit', (code, signal) => {
+  serverFailure ||= new Error(`Speech fixture exited before browser completion (code ${code}, signal ${signal || 'none'}).`);
+});
+const requireOwnFixture = async () => {
+  let lastHealthError;
+  for (let attempt = 0; attempt <= 100; attempt++) {
+    if (serverFailure) throw serverFailure;
+    if (server.exitCode !== null || server.signalCode !== null) throw new Error('Speech fixture exited before readiness.');
+    // Another service on this port must never satisfy this child's readiness.
+    if (/(?:^|\r?\n)SMOKE_READY\r?\n/.test(stdout)) {
+      try {
+        assert.equal((await fetch(base + '/api/health', { signal: AbortSignal.timeout(1000) })).status, 200);
+        if (serverFailure) throw serverFailure;
+        return;
+      } catch (error) { lastHealthError = error; }
+    }
+    if (serverFailure) throw serverFailure;
+    if (attempt === 100) throw new Error('Own speech fixture did not become ready.', { cause: lastHealthError });
+    await new Promise(resolve => setTimeout(resolve, 100));
   }
+};
+try {
+  await requireOwnFixture();
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   page = await browser.newPage();
   const errors = [];
@@ -103,7 +122,7 @@ try {
   localReady = true; // Simulate setup finishing after the workspace was loaded.
   await page.locator('.sidebar .settings-link').click();
   await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'AI & voice', exact: true }).click();
-  await page.locator('.service-connection-details > summary').click();
+  await page.getByText('Interview service', {exact:true}).click();
   const refreshedSpeech = page.waitForResponse(response => response.url() === base + '/api/speech');
   await page.getByRole('button', { name: 'Check connection', exact: true }).click();
   await refreshedSpeech;
@@ -358,6 +377,10 @@ try {
   console.log('Speech browser regression passed: local cumulative recording previews, separate drafts, single final append, serialized requests, preview recovery, browser Back recording/pending-permission cleanup, source report capture cleanup, stale navigation/lock cleanup, no browser fallback, and permission/error recovery.');
 } catch (error) { console.error('Page diagnostic:', await page?.locator('body').innerText().catch(() => '') || ''); console.error(logs.slice(-2000)); throw error; }
 finally {
-  await browser?.close(); server.kill('SIGTERM');
-  await Promise.race([once(server, 'exit'), new Promise(resolve => setTimeout(resolve, 2000))]);
+  await browser?.close();
+  if (server.exitCode === null && server.signalCode === null) {
+    const exited = once(server, 'exit');
+    server.kill('SIGTERM');
+    await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 2000))]);
+  }
 }

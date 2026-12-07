@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -69,7 +70,7 @@ const installRoutes = async (target, origin, remote = false) => {
       }
       return route.fulfill({ json: localProvider });
     }
-    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: false, destination: 'unavailable', message: 'Synthetic devices disabled.' } });
+    if (url.pathname === '/api/speech') return route.fulfill({ json: speechReadiness() });
     if (url.pathname === '/api/interviews' && request.method() === 'POST') {
       starts.push(request.postDataJSON());
       return route.fulfill({ status: 503, json: { error: 'Synthetic interview start captured.' } });

@@ -23,7 +23,7 @@ async function fixture(coach: (input: CoachingInput) => Promise<CoachingResult>)
 const explanation: CoachingResult = { reply: 'A timeout leaves the remote outcome unknown. Use a stable idempotency key and reconcile it.', teachingAction: 'explain', planDecision: 'keep', planReason: 'The question needs an explanation, not new assignments.', profileSuggestions: {}, tasks: [] };
 
 test('P1 role packs provide provenance, anchored rubrics, source versions, and honest runtime modes', () => {
-  assert.deepEqual(new Set(rolePacks.map(pack => pack.id)), new Set(['frontend-angular', 'backend', 'platform', 'data', 'product', 'behavioral']));
+  assert.deepEqual(new Set(rolePacks.map(pack => pack.id)), new Set(['frontend-angular', 'backend', 'platform', 'data', 'product', 'behavioral', 'quality-engineering', 'interview-stages']));
   for (const pack of rolePacks) {
     assert.equal(pack.version, 'role-pack-v1');
     assert.equal(pack.provenance.kind, 'original');
@@ -55,8 +55,8 @@ test('P1 role selection prioritizes the stated target over incidental Angular hi
     assert.ok(selected.some(pack => pack.id === 'behavioral'), role);
     assert.ok(!selected.some(pack => pack.id === 'frontend-angular'), role);
   }
-  assert.deepEqual(selectRolePacks({ role: 'Unknown specialist', goal: '', stack: ['Angular'] }).map(pack => pack.id), ['behavioral']);
-  assert.deepEqual(selectRolePacks({ role: '', goal: '', stack: ['Angular'] }).map(pack => pack.id), ['frontend-angular', 'behavioral']);
+  assert.deepEqual(selectRolePacks({ role: 'Unknown specialist', goal: '', stack: ['Angular'] }).map(pack => pack.id), ['behavioral','interview-stages']);
+  assert.deepEqual(selectRolePacks({ role: '', goal: '', stack: ['Angular'] }).map(pack => pack.id), ['frontend-angular', 'behavioral','interview-stages']);
 });
 
 test('P1 a one-hour weekly budget caps the schedule and retains an honest backlog', () => {

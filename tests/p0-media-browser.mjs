@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -44,9 +45,7 @@ try {
     'the request may time out.',
     'I need time to verify the captured draft.',
   ];
-  await page.route('**/api/speech', route => route.fulfill({ json: {
-    ready: true, destination, message: 'Deterministic loopback speech fixture.', retention: 'temporary',
-  } }));
+  await page.route('**/api/speech', route => route.fulfill({ json: speechReadiness({ destination, playback: 'browser' }) }));
   await page.route('**/api/speech/transcribe', async route => {
     const body = route.request().postDataJSON();
     const preview = Buffer.from(body.base64, 'base64').toString() === 'deterministic preview audio';
@@ -71,7 +70,7 @@ try {
     window.SpeechRecognition = class { start() { fixture.browserRecognition++; } };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     Object.defineProperty(window, 'speechSynthesis', { value: {
-      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Fixture voice' }],
+      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Ava (Enhanced)', voiceURI: 'fixture-enhanced-ava' }],
       cancel() { fixture.cancels++; fixture.currentSpeech = null; },
       speak(utterance) {
         fixture.voices.push(utterance.text);
@@ -151,6 +150,8 @@ try {
     await page.getByLabel('Interview stage', { exact: false }).selectOption('work_sample');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await button('Start interview').click();
+  await page.locator('.voice-stage').waitFor();
+  if (await button('Use audio only').isVisible()) await button('Use audio only').click();
     await playbackStarted();
     assert.equal(await page.locator('#answer').count(), 0,
       'A working voice interview does not expose the typing fallback.');
@@ -275,6 +276,8 @@ try {
   await page.getByLabel('Interview stage', { exact: false }).selectOption('work_sample');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await button('Start interview').click();
+  await page.locator('.voice-stage').waitFor();
+  if (await button('Use audio only').isVisible()) await button('Use audio only').click();
   await page.locator('#answer').waitFor();
   await page.locator('.speech-error[role="alert"]').waitFor();
   await phase('off');

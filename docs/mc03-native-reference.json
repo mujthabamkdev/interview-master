@@ -1,0 +1,1045 @@
+{
+  "createdAt": "2026-12-07T01:35:56.421Z",
+  "hardware": {
+    "cpu": "Apple M4 Pro",
+    "cores": 12,
+    "memoryBytes": 25769803776,
+    "arch": "arm64"
+  },
+  "runtime": {
+    "os": "darwin",
+    "kernel": "27.2.0",
+    "node": "v22.23.4"
+  },
+  "model": {
+    "name": "PersonaPlex 7B q4",
+    "bytes": 5233143505,
+    "modifiedAt": "2026-12-06T07:55:11.701Z",
+    "voice": "NATF1"
+  },
+  "method": {
+    "input": "macOS say generated microphone PCM; no physical microphone",
+    "playback": "worker PCM only; no browser or physical speaker latency",
+    "paceMs": 80,
+    "rmsThreshold": 0.009,
+    "network": "sandbox-exec denies network for synthesis and inference",
+    "quality": "Synthetic functional probe; human conversational quality not validated"
+  },
+  "opening": "I am Maya. Tell me about a backend decision you owned.",
+  "syntheticAnswers": [
+    "I owned the retry design for a notification service. I stored an idempotency key and the result in one transaction. Retries returned the original result. We tested concurrent requests and a response lost after commit.",
+    "Let me clarify my decision. We compared a unique database constraint with a distributed lock. I chose the constraint because it kept correctness inside the transaction. The tradeoff was extra storage, and we measured duplicate deliveries."
+  ],
+  "ffmpeg": "ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers",
+  "captions": [
+    {
+      "atMs": 85,
+      "text": " I"
+    },
+    {
+      "atMs": 327,
+      "text": " am"
+    },
+    {
+      "atMs": 568,
+      "text": " May"
+    },
+    {
+      "atMs": 803,
+      "text": "a"
+    },
+    {
+      "atMs": 1044,
+      "text": "."
+    },
+    {
+      "atMs": 1284,
+      "text": " Tell"
+    },
+    {
+      "atMs": 1525,
+      "text": " me"
+    },
+    {
+      "atMs": 1765,
+      "text": " about"
+    },
+    {
+      "atMs": 2001,
+      "text": " a"
+    },
+    {
+      "atMs": 2242,
+      "text": " back"
+    },
+    {
+      "atMs": 2484,
+      "text": "end"
+    },
+    {
+      "atMs": 2722,
+      "text": " decision"
+    },
+    {
+      "atMs": 2961,
+      "text": " you"
+    },
+    {
+      "atMs": 3201,
+      "text": " owned"
+    },
+    {
+      "atMs": 3442,
+      "text": "."
+    },
+    {
+      "atMs": 21408,
+      "text": " So"
+    },
+    {
+      "atMs": 21568,
+      "text": " the"
+    },
+    {
+      "atMs": 21731,
+      "text": " key"
+    },
+    {
+      "atMs": 39040,
+      "text": " Got"
+    },
+    {
+      "atMs": 39572,
+      "text": " it"
+    },
+    {
+      "atMs": 39799,
+      "text": "."
+    },
+    {
+      "atMs": 40144,
+      "text": " So"
+    },
+    {
+      "atMs": 40889,
+      "text": " you"
+    },
+    {
+      "atMs": 41342,
+      "text": " chose"
+    }
+  ],
+  "candidate": [
+    {
+      "text": "i",
+      "start": 6720,
+      "end": 7520,
+      "final": false
+    },
+    {
+      "text": "iland",
+      "start": 6720,
+      "end": 7840,
+      "final": false
+    },
+    {
+      "text": "iland the re",
+      "start": 6720,
+      "end": 8000,
+      "final": false
+    },
+    {
+      "text": "iland the retry",
+      "start": 6720,
+      "end": 8160,
+      "final": false
+    },
+    {
+      "text": "iland the retry design",
+      "start": 6720,
+      "end": 8480,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for",
+      "start": 6720,
+      "end": 8800,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a",
+      "start": 6720,
+      "end": 8960,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a not",
+      "start": 6720,
+      "end": 9120,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification",
+      "start": 6720,
+      "end": 9440,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service",
+      "start": 6720,
+      "end": 9840,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i",
+      "start": 6720,
+      "end": 10720,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stor",
+      "start": 6720,
+      "end": 10880,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored",
+      "start": 6720,
+      "end": 11040,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an",
+      "start": 6720,
+      "end": 11200,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an i",
+      "start": 6720,
+      "end": 11360,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idem",
+      "start": 6720,
+      "end": 11520,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemot",
+      "start": 6720,
+      "end": 11680,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency",
+      "start": 6720,
+      "end": 12000,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency ke",
+      "start": 6720,
+      "end": 12160,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key",
+      "start": 6720,
+      "end": 12320,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the",
+      "start": 6720,
+      "end": 12480,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result",
+      "start": 6720,
+      "end": 12640,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in",
+      "start": 6720,
+      "end": 12800,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one",
+      "start": 6720,
+      "end": 12960,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one trans",
+      "start": 6720,
+      "end": 13280,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transa",
+      "start": 6720,
+      "end": 13440,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction",
+      "start": 6720,
+      "end": 13440,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction re",
+      "start": 6720,
+      "end": 14400,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction ret",
+      "start": 6720,
+      "end": 14560,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries",
+      "start": 6720,
+      "end": 14720,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries return",
+      "start": 6720,
+      "end": 14880,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned",
+      "start": 6720,
+      "end": 15040,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the",
+      "start": 6720,
+      "end": 15200,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original",
+      "start": 6720,
+      "end": 15360,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result",
+      "start": 6720,
+      "end": 15840,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we",
+      "start": 6720,
+      "end": 16480,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we test",
+      "start": 6720,
+      "end": 16800,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested",
+      "start": 6720,
+      "end": 17120,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested con",
+      "start": 6720,
+      "end": 17280,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested concurr",
+      "start": 6720,
+      "end": 17440,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested concurrent",
+      "start": 6720,
+      "end": 17600,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested concurrent request",
+      "start": 6720,
+      "end": 17920,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested concurrent requests",
+      "start": 6720,
+      "end": 18080,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested concurrent requests and a",
+      "start": 6720,
+      "end": 18400,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested concurrent requests and a response",
+      "start": 6720,
+      "end": 18720,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested concurrent requests and a response lo",
+      "start": 6720,
+      "end": 18880,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested concurrent requests and a response los",
+      "start": 6720,
+      "end": 19040,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested concurrent requests and a response lost",
+      "start": 6720,
+      "end": 19200,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested concurrent requests and a response lost after",
+      "start": 6720,
+      "end": 19360,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested concurrent requests and a response lost after to",
+      "start": 6720,
+      "end": 19520,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested concurrent requests and a response lost after to commit",
+      "start": 6720,
+      "end": 19520,
+      "final": false
+    },
+    {
+      "text": "iland the retry design for a notification service i stored an idemotency key in the result in one transaction retries returned the original result we tested concurrent requests and a response lost after to commit",
+      "start": 6720,
+      "end": 21760,
+      "final": true
+    },
+    {
+      "text": "let",
+      "start": 21760,
+      "end": 22400,
+      "final": false
+    },
+    {
+      "text": "let me",
+      "start": 21760,
+      "end": 22560,
+      "final": false
+    },
+    {
+      "text": "let me c",
+      "start": 21760,
+      "end": 22720,
+      "final": false
+    },
+    {
+      "text": "let me clari",
+      "start": 21760,
+      "end": 22880,
+      "final": false
+    },
+    {
+      "text": "let me clarif",
+      "start": 21760,
+      "end": 23040,
+      "final": false
+    },
+    {
+      "text": "let me clarify",
+      "start": 21760,
+      "end": 23200,
+      "final": false
+    },
+    {
+      "text": "let me clarify my",
+      "start": 21760,
+      "end": 23360,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision",
+      "start": 21760,
+      "end": 23520,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we",
+      "start": 21760,
+      "end": 24160,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we comp",
+      "start": 21760,
+      "end": 24480,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compar",
+      "start": 21760,
+      "end": 24640,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the",
+      "start": 21760,
+      "end": 24800,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the un",
+      "start": 21760,
+      "end": 24960,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the uniqu",
+      "start": 21760,
+      "end": 25120,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique da",
+      "start": 21760,
+      "end": 25280,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique data",
+      "start": 21760,
+      "end": 25440,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique databa",
+      "start": 21760,
+      "end": 25600,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database",
+      "start": 21760,
+      "end": 25760,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database cons",
+      "start": 21760,
+      "end": 25920,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constrain",
+      "start": 21760,
+      "end": 26080,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint",
+      "start": 21760,
+      "end": 26240,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with",
+      "start": 21760,
+      "end": 26400,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a dis",
+      "start": 21760,
+      "end": 26560,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a dist",
+      "start": 21760,
+      "end": 26720,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distribu",
+      "start": 21760,
+      "end": 26880,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed",
+      "start": 21760,
+      "end": 27040,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lor",
+      "start": 21760,
+      "end": 27120,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck",
+      "start": 21760,
+      "end": 27520,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i",
+      "start": 21760,
+      "end": 28000,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i cho",
+      "start": 21760,
+      "end": 28160,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose",
+      "start": 21760,
+      "end": 28320,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the",
+      "start": 21760,
+      "end": 28480,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the cons",
+      "start": 21760,
+      "end": 28640,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constrain",
+      "start": 21760,
+      "end": 28800,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint",
+      "start": 21760,
+      "end": 28960,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because",
+      "start": 21760,
+      "end": 29120,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it",
+      "start": 21760,
+      "end": 29280,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it ke",
+      "start": 21760,
+      "end": 29600,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept",
+      "start": 21760,
+      "end": 29760,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correct",
+      "start": 21760,
+      "end": 30080,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness",
+      "start": 21760,
+      "end": 30240,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside",
+      "start": 21760,
+      "end": 30560,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the",
+      "start": 21760,
+      "end": 30720,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the trans",
+      "start": 21760,
+      "end": 31040,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transa",
+      "start": 21760,
+      "end": 31200,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction",
+      "start": 21760,
+      "end": 31360,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the",
+      "start": 21760,
+      "end": 32000,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the trid",
+      "start": 21760,
+      "end": 32320,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the trida",
+      "start": 21760,
+      "end": 32480,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff",
+      "start": 21760,
+      "end": 32640,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was",
+      "start": 21760,
+      "end": 32800,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra",
+      "start": 21760,
+      "end": 32960,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra st",
+      "start": 21760,
+      "end": 33280,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra stor",
+      "start": 21760,
+      "end": 33440,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra storage",
+      "start": 21760,
+      "end": 33440,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra storage and",
+      "start": 21760,
+      "end": 33920,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra storage and we",
+      "start": 21760,
+      "end": 34080,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra storage and we measure",
+      "start": 21760,
+      "end": 34400,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra storage and we measured",
+      "start": 21760,
+      "end": 34560,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra storage and we measured du",
+      "start": 21760,
+      "end": 34720,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra storage and we measured dup",
+      "start": 21760,
+      "end": 34880,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra storage and we measured duplic",
+      "start": 21760,
+      "end": 35040,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra storage and we measured duplicate",
+      "start": 21760,
+      "end": 35200,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra storage and we measured duplicate deli",
+      "start": 21760,
+      "end": 35360,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra storage and we measured duplicate deliver",
+      "start": 21760,
+      "end": 35520,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra storage and we measured duplicate deliveries",
+      "start": 21760,
+      "end": 35680,
+      "final": false
+    },
+    {
+      "text": "let me clarify my decision we compared the unique database constraint with a distributed lorck i chose the constraint because it kept correctness inside the transaction the tridaff was extra storage and we measured duplicate deliveries",
+      "start": 21760,
+      "end": 35680,
+      "final": true
+    }
+  ],
+  "phases": [
+    {
+      "atMs": 85,
+      "phase": "speaking"
+    },
+    {
+      "atMs": 169,
+      "phase": "thinking"
+    },
+    {
+      "atMs": 327,
+      "phase": "speaking"
+    },
+    {
+      "atMs": 1365,
+      "phase": "thinking"
+    },
+    {
+      "atMs": 1525,
+      "phase": "speaking"
+    },
+    {
+      "atMs": 2323,
+      "phase": "thinking"
+    },
+    {
+      "atMs": 2484,
+      "phase": "speaking"
+    },
+    {
+      "atMs": 2644,
+      "phase": "thinking"
+    },
+    {
+      "atMs": 2722,
+      "phase": "speaking"
+    },
+    {
+      "atMs": 3601,
+      "phase": "thinking"
+    },
+    {
+      "atMs": 5560,
+      "phase": "listening"
+    },
+    {
+      "atMs": 5560,
+      "phase": "holding"
+    },
+    {
+      "atMs": 6766,
+      "phase": "listening"
+    },
+    {
+      "atMs": 21330,
+      "phase": "thinking"
+    },
+    {
+      "atMs": 21408,
+      "phase": "speaking"
+    },
+    {
+      "atMs": 21491,
+      "phase": "thinking"
+    },
+    {
+      "atMs": 21568,
+      "phase": "speaking"
+    },
+    {
+      "atMs": 21650,
+      "phase": "thinking"
+    },
+    {
+      "atMs": 21731,
+      "phase": "speaking"
+    },
+    {
+      "atMs": 21892,
+      "phase": "listening"
+    },
+    {
+      "atMs": 38786,
+      "phase": "thinking"
+    },
+    {
+      "atMs": 39040,
+      "phase": "speaking"
+    },
+    {
+      "atMs": 39233,
+      "phase": "thinking"
+    },
+    {
+      "atMs": 39410,
+      "phase": "speaking"
+    },
+    {
+      "atMs": 39968,
+      "phase": "thinking"
+    },
+    {
+      "atMs": 40144,
+      "phase": "speaking"
+    },
+    {
+      "atMs": 40312,
+      "phase": "thinking"
+    },
+    {
+      "atMs": 40889,
+      "phase": "speaking"
+    }
+  ],
+  "activity": [
+    {
+      "atMs": 6849,
+      "speaking": true
+    },
+    {
+      "atMs": 10128,
+      "speaking": false
+    },
+    {
+      "atMs": 10207,
+      "speaking": true
+    },
+    {
+      "atMs": 13660,
+      "speaking": false
+    },
+    {
+      "atMs": 13820,
+      "speaking": true
+    },
+    {
+      "atMs": 16056,
+      "speaking": false
+    },
+    {
+      "atMs": 16215,
+      "speaking": true
+    },
+    {
+      "atMs": 19816,
+      "speaking": false
+    },
+    {
+      "atMs": 21814,
+      "speaking": true
+    },
+    {
+      "atMs": 23653,
+      "speaking": false
+    },
+    {
+      "atMs": 23813,
+      "speaking": true
+    },
+    {
+      "atMs": 27247,
+      "speaking": false
+    },
+    {
+      "atMs": 27486,
+      "speaking": true
+    },
+    {
+      "atMs": 31565,
+      "speaking": false
+    },
+    {
+      "atMs": 31726,
+      "speaking": true
+    },
+    {
+      "atMs": 33656,
+      "speaking": false
+    },
+    {
+      "atMs": 33737,
+      "speaking": true
+    },
+    {
+      "atMs": 35898,
+      "speaking": false
+    }
+  ],
+  "firstNonquietAudioFromReadyMs": 327.4202920000007,
+  "followupAudioFromReadyMs": 21730.828834,
+  "interruptionFromFirstFrameOfSecondAnswerMs": 80.38683400000082,
+  "firstCandidateInputFromReadyMs": 6768.035584000001,
+  "sentFrames": 481,
+  "sentMediaMs": 38480,
+  "holdObserved": true,
+  "holdAudioLeak": false,
+  "passed": true
+}

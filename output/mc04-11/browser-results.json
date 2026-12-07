@@ -1,0 +1,170 @@
+[
+  {
+    "file": "tests/auth-loading.mjs",
+    "code": 0,
+    "timedOut": false,
+    "elapsedMs": 5025
+  },
+  {
+    "file": "tests/browser-smoke.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 16784
+  },
+  {
+    "file": "tests/adaptive-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 20864
+  },
+  {
+    "file": "tests/deep-dive-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "elapsedMs": 7416
+  },
+  {
+    "file": "tests/frontend-regressions.mjs",
+    "code": 0,
+    "timedOut": false,
+    "elapsedMs": 8834
+  },
+  {
+    "file": "tests/huru-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 14392
+  },
+  {
+    "file": "tests/mc06-07-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "elapsedMs": 4855
+  },
+  {
+    "file": "tests/interviewer-home-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 14557
+  },
+  {
+    "file": "tests/button-style-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 39625
+  },
+  {
+    "file": "tests/mc08-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "elapsedMs": 7572
+  },
+  {
+    "file": "tests/p0-media-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 13863
+  },
+  {
+    "file": "tests/p1-media-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 14845
+  },
+  {
+    "file": "tests/p1-timing-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 13871
+  },
+  {
+    "file": "tests/p2-panel-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 1437
+  },
+  {
+    "file": "tests/p2-reviewer-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "elapsedMs": 2512
+  },
+  {
+    "file": "tests/p1-workbench-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 14526
+  },
+  {
+    "file": "tests/p2-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 13855
+  },
+  {
+    "file": "tests/sessions-style-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "elapsedMs": 5543
+  },
+  {
+    "file": "tests/simple-experience-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 5905
+  },
+  {
+    "file": "tests/spoken-tutor-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "elapsedMs": 15509
+  },
+  {
+    "file": "tests/speech-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 31980
+  },
+  {
+    "file": "tests/static-preview.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 243
+  },
+  {
+    "file": "tests/startup-loading-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 11533
+  },
+  {
+    "file": "tests/spoken-practice-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 35895
+  },
+  {
+    "file": "tests/ui-ux-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 17602
+  },
+  {
+    "file": "tests/voice-first-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 13044
+  },
+  {
+    "file": "tests/text-drill-browser.mjs",
+    "code": 1,
+    "timedOut": false,
+    "elapsedMs": 18616
+  },
+  {
+    "file": "src/app/ui-controls/controls.browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "elapsedMs": 3538
+  }
+]

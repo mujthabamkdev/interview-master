@@ -43,8 +43,8 @@ test('added scenarios retain the original first prompt and introduce another app
 });
 
 test('question bank additions preserve role selection boundaries', () => {
-  for (const [role, id] of [['Angular frontend engineer','frontend-angular'], ['Backend engineer','backend'], ['Site reliability SRE','platform'], ['Data analyst','data'], ['Product manager','product']] as const) {
+  for (const [role, id] of [['Angular frontend engineer','frontend-angular'], ['Backend engineer','backend'], ['Site reliability SRE','platform'], ['Data analyst','data'], ['Product manager','product'], ['QA Engineer','quality-engineering']] as const) {
     const packs = selectRolePacks({ role, stack: [], goal: '' });
-    assert.deepEqual(packs.map(pack => pack.id), [id, 'behavioral']);
+    assert.deepEqual(packs.map(pack => pack.id), [id, 'behavioral','interview-stages']);
   }
 });

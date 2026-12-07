@@ -5421,5 +5421,7 @@ nav svg {
 .shared-workbench textarea{display:block;width:100%;box-sizing:border-box;font-family:monospace;resize:vertical}.local-answer-playback{padding:1rem;border:1px solid var(--border,#ddd);border-radius:12px;margin:1rem}.local-answer-playback audio{display:block;width:100%;max-width:36rem;margin:.5rem 0}.local-answer-playback label{overflow-wrap:anywhere}
 
 .source-measurements{margin-top:1rem;padding-top:.8rem;border-top:1px solid var(--border,#ddd)}.source-measurement-row{padding:.7rem 0;border-bottom:1px solid var(--border,#ddd)}.source-measurement-row h4,.source-measurement-row p{margin:.35rem 0}
-
-.local-model-alternative{margin:24px 0;padding-top:24px;border-top:1px solid #d7dce3}.local-model-alternative label{display:block;margin-top:20px}.local-model-alternative select{display:block;width:100%;max-width:100%;margin:10px 0}.local-model-download{margin:20px 0}.local-model-alternative progress{width:100%}
+.character-voice-picker{display:grid;gap:10px;margin-block:16px;min-width:0}
+.character-voice-picker label{display:grid;gap:6px;min-width:0}
+.character-voice-picker p{margin:0}
+.character-voice-picker button{justify-self:start}
