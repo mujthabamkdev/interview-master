@@ -136,12 +136,16 @@ try {
   assert.equal(guestRequests.length, initialRequests, 'Guest details, answers and review make no API calls');
   assert.deepEqual(await storage(), before, 'Guest details and answers are never stored');
   await button('Restart guest practice').click();
+  await heading('Keep a copy before restarting').waitFor();
+  await button('Clear answers and restart').click();
   await heading('Try a default interview').waitFor();
   assert.equal(await page.getByLabel('Name', { exact: true }).inputValue(), '');
   assert.equal(await page.locator('.saved-answer,#guest-answer').count(), 0);
   await fillGuest();
   await page.getByLabel('Your answer', { exact: true }).fill('Discard this guest draft on exit.');
   await button('Exit and sign in').click();
+  await heading('Keep a copy before exiting').waitFor();
+  await button('Clear answers and exit').click();
   await button('Continue as guest').waitFor();
   await startGuest();
   assert.equal(await page.getByLabel('Name', { exact: true }).inputValue(), '');

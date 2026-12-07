@@ -85,11 +85,15 @@ const fits = async width => {
     width: innerWidth, scrollWidth: document.documentElement.scrollWidth,
     rows: [...document.querySelectorAll('.sessions-surface .history-row,.sessions-surface .continue-round')].map(element => {
       const rect = element.getBoundingClientRect();
-      const lines = [...element.querySelectorAll(':scope > .session-row-top,:scope > .session-row-title,:scope > .session-row-bottom')].map(line => {
+      const lines = [...element.querySelectorAll(':scope > .session-row-top,:scope > .session-row-title,:scope > .history-snapshot-context,:scope > .session-row-bottom')].map(line => {
         const box = line.getBoundingClientRect();
-        return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, scrollWidth: line.scrollWidth, clientWidth: line.clientWidth };
+        return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, snapshot: line.classList.contains('history-snapshot-context'), scrollWidth: line.scrollWidth, clientWidth: line.clientWidth, scrollHeight: line.scrollHeight, clientHeight: line.clientHeight };
       });
-      return { left: rect.left, right: rect.right, height: rect.height, scrollWidth: element.scrollWidth, clientWidth: element.clientWidth, history: element.classList.contains('history-row'), titleSize: getComputedStyle(element.querySelector('.session-row-title,h3')).fontSize, bodySize: getComputedStyle(element).getPropertyValue('--type-body').trim(), lines };
+      return { left: rect.left, right: rect.right, height: rect.height, gap: parseFloat(getComputedStyle(element).rowGap), scrollWidth: element.scrollWidth, clientWidth: element.clientWidth, history: element.classList.contains('history-row'), titleSize: getComputedStyle(element.querySelector('.session-row-title,h3')).fontSize, bodySize: getComputedStyle(element).getPropertyValue('--type-body').trim(), lines };
+    }),
+    report: [...document.querySelectorAll('.transcript-card')].map(element => {
+      const rect = element.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, scrollWidth: element.scrollWidth, clientWidth: element.clientWidth };
     }),
   }));
   assert.ok(geometry.scrollWidth <= width + 1, `${width}px: no horizontal page overflow: ${JSON.stringify(geometry)}`);
@@ -98,11 +102,20 @@ const fits = async width => {
     assert.ok(row.scrollWidth <= row.clientWidth + 1, `${width}px: row content fits`);
     assert.equal(row.titleSize, row.bodySize, `${width}px: session titles use the default project body size`);
     if (row.history) {
-      assert.equal(row.lines.length, 3, 'Each saved session retains the three content groups');
-      assert.ok(row.height <= (width >= 768 ? 160 : 225), `${width}px: saved session stays compact (${row.height}px)`);
-      for (const line of row.lines) assert.ok(line.left >= row.left && line.right <= row.right + 1 && line.scrollWidth <= line.clientWidth + 1, `${width}px: content group stays inside its row`);
+      assert.equal(row.lines.length, 4, 'Each saved session retains its three content groups plus frozen snapshot context');
+      const snapshot = row.lines.find(line => line.snapshot);
+      assert.ok(snapshot && snapshot.bottom > snapshot.top && Number.isFinite(row.gap), 'Snapshot context is visible with measurable spacing');
+      // Preserve the original three-group compactness budget, allowing only the
+      // measured new context and its one additional flex gap.
+      const originalContentHeight = row.height - (snapshot.bottom - snapshot.top) - row.gap;
+      assert.ok(originalContentHeight <= (width >= 768 ? 160 : 225), `${width}px: saved session stays compact around its snapshot context (${originalContentHeight}px)`);
+      for (const line of row.lines) assert.ok(line.left >= row.left && line.right <= row.right + 1 && line.scrollWidth <= line.clientWidth + 1 && line.scrollHeight <= line.clientHeight + 1, `${width}px: content group stays inside its row without clipping`);
       for (let index = 1; index < row.lines.length; index++) assert.ok(row.lines[index].top >= row.lines[index - 1].bottom - 1, 'Session groups do not overlap');
     }
+  }
+  for (const report of geometry.report) {
+    assert.ok(report.left >= -1 && report.right <= width + 1, `${width}px: focused report stays inside the viewport`);
+    assert.ok(report.scrollWidth <= report.clientWidth + 1, `${width}px: focused report content fits`);
   }
 };
 
@@ -161,6 +174,7 @@ try {
   assert.deepEqual(await rows().locator('.session-answer-count').evaluateAll(counts => counts.map(count => count.getAttribute('aria-label'))), ['1 answer', '2 answers', '1 answer', '0 answers', '1 answer']);
   assert.deepEqual(await rows().locator('.session-feedback-icon').evaluateAll(icons => icons.map(icon => icon.title)), ['Feedback available', 'Not assessed', 'Feedback available', 'Not assessed', 'Not assessed']);
   assert.equal(await rows().locator('.session-feedback-icon.has-feedback').count(), 2, 'Per-answer feedback and round feedback both retain their indicator');
+  assert.deepEqual(await rows().locator('.history-snapshot-context').allTextContents(), ['assessed', 'unassessed', 'assessed', 'unassessed', 'unassessed'].map(status => `Software engineer · General practice · Participation not recorded · ${status}`), 'Rows expose the saved role, target, participation and assessment context');
   assert.equal(await page.locator('.round-card').count(), 0, 'Sessions does not mix in practice round cards');
   const appearance = await rows().first().evaluate(row => {
     const surface = getComputedStyle(row.closest('.sessions-surface'));
@@ -172,7 +186,7 @@ try {
       probe.remove();
       return resolved;
     };
-    return { background: surface.backgroundColor, font: getComputedStyle(row).fontFamily, accent: getComputedStyle(row.querySelector('.session-answer-count')).color, icon: getComputedStyle(row.querySelector('.session-project-mark')).color, themeSurface: color('--surface'), themeAccent: color('--accent-ink'), themeSelection: color('--accent-soft') };
+    return { background: surface.backgroundColor, font: getComputedStyle(row).fontFamily, accent: getComputedStyle(row.querySelector('.session-answer-count')).color, icon: getComputedStyle(row.querySelector('.session-project-mark')).color, themeSurface: color('--surface'), themeAccent: color('--accent-ink') };
   });
   assert.equal(appearance.background, appearance.themeSurface, 'Sessions surface uses the normal application theme');
   assert.match(appearance.font, /mono|consolas|menlo/i, 'Session rows use monospace type');
@@ -192,26 +206,30 @@ try {
   await page.keyboard.press('Enter');
   await page.getByRole('heading', { name: 'Technical interview report', exact: true }).waitFor();
   assert.equal(new URL(page.url()).pathname, '/interviews/report/' + recent.id, 'Keyboard activation opens the saved report');
-  await rows().nth(1).click();
+  assert.equal(await page.locator('.transcript-card').count(), 1, 'Keyboard activation displays one focused report');
+  assert.equal(await rows().count(), 0, 'The focused report hides the results list');
+  await button('Back to results').click();
+  await page.getByRole('heading', { name: 'Previous sessions', exact: true }).waitFor();
+  assert.equal(new URL(page.url()).pathname, '/interviews');
+  await wait(async () => assert.equal(await page.locator(`#history-result-${recent.id}`).evaluate(row => row === document.activeElement), true, 'Returning restores focus to the activated result'));
+  assert.equal(await rows().count(), completed.length, 'Returning preserves every saved result');
+  await page.locator(`#history-result-${strict.id}`).click();
   await page.getByRole('heading', { name: 'Full-stack system design report', exact: true }).waitFor();
   assert.equal(new URL(page.url()).pathname, '/interviews/report/' + strict.id);
-  assert.equal(await page.locator('.history-row.is-selected').count(), 1);
-  assert.equal(await rows().nth(1).getAttribute('aria-expanded'), 'true');
-  assert.equal(await rows().nth(0).getAttribute('aria-expanded'), 'false');
-  const controls = await rows().nth(1).getAttribute('aria-controls');
-  assert.equal(await page.locator('.transcript-card').getAttribute('id'), controls, 'Selected row identifies the displayed report');
-  await page.mouse.move(0, 0);
-  await settle();
-  const selected = await rows().nth(1).evaluate(row => getComputedStyle(row).backgroundColor);
-  const idle = await rows().nth(0).evaluate(row => getComputedStyle(row).backgroundColor);
-  assert.notEqual(selected, idle, 'Selected row has a distinct background');
-  assert.equal(selected, appearance.themeSelection, 'Selection uses the application theme selection color');
+  assert.equal(await page.locator('.transcript-card').count(), 1, 'A different result replaces the focused report');
+  assert.equal(await rows().count(), 0);
+  assert.match(await page.locator('.transcript-card > p').innerText(), /22 min.*2 answers.*Strict mode/, 'The focused report belongs to the activated result');
   await capture('selected');
   await page.reload();
   await page.getByRole('heading', { name: 'Full-stack system design report', exact: true }).waitFor();
-  assert.equal(await rows().nth(1).getAttribute('aria-expanded'), 'true', 'Report selection survives reload');
-  assert.equal(await rows().nth(1).evaluate(row => row.classList.contains('is-selected')), true);
+  assert.equal(new URL(page.url()).pathname, '/interviews/report/' + strict.id, 'The focused report route survives reload');
+  assert.equal(await page.locator('.transcript-card').count(), 1);
+  assert.equal(await rows().count(), 0, 'Reload keeps the report focused');
   for (const width of [768, 390, 320]) await fits(width);
+  await button('Back to results').click();
+  await page.getByRole('heading', { name: 'Previous sessions', exact: true }).waitFor();
+  await wait(async () => assert.equal(await page.locator(`#history-result-${strict.id}`).evaluate(row => row === document.activeElement), true, 'Return focus survives the report reload'));
+  assert.equal(await rows().count(), completed.length);
 
   records = [active, ...completed];
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -249,7 +267,7 @@ try {
   assert.deepEqual(external, [], 'No external requests');
   assert.deepEqual(inference, [], 'Session browsing and resuming never request model generation');
   assert.deepEqual(devices, [], 'No microphone, recognition or transcription requests');
-  console.log('PASS sessions: synthetic metadata, timestamps, feedback, selected reports/reload, keyboard focus, responsive rows, active controls and empty state. No external requests or inference.');
+  console.log('PASS sessions: synthetic metadata, timestamps, feedback, focused reports/reload/return focus, keyboard focus, responsive rows, active controls and empty state. No external requests or inference.');
 } catch (error) {
   await page?.screenshot({ path: `${output}/failure.png`, fullPage: true, timeout: 10000 }).catch(() => {});
   console.error('Fixture logs:', logs.slice(-2500));

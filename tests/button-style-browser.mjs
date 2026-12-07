@@ -118,7 +118,7 @@ const compactSmoke = async () => {
   await page.setViewportSize({ width: 320, height: 844 }); await capture('guest-disabled-320');
   await page.locator('#guest-answer').fill('Synthetic local style evidence.');
   await hover(button('Save answer and continue'), 'Guest enabled primary'); await focus(button('Save answer and continue'), 'Guest primary focus'); await capture('guest-enabled-320');
-  await button('Exit and sign in').click(); await button('Unlock local workspace').click();
+  await button('Exit and sign in').click(); await button('Clear answers and exit').click(); await button('Unlock local workspace').click();
   await page.locator('.sidebar .settings-link').waitFor({ state: 'attached' });
   const profile = await api('/api/profile'); await api('/api/profile', 'PUT', { ...profile, name: 'Button Style Fixture', role: 'Engineer', targetDate: '2027-04-01', weeklyHours: 5, confirmed: true });
   await page.setViewportSize({ width: 1440, height: 1000 }); await go('/today');
@@ -197,7 +197,7 @@ try {
   await hover(button('Save answer and continue'), 'Guest enabled answer primary');
   await focus(button('Save answer and continue'), 'Guest enabled answer primary');
   await screens('guest-enabled');
-  await button('Exit and sign in').click(); await button('Unlock local workspace').click();
+  await button('Exit and sign in').click(); await button('Clear answers and exit').click(); await button('Unlock local workspace').click();
   await page.locator('.sidebar .settings-link').waitFor({ state: 'attached' });
   const profile = await api('/api/profile');
   await api('/api/profile', 'PUT', { ...profile, name: 'Button Style Fixture', role: 'Engineer', targetDate: '2027-04-01', weeklyHours: 5, confirmed: true });

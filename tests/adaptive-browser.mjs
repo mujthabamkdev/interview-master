@@ -185,7 +185,10 @@ try {
   await page.getByRole('button', { name: 'View saved report', exact: true }).click();
   await page.locator('.transcript-card').waitFor();
   assert.ok((await page.locator('.transcript-card').innerText()).includes('report'));
+  await page.getByRole('button', { name: 'Back to results', exact: true }).click();
   assert.equal(await page.locator('.history-row').count(), 1);
+  await page.locator('.history-row').click();
+  await page.locator('.transcript-card').waitFor();
   const messagesBeforeRedo = (await privateGet('/api/learning-plan')).coachMessages.length;
   await page.getByRole('button', { name: 'Practise this correction', exact: true }).click();
   await page.getByRole('heading', { name: 'Your learning plan', exact: true }).waitFor();

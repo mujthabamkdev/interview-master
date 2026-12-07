@@ -74,7 +74,8 @@ try {
   assert.equal(saved.turns[0].interviewerAction, 'finish');
   assert.ok(saved.elapsedSeconds >= 300);
   await page.getByRole('button', { name: 'Back to interviews', exact: true }).click();
-  await nav('Interviews');
+  await page.getByRole('button', { name: 'Back to results', exact: true }).click();
+  assert.equal(await page.locator('.continue-round').count(), 1, 'The history list retains the other active legacy round.');
   await page.locator('.continue-round').getByRole('button', { name: 'Continue round', exact: true }).click();
   await page.locator('.live-heading').waitFor();
   assert.equal(await page.getByText(/\d+:\d{2} remaining|Time is up/).count(), 0, 'A legacy session must not inherit the previous session’s timeboxed setting.');
