@@ -334,6 +334,18 @@ class LiveVoice:
         return (np.clip(decoded, -1, 32767 / 32768) * 32768).astype("<i2").tobytes(), caption
 
 
+def read_interview_prompt(incoming):
+    """Read one JSON string line; leave following binary commands untouched."""
+    # UTF-8 and JSON escaping can expand the app's 10,000-character brief.
+    wire = incoming.readline(65_537)
+    if len(wire) > 65_536 or not wire.endswith(b"\n"):
+        raise ValueError("Interview prompt is incomplete or exceeds the live wire budget")
+    prompt = json.loads(wire)
+    if not isinstance(prompt, str):
+        raise ValueError("Interview prompt must be a string")
+    return prompt
+
+
 def main():
     incoming, outgoing = sys.stdin.buffer, sys.stdout.buffer
     assets = Path(sys.argv[1])
@@ -347,7 +359,7 @@ def main():
     outgoing.flush()
     while command := incoming.read(1):
         if command == b"\x00":
-            voice.start(json.loads(incoming.readline(8192)))
+            voice.start(read_interview_prompt(incoming))
             captions.start()
             speech.start()
             last_speaking = False

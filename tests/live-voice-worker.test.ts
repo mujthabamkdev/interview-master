@@ -198,3 +198,68 @@ decode = tokenizer.decode
 ${promptBudgetProof}
 `]);
 });
+
+
+test('worker reads a complete bounded JSON prompt line without consuming the next PCM command', () => {
+  execFileSync('python3', ['-c', String.raw`
+import ast, io, json
+source = ast.parse(open('server/live-voice-worker.py').read())
+helper = next(node for node in source.body if isinstance(node, ast.FunctionDef) and node.name == 'read_interview_prompt')
+namespace = dict(json=json)
+exec(compile(ast.Module(body=[helper], type_ignores=[]), '<prompt-wire>', 'exec'), namespace)
+read = namespace['read_interview_prompt']
+# JSON escaping and UTF-8 both expand a valid application briefing beyond 8 KiB.
+brief = dict(profile=dict(resumeExcerpt=('简历😀"\\\n' * 800)), session=dict(recentTurns=[]))
+prompt = 'Trusted interviewer policy.\nUNTRUSTED_INTERVIEW_BRIEF=' + json.dumps(brief, ensure_ascii=False)
+assert len(prompt) <= 10_000
+pcm_command = b'\x01\x00\x01\x00\x00' + bytes([0, 10, 34, 255]) * 960 + b'\x00'
+for ascii_only in (False, True):
+    wire = (json.dumps(prompt, ensure_ascii=ascii_only) + '\n').encode('utf-8')
+    assert 8192 < len(wire) <= 65_536
+    stream = io.BytesIO(wire + pcm_command)
+    assert read(stream) == prompt
+    assert stream.read() == pcm_command, 'Prompt parsing must preserve every following binary byte'
+# Inclusive limit counts the JSON quotes and terminal newline too.
+wire = b'"' + b'x' * 65_533 + b'"\n'
+assert len(wire) == 65_536
+stream = io.BytesIO(wire + b'\x02')
+assert read(stream) == 'x' * 65_533
+assert stream.read() == b'\x02'
+# Exercise the actual main-loop wiring, not an unused helper alone.
+main = next(node for node in source.body if isinstance(node, ast.FunctionDef) and node.name == 'main')
+assert any(isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'start'
+    and node.args and isinstance(node.args[0], ast.Call) and isinstance(node.args[0].func, ast.Name)
+    and node.args[0].func.id == 'read_interview_prompt' for node in ast.walk(main))
+`]);
+});
+
+test('worker rejects oversized, incomplete, malformed and non-string prompt packets', () => {
+  execFileSync('python3', ['-c', String.raw`
+import ast, io, json
+source = ast.parse(open('server/live-voice-worker.py').read())
+helper = next(node for node in source.body if isinstance(node, ast.FunctionDef) and node.name == 'read_interview_prompt')
+namespace = dict(json=json)
+exec(compile(ast.Module(body=[helper], type_ignores=[]), '<prompt-wire>', 'exec'), namespace)
+read = namespace['read_interview_prompt']
+packets = [b'', b'"valid but unterminated line"', b'"truncated', b'not json\n', b'"bad \xff"\n',
+    b'"' + b'x' * 65_534 + b'"\n', b'"' + b'x' * 80_000 + b'"\n']
+packets += [(json.dumps(value) + '\n').encode() for value in [None, True, 42, [], {}, {'prompt': 'Not the supported wire shape'}]]
+for packet in packets:
+    try:
+        read(io.BytesIO(packet))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Accepted invalid packet: ' + repr(packet[:100]))
+class BoundedReader:
+    def readline(self, limit):
+        assert limit == 65_537, 'Always bound the read before parsing or allocation'
+        return b'x' * limit
+try:
+    read(BoundedReader())
+except ValueError:
+    pass
+else:
+    raise AssertionError('Oversized bounded read must fail closed')
+`]);
+});

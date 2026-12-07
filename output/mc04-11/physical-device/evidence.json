@@ -174,8 +174,8 @@
   },
   "automatedGates": {
     "unit": {
-      "total": 414,
-      "passed": 407,
+      "total": 431,
+      "passed": 424,
       "skipped": 7,
       "failed": 0
     },
@@ -186,6 +186,87 @@
       "passed": 24,
       "timeouts": 0
     },
-    "independentTimeoutReview": "no findings"
+    "independentTimeoutReview": "no findings",
+    "supplementalInstalledAssetTests": {
+      "total": 8,
+      "passed": 8,
+      "skipped": 0,
+      "failed": 0
+    },
+    "finalRecoveryReview": "no remaining findings",
+    "finalSourceBinding": {
+      "files": 165,
+      "contentDrift": 0,
+      "includesUntrackedLifecycleRegression": true
+    }
+  },
+  "subsequentHumanObservation": {
+    "date": "2026-12-07",
+    "requestedUninterruptedSeconds": 120,
+    "uninterruptedInterviewEstablished": false,
+    "technicalRecognition": "Visible caption errors for SQL/query/index terminology; qualitative observation only, no human WER claimed",
+    "compactPromptExperiment": "Failed role/topic and answer-specific follow-up checks; uncommitted experiment reverted",
+    "userReportedOpening": "Hello, I'm Maya with the fire department. How can I help you today?",
+    "openingAssessment": "invalid job-interview role and greeting",
+    "userReportedError": "Live voice is busy. Try connecting again in a moment.",
+    "agentObservedRecoveryState": "Connecting audio followed by disconnected Join call",
+    "lifecycleDefects": "Concurrent engine release can orphan waiters; reentrant server cleanup can duplicate release. Reproduced and fixed; causation of this physical incident unproven.",
+    "rawHumanRecordingOrTranscriptRetained": false
+  },
+  "controlledRoleComparison": {
+    "kind": "fixed-seed synthetic PCM inference, not physical acceptance",
+    "seed": 42424242,
+    "voice": "NATF1",
+    "sameSyntheticInput": true,
+    "cases": [
+      {
+        "case": "published-policy",
+        "opening": "Hello, welcome to the backend interview. How can I help you today?",
+        "answerAndFollowup": "Thanks for sharing that. Can you walk me through the steps you took?",
+        "preparationSeconds": 33.568
+      },
+      {
+        "case": "short-direct-policy",
+        "opening": "Hello, you're through to Maya. This is for a backend engineering interview. How can I help you today?",
+        "answerAndFollowup": "So you' start by looking at the query itself and checking any patterns. Once you have an idea, you'd run it under a profiler like db_spy or the in built profiler. That will show you where the bottleneck is.",
+        "preparationSeconds": 4.533
+      }
+    ],
+    "conversationGate": "failed for both cases",
+    "externalProvidersOrDownloads": false
+  },
+  "postFixPhysicalRecovery": {
+    "sessionId": "6b66608c-90aa-4ba2-8b40-b2289fd9e29c",
+    "nativeChromeConnected": true,
+    "connectedAnnouncementCorrect": true,
+    "quietMutedAvatarStatus": "Microphone muted",
+    "pauseMicrophoneIndicatorRemoved": true,
+    "pauseWorkerRelease": {
+      "flushed": true,
+      "durationMs": 19
+    },
+    "resume": {
+      "openAccepted": true,
+      "preparationDeadlineMs": 60000,
+      "readyObserved": false,
+      "releaseFlushed": false,
+      "releaseDurationMs": 5003,
+      "workerStopped": true
+    },
+    "nextRetry": "Local live voice is unavailable or still finishing another call.",
+    "reconnectGate": "physical resume failed; subsequent stopped-worker readiness repair passed a zero-PCM native-model WebSocket probe, physical resume not revalidated",
+    "audioVideoRecordingRetained": false
+  },
+  "stoppedWorkerReadiness": {
+    "kind": "installed offline native worker and real loopback WebSocket route; not a physical conversation pass",
+    "explicitShutdownBeforeReconnect": true,
+    "ready": true,
+    "readyAfterMs": 42630,
+    "pcmFramesSent": 0,
+    "savedTurns": 0,
+    "externalProvidersOrDownloads": false,
+    "limitations": [
+      "Does not establish physical reconnect, intelligibility, role adherence, synchronization, or answer-dependent follow-up."
+    ]
   }
 }

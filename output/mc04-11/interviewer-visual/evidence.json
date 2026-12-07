@@ -1,7 +1,9 @@
 {
   "passed": true,
   "observations": [
-    "Real canvas capture video decodes mouth frames for output levels 0, .8, .15 and 0; queued frames and captions leave mouth still."
+    "Real canvas capture video decodes mouth frames for output levels 0, .8, .15 and 0; queued frames and captions leave mouth still.",
+    "Native phase transitions replace joining/error announcements on connect and retry; playback levels retain the connected announcement.",
+    "Cancellation announces microphone off; muted avatar never claims listening, actual interviewer output still animates, and pause retains its explicit announcement."
   ],
   "real": [
     "Angular app",

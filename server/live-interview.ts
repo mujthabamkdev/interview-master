@@ -55,6 +55,7 @@ export function registerLiveInterview(
 
   function open(socket: WebSocket, owner: string, interview: Interview, authorized: () => boolean) {
     const send = (event: LiveVoiceEvent) => { if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(event)); };
+    if (!authorized()) { socket.close(1008, 'Workspace locked'); return; }
     if (call || !canConnect(owner, interview.id)) {
       send({ type: 'error', message: 'Live voice is busy. Try connecting again in a moment.' });
       socket.close(1013);
@@ -66,12 +67,14 @@ export function registerLiveInterview(
     let partial: CandidateCaption | undefined;
     let inFlight: typeof queue[number] | undefined;
     let ready = false;
+    let opened = false;
     let done: Promise<void> | undefined;
     let keep = true;
     let received = 0;
     let consecutiveDrops = 0;
     let missing = false;
     let started = Date.now();
+    let elapsedAtOpen = 0;
     let timeout: NodeJS.Timeout;
     let lastInterviewerToken = -Infinity;
     let savedTextLength = 0;
@@ -79,15 +82,18 @@ export function registerLiveInterview(
       keep &&= saveCall;
       if (done) return done;
       clearTimeout(timeout);
-      socket.close();
-      if (keep) for (const frame of queue) engine.send(frame.input, frame.start, true);
-      queue.length = 0;
-      done = engine.release().then(released => {
+      // Publish the shared cleanup promise before close/flush can reenter end().
+      done = Promise.resolve().then(() => {
+        socket.close();
+        if (keep) for (const frame of queue) engine.send(frame.input, frame.start, true);
+        queue.length = 0;
+        return opened ? engine.release() : false;
+      }).then(released => {
         if (!keep || !received) return;
         const latest = load(owner, interview.id);
         if (!latest || latest.status !== 'active' || !latest.liveVoice) return;
         if (partial) transcript.push(partial);
-        const elapsed = interview.elapsedSeconds ?? 0;
+        const elapsed = elapsedAtOpen;
         latest.turns.push(...callTurns(captions, transcript, started, elapsed, turnLimit - latest.turns.length));
         if (!released || missing || latest.turns.length === turnLimit) latest.liveTranscriptMissing = true;
         latest.elapsedSeconds = Math.min(43_200, Math.max(latest.elapsedSeconds ?? 0, elapsed + Math.ceil(received * LIVE_VOICE_FRAME_MS / 1000)));
@@ -108,46 +114,56 @@ export function registerLiveInterview(
       if (inFlight) engine.send(inFlight.input, inFlight.start);
     };
 
-    if (!engine.open(liveInterviewPrompt(interview, contextFor(owner, interview)), {
-      ready() {
-        if (done) return;
-        ready = true;
-        started = Date.now();
-        watch(10_000, 'Microphone audio stopped. Reconnect to continue.');
-        send({ type: 'ready' });
-      },
-      frame(audio, updates) {
-        if (updates.candidateSpeaking !== undefined) send({ type: 'candidate-activity', speaking: updates.candidateSpeaking });
-        for (const caption of updates.candidate ?? []) {
-          partial = caption.final ? undefined : caption;
-          if (caption.final) {
-            savedTextLength += caption.text.length;
-            transcript.push(caption);
+    const prepare = async () => {
+      const available = await engine.available();
+      if (done || socket.readyState !== socket.OPEN) return;
+      if (!authorized()) return fail('Your workspace was locked. Sign in to reconnect.');
+      const latest = load(owner, interview.id);
+      if (!latest?.liveVoice || latest.status !== 'active') return fail('No active live interview.');
+      if (!canConnect(owner, interview.id)) return fail('Live voice is busy. Try connecting again in a moment.');
+      if (!available) return fail('Local live voice is unavailable. Reconnect or use typing.');
+      elapsedAtOpen = latest.elapsedSeconds ?? 0;
+      if (!engine.open(liveInterviewPrompt(latest, contextFor(owner, latest)), {
+        ready() {
+          if (done) return;
+          ready = true;
+          started = Date.now();
+          watch(10_000, 'Microphone audio stopped. Reconnect to continue.');
+          send({ type: 'ready' });
+        },
+        frame(audio, updates) {
+          if (updates.candidateSpeaking !== undefined) send({ type: 'candidate-activity', speaking: updates.candidateSpeaking });
+          for (const caption of updates.candidate ?? []) {
+            partial = caption.final ? undefined : caption;
+            if (caption.final) {
+              savedTextLength += caption.text.length;
+              transcript.push(caption);
+            }
+            send({ type: 'candidate-caption', text: caption.text, final: caption.final });
           }
-          send({ type: 'candidate-caption', text: caption.text, final: caption.final });
-        }
-        if (!inFlight || !audio) return;
-        const { start } = inFlight;
-        if (updates.interviewer) {
-          const utterance = captions.at(-1);
-          if (utterance && start - lastInterviewerToken < 880) utterance.text += updates.interviewer;
-          else captions.push({ start, text: updates.interviewer });
-          lastInterviewerToken = start;
-          savedTextLength += updates.interviewer.length;
-          send({ type: 'caption', text: updates.interviewer });
-        }
-        if (!done && socket.bufferedAmount > LIVE_VOICE_FRAME_BYTES * 12) return fail('The audio connection fell behind. Reconnect to continue.');
-        if (socket.readyState === socket.OPEN) socket.send(audio);
-        inFlight = undefined;
-        if (savedTextLength >= 100_000) return fail('This call reached its transcript limit. End the call to review it.');
-        pump();
-      },
-      failed() { missing = true; fail('Local live voice stopped. Use typing or restart the local companion.'); },
-    })) {
-      send({ type: 'error', message: 'Local live voice is unavailable or still finishing another call.' });
-      socket.close(1013);
-      return;
-    }
+          if (!inFlight || !audio) return;
+          const { start } = inFlight;
+          if (updates.interviewer) {
+            const utterance = captions.at(-1);
+            if (utterance && start - lastInterviewerToken < 880) utterance.text += updates.interviewer;
+            else captions.push({ start, text: updates.interviewer });
+            lastInterviewerToken = start;
+            savedTextLength += updates.interviewer.length;
+            send({ type: 'caption', text: updates.interviewer });
+          }
+          if (!done && socket.bufferedAmount > LIVE_VOICE_FRAME_BYTES * 12) return fail('The audio connection fell behind. Reconnect to continue.');
+          if (socket.readyState === socket.OPEN) socket.send(audio);
+          inFlight = undefined;
+          if (savedTextLength >= 100_000) return fail('This call reached its transcript limit. End the call to review it.');
+          pump();
+        },
+        failed() { missing = true; fail('Local live voice stopped. Use typing or restart the local companion.'); },
+      })) {
+        fail('Local live voice is unavailable or still finishing another call.');
+        return;
+      }
+      opened = true;
+    };
     call = { owner, id: interview.id, end };
     watch(LIVE_VOICE_PREPARATION_TIMEOUT_MS, 'Live voice took too long to connect. Reconnect or use typing.');
     socket.once('close', () => end(true));
@@ -170,6 +186,8 @@ export function registerLiveInterview(
       queue.push({ input: data, start });
       pump();
     });
+    // Reserve the slot and attach all handlers before asynchronous worker warmup.
+    void prepare().catch(() => { if (!done) fail('Local live voice could not start. Reconnect or use typing.'); });
   }
 
   app.get<{ Params: { id: string } }>('/api/interviews/:id/live-voice', { websocket: true }, (socket, request) => {

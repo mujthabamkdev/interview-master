@@ -42,6 +42,8 @@ type FrameTrack = MediaStreamTrack & { requestFrame?: () => void };
 export class InterviewerVisualComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() phase = 'idle';
   @Input() speaking = false;
+  /** Candidate microphone state; independent of interviewer output playback. */
+  @Input() muted = false;
   /** Actual output playback RMS, normalized by the caller. Zero for speech without sample access. */
   @Input() level = 0;
   @Output() visualReady = new EventEmitter<void>();
@@ -74,7 +76,8 @@ export class InterviewerVisualComponent implements AfterViewInit, OnChanges, OnD
     return !this.speaking || this.reducedMotion || document.hidden ? 0 : Math.round(Math.min(1, Math.max(0, Number.isFinite(this.level) ? this.level : 0)) * 100) / 100;
   }
   get speechState(): string {
-    if (this.speaking) return 'Maya is speaking';
+    if (this.speaking) return this.muted ? 'Maya is speaking · microphone muted' : 'Maya is speaking';
+    if (this.muted && this.phase === 'listening') return 'Microphone muted';
     switch (this.phase) {
       case 'listening': return 'Listening to you';
       case 'thinking': return 'Preparing a response';

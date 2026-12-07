@@ -814,7 +814,18 @@ export class AppComponent implements OnInit, OnDestroy {
   nativeVoiceStatus: LiveVoiceStatus = 'unavailable';
   sessionLiveVoice?: boolean;
   liveCallState = initialCallState();
-  private readonly liveCall = new LiveInterviewCall(state => this.speechZone.run(() => { this.liveCallState = state; }));
+  private readonly liveCall = new LiveInterviewCall(state => this.speechZone.run(() => {
+    const phaseChanged = this.liveCallState.phase !== state.phase;
+    this.liveCallState = state;
+    if (!phaseChanged) return;
+    if (state.phase === 'connecting') this.interviewAnnouncement = 'Joining the call with Maya.';
+    else if (state.phase === 'connected') this.interviewAnnouncement = 'Connected with Maya. Speak anytime.';
+    else if (state.phase === 'error') this.interviewAnnouncement = state.error;
+    else if (state.phase === 'off' && this.sessionLiveVoice && this.sessionStage === 'live' && !this.sessionPaused && !this.pausing && !this.finishing && !this.answerModeSwitching) {
+      this.interviewAnnouncement = 'Microphone off. Tap the mic to join the call.';
+    }
+    // Pause/save own their announcements while stopping native audio.
+  }));
   localSpeechMessage='';
   localSpeechDestination: 'companion'|'hosted'|'browser-service'|'unknown' = 'unknown';
   speechTranscribing=false;

@@ -45,6 +45,7 @@ test('socket registration obtains context for the authorized owner on each conne
   let releases = 0;
   let shutdowns = 0;
   const engine = {
+    async available() { return true; },
     open(prompt: string) { prompts.push(prompt); return true; },
     async release() { releases++; return true; },
     send() { throw new Error('This regression does not send microphone audio'); },
@@ -64,6 +65,7 @@ test('socket registration obtains context for the authorized owner on each conne
   t.after(async () => { await stop('owner-a'); await app.close(); });
   await app.ready();
   const first = await app.injectWS('/api/interviews/current/live-voice', { headers: { host: 'localhost' } });
+  await nextTick();
   assert.deepEqual(calls.map(call => call.owner), ['owner-a']);
   assert.equal(calls[0]!.interview, current);
   assert.equal(briefing(prompts[0]!).previousSessions[0].questions[0], question);
@@ -71,6 +73,7 @@ test('socket registration obtains context for the authorized owner on each conne
   first.terminate();
   question = 'Newly completed session topic';
   const second = await app.injectWS('/api/interviews/current/live-voice', { headers: { host: 'localhost' } });
+  await nextTick();
   assert.equal(calls.length, 2);
   assert.equal(briefing(prompts[1]!).previousSessions[0].questions[0], question);
   assert.equal(releases, 1);
@@ -115,6 +118,7 @@ test('application socket wiring loads only owner history and refreshes completed
     turns: [{ id: 'unrelated', at: '2026-12-06', question: 'OTHER_GOAL_QUESTION', answer: 'OTHER_GOAL_ANSWER' }] }));
   const connect = async () => {
     const socket = await app.injectWS(`/api/interviews/${active.id}/live-voice`, { headers });
+    await nextTick();
     sockets.push(socket);
     return socket;
   };
@@ -142,6 +146,7 @@ test('application socket wiring loads only owner history and refreshes completed
 
 test('reconnecting uses corrected current turns and excludes learner memory from a changed profile goal', async t => {
   const prompts: string[] = [];
+  t.mock.method(LiveVoiceEngine.prototype, 'available', async () => true);
   t.mock.method(LiveVoiceEngine.prototype, 'open', (prompt: string) => { prompts.push(prompt); return true; });
   t.mock.method(LiveVoiceEngine.prototype, 'release', async () => true);
   t.mock.method(LiveVoiceEngine.prototype, 'shutdown', () => {});
@@ -177,6 +182,7 @@ test('reconnecting uses corrected current turns and excludes learner memory from
   const connectAndClose = async (id: string) => {
     const before = prompts.length;
     const client = await app.injectWS(`/api/interviews/${id}/live-voice`, { headers });
+    await nextTick();
     assert.equal(prompts.length, before + 1, 'The socket opened the fake engine');
     const serverSocket = [...app.websocketServer.clients][0]!;
     const closed = once(serverSocket, 'close');
@@ -219,6 +225,7 @@ for (const becomesReady of [true, false]) {
     let output!: Parameters<LiveVoiceEngine['open']>[1];
     let releases = 0;
     const engine = {
+      async available() { return true; },
       open(_prompt: string, callbacks: typeof output) { output = callbacks; return true; },
       async release() { releases++; return true; },
       send() { throw new Error('No microphone audio in preparation regression'); },
@@ -231,6 +238,7 @@ for (const becomesReady of [true, false]) {
     await app.ready();
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const socket = await app.injectWS('/api/interviews/preparation/live-voice', { headers: { host: 'localhost' } });
+    await nextTick();
     const events: { type: string; message?: string }[] = [];
     socket.on('message', data => events.push(JSON.parse(data.toString())));
     t.mock.timers.tick(30_340);
