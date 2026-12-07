@@ -6,7 +6,8 @@
   "outputDirectory": "dist/web/browser",
   "git": {
     "deploymentEnabled": {
-      "codex/mc04-11-visible-interviewer": false
+      "codex/mc04-11-visible-interviewer": false,
+      "main": false
     }
   }
 }
