@@ -10,7 +10,9 @@ import { chromium } from 'playwright';
 // are native; only ready/VAD results and the STT/provider replies are synthetic.
 const port = Number(process.env.GUIDED_WEBM_PORT || 4465), base = `http://127.0.0.1:${port}`;
 const output = process.env.GUIDED_WEBM_OUTPUT || 'output/qa/mc04-11/guided-browser/native-webm';
-const sourcePaths = ['src/app/app.component.ts', 'src/app/app.component.html', 'src/app/local-spoken-interview.ts', 'src/app/candidate-activity.ts', 'public/live-voice-worklet.js', 'tests/browser-server.ts', 'tests/guided-webm-interruption-browser.mjs'];
+const buildIndex = await readFile('dist/web/browser/index.html', 'utf8');
+const mainAsset = 'dist/web/browser/' + buildIndex.match(/src="(main-[^"]+\.js)"/)[1];
+const sourcePaths = ['dist/web/browser/index.html', mainAsset, 'src/app/app.component.ts', 'src/app/app.component.html', 'src/app/local-spoken-interview.ts', 'src/app/candidate-activity.ts', 'public/live-voice-worklet.js', 'tests/browser-server.ts', 'tests/guided-webm-interruption-browser.mjs'];
 const hashes = async () => Object.fromEntries(await Promise.all(sourcePaths.map(async path => [path, createHash('sha256').update(await readFile(path)).digest('hex')])));
 const server = spawn(process.execPath, ['--import', 'tsx', 'tests/browser-server.ts'], { env: { PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: 'test', SMOKE_PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
 let browser, page, logs = '';
@@ -33,7 +35,7 @@ try {
     if (url.pathname === '/runtime-config.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.__INTERVIEW_API_BASE__ = "";' });
     if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: true, playback: 'piper', destination: 'companion', message: 'Synthetic local speech fixture.' } });
     if (url.pathname === '/api/speech/synthesize') return route.fulfill({ contentType: 'audio/wav', body: silenceWave });
-    if (url.pathname === '/api/speech/transcribe') { transcriptions.push(Buffer.from(route.request().postDataJSON().base64, 'base64')); return route.fulfill({ json: { text: answer } }); }
+    if (url.pathname === '/api/speech/transcribe') { transcriptions.push(Buffer.from(route.request().postDataJSON().base64, 'base64')); return route.fulfill({ json: { text: transcriptions.length === 3 || transcriptions.length === 4 ? '' : answer } }); }
     if (/^\/api\/interviews\/[^/]+\/turn$/.test(url.pathname) && route.request().method() === 'POST') submitted.push(route.request().postDataJSON());
     return route.continue();
   });
@@ -121,13 +123,53 @@ try {
   assert.ok(joined.length > 44 + prefix.length + 24000, 'Decoded continuation includes actual recorded audio beyond the prefix');
   const decodes = await page.evaluate(() => webmProbe.decodes); assert.equal(decodes.length, 1); assert.equal(decodes[0].signature, '1a45dfa3', 'Decoded container has the real WebM EBML signature'); assert.equal(decodes[0].sampleRate, 24000); assert.ok(decodes[0].peak > .02); assert.ok(decodes[0].length / decodes[0].sampleRate <= 60);
   assert.equal(joined.length, 44 + prefix.length + decodes[0].length * 2);
-  await button('End interview').click(); await button('Save session').click(); await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
+  // Actual Angular buttons + production controller: one recognized draft, then a
+  // later real WebM clip with empty synthetic STT must remain held until resolved.
+  await button('Interrupt interviewer').click();
+  await button('Turn microphone off').waitFor();
+  await page.waitForTimeout(700);
+  await button('Turn microphone off').click();
+  await button('Send spoken answer').waitFor();
+  assert.equal(transcriptions.length, 2);
+  assert.equal(submitted.length, 1, 'Pausing the recognized continuation keeps it as a draft');
+  await page.getByText('Your spoken draft is kept. Keep speaking to add more, or send it now.', { exact: true }).waitFor();
+  await button('Turn microphone on').click();
+  await button('Turn microphone off').waitFor();
+  await page.waitForTimeout(700);
+  await button('Turn microphone off').click();
+  await page.getByText('No clear speech was recognized. Your draft is kept and the remaining clips are held in this tab for retry.', { exact: true }).waitFor();
+  assert.equal(transcriptions.length, 3);
+  const heldWebm = transcriptions[2];
+  assert.equal(heldWebm.subarray(0, 4).toString('hex'), '1a45dfa3', 'The held clip is an actual native WebM container');
+  const heldState = { recognizedDraft: answer, transcriptionRequests: transcriptions.length, submittedAnswers: submitted.length, heldWebmBytes: heldWebm.length, heldWebmSha256: createHash('sha256').update(heldWebm).digest('hex') };
+  await button('Send spoken answer').click();
+  await button('Discard recording and type').waitFor();
+  assert.equal(submitted.length, 1, 'Manual Send must not drop held audio or submit the earlier draft');
+  assert.equal(transcriptions.length, 3, 'Blocked Send does not silently transcribe or discard the clip');
+  await page.getByText('A recording could not be transcribed. Retry the microphone, or discard that recording to type. Any transcribed draft is kept.', { exact: true }).waitFor();
+  // Resume retries the exact held bytes. Another empty result must still block Send.
+  await button('Turn microphone on').click();
+  await wait(() => transcriptions.length === 4, 'Held clip was retried');
+  await button('Send spoken answer').waitFor();
+  assert.ok(transcriptions[3].equals(heldWebm), 'Retry sends the same retained native WebM bytes');
+  assert.equal(submitted.length, 1);
+  await button('Send spoken answer').click();
+  await button('Discard recording and type').click();
+  await page.locator('#answer').waitFor();
+  assert.equal(await page.locator('#answer').inputValue(), answer, 'Explicit discard clears the failed clip but preserves the recognized draft');
+  await button('Send typed answer').click();
+  await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
+  assert.equal(submitted.length, 2, 'Only explicit resolution permits exactly one further answer');
+  assert.equal(submitted[1].answer, answer);
+  assert.notEqual(submitted[1].turnId, guided.turns[0].id, 'The resolved draft belongs to the next question');
+  const heldAudioRegression = { passed: true, ...heldState, retryMatchedHeldBytes: true, blockedManualSendCount: 2, resolvedBy: 'explicit Discard recording and type', finalTranscriptionRequests: transcriptions.length, finalSubmittedAnswers: submitted.length };
+   await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
   await page.evaluate(() => window.webmCleanup());
   const cleanup = await page.evaluate(() => ({ inputs: webmProbe.inputs.map(input => ({ context: input.context.state, tracks: input.stream.getTracks().map(track => track.readyState) })), controllerContexts: webmProbe.contexts.map(context => context.state), socketsClosed: webmProbe.sockets.every(socket => socket.readyState === 3), recordersInactive: webmProbe.recorders.every(recorder => recorder.state === 'inactive'), chunkSizes: webmProbe.chunks.map(chunk => chunk.size), order: webmProbe.order, transportErrors: webmProbe.transportErrors }));
   assert.ok(cleanup.inputs.length && cleanup.inputs.every(input => input.context === 'closed' && input.tracks.every(state => state === 'ended'))); assert.ok(cleanup.controllerContexts.every(state => state === 'closed')); assert.ok(cleanup.socketsClosed); assert.ok(cleanup.recordersInactive); assert.ok(cleanup.chunkSizes.length > 0); assert.deepEqual(cleanup.transportErrors, []); assert.deepEqual(errors, []); assert.deepEqual(external, []);
   assert.deepEqual(await hashes(), before, 'Tested source remained stable');
-  await writeFile(`${output}/evidence.json`, JSON.stringify({ passed: true, startedAt, endedAt: new Date().toISOString(), sourceSha256: before, recorderMimeType: mime, nativeDecode: decodes[0], prefixBytes: prefix.length, prefixMilliseconds: 640, mergedWavBytes: joined.length, transcriptionRequests: transcriptions.length, submittedAnswers: submitted.length, cleanup, real: ['Angular/controller/candidate-activity helper', 'local oscillator MediaStream', 'AudioWorklet PCM frames', 'MediaRecorder WebM/Opus encoding', 'AudioContext WebM decoding', 'production prefix merge'], synthetic: ['oscillator input replaces getUserMedia microphone', 'neural activity results', 'silent muted readback WAV', 'STT and provider replies'], limitations: ['No microphone or speaker hardware', 'No neural or transcription accuracy proof', 'Chromium desktop codec only'] }, null, 2));
-  console.log(`Native WebM/Opus guided interruption passed: ${prefix.length}-byte prefix + ${decodes[0].length} decoded samples -> ${joined.length}-byte WAV; one STT request and one answer; generated audio resources closed.`);
+  await writeFile(`${output}/evidence.json`, JSON.stringify({ passed: true, startedAt, endedAt: new Date().toISOString(), sourceSha256: before, mainAsset, heldAudioRegression, recorderMimeType: mime, nativeDecode: decodes[0], prefixBytes: prefix.length, prefixMilliseconds: 640, mergedWavBytes: joined.length, transcriptionRequests: transcriptions.length, submittedAnswers: submitted.length, cleanup, real: ['Angular/controller/candidate-activity helper', 'local oscillator MediaStream', 'AudioWorklet PCM frames', 'MediaRecorder WebM/Opus encoding', 'AudioContext WebM decoding', 'production prefix merge'], synthetic: ['oscillator input replaces getUserMedia microphone', 'neural activity results', 'silent muted readback WAV', 'STT and provider replies'], limitations: ['No microphone or speaker hardware', 'No neural or transcription accuracy proof', 'Chromium desktop codec only'] }, null, 2));
+  console.log(`Native WebM/Opus guided interruption passed: ${prefix.length}-byte prefix + ${decodes[0].length} decoded samples -> ${joined.length}-byte WAV; initial codec case plus held-audio manual-Send protection, byte-identical retry and explicit discard; generated audio resources closed.`);
 } catch (error) {
   console.error(error); console.error('Runtime errors:', errors); console.error('Page:', (await page?.locator('body').innerText().catch(() => '') || '').slice(-2500)); console.error('Fixture:', logs.slice(-1500)); process.exitCode = 1;
 } finally {

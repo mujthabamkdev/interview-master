@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import type { CandidateActivityHandle, CandidateActivitySource } from '../src/app/candidate-activity.js';
 import { LocalSpokenInterview } from '../src/app/local-spoken-interview.js';
 
@@ -1052,3 +1053,88 @@ test('recorder decoding has a five-second bound and never falls back to STT on a
     assert.equal(loop.state.phase, 'error'); assert.equal(loop.hasUnsubmittedAudio, true); assert.equal(d.contexts.at(-1)!.state, 'closed');
   } finally { loop.stop(); d.restore(); }
 });
+
+// Execute the production app methods without bootstrapping Angular or a server.
+const appSource = readFileSync(new URL('../src/app/app.component.ts', import.meta.url), 'utf8');
+const sendAnswerBody = appSource.slice(appSource.indexOf('  async sendAnswer(')).match(/\): Promise<boolean> \{([\s\S]*?)\n  \}/)![1]!;
+const manualSend = new Function('substantiveAnswerCount', `return async function(retry=false, spoken, skip=false) {${sendAnswerBody}}`)(() => 1);
+const discardSpeech = new Function(appSource.match(/discardSpeechAndType\(\):void \{([^\n]*)\}/)![1]!);
+
+for (const recovery of ['discard', 'retry'] as const) {
+  test(`manual send preserves paused held audio until explicit ${recovery}`, async () => {
+    const d = device();
+    let attempts = 0, stops = 0, requests = 0;
+    const app: any = {
+      accessToken: 'local', sessionId: 'session', sessionStage: 'live', answer: 'Earlier recognized draft.',
+      transcript: [], answerMode: 'speak', currentInterviewTurnId: 'turn-1', sessionElapsed: 1,
+      async startSpokenInterview() {},
+      updateActive() {}, mapTranscript() { return this.transcript; },
+      request: async () => { requests++; return { interview: { turns: [{ id: 'turn-2' }], status: 'active' } }; },
+    };
+    const loop = new LocalSpokenInterview({
+      transcribe: async () => ++attempts === 1 ? '' : 'Recovered final words.',
+      submit: async () => { assert.fail('held recovery must not automatically submit'); },
+      draft: text => { app.answer = text; }, change: state => { app.spokenState = state; },
+    });
+    app.spokenLoop = loop;
+    app.stopSpokenInterview = () => { stops++; loop.stop(); };
+    try {
+      await loop.start('Describe your result.', 'turn-1', app.answer);
+      d.utterances[0]!.onend?.(); await d.advance(550);
+      await loop.takeThinkingTime();
+      assert.equal(loop.state.phase, 'paused');
+      assert.equal(loop.hasUnsubmittedAudio, true);
+      assert.equal(await manualSend.call(app), false);
+      assert.equal(stops, 0, 'manual Send must not discard held clips');
+      assert.equal(requests, 0, 'the earlier draft must not submit before audio recovery or discard');
+      assert.equal(app.answer, 'Earlier recognized draft.');
+      assert.deepEqual(app.transcript, []);
+      assert.equal(loop.hasUnsubmittedAudio, true);
+      assert.equal(app.answerModeDiscardWarning, true);
+      if (recovery === 'discard') {
+        discardSpeech.call(app);
+        assert.equal(app.answer, 'Earlier recognized draft.');
+        assert.equal(stops, 1);
+      } else {
+        await loop.resume(app.answer);
+        assert.equal(app.answer, 'Earlier recognized draft. Recovered final words.');
+        assert.equal(stops, 0);
+        app.answerMode = 'type';
+      }
+      assert.equal(loop.hasUnsubmittedAudio, false);
+      assert.equal(await manualSend.call(app), true);
+      assert.equal(requests, 1);
+      assert.equal(app.transcript.length, 1);
+      assert.equal(app.transcript[0].content, recovery === 'discard' ? 'Earlier recognized draft.' : 'Earlier recognized draft. Recovered final words.');
+    } finally { loop.stop(); d.restore(); }
+  });
+}
+
+test('manual send preserves the existing active-recorder send path', async () => {
+  let stops = 0, requests = 0;
+  const app: any = {
+    accessToken: 'local', sessionId: 'session', sessionStage: 'live', answer: 'Ready draft.',
+    transcript: [], answerMode: 'type', sessionElapsed: 1,
+    spokenState: { active: true, phase: 'listening' }, spokenLoop: { hasUnsubmittedAudio: true },
+    stopSpokenInterview() { stops++; }, updateActive() {}, mapTranscript() { return this.transcript; },
+    request: async () => { requests++; return { interview: { turns: [], status: 'active' } }; },
+  };
+  assert.equal(await manualSend.call(app), true);
+  assert.equal(stops, 1);
+  assert.equal(requests, 1);
+  assert.equal(app.answerModeDiscardWarning, undefined);
+});
+
+for (const phase of ['error', 'thinking']) {
+  test(`manual send protects held audio during ${phase}`, async () => {
+    const app: any = {
+      answer: 'Earlier recognized draft.', sessionStage: 'live',
+      spokenState: { active: true, phase }, spokenLoop: { hasUnsubmittedAudio: true },
+      stopSpokenInterview() { assert.fail('held audio must not stop'); },
+      request() { assert.fail('held audio must not submit'); },
+    };
+    assert.equal(await manualSend.call(app), false);
+    assert.equal(app.answer, 'Earlier recognized draft.');
+    assert.equal(app.answerModeDiscardWarning, true);
+  });
+}

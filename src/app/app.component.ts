@@ -1530,7 +1530,7 @@ export class AppComponent implements OnInit, OnDestroy {
   async sendAnswer(retry=false,spoken?:{turnId:string;signal:AbortSignal;spoken:true;audioStartedElapsedSeconds?:number;audioEndedElapsedSeconds?:number},skip=false): Promise<boolean> {
     const tokenAtStart=this.accessToken,id=this.sessionId;
     const content=(skip?'I don\'t know the answer.':(retry?this.retryAnswer:this.answer)).trim();if(!content||this.sessionLiveVoice||this.sessionStage!=='live'||spoken?.signal.aborted||this.pausing||this.sessionPaused||this.finishing||this.workSampleBusy||this.controlBusy||this.sessionBusy||this.sessionComplete)return false;
-    if(!spoken&&this.spokenLoop.hasUnsubmittedAudio&&this.spokenState.phase==='error'){this.answerModeDiscardWarning=true;return false;}
+    if(!spoken&&this.spokenLoop.hasUnsubmittedAudio&&['paused','error','thinking'].includes(this.spokenState.phase)){this.answerModeDiscardWarning=true;return false;}
     if(!spoken&&!retry&&this.typingFallbackVisible)this.answerMode='type';
     if(this.spokenState.active&&!spoken)this.stopSpokenInterview();
     const turnId=spoken?.turnId||(retry?this.retryTurnId:this.currentInterviewTurnId);

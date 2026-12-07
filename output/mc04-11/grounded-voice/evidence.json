@@ -8,13 +8,15 @@
     "passed": 489,
     "skipped": 7,
     "failed": 0,
-    "cancelled": 0
+    "cancelled": 0,
+    "phase": "preceding grounded-voice gate preserved in db76f09; latest narrow follow-up below"
   },
   "build": {
     "passed": true,
     "bundle": "main-THH45OHP.js",
     "bundleSha256": "13774564c99c9303afc625f31ee0be05e27aea84363e8b265f39d10a0bf108e0",
-    "initialBundleWarning": "1.06MB;58.74kB above1MB warning;below2MB error"
+    "initialBundleWarning": "1.06MB;58.74kB above1MB warning;below2MB error",
+    "phase": "preceding grounded-voice gate preserved in db76f09; latest narrow follow-up below"
   },
   "affectedBrowserSuitesPassed": [
     "speech-browser",
@@ -81,7 +83,12 @@
     "output/qa/mc04-11/guided-browser/native-webm/run-result.json": "dd128557ab4e3fbf57084d0fbe855d99d227db5136ae45b4112de867b46e2065",
     "output/qa/mc04-11/grounded-voice/remaining-browser/final-summary.json": "a4a20c1bb4214485255a6ff3305c0631ff44b9e66132f79bfb81d42f40cde592",
     "output/qa/mc04-11/guided-device/metrics.json": "ba5f5e8dc70835f2cdd2a794f94446402a4a0e3875aecd9db551510c7a0ab411",
-    "output/qa/mc04-11/guided-device/result.md": "66159ef29c8b520a265d6f8b226b8e0ce1566f3269575f305e3db4c87f55ee9b"
+    "output/qa/mc04-11/guided-device/result.md": "66159ef29c8b520a265d6f8b226b8e0ce1566f3269575f305e3db4c87f55ee9b",
+    "output/qa/mc04-11/grounded-voice/held-audio-unit.log": "e7ba80910242f08b204a950bcca1354ad73631b081956e6df1201d32ead19484",
+    "output/qa/mc04-11/grounded-voice/held-audio-build.log": "0accf9dd8ded924fc984f148bade3dcbc455c12dccd52ffce0c7b5fb53158b4b",
+    "output/qa/mc04-11/guided-browser/held-audio/evidence.json": "613bebf1050cdb2a838ee3aef34b4184839c40aa0513930776981db4c40fa20f",
+    "output/qa/mc04-11/guided-browser/held-audio/browser.log": "4a5de5f87824c3504697d87c586ba76dc2903dc42e4a4e95d118c0575b6f917a",
+    "output/qa/mc04-11/guided-browser/held-audio/run-result.json": "a947003e64b1e396ec5cf89144f72187abac984a11f3868fae12570c2ec27f13"
   },
   "nativeWebmFixture": {
     "passed": true,
@@ -135,7 +142,9 @@
     "totalPassingBrowserChecks": 25,
     "remainingSuites": 16,
     "initialRemainingFailuresCorrected": 2,
-    "sourceAndAssetsStable": true
+    "sourceAndAssetsStable": true,
+    "phase": "preceding grounded-voice gate preserved in db76f09",
+    "rerunForHeldAudioGuard": false
   },
   "guidedPhysicalMedia": {
     "fixedSyntheticQuestions": true,
@@ -170,5 +179,107 @@
     "currentFiles": 196,
     "newNativeWebmTest": true,
     "snapshotSha256": "577e80924c1eaa8e7477d6abf22b60dc9bd642f7e4d18ccf5fad94082bca1459"
+  },
+  "heldAudioFollowUp": {
+    "afterRevision": "db76f09",
+    "statusAtVerification": "uncommitted narrow manual-Send guard and regressions",
+    "unit": {
+      "total": 501,
+      "passed": 494,
+      "skipped": 7,
+      "failed": 0,
+      "cancelled": 0,
+      "cleanEnvironment": true
+    },
+    "build": {
+      "passed": true,
+      "completedAt": "2026-12-07T07:37:48.509Z",
+      "includesServerTypeScript": true,
+      "bundle": "main-YGQBVJDS.js",
+      "bundleSha256": "49bc31668c0a53eb84f5a3f077b6d785efc68e43b5cc5643aa257274de20585e",
+      "initialBundleWarning": "1.06 MB;58.77 kB above 1 MB warning;below 2 MB error"
+    },
+    "browser": {
+      "file": "tests/guided-webm-interruption-browser.mjs",
+      "passed": true,
+      "startedAt": "2026-12-07T07:39:50.502Z",
+      "endedAt": "2026-12-07T07:39:59.346Z",
+      "onlyTargetedBrowserRerun": true,
+      "regression": {
+        "passed": true,
+        "recognizedDraft": "I isolated the cancellation boundary and verified that a stale response could not replace the latest result.",
+        "transcriptionRequests": 3,
+        "submittedAnswers": 1,
+        "heldWebmBytes": 11785,
+        "heldWebmSha256": "8efc665358f0eaa47d81a2562ed3ceea2ad78ee713ac1ee069015c857377f84d",
+        "retryMatchedHeldBytes": true,
+        "blockedManualSendCount": 2,
+        "resolvedBy": "explicit Discard recording and type",
+        "finalTranscriptionRequests": 4,
+        "finalSubmittedAnswers": 2
+      },
+      "real": [
+        "Angular/controller/candidate-activity helper",
+        "local oscillator MediaStream",
+        "AudioWorklet PCM frames",
+        "MediaRecorder WebM/Opus encoding",
+        "AudioContext WebM decoding",
+        "production prefix merge"
+      ],
+      "synthetic": [
+        "oscillator input replaces getUserMedia microphone",
+        "neural activity results",
+        "silent muted readback WAV",
+        "STT and provider replies"
+      ],
+      "sourceAndAssetHashesStable": true,
+      "sourceSha256": {
+        "dist/web/browser/index.html": "12c9f29fbbc3405646d3a6a041d8d37f01e8b0ac5bd64d53790109bbfca3a1b3",
+        "dist/web/browser/main-YGQBVJDS.js": "49bc31668c0a53eb84f5a3f077b6d785efc68e43b5cc5643aa257274de20585e",
+        "src/app/app.component.ts": "8a41bfaf245cf8527d3eeab9a0e7188a6a155bd70b8ff27b9afb6cff6b4adb08",
+        "src/app/app.component.html": "b4c51425e309ab086ae60371693b09444378cbe6433fff0802b1d5e0fab75e19",
+        "src/app/local-spoken-interview.ts": "454f7e851aac4809d813d13527e0c22455327f77b49bf38c6018524ea930436b",
+        "src/app/candidate-activity.ts": "a5ce1015e0c0f97445943042c9c63e27804d11943ec54ea800bce14fe603815b",
+        "public/live-voice-worklet.js": "fa519cb907fe70689b0b7caf5793481553ffe76b1d445a60bee21e170e68e30e",
+        "tests/browser-server.ts": "8e19f53ae3dc02347eb8e055232de81acb58df78cc78c30e98eb6600192e19af",
+        "tests/guided-webm-interruption-browser.mjs": "390b3f58155af642b703369d2972e4e5ba2233ba5b4e7b64d9d81465c162f188"
+      },
+      "cleanup": {
+        "recordersInactive": true,
+        "socketsClosed": true,
+        "tracksAndContexts": "fixture-assisted oscillator/track/context teardown; automatic product cleanup not proved"
+      },
+      "limitations": [
+        "No microphone or speaker hardware",
+        "No neural or transcription accuracy proof",
+        "Chromium desktop codec only",
+        "No echo-resilience or acoustic synchronization/latency proof",
+        "No hosted release"
+      ]
+    },
+    "mc04Checked": false,
+    "mc11Checked": false,
+    "physicalConversationAcceptancePassed": false,
+    "evidenceDirectory": "output/qa/mc04-11/guided-browser/held-audio/",
+    "sourceVerification": {
+      "trackedFiles": 196,
+      "changedSincePriorSnapshot": [
+        "src/app/app.component.ts",
+        "tests/guided-webm-interruption-browser.mjs",
+        "tests/local-spoken-interview.test.ts"
+      ],
+      "snapshotSha256": "ad41d0c12d87b35c9af770d3fcf1f8ad17113cb551bc7daa12d41ad5f0f7320b"
+    }
+  },
+  "hostedOracleAuditFollowUp": {
+    "authenticationCommand": "oci --profile INTERVIEW_FREE session refresh",
+    "authenticationResult": "failed; session no longer valid",
+    "browserAccount": "mujthabamkdev",
+    "identityDomain": "Default",
+    "browserSignInResult": "invalid username/password; user still completing sign-in at observation",
+    "currentTierVerified": false,
+    "currentQuotaVerified": false,
+    "hostedMutationPerformed": false,
+    "billingMutationPerformed": false
   }
 }
