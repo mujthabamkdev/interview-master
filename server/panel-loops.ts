@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { panelContextSchema, panelRecordSchema, panelStagesSchema, panelStateSchema, type PanelRecord, type PanelLoop, type PanelEvidence, type PanelStage } from '../shared/panel-contract.js';
 import type { Interview, Profile } from '../shared/types.js';
 import type { VaultStore } from './store.js';
-import { selectRolePacks } from '../shared/role-packs.js';
+import { selectRolePacks } from './role-packs.js';
 export { panelStateSchema } from '../shared/panel-contract.js';
 const fail=(message:string,statusCode=409):never=>{throw Object.assign(new Error(message),{statusCode});};
 const contextFor=(profile:Profile)=>panelContextSchema.parse({role:profile.role,goal:profile.goal,company:profile.company??null});

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { practiceLanguagePreflight } from '../shared/practice-language.js';
 import type { WebSocket } from 'ws';
 import { LIVE_VOICE_CONNECT_TIMEOUT_MS, LIVE_VOICE_FRAME_BYTES, LIVE_VOICE_FRAME_MS, LIVE_VOICE_MAX_SECONDS, LIVE_VOICE_PENDING_FRAMES, LIVE_VOICE_RECONNECT_MS, LIVE_VOICE_WIRE_BYTES, type LiveVoiceEvent, type LiveVoiceIdentity, type LiveVoicePhase } from '../shared/live-voice.js';
 import type { Interview, Turn } from '../shared/types.js';
@@ -292,6 +293,11 @@ export function registerLiveInterview(
     const interview = load(request.ownerId, request.params.id);
     if (!request.liveVoiceAuthorized || !interview?.liveVoice || interview.status !== 'active') {
       socket.close(1008, 'No active live interview');
+      return;
+    }
+    const language = practiceLanguagePreflight(interview.practiceLanguage?.locale ?? interview.profileSnapshot.language);
+    if (!language.supported) {
+      socket.close(1008, 'Unsupported practice language; review this round before using voice');
       return;
     }
     const { callId, voiceId } = request.query as {callId?: string; voiceId?: string};

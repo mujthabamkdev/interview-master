@@ -1,3 +1,4 @@
+import { questionItemContractSchema } from '../shared/question-item-contract.js';
 import {catalogExposedQuestions,catalogQuestionViewed} from './question-exposure.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
@@ -7,7 +8,7 @@ import type { Assessment, Interview, LearningTask, ModelResult, Profile, RoleCom
 import { curriculum } from '../shared/curriculum.js';
 import { artifactSchema, type ArtifactRevision } from './practice.js';
 import type { GenerateTurnInput } from './providers.js';
-import { rolePacks, selectRolePacks, type Competency } from '../shared/role-packs.js';
+import { rolePacks, selectRolePacks, type Competency } from './role-packs.js';
 import { assessmentDimensionScoresSchema, normalizeAnchoredAssessment } from '../shared/assessment.js';
 import { goalFingerprint } from './learner-identity.js';
 import { workbenchCompetencyIds } from '../shared/workbench.js';
@@ -25,7 +26,7 @@ const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).d
 const text=(max:number)=>z.string().max(max);
 const assessment=z.object({status:z.enum(['assessed','not_assessed']),score:z.number().finite().min(0).max(100).optional(),confidence:z.enum(['low','medium','high']).optional(),strengths:z.array(text(1500)).max(10),improvements:z.array(text(1500)).max(10),evidence:z.array(z.object({quote:text(2000),observation:text(1500)})).max(12),dimensionScores:assessmentDimensionScoresSchema.optional(),nextExercise:text(4000),rubricVersion:text(100),reason:text(3000).optional()});
 const rubricSnapshotSchema=z.object({version:z.literal('anchored-v1'),dimensions:z.array(z.object({id:text(120),label:text(300),anchors:z.array(z.object({level:z.union([z.literal(0),z.literal(1),z.literal(2),z.literal(3)]),description:text(1200)}).strict()).length(4)}).strict()).min(1).max(20)}).strict();
-const roleCompetencySnapshotSchema=z.object({version:z.literal('role-content-snapshot-v1'),pack:z.object({id:text(100),packVersion:text(100),reviewedAt:text(80),contentHash:text(64).regex(/^[a-f0-9]{64}$/)}).strict(),competency:z.object({id:text(120),competencyVersion:text(100),title:text(300),stage:text(40),contentHash:text(64).regex(/^[a-f0-9]{64}$/),rubricVersion:text(100),activeAttempt:text(4000),rubric:rubricSnapshotSchema.optional()}).strict()}).strict();
+const roleCompetencySnapshotSchema=z.object({version:z.literal('role-content-snapshot-v1'),pack:z.object({id:text(100),packVersion:text(100),reviewedAt:text(80),contentHash:text(64).regex(/^[a-f0-9]{64}$/)}).strict(),competency:z.object({id:text(120),competencyVersion:text(100),title:text(300),stage:text(40),contentHash:text(64).regex(/^[a-f0-9]{64}$/),rubricVersion:text(100),activeAttempt:text(4000),rubric:rubricSnapshotSchema.optional(),questionItem:questionItemContractSchema.optional()}).strict()}).strict();
 const checkSchema=z.object({id:text(100),requestId:text(100),goalFingerprint:text(64),purpose:z.enum(['diagnostic','retrieval','practice']),contentSnapshot:roleCompetencySnapshotSchema.optional(),artifactId:text(100).optional(),artifactContentHash:text(64).optional(),artifactTaskId:text(120).optional(),artifactRevision:z.number().int().positive().optional(),artifactKind:z.enum(['code','diagram','text']).optional(),competencyId:text(100),itemId:text(100),difficultyId:text(200).optional(),question:text(6000),createdAt:text(80),notBeforeAt:text(80),assessmentGroupId:text(200).optional(),answer:text(18000).optional(),assistance:z.enum(['none','hint','worked-example','unknown']),transcriptionQuality:z.enum(['clear','uncertain','corrected']),status:z.enum(['awaiting_answer','pending','assessed','not_assessed']),assessment:assessment.optional(),evaluator:text(200).optional(),modelVersion:text(200).optional(),attemptedAt:text(80).optional(),nextReviewAt:text(80).optional(),previousCheckId:text(100).optional(),learnerAttemptId:text(200).optional(),learnerObservationId:text(200).optional(),targetObservationId:text(200).optional(),retestOfAttemptId:text(200).optional(),requiresIndependent:z.boolean().optional(),exposure:z.enum(['unseen-bank-item','repeated-item']),delay:z.enum(['immediate','delayed']),revealedAt:text(80).optional(),supersedes:text(100).optional(),revisions:z.array(z.object({answer:text(18000),assessment:assessment.optional(),correctedAt:text(80),evaluator:text(200).optional(),assistance:text(30)})).max(20).optional()}).strict();
 export type RecallCheck=z.infer<typeof checkSchema>;
 const diagnosticSchema=z.object({id:text(100),requestId:text(100),goalFingerprint:text(64),competencyIds:z.array(text(100)).max(6),checkIds:z.array(text(100)).max(12),status:z.enum(['active','completed','invalidated']),createdAt:text(80),updatedAt:text(80),stopReason:text(1000).optional()}).strict();
@@ -40,7 +41,19 @@ function competencyContentSnapshot(profile:Profile,competency:Competency):NonNul
 }
 const canonicalQuestion=(value:string)=>value.toLocaleLowerCase('en-US').trim().replace(/\s+/g,' ');
 const itemId=(competency:Competency,index:number)=>`item-${hash([competency.id,index,competency.questionPrompts[index]]).slice(0,40)}`;
-function visible(check:RecallCheck){return {...check,lessonAvailable:Boolean(check.answer?.trim()),note:check.purpose==='practice'?'Model review of this exact saved revision, not execution proof or an independent transfer test. Saving or completing work does not establish mastery.':'Bank-item exposure is tracked exactly; an unexposed prompt is not proof of transfer or independently validated difficulty.'};}
+function visible(check:RecallCheck){
+ const result=structuredClone(check);
+ if(result.contentSnapshot){
+  // Private author expectations never enter candidate DTOs, even after an answer.
+  // Archives and evaluator input retain the exact frozen contract.
+  const {questionItem,...competency}=result.contentSnapshot.competency;
+  if(!check.answer?.trim()){
+   const {rubric,activeAttempt,...identity}=competency;
+   result.contentSnapshot={...result.contentSnapshot,competency:identity as typeof competency};
+  }else result.contentSnapshot={...result.contentSnapshot,competency};
+ }
+ return {...result,lessonAvailable:Boolean(check.answer?.trim()),note:check.purpose==='practice'?'Model review of this exact saved revision, not execution proof or an independent transfer test. Saving or completing work does not establish mastery.':'Bank-item exposure is tracked exactly; an unexposed prompt is not proof of transfer or independently validated difficulty.'};
+}
 const artifactAnswer=(artifact:ArtifactRevision)=> (artifact.kind==='code'?artifact.content.code!:artifact.kind==='text'?artifact.content.text!:JSON.stringify({nodes:artifact.content.nodes,edges:artifact.content.edges??[],note:artifact.content.note??''})).trim();
 function experienceLevel(profile:Profile):'foundation'|'applied'|'senior' {
  const value=`${profile.experience} ${profile.role}`.toLowerCase();
@@ -59,6 +72,8 @@ function makeCheck(store:VaultStore,owner:string,profile:Profile,competency:Comp
  const selected=unseen.length
   ? (level==='senior'?unseen.at(-1)!:level==='foundation'?unseen[0]!:unseen[Math.floor(unseen.length/2)]!)
   : checks.length%competency.questionPrompts.length;
+ const itemContract=competency.questionItems?.[selected];
+ if(itemContract){if(itemContract.promptIndex!==selected)throw new Error('Question metadata does not match the selected prompt.');contentSnapshot.competency.questionItem=questionItemContractSchema.parse(structuredClone(itemContract));}
  const previous=checks.filter(check=>check.attemptedAt&&check.goalFingerprint===fingerprint).sort((a,b)=>b.attemptedAt!.localeCompare(a.attemptedAt!))[0];
  const evidence=exportLearnerEvidence(store,owner);
   const targetTask=purpose==='retrieval'?store.list<LearningTask>(owner,'tasks').filter(task=>['diagnostic','interview'].includes(task.source??'')&&task.competencyId===competency.id&&task.targetObservationId&&evidence.observations.some(item=>item.id===task.targetObservationId&&item.identity.difficultyId===currentDifficulty)&&linkedRetestState(evidence,task.targetObservationId,task.targetAttemptId)?.status!=='resolved'&&(checks.some(check=>check.goalFingerprint===fingerprint&&check.learnerObservationId===task.targetObservationId)||store.list<Interview>(owner,'interviews').some(session=>session.id===task.sessionId&&goalFingerprint(session.profileSnapshot)===fingerprint))).sort((a,b)=>a.dueAt.localeCompare(b.dueAt))[0]:undefined;
@@ -294,7 +309,7 @@ export async function registerDiagnosticRoutes(app:FastifyInstance,store:VaultSt
   const controller=new AbortController();active.set(key,controller);options.busy?.add(`${owner}:diagnostic:${id}`);options.controllers?.set(`${owner}:diagnostic:${id}`,controller);const timeout=setTimeout(()=>controller.abort(),120000);
   try{
    const rubric=check.contentSnapshot.competency.rubric as Competency['rubric'];
-   const generationInput={provider:input.provider,model:input.model,profile,round:'technical' as const,mode:'exam' as const,turns:[{id:check.id,question:check.question,answer:check.answer,at}],signal:controller.signal,assessmentContext:{purpose:check.purpose,competencyId:check.contentSnapshot.competency.id,rubric,assistance:check.assistance}};
+   const generationInput={provider:input.provider,model:input.model,profile,round:'technical' as const,mode:'exam' as const,turns:[{id:check.id,question:check.question,answer:check.answer,at}],signal:controller.signal,assessmentContext:{purpose:check.purpose,competencyId:check.contentSnapshot.competency.id,rubric,assistance:check.assistance,...(check.contentSnapshot.competency.questionItem?{itemContract:structuredClone(check.contentSnapshot.competency.questionItem)}:{})}};
    const result=await options.generate(generationInput,owner),evaluated=validAssessment(result.assessment,input.answer,rubric);
    if(controller.signal.aborted)throw new Error('cancelled');
    if(goalFingerprint(requireProfile(owner))!==check.goalFingerprint)return reply.code(409).send({error:'Your target changed during evaluation. Your answer remains saved and no assessment was applied.'});

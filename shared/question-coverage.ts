@@ -20,6 +20,8 @@ export function buildQuestionCoverage(options: {
         id: competency.id, title: competency.title, stage: competency.stage,
         questionCount: questions.length, exposedCount, unseenCount,
         requiredUnseenChecks: 3, threeCheckShortfall: Math.max(0, 3 - unseenCount),
+        itemMetadataCount: questions.filter(item => item.itemMetadataVersion === 'question-item-v1').length,
+        assessmentEquivalence: 'not-validated' as const,
         reviewStatus: competency.provenance.reviewStatus,
         provenance: { ...competency.provenance },
         rubricVersion: competency.rubric.version,
@@ -49,6 +51,7 @@ export function buildQuestionCoverage(options: {
       gaps: [
         'Needs domain review; automated repository review does not establish expert validation.',
         'Intended levels are not calibrated question difficulty or evidence of senior coverage.',
+        'A count of three unseen items is only a minimum inventory; comparable difficulty and independent assessment quality are not validated.',
         ...(!pack.review.checklist.sourceLinksVerified ? ['Source links and applicable source versions need verification.'] : []),
         ...(competencies.some(item => item.threeCheckShortfall > 0) ? ['Insufficient unseen questions for baseline, immediate and delayed checks per competency.'] : []),
       ],

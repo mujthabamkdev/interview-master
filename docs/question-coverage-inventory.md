@@ -1,40 +1,42 @@
 # Question coverage inventory
 
-Repository inventory dated 2026-12-07. Scope: first HURU-F05 inventory bullet only. HURU-F05 remains open: this records gaps and does not expand the banks or provide domain review.
-
-The browser-safe `buildQuestionCoverage()` helper derives counts from the existing role packs and their generated catalog IDs. It returns counts and provenance metadata without question text, lessons, worked examples, answers or rubric anchors. It changes no frozen packet or historical item.
+Repository inventory dated 2026-12-07. HURU-F05 remains open for independent domain review and validated assessment depth. The latest local slice adds item contracts and 17 original scenarios to the existing banks; it does not establish expert approval, calibrated difficulty or learning benefit.
 
 ## Current bounded coverage
 
-There are eight packs, 17 competencies and 34 original prompts. Every competency has two prompts. Domain-reviewed prompts: zero. All 34 require domain review. Original authorship and an Apache-2.0 declaration are provenance metadata, not expert validation or a verified rights audit.
+Eight packs contain 17 competencies and **51 original prompts**, three per competency. All 51 await domain review. Existing first and second prompts retain their exact text and order, preserving their catalog and diagnostic item identities. The appended third scenario introduces another decision boundary rather than renaming an existing question.
 
-- Frontend / Angular: two technical competencies, four prompts; state ownership/asynchronous UI and accessible interaction. Work samples offer restricted-container and browser-reported modes.
-- Backend services: two technical competencies, four prompts; retries/idempotency and transaction boundaries. Work samples offer browser-reported and discussion modes.
-- Platform and reliability: two technical competencies, four prompts; overload/failure budgets and rollout/recovery. Discussion mode only.
-- Data / analytics: two technical competencies, four prompts; query correctness/performance and measurement validity. Discussion mode only; no SQL runtime.
-- Quality engineering / test automation: two technical competencies, four prompts; risk-based test design and flaky-test diagnosis. Discussion mode only.
-- Product decision making: two technical-stage competencies, four prompts; discovery/prioritization and experiment design. Discussion mode only. The technical stage label does not make this an engineering execution pack.
-- Behavioral evidence: two behavioral competencies, four prompts; truthful contribution and constructive disagreement. Discussion mode only.
-- Interview stages: three competencies, six prompts; recruiter screen, HR conversation and work-sample planning. Discussion mode only.
+- Frontend / Angular: six prompts for asynchronous state ownership and accessible interaction, including route/save races and disappearing dialog openers. Optional restricted-container and browser-reported exercises remain separately labelled.
+- Backend services: six prompts for retry/idempotency and transaction boundaries, including concurrent shipment requests and inventory/payment reconciliation. Browser-reported and discussion exercises only.
+- Platform and reliability: six prompts for overload and rollout/recovery, including tenant workload isolation and delayed regional signals. Discussion only.
+- Data / analytics: six prompts for query correctness and measurement validity, including timestamp ties under concurrent inserts and changed subgroup composition. Discussion only; no SQL runtime.
+- Quality engineering: six prompts for risk-based test design and flaky-test diagnosis, including upload access boundaries and timezone/clock hypotheses. Discussion only.
+- Product decision making: six prompts for discovery and experiment design, including reversible archive/deletion discovery and clicks versus successful task completion. Discussion only.
+- Behavioral evidence: six prompts for truthful ownership and constructive disagreement, including cross-team handoffs and scope/deadline decisions. Hypotheticals must be labelled and do not become candidate experience.
+- Interview stages: nine prompts across screen, HR and work-sample planning, including missing experience, unknown working arrangements and revised requirements.
 
-Stages contain 24 technical, four behavioral, two screen, two HR and two work-sample prompts. The inventory preserves HR independently; catalog search currently maps HR to screen. Work-sample *mode* and competency *stage* are separate dimensions: a technical competency may have an executable exercise without being a work-sample-stage prompt.
+Stages contain 36 technical, six behavioral, three screen, three HR and three work-sample prompts. HR remains separate in the inventory; catalog search currently maps HR to screen. Competency stage and exercise execution mode are distinct dimensions.
 
-All packs list foundation, applied and senior as intended audiences. Every catalog question has unspecified difficulty. No level calibration or complete senior interview coverage is established.
+## Item contracts and provenance
 
-## Review and provenance gaps
+`Competency.questionItems` is an additive optional array aligned with `questionPrompts` by zero-based `promptIndex`. Every current item supplies `question-item-v1` metadata:
 
-All packs record automated repository contract review with domain expert unassigned. The recorded repository review date must not be displayed as an expert approval date. All checklists mark original authorship, bounded stage coverage, versioned rubric and execution-limit disclosure true; source-link verification and expert validation are false. Each competency retains source URL/version, lesson-grounding-not-copied usage, original provenance and needs-domain-review status. URLs and source-version labels have not been verified by this inventory.
+- Specific observable evidence and a safe question-grounded follow-up probe.
+- Four author-proposed anchors (0–3) under `authored-item-v1`; these are separate from the existing `anchored-v1` competency rubric. No existing grading contract is silently replaced.
+- Author-declared `applied` intent and explicit `not-calibrated` difficulty. All packs still list foundation, applied and senior as intended audiences; those broad labels do not prove level coverage.
+- Original authorship, Apache-2.0 declaration, topic-reference URL/version and an authoring date. References ground the topic; questions are not copied from them. Source availability and license interpretation have not been independently verified.
+- `needs-domain-review`, null reviewer and domain-review date, a separately named repository-check date, and limits concerning equivalence, execution and external validation.
 
-Next domain reviewers need to verify source links and applicable versions; review technical correctness, ambiguity, fairness and rubric anchors; record reviewer identity and scope; and calibrate levels with independent evidence. Automated tests do not satisfy these steps.
+The public catalog exposes only metadata version and difficulty intent/calibration summary. Expected evidence, probes and item anchors live in `server/question-items.ts` and stay outside the browser dependency graph, catalog and inventory results. Regenerate opaque public contract revisions with `node --import tsx scripts/update-question-item-revisions.ts`; unit parity checks prevent stale labels. Catalog revisions include the private contract revision, so editing it marks saved references changed without mutating their frozen text. Existing content snapshots hash complete pack/competency content and retain their saved competency rubric. New diagnostic/retrieval checks also freeze the selected item contract at `contentSnapshot.competency.questionItem` and pass that saved copy as assessment context. Existing competency anchors still determine scores; author-proposed item anchors are not substituted for validated equivalence. Public check responses always withhold item contracts, and unanswered responses also withhold competency anchors and the lesson attempt. Encrypted archives retain the complete snapshot; legacy checks are not retrofitted.
 
-Prioritize depth in the five supported engineering packs (Frontend / Angular, Backend, Platform, Data and Quality engineering) before advertising broader roles. Each has only two competencies and four prompts; these are focused practice slices. Product, behavioral and stage packs add supporting coverage without proving role breadth. Company-process research is a worksheet with no employer facts and contributes no catalog prompts.
+Domain reviewers still need to check technical correctness, ambiguity, fairness, anchors, source versions and level fit, then record reviewer identity/date/scope. Automated tests satisfy none of those review gates. No employer-specific process facts are added; the company-process worksheet remains a candidate research tool.
 
 ## Unseen assessment depth
 
-A baseline, immediate check and delayed check require at least three distinct unseen items per competency. Two items leave a minimum shortage of one for every competency (17 missing items overall), even before practice exposure. Merely adding a third item would satisfy the count only: matched difficulty, independence, equivalence and domain review would still require evidence.
+A baseline, immediate check and delayed check require at least three distinct unseen items per competency. With no recorded exposure, the count-only shortfall is now zero. This is the smallest inventory, with no spare items after practice: exposing any one question leaves that competency short by one. Three items do not establish matched difficulty, equivalent assessment quality, genuine independence or domain review.
 
-`buildQuestionCoverage({ exposedItemIds })` subtracts known catalog IDs already viewed from unseen counts. Repeated IDs count once; unknown/removed IDs do not count. Viewing is exposure, not an attempt, a score, mastery or evidence of learning. The caller must provide complete known exposures for its context; omitted IDs mean no *recorded* exposure, not proof an item was never seen. Each competency reports `threeCheckShortfall`, and the aggregate reports `competenciesWithInsufficientUnseenDepth`. No assessment scheduler or exposure persistence is introduced.
+`buildQuestionCoverage({ exposedItemIds })` subtracts unique known viewed catalog IDs from unseen counts and reports each competency's `threeCheckShortfall`, `itemMetadataCount` and `assessmentEquivalence: 'not-validated'`. Unknown/removed IDs do not count. Viewing remains exposure, never an attempt or mastery. Omitted exposure is merely no *recorded* exposure, not proof a question was never seen. The existing diagnostic selector retains its own exposure checks; no parallel scheduler or exposure persistence is added.
 
 ## Local verification
 
-`node --import tsx --test tests/question-coverage.test.ts` covers exact current counts, every pack/stage, review honesty, empty/subset inventories, duplicate/unknown/all-item exposure, absence of prompt/lesson leakage and preservation of source banks.
+`node --import tsx --test tests/question-coverage.test.ts tests/role-pack-coverage.test.ts tests/curated-content.test.ts tests/catalog-exposure.test.ts` verifies exact inventory, exposure exhaustion, unique scenarios, item evidence/review metadata, byte-identical legacy prompt order, metadata-sensitive catalog versions, absence of anchor/probe leakage, immutable saved content hashes/archives and existing catalog exposure behavior. Fixtures use injected evaluators and local storage; no model, provider, network or physical-device evidence is claimed.
