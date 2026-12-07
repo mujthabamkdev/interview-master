@@ -21,6 +21,15 @@
 @media(max-width:600px) { .provider-steps { gap:20px; } .provider-shortcut { align-items:flex-start; } .provider-check { align-items:flex-start; flex-direction:column; } }
 
 /* Sessions follows the compact, three-line list in the supplied reference. */
+.history-filters { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin:18px 0; }
+.history-filters label { display:flex;flex-direction:column;gap:6px;min-width:0; }
+.history-filters :is(input,select) { width:100%;min-width:0; }
+.history-filters button { align-self:end; }
+.history-snapshot-context,.today-recommendation { overflow-wrap:anywhere; }
+.history-snapshot-context { font-size:14px;line-height:1.5;color:var(--secondary); }
+.today-recommendation blockquote { margin:14px 0;padding:12px;border-left:3px solid var(--accent-ink);text-align:left;max-height:14em;overflow:auto; }
+.question-coverage { margin:16px 0; }
+.question-coverage article { padding:12px 0;border-top:1px solid var(--border); }
 .sessions-surface {
   --session-background: var(--surface);
   --session-selection: var(--accent-soft);

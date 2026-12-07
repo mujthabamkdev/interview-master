@@ -6,7 +6,26 @@
   <div class="guest-content">
     <p class="privacy-note">Your details and answers stay only in this tab and are cleared on exit or reload. No account or AI provider is needed.</p>
 
-    <section *ngIf="stage === 'details'" aria-labelledby="details-title">
+    <section *ngIf="pendingAction" aria-labelledby="clear-title">
+      <h1 id="clear-title" #stepHeading tabindex="-1">Keep a copy before {{pendingAction === 'exit' ? 'exiting' : 'restarting'}}</h1>
+      <p>Exiting or restarting permanently clears your guest details, saved answers and current draft from this tab. You can copy or download your answers first. Your name and personal details are excluded.</p>
+      <div class="review-actions">
+        <button type="button" class="button secondary" (click)="cancelAction()">Keep practising</button>
+        <button type="button" class="button primary" (click)="confirmClear()">{{pendingAction === 'exit' ? 'Clear answers and exit' : 'Clear answers and restart'}}</button>
+      </div>
+    </section>
+    <section *ngIf="hasWork" class="export-panel" aria-label="Keep your guest answers">
+      <div class="review-actions">
+        <button type="button" class="button secondary" (click)="copyAnswers()" [disabled]="copying">{{copying ? 'Copying…' : 'Copy answers'}}</button>
+        <button type="button" class="button secondary" (click)="downloadAnswers()">Download answers (.txt)</button>
+      </div>
+      <p class="scope-note">Local plain text includes all five questions, saved answers, empty answers and your current draft. No account or AI assessment is created.</p>
+      <p role="status" aria-live="polite">{{exportStatus}}</p>
+      <label *ngIf="showExport" for="guest-export">Answers for manual copying</label>
+      <textarea *ngIf="showExport" id="guest-export" readonly rows="10" [value]="exportText" (focus)="$any($event.target).select()"></textarea>
+    </section>
+
+    <section *ngIf="!pendingAction && stage === 'details'" aria-labelledby="details-title">
       <h1 id="details-title" #stepHeading tabindex="-1">Try a default interview</h1>
       <p class="intro">Five questions about your background, projects and teamwork. Add a few basic details, then practise at your own pace.</p>
       <form ngNativeValidate (ngSubmit)="start()" class="details-form">
@@ -25,7 +44,7 @@
       <p class="scope-note">Guest access includes this default interview only. Sign in separately to use your private workspace.</p>
     </section>
 
-    <section *ngIf="stage === 'interview'" aria-labelledby="question-title">
+    <section *ngIf="!pendingAction && stage === 'interview'" aria-labelledby="question-title">
       <div class="interview-context"><strong>Default interview</strong><span>{{details.name}} · {{details.role}} · {{details.experience}}</span></div>
       <p class="progress-label" aria-live="polite">{{coverage.answered}} of {{coverage.total}} questions answered</p>
       <progress [value]="coverage.answered" [max]="coverage.total" aria-label="Questions answered"></progress>
@@ -41,7 +60,7 @@
       </form>
     </section>
 
-    <section *ngIf="stage === 'review'" aria-labelledby="review-title">
+    <section *ngIf="!pendingAction && stage === 'review'" aria-labelledby="review-title">
       <h1 id="review-title" #stepHeading tabindex="-1">Default interview complete</h1>
       <p class="intro">Well done, {{details.name}}. You practised for your {{details.role}} role.</p>
       <div class="coverage" role="status"><strong>{{coverage.answered}} / {{coverage.total}}</strong><span>questions answered · {{coverage.percent}}% complete</span></div>

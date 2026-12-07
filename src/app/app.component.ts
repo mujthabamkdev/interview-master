@@ -1,4 +1,7 @@
 import { questionCatalog, searchQuestionCatalog, catalogReferenceState, type CatalogQuestion } from '../../shared/question-catalog';
+import { buildQuestionCoverage } from '../../shared/question-coverage';
+import { emptyHistoryFilters, filterInterviewHistory, historyMetadata, normalizeHistoryFilters, parseHistoryFilters, writeHistoryFilters, type HistoryFilters } from './interview-history';
+import { resolveTodayRecommendation } from './today-recommendation';
 import { reportRetryComparison } from '../../shared/report-visuals';
 import type { LearnerEvidenceBackup } from '../../shared/evidence-contract';
 import { CandidateRehearsal } from './candidate-rehearsal';
@@ -27,7 +30,7 @@ type View = 'Today' | 'Interviews' | 'Learning' | 'Progress' | 'Profile' | 'Conn
 interface Profile { name: string; role: string; experience: number | string; location: string; targetMarket: string; targetDate: string; weeklyHours: number | string; focus: string; cvName: string; cvSize: number; }
 interface Round { id: string; title: string; category: string; duration: number; description: string; }
 interface Turn { role: 'interviewer' | 'candidate'; content: string; conversational?: boolean; questionWorkSampleReference?: any; workSample?: any; }
-interface Session { profileSnapshot?: any; reviewStage?: string; targetPacket?: any; postCallReview?: any; transcriptSaved?: boolean; recordingAvailability?: string; targetSummary?: string; textDrill?: { questionCount: number; targetVersion: string };  id: string; title: string; date: string; minutes: number; answers: number; strict: boolean; transcript: Turn[]; assessment?: any; source: 'server'; round?: string; turns?: InterviewTurn[]; liveTranscriptMissing?: boolean; recap?: InterviewRecap; contentSnapshot?:RoleContentSnapshot;learningTarget?: {competencyId:string;observationId:string;sourceCheckId:string}; }
+interface Session { participationMode?: string; liveVoice?: boolean; profileSnapshot?: any; reviewStage?: string; targetPacket?: any; postCallReview?: any; transcriptSaved?: boolean; recordingAvailability?: string; targetSummary?: string; textDrill?: { questionCount: number; targetVersion: string };  id: string; title: string; date: string; minutes: number; answers: number; strict: boolean; transcript: Turn[]; assessment?: any; source: 'server'; round?: string; turns?: InterviewTurn[]; liveTranscriptMissing?: boolean; recap?: InterviewRecap; contentSnapshot?:RoleContentSnapshot;learningTarget?: {competencyId:string;observationId:string;sourceCheckId:string}; }
 
 @Component({ selector: 'app-root', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, imports: [CommonModule, FormsModule, InterviewerVisualComponent, ExpansionComponent, GuestPracticeComponent, RoundReportVisualsComponent, ModernSelectDirective, ModernDateDirective], templateUrl: './app.component.html', styleUrls: ['./app.component.css', './workspace-theme.css', './spoken-interview.css', './redesign.css', './voice-first.css', './interviewer-app.css', './reference-theme.css', './studio-theme.css', './simple-workspace.css', './button-theme.css'] })
 export class AppComponent implements OnInit, OnDestroy {
@@ -655,6 +658,26 @@ export class AppComponent implements OnInit, OnDestroy {
   learnerEvidence?: LearnerEvidenceBackup;
   private routeHydrated = false;
   private changingRoute = false;
+  historyFilters: HistoryFilters = emptyHistoryFilters();
+  historyLoading = false;
+  historyError = '';
+  historyNotice = '';
+  private historyReturnScroll = 0;
+  private historyReturnId = '';
+  private remoteLoadGeneration = 0;
+  readonly historyMetadata = historyMetadata;
+  get filteredHistory(): Session[] { return filterInterviewHistory(this.sessions, this.historyFilters); }
+  historyOptions(key:'role'|'target'|'round'):string[] { return [...new Set(this.sessions.map(session=>historyMetadata(session)[key]).filter(Boolean))].sort(); }
+  updateHistoryFilters():void { this.historyFilters=normalizeHistoryFilters(this.historyFilters);this.historyReturnScroll=0;this.historyReturnId='';history.replaceState({...history.state,imHistoryScroll:0,imHistoryFocus:''},'',location.href);this.writeRoute(true); }
+  clearHistoryFilters():void { this.historyFilters=emptyHistoryFilters();this.updateHistoryFilters(); }
+  async reloadHistory():Promise<void> { try { await this.loadRemote(); } catch { /* The history error remains visible beside the retry action. */ } }
+  private restoreHistoryPosition():void {
+    const scroll=Number(history.state?.imHistoryScroll ?? this.historyReturnScroll)||0;
+    const id=String(history.state?.imHistoryFocus ?? this.historyReturnId);
+    setTimeout(()=>{window.scrollTo(0,scroll);if(id)document.getElementById('history-result-'+id)?.focus({preventScroll:true});});
+  }
+  backToHistoryResults():void { this.selectedHistory=undefined;this.selectedReportTurnId='';this.writeRoute();this.restoreHistoryPosition(); }
+  get questionCoverage() { return buildQuestionCoverage({exposedItemIds:this.catalogHistory.viewedIds}); }
   private readonly onRouteChange = () => { void this.navigateHistory(); };
   readonly learningTabs = [{id:'practice' as const,label:'My practice'}, {id:'tutor' as const,label:'Ask tutor'}, {id:'library' as const,label:'Library'}, {id:'toolkit' as const,label:'Interview toolkit'}];
   readonly interviewTools = [{id:'overview' as const,label:'Progress overview',description:'See what your practice shows.'}, {id:'stories' as const,label:'Stories',description:'Review examples saved from your experience.'}, {id:'communication' as const,label:'Communication',description:'Review how your answers came across.'}, {id:'reflection' as const,label:'Reflections',description:'Review notes from real interviews.'}, {id:'shared' as const,label:'Review requests',description:'Give feedback on material shared with you.'}];
@@ -666,15 +689,21 @@ export class AppComponent implements OnInit, OnDestroy {
     const target = hash.startsWith('#') ? hash.slice(1) || '/' : hash || '/';
     const normalized = target.startsWith('/') ? target : `/${target}`;
     if (`${location.pathname}${location.search}` === normalized) return;
-    history[replace ? 'replaceState' : 'pushState'](null, '', normalized);
+    const state=normalized.startsWith('/interviews')?{imHistoryScroll:this.historyReturnScroll||history.state?.imHistoryScroll||0,imHistoryFocus:this.historyReturnId||history.state?.imHistoryFocus||''}:null;
+    history[replace ? 'replaceState' : 'pushState'](state, '', normalized);
   }
   private writeRoute(replace = false): void {
     let hash = '#/' + this.view.toLowerCase();
     if (this.view === 'Settings') hash += '/' + this.settingsSection;
     if (this.view === 'Learning') { const params=new URLSearchParams(); if(this.exercise && this.learningTab==='practice')params.set('task',this.exercise.id); if(this.learningTab==='toolkit')params.set('tool',this.interviewTool);if(this.practiceSourceSession)params.set('from',this.practiceSourceSession.id); hash += '/' + this.learningTab + (params.size ? '?' + params.toString() : ''); }
     if (this.view === 'Interviews') {
-      if (this.selectedHistory) hash += '/report/' + encodeURIComponent(this.selectedHistory.id) + (this.selectedReportTurnId ? '?answer=' + encodeURIComponent(this.selectedReportTurnId) : '');
+      if (this.selectedHistory) hash += '/report/' + encodeURIComponent(this.selectedHistory.id);
       else if (this.interviewTab !== 'sessions') hash += '/' + this.interviewTab;
+      if(this.interviewTab==='sessions'){
+        const params=writeHistoryFilters(new URLSearchParams(),this.historyFilters);
+        if(this.selectedHistory&&this.selectedReportTurnId)params.set('answer',this.selectedReportTurnId);
+        if(params.size)hash+='?'+params.toString();
+      }
     }
     this.writeHash(hash,replace);
   }
@@ -699,12 +728,18 @@ export class AppComponent implements OnInit, OnDestroy {
       if(this.learningTab==='practice'&&!taskId&&this.exercise){this.rememberExerciseDraft();this.exercise=undefined;this.updateForegroundTimer();}
       if(taskId&&this.exercise?.id!==taskId){const task=this.tasks.find(item=>item.id===taskId);const exercise=this.curriculum.find(item=>item.id===taskId);if(task)this.openTask(task);else if(exercise)this.openExercise(exercise);else{this.rememberExerciseDraft();this.exercise=undefined;}}
     }
-    this.selectedHistory=this.view==='Interviews'&&parts[1]==='report'?this.sessions.find(item=>item.id===parts[2]):undefined;
+    let reportId=parts[2];try { if(reportId)reportId=decodeURIComponent(reportId); } catch { reportId=''; }
+    this.selectedHistory=this.view==='Interviews'&&parts[1]==='report'?this.sessions.find(item=>item.id===reportId):undefined;
+    if(this.view==='Interviews'){
+      this.historyFilters=parseHistoryFilters(params);
+      this.historyNotice=parts[1]==='report'&&!this.selectedHistory?'This report is unavailable. Your other saved rounds are still here.':'';
+    }
     if(this.view==='Interviews')this.interviewTab=this.interviewTabs.some(item=>item.id===parts[1])?parts[1] as typeof this.interviewTab:'sessions';
     if(this.view==='Interviews'&&parts[1]==='new'){this.openSession();return;}
     this.selectedReportTurnId = this.selectedHistory?.turns?.some(turn=>turn.id===params.get('answer')) ? params.get('answer')! : '';
     this.writeRoute(true); this.focusPage();
     if(this.selectedHistory && this.selectedReportTurnId)this.focusReportEvidence(this.selectedReportTurnId);
+    else if(this.view==='Interviews'&&this.interviewTab==='sessions'&&!this.selectedHistory)this.restoreHistoryPosition();
   }
   private async navigateHistory(): Promise<void> {
     if(!this.workspaceReady || this.changingRoute)return;
@@ -720,14 +755,58 @@ export class AppComponent implements OnInit, OnDestroy {
   setLearningTab(tab: typeof this.learningTab): void { this.stopRecallVoice();this.stopDebriefSpeech();if(tab!=='tutor')this.stopTutorMedia();this.learningTab=tab;this.go('Learning'); }
   setInterviewTool(tool: typeof this.interviewTool): void { this.interviewTool=tool;this.toolkitToolsOpen=tool!=='overview';this.writeRoute(); }
   setInterviewTab(tab: typeof this.interviewTab): void { this.stopDebriefSpeech();this.interviewTab=tab;this.selectedHistory=undefined;this.writeRoute(); }
-  openReport(session: Session): void { this.stopTutorMedia();this.view='Interviews';this.interviewTab='sessions'; this.selectedReportTurnId=''; this.selectedHistory=session; this.writeRoute(); this.focusPage(); setTimeout(()=>document.querySelector<HTMLElement>('.transcript-card')?.scrollIntoView({block:'start'})); }
+  openReport(session: Session): void {
+    if(this.view==='Interviews'&&!this.selectedHistory&&this.interviewTab==='sessions'){
+      this.historyReturnScroll=window.scrollY;this.historyReturnId=session.id;
+      history.replaceState({...history.state,imHistoryScroll:this.historyReturnScroll,imHistoryFocus:session.id},'',location.href);
+    }
+    this.stopTutorMedia();this.view='Interviews';this.interviewTab='sessions';this.historyNotice='';this.selectedReportTurnId='';this.selectedHistory=session;this.writeRoute();this.focusPage();
+  }
   returnToSourceReport(): void { if(this.practiceSourceSession)this.openReport(this.sessions.find(item=>item.id===this.practiceSourceSession!.id)||this.practiceSourceSession); }
-  get todayDueCheck(): any { return this.learningSupportAllowed ? this.diagnosticState?.due?.[0] : undefined; }
-  get recentCorrectionSession(): Session | undefined { return this.sessions.find(item=>this.priorityCorrectionTurn(item)); }
-  get todayTitle(): string { if(this.activeInterviews.length)return 'Continue your '+this.roundForType(this.activeInterviews[0].round).title.toLowerCase(); if(this.todayDueCheck)return 'Check '+this.competencyLabel(this.todayDueCheck.competencyId)+' without help'; if(this.recentCorrectionSession)return 'Practise one correction from your last round'; if(this.queuedTasks.length)return this.queuedTasks[0].title;return 'Find your next useful challenge'; }
-  get todayReason(): string { if(this.activeInterviews.length)return 'Your current question, saved draft and interview clock are ready to resume.'; if(this.todayDueCheck)return 'This recall check is due. Try a new answer before opening explanations.'; if(this.recentCorrectionSession)return this.priorityCorrectionTurn(this.recentCorrectionSession).assessment.improvements[0]; if(this.queuedTasks.length)return this.taskPlanReason(this.queuedTasks[0].id)||'Continue a saved assignment from your plan. Completion tracks activity; it does not establish mastery.';return 'Start with a short diagnostic, or choose an interview. We need your answers before drawing conclusions.'; }
-  get todayAction(): string { return this.activeInterviews.length?'Continue round':this.todayDueCheck?'Open independent check':this.recentCorrectionSession?'Practise this correction':this.queuedTasks.length?'Open practice':'Check where to start'; }
-  async continueToday(): Promise<void> { if(this.activeInterviews.length){this.resumeInterview(this.activeInterviews[0]);return;} if(this.todayDueCheck){await this.startRetrieval(this.todayDueCheck.competencyId);return;} if(this.recentCorrectionSession&&this.learningSupportAllowed){this.draftPriorityRedo(this.recentCorrectionSession);return;} this.setLearningTab('practice');if(this.queuedTasks.length)this.openTask(this.queuedTasks[0]);else await this.checkWhereToStart(); }
+  get todayRecommendation() { return resolveTodayRecommendation({activeInterviews:this.activeInterviews,sessions:this.sessions,due:this.diagnosticState?.due||[],checks:this.diagnosticState?.checks||[],tasks:this.queuedTasks,learningSupportAllowed:this.learningSupportAllowed,goalFingerprint:this.diagnosticState?.goalFingerprint,competencyIds:this.rolePacks.flatMap(pack=>(pack.competencies||[]).map((item:any)=>item.id))}); }
+  get recentCorrectionSession(): Session | undefined { return this.learningSupportAllowed ? this.sessions.find(session=>resolveTodayRecommendation({activeInterviews:[],sessions:[session],due:[],checks:[],tasks:[],learningSupportAllowed:true}).kind==='correction') : undefined; }
+  get todayTitle():string { const next=this.todayRecommendation;return next.kind==='check'?'Check '+this.competencyLabel(next.competencyId!)+' without help':next.title; }
+  get todayAction():string { return ({round:'Continue round',check:'Open independent check',correction:'Practise this correction',task:'Open practice',diagnostic:'Start an interview'})[this.todayRecommendation.kind]; }
+  todayBusy=false;
+  todayError='';
+  async continueToday():Promise<void> {
+    if(this.todayBusy)return;
+    const next=this.todayRecommendation,token=this.accessToken,route=this.routeToken();
+    this.todayBusy=true;this.todayError='';
+    const active=()=>token===this.accessToken&&route===this.routeToken()&&this.view==='Today'&&this.sessionStage==='closed';
+    try {
+      if(next.kind==='round'){
+        const saved=await this.request('/api/interviews/'+encodeURIComponent(next.sourceId!));if(!active())return;
+        if(saved.status!=='active')throw new Error('This round is no longer active. Refresh Today to choose your next step.');
+        this.resumeInterview(saved);return;
+      }
+      if(!this.learningSupportAllowed)throw new Error('Finish your strict round before opening learning support.');
+      if(next.kind==='check'){
+        const state=await this.request('/api/diagnostics');if(!active())return;
+        if(!this.learningSupportAllowed)throw new Error('Finish your strict round before opening learning support.');
+        const current=resolveTodayRecommendation({activeInterviews:[],sessions:[],tasks:[],checks:state.checks||[],due:state.due||[],goalFingerprint:state.goalFingerprint,competencyIds:this.rolePacks.flatMap(pack=>(pack.competencies||[]).map((item:any)=>item.id)),learningSupportAllowed:true});
+        if(current.kind!=='check'||current.sourceId!==next.sourceId||current.competencyId!==next.competencyId)throw new Error('This check is no longer due. Refresh Today for the current plan.');
+        this.diagnosticState=state;await this.startRetrieval(next.competencyId!);return;
+      }
+      if(next.kind==='correction'){
+        const raw=await this.request('/api/interviews/'+encodeURIComponent(next.sourceId!));if(!active())return;
+        const saved=this.mapInterview(raw),turn=saved.turns?.find(item=>item.id===next.turnId);
+        const current=resolveTodayRecommendation({activeInterviews:[],sessions:[saved],due:[],checks:[],tasks:[],learningSupportAllowed:this.learningSupportAllowed});
+        if(raw.status!=='completed'||current.kind!=='correction'||current.turnId!==next.turnId||current.quote!==next.quote||current.reason!==next.reason)throw new Error('This feedback has changed. Refresh Today to review the current source.');
+        this.draftPriorityRedo(saved,turn,false);return;
+      }
+      if(next.kind==='task'){
+        const tasks=await this.request('/api/tasks');if(!active())return;
+        if(!this.learningSupportAllowed)throw new Error('Finish your strict round before opening learning support.');
+        const saved=tasks.find((task:any)=>task.id===next.sourceId&&!task.completed);
+        const task=this.tasks.find(item=>item.id===next.sourceId&&!item.done);
+        if(!saved||!task||saved.sessionId!==task.sessionId)throw new Error('This assignment is no longer available. Refresh Today; your other saved work is kept.');
+        this.setLearningTab('practice');this.openTask(task);return;
+      }
+      this.prepareFromHome();
+    } catch(error) { if(active())this.todayError=this.errorText(error); }
+    finally { if(token===this.accessToken)this.todayBusy=false; }
+  }
   competencyLabel(id:string):string { for(const pack of this.rolePacks){const item=pack.competencies?.find((item:any)=>item.id===id);if(item)return item.title;}return String(id||'Competency').replace(/[-_]/g,' '); }
   storyCompetencyLabels(ids:string[]|undefined):string{return (ids||[]).map(id=>this.competencyLabel(id)).join(', ');}
   hostedSpeechConsent=false;
@@ -1189,7 +1268,7 @@ export class AppComponent implements OnInit, OnDestroy {
   removeLegacyBrowserContent():void {try{const keys=Object.keys(localStorage).filter(key=>['im-profile','im-sessions','im-learning','im-task-dates'].includes(key)||['im-answer-','im-code-','im-native-','im-diagram-'].some(prefix=>key.startsWith(prefix)));for(const key of keys)localStorage.removeItem(key);}catch{}}
   readLocal<T>(key: string, fallback: T): T { return this.temporaryWork[key]??fallback; }
   saveLocal(key: string, value: unknown): void { if(!['im-profile','im-sessions','im-learning'].includes(key))this.temporaryWork[key]=value; }
-  resetPrivateState():void {this.reportRetryBusy=this.reportRetryError='';this.planTargetPacketId=this.storyTargetPacketId='';this.targetPlanPreview=undefined;this.targetPlanError='';this.catalogQuery='';this.catalogFavoritesOnly=false;this.catalogVisible=[];this.catalogHistory={viewedIds:[],attemptedIds:[]};this.learnerEvidence=undefined;this.selectedReportTurnId='';this.stopSessionStartup();this.recallTypingFallback=false;this.recallVoiceError='';this.recallDiscardWarning=false;this.recallFallbackBusy=false;this.recallNeedsReview=false;this.tutorTypingFallback=false;this.tutorVoiceError='';this.tutorDiscardWarning=false;this.tutorFallbackBusy=false;this.introductionTypingFallback=false;this.introductionFallbackBusy=false;this.introductionDiscardWarning=false;this.hostedSpeechConsent=false;this.stopIntroductionVoice();this.introductionVoiceError="";this.introductionTurnNumber=0;this.introductionInput='';this.introductionTurns=[];this.introductionReview=false;this.introductionError='';this.routeHydrated=false;this.profileDirty=false;this.setupPending=false;this.profileDetailsOpen=false;this.learningTab='tutor';this.interviewTab='sessions';this.interviewTool='overview';this.toolkitToolsOpen=false;this.practiceSourceSession=undefined;this.strictMode=false;this.resetForegroundTimer();this.foregroundTimingAllowed=true;this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus='';this.stopMedia();this.stopCoachDictation(true);this.coachSpeaking=false;this.interviewSettings={stage:'technical',persona:'neutral',pressure:'standard'};this.practice=undefined;this.clearSourceMeasurements();this.deliveryReview=undefined;this.transcriptCorrection={};this.outcomeDraft={competencyId:'',phase:'practice',activeMinutes:0,assistance:'unknown',itemId:'',note:''};this.outcomeMinutesEdited=false;this.rolePacks=[];this.companyProcessGuides=[];this.activeLesson=undefined;this.diagnosticState=undefined;this.diagnosticSession=undefined;this.activeCheck=undefined;this.checkAnswer='';this.checkAssistance='unknown';this.checkTranscription='clear';this.checkBusy=false;this.checkError='';this.checkHelp=undefined;this.checkScaffolding='';this.checkCorrection=false;this.practiceError='';this.artifactStatus='';this.showBacklog=false;this.storyDraft={id:undefined,title:'',situation:'',task:'',action:'',ownership:'',tradeoffs:'',outcome:'',competencies:[],sourceQuote:'',confirmed:false,useInPractice:false};this.storyCompetencies='';if(this.timer)clearInterval(this.timer);this.sandboxFrame?.remove();if(this.labTimeout)clearTimeout(this.labTimeout);this.profile={...this.initialProfile};this.backendProfile=undefined;this.coachMessages=[];this.coachInput='';this.coachError='';this.coachRetryMessage='';this.coachRequestId='';this.coachRequestMessage='';this.coachRequestProvider='';this.coachBusy=false;this.profileSuggestions=undefined;this.profileSuggestionSources=undefined;this.profileError='';this.finishDraftWarning=false;this.sessions=[];this.activeInterviews=[];this.pendingActiveInterviewDiscard=undefined;this.discardingActiveInterviewId='';this.activeInterviewDiscardError='';this.activeInterviewDiscardReturnFocus=undefined;if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);this.progressSaving=false;this.progressStatus='';this.pausing=false;this.tasks=this.initialTasks.map(task=>({...task}));this.providers=[];this.curriculum=[];this.learningPlan=undefined;this.nativeLab=undefined;this.exercise=undefined;this.exerciseAnswer='';this.labCode='';this.nativeCode='';this.labResults=[];this.nativeResults=[];this.labBusy=false;this.nativeBusy=false;this.nativeError='';this.labError='';this.temporaryWork={};this.protectedTaskAnswers={};this.diagramNodes=[];this.diagramEdges=[];this.diagramNote='';this.nodeLabel='';this.selectedNode=0;this.selectedHistory=undefined;this.lastSession=undefined;this.transcript=[];this.answer='';this.retryAnswer='';this.sessionAssessment=undefined;this.sessionStage='closed';this.sessionError='';this.sessionId='';this.selectedWorkSampleId='';this.activeWorkSample=undefined;this.sessionBusy=false;this.finishing=false;this.resumeBusy=false;this.profileSaving=false;this.backupBusy=false;this.cvError='';this.backupPassphrase='';this.backupError='';this.configured=false;this.expandedTask='';this.taskCompletionDates={};try{localStorage.removeItem('im-task-dates');}catch{}}
+  resetPrivateState():void {this.remoteLoadGeneration++;this.historyFilters=emptyHistoryFilters();this.historyLoading=false;this.historyError=this.historyNotice='';this.historyReturnId='';this.historyReturnScroll=0;this.todayBusy=false;this.todayError='';this.reportRetryBusy=this.reportRetryError='';this.planTargetPacketId=this.storyTargetPacketId='';this.targetPlanPreview=undefined;this.targetPlanError='';this.catalogQuery='';this.catalogFavoritesOnly=false;this.catalogVisible=[];this.catalogHistory={viewedIds:[],attemptedIds:[]};this.learnerEvidence=undefined;this.selectedReportTurnId='';this.stopSessionStartup();this.recallTypingFallback=false;this.recallVoiceError='';this.recallDiscardWarning=false;this.recallFallbackBusy=false;this.recallNeedsReview=false;this.tutorTypingFallback=false;this.tutorVoiceError='';this.tutorDiscardWarning=false;this.tutorFallbackBusy=false;this.introductionTypingFallback=false;this.introductionFallbackBusy=false;this.introductionDiscardWarning=false;this.hostedSpeechConsent=false;this.stopIntroductionVoice();this.introductionVoiceError="";this.introductionTurnNumber=0;this.introductionInput='';this.introductionTurns=[];this.introductionReview=false;this.introductionError='';this.routeHydrated=false;this.profileDirty=false;this.setupPending=false;this.profileDetailsOpen=false;this.learningTab='tutor';this.interviewTab='sessions';this.interviewTool='overview';this.toolkitToolsOpen=false;this.practiceSourceSession=undefined;this.strictMode=false;this.resetForegroundTimer();this.foregroundTimingAllowed=true;this.setAudioRetention(false);this.workSampleEditing=false;this.workSampleDraft='';this.workSampleStatus='';this.stopMedia();this.stopCoachDictation(true);this.coachSpeaking=false;this.interviewSettings={stage:'technical',persona:'neutral',pressure:'standard'};this.practice=undefined;this.clearSourceMeasurements();this.deliveryReview=undefined;this.transcriptCorrection={};this.outcomeDraft={competencyId:'',phase:'practice',activeMinutes:0,assistance:'unknown',itemId:'',note:''};this.outcomeMinutesEdited=false;this.rolePacks=[];this.companyProcessGuides=[];this.activeLesson=undefined;this.diagnosticState=undefined;this.diagnosticSession=undefined;this.activeCheck=undefined;this.checkAnswer='';this.checkAssistance='unknown';this.checkTranscription='clear';this.checkBusy=false;this.checkError='';this.checkHelp=undefined;this.checkScaffolding='';this.checkCorrection=false;this.practiceError='';this.artifactStatus='';this.showBacklog=false;this.storyDraft={id:undefined,title:'',situation:'',task:'',action:'',ownership:'',tradeoffs:'',outcome:'',competencies:[],sourceQuote:'',confirmed:false,useInPractice:false};this.storyCompetencies='';if(this.timer)clearInterval(this.timer);this.sandboxFrame?.remove();if(this.labTimeout)clearTimeout(this.labTimeout);this.profile={...this.initialProfile};this.backendProfile=undefined;this.coachMessages=[];this.coachInput='';this.coachError='';this.coachRetryMessage='';this.coachRequestId='';this.coachRequestMessage='';this.coachRequestProvider='';this.coachBusy=false;this.profileSuggestions=undefined;this.profileSuggestionSources=undefined;this.profileError='';this.finishDraftWarning=false;this.sessions=[];this.activeInterviews=[];this.pendingActiveInterviewDiscard=undefined;this.discardingActiveInterviewId='';this.activeInterviewDiscardError='';this.activeInterviewDiscardReturnFocus=undefined;if(this.progressSaveTimer)clearTimeout(this.progressSaveTimer);this.progressSaving=false;this.progressStatus='';this.pausing=false;this.tasks=this.initialTasks.map(task=>({...task}));this.providers=[];this.curriculum=[];this.learningPlan=undefined;this.nativeLab=undefined;this.exercise=undefined;this.exerciseAnswer='';this.labCode='';this.nativeCode='';this.labResults=[];this.nativeResults=[];this.labBusy=false;this.nativeBusy=false;this.nativeError='';this.labError='';this.temporaryWork={};this.protectedTaskAnswers={};this.diagramNodes=[];this.diagramEdges=[];this.diagramNote='';this.nodeLabel='';this.selectedNode=0;this.selectedHistory=undefined;this.lastSession=undefined;this.transcript=[];this.answer='';this.retryAnswer='';this.sessionAssessment=undefined;this.sessionStage='closed';this.sessionError='';this.sessionId='';this.selectedWorkSampleId='';this.activeWorkSample=undefined;this.sessionBusy=false;this.finishing=false;this.resumeBusy=false;this.profileSaving=false;this.backupBusy=false;this.cvError='';this.backupPassphrase='';this.backupError='';this.configured=false;this.expandedTask='';this.taskCompletionDates={};try{localStorage.removeItem('im-task-dates');}catch{}}
   notify(message: string): void { this.toast = message; if (this.toastTimer) clearTimeout(this.toastTimer); this.toastTimer = setTimeout(() => this.toast = '', 4500); }
   go(view: View): void {
     this.stopDebriefSpeech();this.voicePreview.stop();this.readbackVoice.stop();
@@ -1423,9 +1502,12 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
   async loadRemote(): Promise<void> {
+    const generation=++this.remoteLoadGeneration;
+    this.historyLoading=true;this.historyError='';
+    try {
     const tokenAtLoad = this.accessToken;
     const [profile, providers, interviews, tasks, curriculum] = await Promise.all([this.request('/api/profile'),this.request('/api/providers'),this.request('/api/interviews'),this.request('/api/tasks'),this.request('/api/curriculum')]);
-    if (tokenAtLoad !== this.accessToken) return;
+    if (tokenAtLoad !== this.accessToken || generation!==this.remoteLoadGeneration) return;
     if(!this.profileDirty){this.backendProfile = profile; this.profile = {...this.profile, name:profile.name,role:profile.role,experience:profile.experience || '',location:profile.location || '',targetMarket:profile.markets.join(' & '),targetDate:profile.targetDate,weeklyHours:profile.weeklyHours || '',focus:profile.goal,cvName:profile.resumeName||this.profile.cvName};}
     this.providers=providers; this.configured=providers.some((provider:any)=>provider.ready); this.curriculum=curriculum;
     this.protectedTaskAnswers=Object.fromEntries(tasks.filter((task:any)=>task.answer).map((task:any)=>[task.id,task.answer]));
@@ -1433,9 +1515,15 @@ export class AppComponent implements OnInit, OnDestroy {
     this.savedTextTargets=interviews.filter((item:any)=>item.textDrill&&item.profileSnapshot).sort((a:any,b:any)=>b.createdAt.localeCompare(a.createdAt));
     this.activeInterviews=interviews.filter((item:any)=>item.status==='active');
     this.sessions=interviews.filter((item:any)=>item.status==='completed').map((item:any)=>this.mapInterview(item)).sort((a:Session,b:Session)=>b.date.localeCompare(a.date));
+    if(this.selectedHistory){
+      this.selectedHistory=this.sessions.find(session=>session.id===this.selectedHistory!.id);
+      if(!this.selectedHistory){this.selectedReportTurnId='';this.historyNotice='This report is unavailable. Your other saved rounds are still here.';}
+      else if(!this.selectedHistory.turns?.some(turn=>turn.id===this.selectedReportTurnId))this.selectedReportTurnId='';
+      this.writeRoute(true);
+    }
 
     const extras=await Promise.allSettled([this.request('/api/learning-plan'),this.request('/api/native-labs'),this.request('/api/speech'),this.request('/api/practice'),this.request('/api/role-packs'),this.request('/api/diagnostics'),this.request('/api/target-packets?includeArchived=true'),this.request('/api/learner-evidence'),this.request('/api/practice/catalog-history')]);
-    if (tokenAtLoad !== this.accessToken) return;
+    if (tokenAtLoad !== this.accessToken || generation!==this.remoteLoadGeneration) return;
     if(extras[0].status==='fulfilled'){this.learningPlan=extras[0].value;this.coachMessages=this.learningPlan.coachMessages||[];this.profileSuggestions=Object.keys(this.learningPlan.profileSuggestions||{}).length?this.learningPlan.profileSuggestions:undefined;this.syncProfileSuggestions(this.learningPlan);}if(extras[1].status==='fulfilled')this.nativeLab=extras[1].value;if(extras[2].status==='fulfilled')this.applySpeechStatus(extras[2].value,'companion');if(extras[3]?.status==='fulfilled'){this.practice=extras[3].value;if(this.practice?.consent?.enabled)void this.refreshSourceMeasurements();}if(extras[4]?.status==='fulfilled'){this.rolePacks=extras[4].value.selected||[];this.companyProcessGuides=extras[4].value.companyProcessGuides||[];}if(extras[5]?.status==='fulfilled')this.restoreDiagnostic(extras[5].value);
     if(extras[6]?.status==='fulfilled')this.targetPackets=extras[6].value.packets||[];
     this.learnerEvidence=extras[7]?.status==='fulfilled'?extras[7].value.backup:undefined;
@@ -1445,9 +1533,13 @@ export class AppComponent implements OnInit, OnDestroy {
     this.guestMode = false;
     this.workspaceReady = true;
     if(!this.routeHydrated){this.routeHydrated=true;this.restoreRoute();}
+    } catch(error) {
+      if(generation===this.remoteLoadGeneration)this.historyError='Saved rounds could not be refreshed. Your current filters and previously loaded rounds are kept.';
+      throw error;
+    } finally { if(generation===this.remoteLoadGeneration)this.historyLoading=false; }
   }
   mapTranscript(interview:any): Turn[] { return interview.turns.flatMap((turn:any)=>[...(turn.question?[{role:'interviewer' as const,content:turn.question,questionWorkSampleReference:turn.questionWorkSampleReference,workSample:turn.workSample}]:[]),...(turn.answer?[{role:'candidate' as const,content:turn.answer,workSample:turn.workSample,conversational:isConversationTurn(turn)}]:[])]); }
-  mapInterview(interview:any): Session { return {id:interview.id,title:({'project':'Project deep dive','technical':'Technical interview','coding':'Live coding & debugging','writing':'Technical writing','design':'Full-stack system design','behavioral':'Leading an engineering team','hr':'Recruiter & HR screen'} as Record<string,string>)[interview.round] || interview.round,date:interview.createdAt,minutes:Math.max(1,Math.ceil((interview.elapsedSeconds??0)/60)),answers:substantiveAnswerCount(interview),strict:interview.mode==='exam',transcript:this.mapTranscript(interview),assessment:interview.assessment,turns:interview.turns,liveTranscriptMissing:interview.liveTranscriptMissing,recap:interview.recap,contentSnapshot:interview.contentSnapshot,learningTarget:interview.learningTarget,source:'server',profileSnapshot:interview.profileSnapshot,targetPacket:interview.targetPacket,round:interview.round,reviewStage:interview.settings?.stage,targetSummary:this.textTargetSummary(interview.profileSnapshot),textDrill:interview.textDrill,postCallReview:interview.postCallReview,transcriptSaved:interview.transcriptSaved,recordingAvailability:interview.recordingAvailability}; }
+  mapInterview(interview:any): Session { return {participationMode:interview.participationMode,liveVoice:interview.liveVoice,id:interview.id,title:({'project':'Project deep dive','technical':'Technical interview','coding':'Live coding & debugging','writing':'Technical writing','design':'Full-stack system design','behavioral':'Leading an engineering team','hr':'Recruiter & HR screen'} as Record<string,string>)[interview.round] || interview.round,date:interview.createdAt,minutes:Math.max(1,Math.ceil((interview.elapsedSeconds??0)/60)),answers:substantiveAnswerCount(interview),strict:interview.mode==='exam',transcript:this.mapTranscript(interview),assessment:interview.assessment,turns:interview.turns,liveTranscriptMissing:interview.liveTranscriptMissing,recap:interview.recap,contentSnapshot:interview.contentSnapshot,learningTarget:interview.learningTarget,source:'server',profileSnapshot:interview.profileSnapshot,targetPacket:interview.targetPacket,round:interview.round,reviewStage:interview.settings?.stage,targetSummary:this.textTargetSummary(interview.profileSnapshot),textDrill:interview.textDrill,postCallReview:interview.postCallReview,transcriptSaved:interview.transcriptSaved,recordingAvailability:interview.recordingAvailability}; }
   roleContentSnapshotSummary(snapshot:RoleContentSnapshot|undefined):string{return snapshot?.packs.map(pack=>`${pack.id} ${pack.packVersion} · ${pack.contentHash.slice(0,12)}`).join(' · ')||'Not recorded';}
   async preparePanelStage(selection:{panelId:string;stage:string;sessionId?:string}):Promise<void>{
     const token=this.accessToken,generation=++this.sessionStartGeneration,route=this.routeToken();
@@ -2284,6 +2376,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
   async startRetrieval(competencyId:string,targetObservationId?:string):Promise<void>{
     if(this.checkBusy)return;
+    if(!this.learningSupportAllowed){this.checkError='Finish your strict round before opening learning support.';return;}
     this.setLearningTab('practice');
     const pending=[...(this.diagnosticState?.checks||[])].filter((check:any)=>check.purpose==='retrieval'&&check.competencyId===competencyId&&(!targetObservationId||check.targetObservationId===targetObservationId)&&(!this.diagnosticState?.goalFingerprint||check.goalFingerprint===this.diagnosticState.goalFingerprint)&&['awaiting_answer','pending','not_assessed'].includes(check.status)).sort((a:any,b:any)=>b.createdAt.localeCompare(a.createdAt))[0];
     if(pending){this.openRecallCheck(pending);this.diagnosticSession=undefined;document.getElementById('recall-check')?.scrollIntoView({block:'center'});return;}
@@ -2417,9 +2510,9 @@ export class AppComponent implements OnInit, OnDestroy {
     if (this.selectedHistory?.id === updated.id) this.selectedHistory = updated;
     if (this.lastSession?.id === updated.id) this.lastSession = updated;
   }
-  draftPriorityRedo(session:Session, reportTurn?: InterviewTurn):void{
+  draftPriorityRedo(session:Session, reportTurn?: InterviewTurn, useSavedRecap=true):void{
     const turn = reportTurn ?? this.priorityCorrectionTurn(session);
-    const recap = reportTurn && reportTurn.id === session.recap?.turnId ? session.recap : undefined;
+    const recap = useSavedRecap && reportTurn && reportTurn.id === session.recap?.turnId ? session.recap : undefined;
     const gap = recap?.gap ?? turn?.assessment?.improvements?.find((text: string) => text.trim());
     if(!turn||!gap||!this.learningSupportAllowed)return;
     const source={question:String(turn.question).slice(0,1000),answer:String(turn.answer).slice(0,1800),priorityCorrection:gap.slice(0,700),evidence:recap?[{quote:recap.quote,observation:recap.gap}]:(turn.assessment.evidence||[]).slice(0,2).map((item:any)=>({quote:String(item.quote).slice(0,500),observation:String(item.observation).slice(0,400)}))};
