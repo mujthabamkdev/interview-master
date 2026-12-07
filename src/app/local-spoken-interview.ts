@@ -10,9 +10,11 @@ export interface SpokenSnapshot {
   wordLength: number;
   turnId: string;
   sequence: number;
+  audioLevel: number;
   firstAudioMs?: number;
   cancelDispatchMs?: number;
 }
+export interface SpokenVoiceOption { name: string; lang: string; }
 export interface SpokenReply { question: string; turnId: string; complete: boolean; }
 export interface SpokenCaptureSpan { startedAt: number; endedAt: number; }
 interface SpokenCallbacks {
@@ -37,12 +39,56 @@ interface Capture {
   ended: Promise<void>;
   resolve(): void;
 }
-export const initialSpokenSnapshot = (): SpokenSnapshot => ({ active: false, phase: 'off', detail: '', caption: '', speaker: 'interviewer', wordStart: 0, wordLength: 0, turnId: '', sequence: 0 });
+export const initialSpokenSnapshot = (): SpokenSnapshot => ({ active: false, phase: 'off', detail: '', caption: '', speaker: 'interviewer', wordStart: 0, wordLength: 0, turnId: '', sequence: 0, audioLevel: 0 });
+
+const EXCLUDED_NOVELTY_VOICES = /^(?:albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|superstar|trinoids|whisper|wobble|zarvox)$/i;
+
+export function formatSpeechForPlayback(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, ' a code snippet ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/(\*\*|__|\*|_)(.*?)\1/g, '$2')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function localEnglishVoiceList(): SpeechSynthesisVoice[] {
+  if (typeof window === 'undefined' || !window.speechSynthesis) return [];
+  const seen = new Set<string>();
+  return window.speechSynthesis.getVoices()
+    .filter(item => {
+      const name = item.name?.trim();
+      if (!name || !item.localService || !item.lang?.toLowerCase().startsWith('en')) return false;
+      if (EXCLUDED_NOVELTY_VOICES.test(name)) return false;
+      if (seen.has(name)) return false;
+      seen.add(name);
+      return true;
+    })
+    .sort((a, b) => voicePreference(b.name, b.lang) - voicePreference(a.name, a.lang));
+}
+
+export function selectLocalEnglishVoice(voiceName?: string): SpeechSynthesisVoice | undefined {
+  const voices = localEnglishVoiceList();
+  if (voiceName) {
+    const preferred = voices.find(item => item.name === voiceName);
+    if (preferred) return preferred;
+  }
+  return voices[0];
+}
+
+export function listLocalEnglishVoices(): SpokenVoiceOption[] {
+  return localEnglishVoiceList().map(item => ({ name: item.name, lang: item.lang }));
+}
 
 function voicePreference(name: string, lang: string): number {
   const voice = name.toLowerCase();
   let score = lang.toLowerCase().startsWith('en-us') ? 2 : lang.toLowerCase().startsWith('en-gb') ? 1 : 0;
-  if (/natural|enhanced|premium|neural|aria|jenny|samantha|ava|daniel|serena|moira|tessa|karen|zoe/.test(voice)) score += 8;
+  if (/natural|enhanced|premium|neural|siri/.test(voice)) score += 8;
+  if (/aria|jenny|samantha|ava|daniel|serena|moira|tessa|karen|zoe/.test(voice)) score += 6;
   if (/compact|basic|robot|espeak|eloquence/.test(voice)) score -= 5;
   return score;
 }
@@ -70,6 +116,9 @@ export class LocalSpokenInterview {
   #turnId = '';
   #hold = false;
   #silenceMs = 3000;
+  #voiceName = '';
+  #speechRate = .9;
+  #role: 'interviewer' | 'coach' = 'interviewer';
   #lastTick = 0;
   #noiseFloor = .004;
   #turnEndedAt?: number;
@@ -78,14 +127,17 @@ export class LocalSpokenInterview {
   constructor(private readonly callbacks: SpokenCallbacks) {}
   get state(): Readonly<SpokenSnapshot> { return this.#state; }
 
-  async start(question: string, turnId: string, draft = '', silenceMs = 3000, grantedStream?: MediaStream): Promise<void> {
+  async start(question: string, turnId: string, draft = '', silenceMs = 3000, grantedStream?: MediaStream, options?: { voiceName?: string; speechRate?: number; role?: 'interviewer' | 'coach' }): Promise<void> {
     this.stop();
     const generation = this.#generation;
     this.#question = question;
     this.#turnId = turnId;
     this.#draft = draft;
     this.#silenceMs = Math.max(1500, Math.min(8000, silenceMs));
-    this.#set({ active: true, phase: 'preparing', detail: 'Requesting microphone access for the local spoken loop.', turnId });
+    this.#voiceName = options?.voiceName ?? '';
+    this.#speechRate = Math.max(.75, Math.min(1.25, options?.speechRate ?? .9));
+    this.#role = options?.role ?? 'interviewer';
+    this.#set({ active: true, phase: 'preparing', detail: 'Requesting microphone access for the local spoken loop.', turnId, audioLevel: 0 });
     try {
       await this.#openMicrophone(generation, grantedStream);
       if (!this.#current(generation)) return;
@@ -105,6 +157,20 @@ export class LocalSpokenInterview {
     this.#set({ cancelDispatchMs: performance.now() - at, phase: 'preparing', detail: 'Interviewer interrupted. Opening your microphone after the playback tail.' });
     const generation = this.#generation;
     this.#pending = this.#delay(250).then(() => { if (this.#current(generation) && this.#stream) this.#listen(generation); });
+  }
+
+  async repeatQuestion(): Promise<void> {
+    if (!this.#state.active || !this.#question) return;
+    const generation = this.#generation;
+    this.#hold = false;
+    this.#cancelPlayback();
+    this.#discardCapture();
+    try {
+      await this.#openMicrophone(generation);
+      if (this.#current(generation)) this.#speak(this.#question, generation);
+    } catch (error) {
+      if (this.#current(generation)) this.#fail(this.#message(error, 'Microphone could not resume to repeat the question. Your draft is kept.'));
+    }
   }
 
   async takeThinkingTime(): Promise<void> {
@@ -230,6 +296,10 @@ export class LocalSpokenInterview {
     try{this.#analyser.getFloatTimeDomainData(this.#samples);}catch{this.#fail('Microphone analysis stopped. Reconnect your device and resume.');return;}
     const rms = Math.sqrt(this.#samples.reduce((sum, sample) => sum + sample * sample, 0) / this.#samples.length);
     const threshold = Math.max(.015, this.#noiseFloor * 3.2);
+    const level = rms >= threshold ? Math.min(1, Number(((rms - threshold) / .14).toFixed(2))) : 0;
+    if ((level === 0 && this.#state.audioLevel !== 0) || Math.abs(level - this.#state.audioLevel) >= .08) {
+      this.#set({ audioLevel: level });
+    }
     if (rms >= threshold) { capture.firstVoiceAt ??= now; capture.voicedMs += delta; capture.lastVoiceAt = now; }
     else this.#noiseFloor = Math.max(.002, Math.min(.012, this.#noiseFloor * .98 + rms * .02));
     if (capture.voicedMs >= 250 && now - capture.lastVoiceAt >= this.#silenceMs) {
@@ -284,7 +354,7 @@ export class LocalSpokenInterview {
     if (this.#capture !== capture || !this.#current(generation)) return;
     this.#capture = undefined;
     this.#audioSpan = { startedAt: this.#audioSpan?.startedAt ?? capture.firstVoiceAt ?? capture.startedAt, endedAt: capture.lastVoiceAt };
-    this.#set({ phase: 'thinking', detail: 'Finalizing the local clip transcript. Provisional snapshots may differ from this final transcription.' });
+    this.#set({ phase: 'thinking', audioLevel: 0, detail: 'Finalizing the local clip transcript. Provisional snapshots may differ from this final transcription.' });
     try {
       if (capture.recorder.state !== 'inactive') capture.recorder.stop();
       await Promise.race([capture.ended, this.#delay(2000).then(() => { throw new Error('The browser recorder did not finish. The current clip was discarded.'); })]);
@@ -330,6 +400,11 @@ export class LocalSpokenInterview {
       if (this.#current(generation)) this.#listen(generation);
       return;
     }
+    if (this.#role === 'interviewer' && /^(?:(?:could|can|would)\s+you\s+(?:please\s+)?)?(?:repeat(?:\s+(?:the|that))?(?:\s+question)?|say\s+that\s+again)(?:\s+please)?[.!?\s]*$/i.test(text)) {
+      await this.#openMicrophone(generation);
+      if (this.#current(generation)) this.#speak(this.#question, generation);
+      return;
+    }
     if (/^(?:(?:please[, ]+)?(?:let me think|give me (?:a|one) (?:moment|minute)|i need (?:a|some) (?:moment|time)(?: to think)?|thinking time))[.!?\s]*$/i.test(text)) hold = true;
     else {
       this.#draft = [this.#draft, text].filter(Boolean).join(' ');
@@ -351,13 +426,13 @@ export class LocalSpokenInterview {
     await this.#submit(generation);
   }
 
-  /** Conservative English connector check; this is not semantic end-of-turn detection. */
+  /** Conservative English connector and hesitation check; this is not semantic end-of-turn detection. */
   #likelyClauseContinuation(text: string): boolean {
     const value = text.trim();
     if (!value) return false;
-    if (/[,;:…]$/u.test(value)) return true;
+    if (/[,;:…—-]$/u.test(value)) return true;
     const withoutSentencePunctuation = value.replace(/[.!?]+$/u, '').trim();
-    return /\b(?:and|but|because|if|when|while|unless|although|which|that|who|whose|where)$/iu.test(withoutSentencePunctuation);
+    return /\b(?:and|but|because|if|when|while|unless|although|which|that|who|whose|where|so|or|to|for|with|as|um|uh)$/iu.test(withoutSentencePunctuation);
   }
 
   async #submit(generation: number): Promise<void> {
@@ -365,7 +440,7 @@ export class LocalSpokenInterview {
     this.#releaseMicrophone();
     const operation = new AbortController();
     this.#operation = operation;
-    this.#set({ phase: 'thinking', detail: 'Answer saved for submission. Waiting for the interview follow-up.' });
+    this.#set({ phase: 'thinking', detail: this.#role === 'coach' ? 'Message sent. Waiting for the coach reply.' : 'Answer saved for submission. Waiting for the interview follow-up.' });
     try {
       const reply = await this.callbacks.submit(this.#draft, this.#turnId, operation.signal, this.#audioSpan);
       if (!this.#current(generation)) return;
@@ -386,22 +461,22 @@ export class LocalSpokenInterview {
     if (!this.#current(generation)) return;
     this.#discardCapture();
     this.#cancelPlayback();
-    const voices = window.speechSynthesis?.getVoices().filter(item => item.localService && item.lang.toLowerCase().startsWith('en')) ?? [];
-    const voice = voices.sort((a, b) => voicePreference(b.name, b.lang) - voicePreference(a.name, a.lang))[0];
+    const voice = selectLocalEnglishVoice(this.#voiceName);
     if (!voice || typeof SpeechSynthesisUtterance === 'undefined') { this.#fail('No on-device English voice is available. Use typed answers or local dictation; no remote voice was started.'); return; }
     const playback = this.#playback;
-    const utterance = new SpeechSynthesisUtterance(text);
+    const spokenText = formatSpeechForPlayback(text) || text;
+    const utterance = new SpeechSynthesisUtterance(spokenText);
     utterance.voice = voice;
     utterance.lang = voice.lang;
-    utterance.rate = .9;
+    utterance.rate = this.#speechRate;
     utterance.pitch = 1.04;
-    this.#set({ phase: 'preparing', caption: text, speaker: 'interviewer', wordStart: 0, wordLength: 0, detail: 'Starting the on-device interviewer voice.' });
+    this.#set({ phase: 'preparing', caption: spokenText, speaker: 'interviewer', wordStart: 0, wordLength: 0, detail: this.#role === 'coach' ? 'Starting the on-device coach voice.' : 'Starting the on-device interviewer voice.' });
     const active = () => this.#current(generation) && playback === this.#playback;
-    this.#playbackLimit = setTimeout(() => { if (active()) this.#fail('On-device voice playback did not complete. Resume spoken mode or use typed answers.'); }, Math.min(180000, Math.max(15000, text.length * 160)));
-    utterance.onstart = () => { if (active()) this.#set({ phase: 'speaking', detail: 'AI interviewer speaking through the on-device voice. Microphone audio is not recorded during playback.', ...(this.#turnEndedAt === undefined ? {} : { firstAudioMs: performance.now() - this.#turnEndedAt }) }); };
+    this.#playbackLimit = setTimeout(() => { if (active()) this.#fail('On-device voice playback did not complete. Resume spoken mode or use typed answers.'); }, Math.min(180000, Math.max(15000, spokenText.length * 160)));
+    utterance.onstart = () => { if (active()) this.#set({ phase: 'speaking', detail: this.#role === 'coach' ? 'AI coach speaking through the on-device voice. Microphone audio is not recorded during playback.' : 'AI interviewer speaking through the on-device voice. Microphone audio is not recorded during playback.', ...(this.#turnEndedAt === undefined ? {} : { firstAudioMs: performance.now() - this.#turnEndedAt }) }); };
     utterance.onboundary = event => {
       if (!active() || event.name !== 'word') return;
-      const length = event.charLength || (text.slice(event.charIndex).match(/^\S+/)?.[0].length ?? 0);
+      const length = event.charLength || (spokenText.slice(event.charIndex).match(/^\S+/)?.[0].length ?? 0);
       this.#set({ wordStart: event.charIndex, wordLength: length });
     };
     utterance.onend = () => {
@@ -452,6 +527,6 @@ export class LocalSpokenInterview {
     this.#releaseMicrophone();
     if (this.#sessionLimit) clearTimeout(this.#sessionLimit);
     this.#sessionLimit = undefined;
-    this.#set({ phase: 'error', detail });
+    this.#set({ phase: 'error', audioLevel: 0, detail });
   }
 }

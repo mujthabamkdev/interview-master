@@ -14,7 +14,7 @@
 .page { padding: 36px clamp(24px, 4vw, 64px) 48px; max-width: 1280px; margin-inline: auto; }
 .page.interviewer-home { max-width: 1100px; min-height: calc(100dvh - 72px); padding-top: clamp(46px, 8vh, 100px); }
 .interviewer-welcome { max-width: 700px; margin: 0 auto 32px; text-align: center; }
-.home-chat-mark { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 8px; font-weight: 700; letter-spacing: 1px; }
+.home-chat-mark { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 700; }
 .home-speaker { position: relative; display: grid; place-items: center; width: 116px; height: 116px; margin: 0 auto 26px; }
 .home-speaker .orb-core { width: 84px; height: 84px; box-shadow: 0 10px 32px color-mix(in srgb, var(--accent) 18%, transparent); }
 .home-speaker .orb-ring { inset: 5px; }
@@ -126,3 +126,19 @@
 @media (prefers-reduced-motion: reduce) {
   .home-speaker, .home-speaker * { animation: none !important; transition: none !important; }
 }
+.home-voice-bar { margin: 0 0 18px; padding: 14px 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface, #fff); }
+.home-voice-actions, .tutor-voice-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.tutor-voice-controls { margin: 12px 0; }
+.home-voice-status { margin: 10px 0 0; color: var(--secondary); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.home-voice-bar .spoken-caption, .coach-panel .spoken-caption { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--surface-soft); }
+.home-voice-bar .spoken-caption strong, .coach-panel .spoken-caption strong { display: block; color: var(--secondary); font-size: 14px; margin-bottom: 4px; }
+.home-voice-bar .spoken-caption p, .coach-panel .spoken-caption p { margin: 0; color: var(--ink); font-size: 16px; line-height: 1.55; }
+.home-voice-bar .spoken-caption mark, .coach-panel .spoken-caption mark { color: var(--accent); background: var(--accent-soft); }
+.voice-auto-read { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--secondary); font-size: 15px; cursor: pointer; }
+.tutor-voice-controls .voice-auto-read { margin-top: 0; }
+.voice-auto-read input[type="checkbox"] { width: 18px; height: 18px; }
+.home-speaker[data-state="listening"] .orb-ring { animation: voice-listen 1.8s ease-out infinite; }
+.home-speaker[data-state="listening"] .orb-ring-outer { animation-delay: 900ms; }
+.home-speaker[data-state="listening"] .orb-core { transform: scale(calc(1 + var(--voice-level, 0) * .12)); transition: transform 80ms ease-out; }
+.home-speaker[data-state="thinking"] .orb-ring { border-style: dashed; animation: voice-think 8s linear infinite; }
+.home-speaker[data-state="error"] .orb-core { background: var(--danger); }

@@ -84,7 +84,7 @@ async function pending(page, title) {
 }
 async function noFlash(page) { assert.deepEqual(await page.evaluate(() => window.__authControlFlashes), [], 'Pending automatic restoration must never flash sign-in controls'); }
 async function workspace(page) {
-  await page.getByRole('heading', { name: 'Profile & goals', exact: true }).waitFor();
+  await page.locator('.sidebar').waitFor();
   assert.equal(await page.locator('.login-screen').count(), 0);
 }
 async function localToken() {
@@ -245,7 +245,7 @@ try {
     speech.release();
     await workspace(page);
     await noFlash(page);
-    assert.equal(new URL(page.url()).hash, '', 'Callback credentials are removed from the URL');
+    assert.equal(new URL(page.url()).hash.includes('access_token'), false, 'Callback credentials are removed from the URL');
     assert.equal(await page.evaluate(() => sessionStorage.getItem('im-access-token')), token);
     await page.context().close();
   });

@@ -31,7 +31,14 @@ try{
  const start=async(stage,speak=false)=>{
   await panel.getByRole('button',{name:'Prepare '+stage,exact:true}).click();await page.getByRole('dialog',{name:'Check your setup',exact:true}).waitFor();await page.getByRole('button',{name:'Back to choices',exact:true}).click();await page.getByRole('dialog',{name:'Choose your practice',exact:true}).waitFor();
   await page.getByRole('radio',{name:speak?'Speak automatically':'Type & review',exact:false}).check();
-  await page.getByRole('button',{name:'Check my setup',exact:true}).click();await page.getByRole('button',{name:'Begin AI interview',exact:true}).click();await page.locator('#answer').waitFor({state:speak?'attached':'visible'});
+  await page.getByRole('button',{name:'Check my setup',exact:true}).click();
+  if(speak){
+    await page.getByText('Voice-first · automatic local speech with live typing',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Back to choices',exact:true}).click();
+    await page.getByRole('radio',{name:'Type & review',exact:false}).check();
+    await page.getByRole('button',{name:'Check my setup',exact:true}).click();
+  }
+  await page.getByRole('button',{name:'Start interview',exact:true}).click();await page.locator('#answer').waitFor({state:'visible'});
   const bound=(await get('/api/panels/'+panelId)).activeSessionId;assert.ok(bound);assert.equal(new URL(page.url()).hash,'#/interview/'+bound);
   return bound;
  };
@@ -39,7 +46,7 @@ try{
   await page.locator('#answer').fill(answer);
   const submitted=page.waitForResponse(response=>response.url()===base+'/api/interviews/'+id+'/turn'&&response.request().method()==='POST');
   await page.getByRole('button',{name:'Send answer',exact:true}).click();const response=await submitted;assert.equal(response.status(),200,await response.text());
-  await page.getByRole('button',{name:'End round',exact:true}).click();await page.getByRole('heading',{name:'Round complete',exact:true}).waitFor();
+  await page.getByRole('button',{name:'End interview',exact:true}).click();await page.getByRole('button',{name:'Save session',exact:true}).click();await page.getByRole('heading',{name:'Round complete',exact:true}).waitFor();
   await page.getByRole('button',{name:'Back to interviews',exact:true}).click();await page.waitForURL('**/#/interviews/report/'+id);await page.locator('.transcript-card').waitFor();
   assert.equal((await get('/api/interviews/'+id)).status,'completed');
  };
@@ -52,9 +59,7 @@ try{
  };
 
  const screening=await start('Screening',true);
- assert.equal(await page.getByRole('group',{name:'Answer method'}).getByRole('button',{name:'Speak automatically',exact:true}).getAttribute('aria-pressed'),'true','Starting a bound panel interview preserves the selected Speak answer mode.');
- await page.getByRole('button',{name:'Start local spoken mode',exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.panelMicrophoneRequests),0,'Choosing Speak does not open microphone capture.');
- await page.getByRole('group',{name:'Answer method'}).getByRole('button',{name:'Type & review',exact:true}).click();
+ assert.equal(await page.evaluate(()=>window.panelMicrophoneRequests),0,'Switching to Type & review before starting does not open microphone capture.');
  assert.equal(openings[0].panelId,panelId);const first=await get('/api/interviews/'+screening);assert.equal(first.settings.stage,'screen');assert.equal(first.settings.pressure,'timeboxed');
  await finish(screening,'I explain the ownership boundary and reserve time for clarification.');
  await nav();await panel.getByRole('button',{name:'Open completed Screening',exact:true}).click();await page.waitForURL('**/#/interviews/report/'+screening);
@@ -63,10 +68,10 @@ try{
  const behavioral=await start('Behavioral');assert.notEqual(behavioral,screening);
  await page.locator('#answer').fill('Preserved behavioral-stage draft.');
  const paused=page.waitForResponse(response=>response.url()===base+'/api/interviews/'+behavioral+'/save-progress'&&response.request().method()==='POST');
- await page.getByRole('button',{name:'Pause & save',exact:true}).click();assert.equal((await paused).status(),200);await page.locator('.app-shell').waitFor();assert.equal(new URL(page.url()).hash,'#/interviews/panels','Pausing a panel stage returns to its workspace, not a new setup.');await nav();
+ await page.getByRole('button',{name:'Pause interview',exact:true}).click();assert.equal((await paused).status(),200);await page.getByRole('button',{name:'Resume interview',exact:true}).waitFor();await page.goBack();await page.locator('.app-shell').waitFor();assert.equal(new URL(page.url()).hash,'#/interviews/panels','Leaving a paused panel stage returns to its workspace, not a new setup.');await nav();
  const openingsBeforeResume=openings.length;
- await panel.getByRole('button',{name:'Resume Behavioral',exact:true}).click();await page.getByRole('group',{name:'Answer method'}).getByRole('button',{name:'Type & review',exact:true}).click();await page.locator('#answer').waitFor();assert.equal(new URL(page.url()).hash,'#/interview/'+behavioral);assert.equal(await page.locator('#answer').inputValue(),'Preserved behavioral-stage draft.');assert.equal(openings.length,openingsBeforeResume,'Resuming the bound stage does not create another interview.');
- await page.reload();await page.getByRole('group',{name:'Answer method'}).getByRole('button',{name:'Type & review',exact:true}).click();await page.locator('#answer').waitFor();assert.equal(await page.locator('#answer').inputValue(),'Preserved behavioral-stage draft.','The bound stage and its saved draft survive reload.');
+ await panel.getByRole('button',{name:'Resume Behavioral',exact:true}).click();await page.locator('#answer').waitFor();assert.equal(new URL(page.url()).hash,'#/interview/'+behavioral);assert.equal(await page.locator('#answer').inputValue(),'Preserved behavioral-stage draft.');assert.equal(openings.length,openingsBeforeResume,'Resuming the bound stage does not create another interview.');
+ await page.reload();await page.locator('#answer').waitFor();assert.equal(await page.locator('#answer').inputValue(),'Preserved behavioral-stage draft.','The bound stage and its saved draft survive reload.');
  await finish(behavioral,'I owned the rollout decision and explained its tradeoff.');await handoff(behavioral,2);
  const technical=await start('Technical');await finish(technical,'I use a bounded queue and verify the retry boundary.');await handoff(technical,3);
  const workSample=await start('Work sample');await finish(workSample,'I explain the saved revision boundary before changing the implementation.');await handoff(workSample,4);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LocalSpokenInterview } from '../src/app/local-spoken-interview.js';
+import { formatSpeechForPlayback, listLocalEnglishVoices, LocalSpokenInterview } from '../src/app/local-spoken-interview.js';
 
 // Synthetic device clock: never opens a microphone, speech service or provider.
 function device(){
@@ -69,4 +69,30 @@ test('stop followed by settle waits for aborted preview callback teardown',async
  let settled=false;const settling=loop.settle().then(()=>{settled=true;});await d.flush();assert.equal(settled,false,'settle must await callback teardown even after abort dispatch');
  resolve('Stale preview');await settling;assert.equal(settled,true);assert.equal(loop.state.caption,'');assert.equal(loop.state.phase,'off');
  }finally{loop?.stop();d.restore();}
+});
+
+test('formatSpeechForPlayback strips markdown symbols and listLocalEnglishVoices deduplicates and removes novelty voices',()=>{
+  assert.equal(formatSpeechForPlayback('## Trade-offs\n- **Use** `debounce()` in [MDN](https://mdn.io)\n```js\nlet x=1;\n```'), 'Trade-offs Use debounce() in MDN a code snippet');
+  const d=device();try{
+    (window.speechSynthesis as any).getVoices=()=>[
+      {localService:true,lang:'en-US',name:''},
+      {localService:true,lang:'en-US',name:'Zarvox'},
+      {localService:true,lang:'en-US',name:'Samantha'},
+      {localService:true,lang:'en-US',name:'Samantha'},
+      {localService:true,lang:'en-GB',name:'Daniel Enhanced'},
+    ];
+    assert.deepEqual(listLocalEnglishVoices(),[{name:'Daniel Enhanced',lang:'en-GB'},{name:'Samantha',lang:'en-US'}]);
+  }finally{d.restore();}
+});
+
+test('spoken repeat request re-reads the current interviewer question without submitting a turn',async()=>{
+  const d=device();let loop:LocalSpokenInterview|undefined;try{
+    let submissions=0;
+    loop=new LocalSpokenInterview({transcribe:async()=>'Could you please repeat the question?',draft(){assert.fail('repeat command must not mutate candidate draft');},submit:async()=>{submissions++;return {question:'',turnId:'t2',complete:true};},change(){}});
+    await loop.start('Explain idempotent retries.','turn-1','',1500);
+    await d.advance(300);await d.advance(2000);
+    assert.equal(submissions,0);
+    assert.equal(loop.state.phase,'listening');
+    assert.equal(d.utterance.text,'Explain idempotent retries.');
+  }finally{loop?.stop();d.restore();}
 });

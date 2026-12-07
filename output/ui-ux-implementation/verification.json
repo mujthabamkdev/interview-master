@@ -11,7 +11,7 @@
       "name": "profile-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1024,
+      "pageHeight": 1000,
       "overflow": false,
       "visibleControls": 4
     },
@@ -19,15 +19,15 @@
       "name": "ai-voice-settings",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1024,
+      "pageHeight": 1299,
       "overflow": false,
-      "visibleControls": 0
+      "visibleControls": 2
     },
     {
       "name": "today-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1024,
+      "pageHeight": 1030,
       "overflow": false,
       "visibleControls": 1
     },
@@ -51,7 +51,7 @@
       "name": "toolkit-390",
       "width": 390,
       "height": 844,
-      "pageHeight": 1167,
+      "pageHeight": 1253,
       "overflow": false,
       "visibleControls": 1
     },
@@ -59,7 +59,7 @@
       "name": "toolkit-320",
       "width": 320,
       "height": 844,
-      "pageHeight": 1308,
+      "pageHeight": 1389,
       "overflow": false,
       "visibleControls": 1
     },
@@ -67,7 +67,7 @@
       "name": "library-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1569,
+      "pageHeight": 1632,
       "overflow": false,
       "visibleControls": 0
     },
@@ -83,7 +83,7 @@
       "name": "setup-mobile",
       "width": 390,
       "height": 844,
-      "pageHeight": 855,
+      "pageHeight": 844,
       "overflow": false,
       "visibleControls": 0
     },
@@ -93,7 +93,7 @@
       "height": 1000,
       "pageHeight": 1000,
       "overflow": false,
-      "visibleControls": 3
+      "visibleControls": 2
     },
     {
       "name": "interview-390",
@@ -101,7 +101,7 @@
       "height": 844,
       "pageHeight": 844,
       "overflow": false,
-      "visibleControls": 3
+      "visibleControls": 2
     },
     {
       "name": "interview-320",
@@ -109,21 +109,21 @@
       "height": 844,
       "pageHeight": 844,
       "overflow": false,
-      "visibleControls": 3
+      "visibleControls": 2
     },
     {
       "name": "report-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 2563,
+      "pageHeight": 3255,
       "overflow": false,
-      "visibleControls": 2
+      "visibleControls": 3
     },
     {
       "name": "privacy-settings",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1024,
+      "pageHeight": 1000,
       "overflow": false,
       "visibleControls": 3
     },
@@ -131,7 +131,7 @@
       "name": "profile-390",
       "width": 390,
       "height": 844,
-      "pageHeight": 970,
+      "pageHeight": 953,
       "overflow": false,
       "visibleControls": 4
     },
@@ -139,7 +139,7 @@
       "name": "profile-320",
       "width": 320,
       "height": 844,
-      "pageHeight": 970,
+      "pageHeight": 969,
       "overflow": false,
       "visibleControls": 4
     }

@@ -88,7 +88,7 @@ try {
   const alignedRoom = async () => {
     const geometry = await page.evaluate(() => {
       const rect = selector => { const r = document.querySelector(selector).getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width}; };
-      return {height:innerHeight,width:innerWidth,heading:rect('.live-heading'),content:rect('.live-room-content'),dock:rect('.interview-dock'),orb:rect('.voice-orb'),conversation:rect('.conversation-pane'),primary:rect('.room-response-controls'),buttons:[...document.querySelectorAll('.interview-dock button')].map(button=>{const r=button.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};})};
+      return {height:innerHeight,width:innerWidth,heading:rect('.live-heading'),content:rect('.live-room-content'),dock:rect('.interview-dock'),orb:rect('.voice-orb'),conversation:rect('.conversation-pane'),primary:rect('.room-response-controls'),buttons:[...document.querySelectorAll('.interview-dock button')].map(button=>{const r=button.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};}).filter(r=>r.width>0&&r.height>0)};
     });
     assert.ok(Math.abs(geometry.heading.left-geometry.content.left)<1 && Math.abs(geometry.heading.right-geometry.content.right)<1, 'The header, conversation and footer share one width.');
     assert.ok(geometry.primary.top>=geometry.dock.top && geometry.primary.bottom<=geometry.dock.bottom+1, 'The primary response controls stay in the dock.');
@@ -114,7 +114,12 @@ try {
   assert.equal(await page.locator('.voice-stage').isVisible(), true);
   assert.equal(await page.locator('.voice-transcript').evaluate(el => el.tagName), 'DETAILS');
   assert.equal(await page.locator('.voice-transcript').getAttribute('open'), null, 'Captions are available on demand.');
-  assert.equal(await page.locator('#answer').isVisible(), true, 'Typing remains available at the bottom of the voice interview.');
+  assert.equal(await page.locator('#answer').isVisible(), false, 'Voice interview hides the typing box until Type instead or mic pause/error.');
+  await button('Type instead').click();
+  assert.equal(await page.locator('#answer').isVisible(), true, 'Typing fallback opens on demand.');
+  await button('Hide typing').click();
+  assert.equal(await page.locator('#answer').isVisible(), false);
+  assert.equal(await page.locator('.voice-stage .interviewer-portrait.stage-portrait').isVisible(), true, 'Visual AI interviewer appears directly on the voice stage.');
   assert.equal(await page.locator('.room-options').getAttribute('open'), null, 'Optional room tools are collapsed.');
   assert.equal(await page.locator('.live-room-content details').count(), 0, 'The conversation is not split into optional sections.');
   assert.equal(await page.locator('.current-question').isVisible(), true, 'The current question is available without opening a transcript.');

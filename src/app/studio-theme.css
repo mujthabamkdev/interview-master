@@ -345,7 +345,7 @@
   .topbar .brand { position: static; order: 1; color: var(--ink); font-size: 19px; }
   .topbar .brand-light { color: var(--secondary); }
   .topbar .brand-mark i { background: var(--nav-ink); }
-  .mobile-menu { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 11px; border-radius: 11px; color: var(--ink); background: #f4f1f7; font-size: 0; }
+  .mobile-menu { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 11px; border-radius: 11px; color: var(--ink); background: #f4f1f7; font-size: 14px; }
   .mobile-menu svg { width: 20px; height: 20px; }
   .sidebar, .sidebar.mobile-open { position: fixed; inset: 0 auto 0 0; width: min(280px, calc(100vw - 48px)); height: 100dvh; padding: 78px 15px 20px; border-radius: 0 22px 22px 0; background: var(--nav-ink); z-index: 60; }
   .sidebar:not(.mobile-open) { display: none; }
@@ -407,7 +407,7 @@
 }
 .home-progress-heading { align-items: center; margin-bottom: 14px; }
 .home-progress-heading h2 { margin-top: 4px; font-size: 21px; }
-.home-eyebrow { color: #6e7d39; font-size: 13px; font-weight: 700; letter-spacing: .1em; }
+.home-eyebrow { color: #6e7d39; font-size: 14px; font-weight: 700; letter-spacing: .1em; }
 .home-progress-heading .text-link { min-height: 36px; white-space: nowrap; }
 .home-progress-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
 .home-progress-stats article {
@@ -434,7 +434,7 @@
 .chart-card-heading { align-items: center; margin-bottom: 12px; }
 .chart-card-heading h2, .chart-card-heading h3 { margin: 0; font-size: 17px; }
 .chart-card-heading p { margin-top: 4px; color: var(--secondary); font-size: 14px; line-height: 1.5; }
-.chart-legend { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; color: var(--secondary); font-size: 13px; white-space: nowrap; }
+.chart-legend { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; color: var(--secondary); font-size: 14px; white-space: nowrap; }
 .chart-legend i { width: 8px; height: 8px; border-radius: 3px; background: #b8d64d; }
 .practice-bar-chart {
   display: grid;
@@ -445,10 +445,10 @@
   padding: 4px 2px 0;
 }
 .practice-bar-column { display: grid; grid-template-rows: 17px 98px 17px 14px; justify-items: center; gap: 4px; min-width: 0; }
-.practice-bar-value, .practice-bar-day, .practice-bar-count { color: var(--secondary); font-size: 12px; line-height: 1.2; white-space: nowrap; }
+.practice-bar-value, .practice-bar-day, .practice-bar-count { color: var(--secondary); font-size: 14px; line-height: 1.2; white-space: nowrap; }
 .practice-bar-value { align-self: end; color: #6e7d39; font-weight: 650; }
 .practice-bar-day { font-weight: 600; }
-.practice-bar-count { color: #96939d; font-size: 11px; }
+.practice-bar-count { color: #96939d; font-size: 14px; }
 .practice-bar-track { display: flex; align-items: flex-end; justify-content: center; width: min(100%, 28px); height: 98px; overflow: hidden; border-radius: 8px; background: #f2f4ed; }
 .practice-bar-track > span { display: block; width: 100%; min-height: 0; border-radius: 7px; background: #d5e99a; transition: height .2s ease; }
 .practice-bar-track > span.is-today { background: #aeca43; }
@@ -469,7 +469,7 @@
 .assessment-history-list article { display: grid; grid-template-columns: minmax(0, 1fr) minmax(70px, 1.1fr) 34px; align-items: center; gap: 10px; }
 .assessment-history-meta { display: grid; gap: 3px; min-width: 0; }
 .assessment-history-meta strong { overflow: hidden; color: var(--ink); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.assessment-history-meta span { color: var(--secondary); font-size: 13px; }
+.assessment-history-meta span { color: var(--secondary); font-size: 14px; }
 .assessment-history-score { color: #687836; font-size: 15px; text-align: right; }
 .assessment-history-list .home-score-track { height: 7px; }
 .score-history-card .chart-empty { min-height: 150px; }
@@ -486,7 +486,7 @@
   .home-progress-stats { gap: 7px; }
   .home-progress-stats article { padding: 10px; }
   .home-progress-stats strong { font-size: 24px; }
-  .home-progress-stats article > span, .home-progress-stats small { font-size: 13px; }
+  .home-progress-stats article > span, .home-progress-stats small { font-size: 14px; }
   .practice-chart-card, .home-assessment-card { padding: 13px; }
   .progress-visual-grid .practice-chart-card { padding: 15px; }
   .assessment-history-list article { grid-template-columns: minmax(0, 1fr) minmax(48px, .8fr) 28px; gap: 7px; }

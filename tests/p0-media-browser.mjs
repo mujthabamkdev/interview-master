@@ -71,26 +71,26 @@ try {
   });
   await page.goto(base);
   await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
+  await page.locator('.sidebar .settings-link').click();
   await page.locator('input[name=name]').fill('Media Fixture Candidate');
   await page.locator('input[name=role]').fill('Backend engineer');
   await page.locator('input[name=target]').fill('2027-04-01');
   await page.locator('input[name=hours]').fill('5');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
-  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Ready for your next interview?', exact: true }).waitFor();
   const prepare = async () => {
     await page.locator('.sidebar nav').getByRole('button', { name: 'Today', exact: true }).click();
     await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
-    await page.getByRole('heading',{name:'Choose your practice',exact:true}).waitFor();
-    await page.getByRole('button',{name:'Check my setup',exact:true}).click();
+    await page.getByRole('heading',{name:'Check your setup',exact:true}).waitFor();
     await page.locator('.optional-checks summary').click();
     await page.getByRole('heading', { name: 'Optional audio check', exact: true }).waitFor();
   };
-  const begin = async () => { await page.getByRole('button', { name: 'Begin AI interview', exact: true }).click(); await page.locator('#answer').waitFor(); await page.getByRole('group',{name:'Answer method'}).getByRole('button',{name:'Speak automatically',exact:true}).click(); };
-  const phase = value => page.locator(`[data-spoken-phase="${value}"]`).waitFor();
+  const begin = async () => { await page.getByRole('button', { name: 'Start interview', exact: true }).click(); await page.locator('#answer').waitFor({ state: 'attached' }); };
+  const phase = value => page.locator(`.voice-orb[data-state="${value}"]`).waitFor();
   const speak = async () => { await page.evaluate(() => { window.mediaFixture.level = .12; }); await page.waitForTimeout(500); await page.evaluate(() => { window.mediaFixture.level = 0; }); };
   const finishQuestion = async () => { await page.evaluate(() => { const speech = window.mediaFixture.currentSpeech; window.mediaFixture.currentSpeech = null; speech?.onend?.(); }); await phase('listening'); };
   const closeFinished = async () => { await page.getByRole('button', { name: 'Back to interviews', exact: true }).click(); };
-  const finishEmpty = async () => { await page.getByRole('button',{name:'End round',exact:true}).click(); const discard = page.getByRole('button', { name: 'Finish & discard unsent answer', exact: true }); await page.waitForFunction(() => document.querySelector('.debrief-content') || Array.from(document.querySelectorAll('button')).some(button => button.textContent.trim() === 'Finish & discard unsent answer')); if (await discard.count()) await discard.click(); await closeFinished(); };
+  const finishEmpty = async () => { await page.getByRole('button',{name:'End interview',exact:true}).click(); await page.getByRole('button', { name: 'Discard session', exact: true }).click(); await page.locator('.app-shell').waitFor(); };
 
   await prepare();
   assert.equal(await page.evaluate(() => window.mediaFixture.cameraRequests), 0, 'Setup never requests camera permission automatically.');
@@ -105,18 +105,18 @@ try {
   await page.getByLabel('Audio only / text', { exact: true }).check();
   await page.getByRole('button',{name:'Check my setup',exact:true}).click();
   await begin();
+  await phase('speaking');
+  await page.locator('.room-options > summary').click();
   await page.locator('.playback-details summary').click();
   assert.equal(await page.getByLabel('Keep my next candidate microphone clips in this tab for playback').isChecked(), false, 'Playback retention requires explicit opt-in.');
   assert.equal(await page.locator('.interviewer-portrait').count(), 0, 'Audio-only mode is an explicit real choice.');
-  await page.locator('.room-options summary').click();
   await page.getByRole('button', { name: 'Show illustration', exact: true }).click();
   await page.locator('.interviewer-portrait').waitFor();
-  await page.locator('.spoken-actions select').selectOption({ label: '1.5 seconds' });
-  await page.getByRole('button', { name: 'Start local spoken mode', exact: true }).click();
-  await phase('speaking');
+  await page.locator('.voice-settings select').selectOption({ label: '1.5 seconds' });
   assert.equal(await page.locator('.interviewer-portrait.is-speaking').count(), 1, 'Illustration speaks only after device playback starts.');
   assert.equal(await page.evaluate(() => window.mediaFixture.recorders.length), 0, 'Interviewer playback is never recorded as an answer.');
-  await page.locator('.spoken-caption mark').waitFor();
+  await page.locator('.voice-transcript summary').click();
+  await page.locator('.voice-transcript .spoken-caption mark').waitFor();
   await page.getByRole('button', { name: 'Interrupt interviewer', exact: true }).click();
   await phase('listening');
   assert.equal(await page.locator('.interviewer-portrait.is-speaking').count(), 0);
@@ -129,6 +129,7 @@ try {
   assert.equal(await page.locator('#answer').inputValue(),'','An automatic-mode preview remains separate from the final draft.');
   assert.equal(submitted.length,0,'A provisional automatic transcript never submits an answer.');
   assert.equal(await page.locator('[data-spoken-phase="listening"]').count(),1,'The microphone stays in listening state while the provisional transcript appears.');
+  await page.locator('.room-options > summary').click();
   await page.evaluate(()=>window.mediaFixture.level=0);
   await page.waitForTimeout(600);
   assert.equal(submitted.length, 0, 'A normal short pause does not end the turn.');
@@ -152,11 +153,10 @@ try {
   await closeFinished();
 
   // A pause after a clearly unfinished clause continues listening rather than sending too early.
-  await prepare(); await begin();
-  await page.locator('.spoken-actions select').selectOption({ label: '1.5 seconds' });
+  await prepare();
   const submissionsBeforeContinuation = submitted.length;
   nextTranscript = 'I would add a retry because';
-  await page.getByRole('button', { name: 'Start local spoken mode', exact: true }).click(); await phase('speaking'); await finishQuestion();
+  await begin(); await phase('speaking'); await finishQuestion();
   await speak();
   await page.waitForFunction(() => document.querySelector('#answer')?.value === 'I would add a retry because');
   await phase('listening');
@@ -166,178 +166,98 @@ try {
   await speak(); await phase('speaking');
   assert.equal(submitted.length, submissionsBeforeContinuation + 1);
   assert.equal(submitted.at(-1).answer, 'I would add a retry because the request may time out.');
-  await page.getByRole('button', { name: 'Stop spoken mode', exact: true }).click();
   await finishEmpty();
 
   // Empty recognition during an intentional pause must not reopen the microphone.
   nextTranscript = '';
-  await prepare(); await begin();
-  await page.locator('.spoken-actions select').selectOption({ label: '1.5 seconds' });
-  await page.getByRole('button', { name: 'Start local spoken mode', exact: true }).click(); await phase('speaking'); await finishQuestion();
+  await prepare(); await begin(); await phase('speaking'); await finishQuestion();
   await speak();
-  await page.getByRole('button', { name: 'Take thinking time', exact: true }).click(); await phase('paused');
-  assert.match(await page.locator('.spoken-state').innerText(), /clip is held in this tab for retry/);
+  await page.getByRole('button', { name: 'Turn microphone off', exact: true }).click(); await phase('paused');
+  assert.match(await page.locator('.voice-stage-status').innerText(), /No clear speech was recognized/);
   assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true, 'An empty transcript cannot undo thinking time and reopen the mic.');
   assert.equal(submitted.length, submissionsBeforeContinuation + 1);
-  await page.getByRole('button', { name: 'Stop spoken mode', exact: true }).click();
   await finishEmpty();
 
-  // Finish first settles local capture, then requires an explicit discard decision.
-  nextTranscript = 'I need time to verify the captured draft.';
-  await prepare(); await begin();
-  await page.locator('.spoken-actions select').selectOption({ label: '1.5 seconds' });
-  await page.getByRole('button', { name: 'Start local spoken mode', exact: true }).click(); await phase('speaking'); await finishQuestion();
-  await speak();
-  await page.getByRole('button', { name: 'Take thinking time', exact: true }).click(); await phase('paused');
-  const retainedDraft = 'I need time to verify the captured draft.';
-  assert.equal(await page.locator('#answer').inputValue(), retainedDraft);
-  await page.getByRole('button',{name:'End round',exact:true}).click();
-  await page.getByText(/Your draft has not been submitted for assessment/).waitFor();
-  assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true, 'Finish stops the mic before showing the discard choice.');
-  await page.getByRole('button', { name: 'Return to interview', exact: true }).click();
-  await page.getByRole('button', { name: 'Stop spoken mode', exact: true }).click();
-  assert.equal(await page.locator('#answer').inputValue(), retainedDraft, 'Stopping the loop preserves the recognized draft.');
-  await page.getByRole('button',{name:'End round',exact:true}).click();
-  await page.getByRole('button', { name: 'Finish & discard unsent answer', exact: true }).click();
-  await closeFinished();
-
   // Intentional thinking time retains a recognized draft and never awards an answer by itself.
-  await prepare(); await begin();
-  await page.locator('.spoken-actions select').selectOption({ label: '1.5 seconds' });
-  await page.getByRole('button', { name: 'Start local spoken mode', exact: true }).click(); await phase('speaking'); await finishQuestion();
+  await prepare(); await begin(); await phase('speaking'); await finishQuestion();
   await speak();
-  await page.getByRole('button', { name: 'Take thinking time', exact: true }).click(); await phase('paused');
+  await page.getByRole('button', { name: 'Turn microphone off', exact: true }).click(); await phase('paused');
   assert.equal(submitted.length, submissionsBeforeContinuation + 1);
   assert.equal(await page.locator('#answer').inputValue(), 'I would start with the ownership boundary.');
   assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true);
-  await page.getByRole('button', { name: 'Resume local spoken mode', exact: true }).click(); await phase('listening');
+  await page.getByRole('button', { name: 'Turn microphone on', exact: true }).click(); await phase('listening');
   await speak(); await phase('speaking');
   assert.equal(submitted.at(-1).answer, 'I would start with the ownership boundary. Then I would verify cancellation.');
-  await page.getByRole('button', { name: 'Stop spoken mode', exact: true }).click();
   await finishEmpty();
 
-  // Changing an active voiced capture to Type settles its transcript as an unsent, editable draft.
-  await prepare(); await begin();
-  await page.locator('.spoken-actions select').selectOption({ label: '1.5 seconds' });
-  const answerMethod=page.getByRole('group',{name:'Answer method'});
-  const typeMode=answerMethod.getByRole('button',{name:'Type & review',exact:true});
-  const speakMode=answerMethod.getByRole('button',{name:'Speak automatically',exact:true});
-  const beforeTypeSwitch=submitted.length;
-  nextTranscript='I retain this recognized answer when I choose typing.';
-  await page.getByRole('button',{name:'Start local spoken mode',exact:true}).click();await phase('speaking');await finishQuestion();
-  await page.evaluate(()=>window.mediaFixture.level=.12);await page.waitForTimeout(500);
-  await typeMode.click();await page.evaluate(()=>window.mediaFixture.level=0);
-  await page.waitForFunction(()=>document.querySelector('.answer-mode-tabs button')?.getAttribute('aria-pressed')==='true');
-  assert.equal(await page.locator('#answer').inputValue(),'I retain this recognized answer when I choose typing.','Switching methods keeps the final recognized wording.');
-  assert.equal(await page.locator('#answer').isEnabled(),true,'The recognized answer can be reviewed and edited in Type mode.');
-  assert.equal(await speakMode.getAttribute('aria-pressed'),'false');
-  assert.equal(await page.evaluate(()=>window.mediaFixture.tracks.every(track=>track.stopped)),true,'Switching to Type releases active microphone capture.');
-  assert.equal(submitted.length,beforeTypeSwitch,'Choosing Type never submits the settled speech answer automatically.');
-
-  // Both mode buttons remain disabled while the saved answer is awaiting assessment.
-  let releaseModeAssessment;
-  const modeAssessmentRoute='**/api/interviews/*/turn';
-  const holdModeAssessment=async route=>{await new Promise(resolve=>{releaseModeAssessment=resolve;});await route.fallback();};
-  await page.route(modeAssessmentRoute,holdModeAssessment);
-  await page.getByRole('button',{name:'Send answer',exact:true}).click();
-  await page.getByRole('button',{name:'Getting follow-up…',exact:true}).waitFor();
-  for(let i=0;!releaseModeAssessment&&i<50;i++)await page.waitForTimeout(20);
-  assert.ok(releaseModeAssessment,'The local assessment request is held for the busy-state check.');
-  assert.equal(await typeMode.isDisabled(),true,'Type mode cannot change during answer assessment.');
-  assert.equal(await speakMode.isDisabled(),true,'Speak mode cannot change during answer assessment.');
-  assert.equal(await typeMode.getAttribute('aria-pressed'),'true');
-  assert.equal(await speakMode.getAttribute('aria-pressed'),'false');
-  releaseModeAssessment();
-  await page.getByRole('heading',{name:'What failure case would you test first?',exact:true}).waitFor();
-  await page.unroute(modeAssessmentRoute,holdModeAssessment);
-  assert.equal(submitted.length,beforeTypeSwitch+1,'Only the explicit Send action submits the recognized draft.');
-  assert.equal(submitted.at(-1).answer,'I retain this recognized answer when I choose typing.');
+  // Failed speech holds the clip for retry and blocks Pause until resolved.
+  await prepare();
+  transcriptionFails = true;
+  await begin(); await phase('speaking'); await finishQuestion();
+  await speak(); await phase('error');
+  assert.match(await page.locator('.voice-stage-status').innerText(), /Local transcription failed.*clip is held in this tab for retry/);
+  const failedClipRequests = transcriptions, microphonesBeforeClipRetry = await page.evaluate(() => window.mediaFixture.microphoneRequests);
+  await page.getByRole('button', { name: 'Turn microphone on', exact: true }).click(); await phase('error');
+  assert.equal(transcriptions, failedClipRequests + 1, 'Retrying retains the same clip without reopening the mic.');
+  assert.equal(await page.evaluate(() => window.mediaFixture.microphoneRequests), microphonesBeforeClipRetry);
+  await page.getByRole('button', { name: 'Pause interview', exact: true }).click();
+  await page.getByText(/speech clip is still held in this tab/i).waitFor();
+  transcriptionFails = false;
+  await page.getByRole('button', { name: 'Turn microphone on', exact: true }).click();
+  await phase('speaking');
   await finishEmpty();
 
-  // Failed speech stays in Speak until the user explicitly discards the held clip.
-  await prepare();await begin();
-  await page.locator('.spoken-actions select').selectOption({label:'1.5 seconds'});
-  const draftBeforeFailedSwitch='Existing reviewed draft before failed speech.';
-  await page.locator('#answer').fill(draftBeforeFailedSwitch);
-  const beforeFailedSwitch=submitted.length;
-  transcriptionFails=true;
-  await page.getByRole('button',{name:'Start local spoken mode',exact:true}).click();await phase('speaking');await finishQuestion();
-  await speak();await phase('error');
-  assert.match(await page.locator('.spoken-state').innerText(),/Local transcription failed.*clip is held in this tab for retry/);
-  await typeMode.click();await page.locator('.speech-switch-warning').waitFor();
-  assert.match(await page.locator('.speech-switch-warning').innerText(),/untranscribed clip is still held.*explicitly discard/is);
-  assert.equal(await speakMode.getAttribute('aria-pressed'),'true','A failed clip does not silently change the answer method.');
-  assert.equal(await typeMode.getAttribute('aria-pressed'),'false');
-  assert.equal(await page.locator('#answer').inputValue(),draftBeforeFailedSwitch);
-  assert.equal(await page.locator('#answer').isDisabled(),true,'The held clip remains in Speak until an explicit discard.');
-  const failedClipRequests=transcriptions,microphonesBeforeClipRetry=await page.evaluate(()=>window.mediaFixture.microphoneRequests);
-  await page.getByRole('button',{name:'Keep clip and return to Speak',exact:true}).click();
-  assert.equal(await page.locator('.speech-switch-warning').count(),0);
-  assert.equal(await speakMode.getAttribute('aria-pressed'),'true');
-  await page.getByRole('button',{name:'Resume local spoken mode',exact:true}).click();await phase('error');
-  assert.equal(transcriptions,failedClipRequests+1,'Dismissing the warning retains the same clip for an explicit retry.');
-  assert.equal(await page.evaluate(()=>window.mediaFixture.microphoneRequests),microphonesBeforeClipRetry,'Retrying the retained clip does not request another microphone capture.');
-  await typeMode.click();await page.locator('.speech-switch-warning').waitFor();
-  assert.equal(await speakMode.getAttribute('aria-pressed'),'true');
-  await page.getByRole('button',{name:'Discard untranscribed clip & type',exact:true}).click();
-  assert.equal(await typeMode.getAttribute('aria-pressed'),'true','Only the named discard action leaves the failed speech clip.');
-  assert.equal(await page.locator('#answer').isEnabled(),true);
-  assert.equal(await page.locator('#answer').inputValue(),draftBeforeFailedSwitch,'Discarding untranscribed audio preserves the existing recognized draft.');
-  assert.equal(await page.locator('.speech-switch-warning').count(),0);
-  assert.equal(await page.locator('.spoken-state').count(),0);
-  assert.equal(await page.evaluate(()=>window.mediaFixture.tracks.every(track=>track.stopped)),true);
-  assert.equal(submitted.length,beforeFailedSwitch,'Failure, retry and explicit discard do not submit an answer.');
-  transcriptionFails=false;
-  await finishEmpty();
-
-  // Hosted speech readiness cannot start this explicitly local mode.
+  // Hosted speech readiness cannot start local spoken mode.
   destination = 'hosted';
-  await prepare(); await begin();
-  const microphonesBefore = await page.evaluate(() => window.mediaFixture.microphoneRequests);
-  await page.getByRole('button', { name: 'Start local spoken mode', exact: true }).click();
-  await page.getByText(/Spoken mode requires a ready companion on this computer/).waitFor();
-  assert.equal(await page.evaluate(() => window.mediaFixture.microphoneRequests), microphonesBefore);
-  assert.equal(await page.evaluate(() => window.mediaFixture.browserRecognition), 0);
-  await finishEmpty();
+  await page.locator('.sidebar .settings-link').click();
+  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'AI & voice', exact: true }).click();
+  await page.getByRole('button', { name: 'Check connection', exact: true }).click();
+  await prepare();
+  await page.getByRole('button', { name: 'Back to choices', exact: true }).click();
+  await page.getByRole('radio', { name: /Speak automatically/ }).check();
+  await page.getByRole('button', { name: 'Check my setup', exact: true }).click();
+  assert.equal(await page.getByRole('button', { name: 'Start interview', exact: true }).isDisabled(), true, 'Hosted speech cannot start local automatic spoken mode.');
+  await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();
   destination = 'companion';
   await page.locator('.sidebar .settings-link').click();
-  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Connections', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'AI & voice', exact: true }).click();
   const refreshedSpeech = page.waitForResponse(response => response.url() === base + '/api/speech');
   await page.getByRole('button', { name: 'Check connection', exact: true }).click();
   assert.equal((await (await refreshedSpeech).json()).destination, 'companion');
-  await prepare(); await begin();
+  await prepare();
   await page.evaluate(() => window.mediaFixture.microphoneDenied = true);
-  await page.getByRole('button', { name: 'Start local spoken mode', exact: true }).click(); await phase('error');
-  await page.getByRole('button', { name: 'Stop spoken mode', exact: true }).click();
+  await begin(); await phase('error');
   await page.evaluate(() => window.mediaFixture.microphoneDenied = false);
-  await page.getByRole('button', { name: 'Start local spoken mode', exact: true }).click(); await phase('speaking'); await finishQuestion();
+  await page.getByRole('button', { name: 'Turn microphone on', exact: true }).click(); await phase('listening');
   await page.evaluate(() => window.mediaFixture.tracks.filter(track => !track.stopped).at(-1).disconnect()); await phase('error');
   assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true, 'Device loss releases the whole capture.');
-  await page.getByRole('button', { name: 'Stop spoken mode', exact: true }).click();
+  await finishEmpty();
 
-  // A stopped in-flight clip must never submit or repopulate the draft later.
+  // A stopped in-flight clip after Pause/End must never submit later.
   heldTranscription = true;
-  await page.getByRole('button', { name: 'Start local spoken mode', exact: true }).click(); await phase('speaking'); await finishQuestion();
+  await prepare(); await begin(); await phase('speaking'); await finishQuestion();
   const beforeLate = submitted.length;
   await speak();
   await page.waitForFunction(() => document.querySelector('[data-spoken-phase="thinking"]'));
   for (let i = 0; !releaseTranscription && i < 50; i++) await page.waitForTimeout(50);
   assert.ok(releaseTranscription);
-  await page.getByRole('button', { name: 'Stop spoken mode', exact: true }).click();
+  await page.getByRole('button', { name: 'End interview', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard session', exact: true }).click();
   heldTranscription = false; releaseTranscription();
   await page.waitForTimeout(250);
   assert.equal(submitted.length, beforeLate);
-  assert.equal(await page.locator('#answer').inputValue(), '');
   assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true);
 
   // Page lifecycle and sign-out stop device capture; resume always requires another user action.
-  await page.getByRole('button', { name: 'Start local spoken mode', exact: true }).click(); await phase('speaking'); await finishQuestion();
+  await prepare(); await begin(); await phase('speaking'); await finishQuestion();
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true);
-  assert.equal(await page.getByRole('button', { name: 'Start local spoken mode', exact: true }).count(), 1);
-  await page.getByRole('button', { name: 'Start local spoken mode', exact: true }).click(); await phase('speaking');
-  await page.getByRole('button', { name: 'Pause & save', exact: true }).click();
-  assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true, 'Leaving the dedicated room stops capture before opening account actions.');
+  await page.getByRole('button', { name: 'Turn microphone on', exact: true }).click(); await phase('speaking');
+  await page.getByRole('button', { name: 'Pause interview', exact: true }).click();
+  await page.getByRole('button', { name: 'Resume interview', exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true, 'Pausing stops device capture.');
+  await page.goBack();
+  await page.locator('.app-shell').waitFor();
   await page.getByRole('button', { name: 'Sign out of local workspace', exact: true }).click();
   await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true);

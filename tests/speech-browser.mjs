@@ -104,6 +104,9 @@ try {
   await page.getByRole('heading', { name: 'Ready for your next interview?', exact: true }).waitFor();
   localReady = true; // Simulate setup finishing after the workspace was loaded.
   await page.getByRole('button', { name: 'Start an interview', exact: false }).click();
+  await page.getByRole('button', { name: 'Back to choices', exact: true }).click();
+  await page.getByRole('radio', { name: /Type & review/ }).check();
+  await page.getByRole('button', { name: 'Check my setup', exact: true }).click();
   await page.getByRole('button', { name: 'Start interview', exact: true }).click();
   await page.locator('#answer').waitFor();
   const browserStarts = await page.evaluate(() => window.testSpeech.instances.length);
@@ -171,7 +174,7 @@ try {
   await mic.click();await stopDictation.waitFor();await emitChunk('preview failure audio');
   await waitForTranscriptions(failureStart+1);await page.waitForFunction(()=>window.testSpeech.activeTranscriptions===0);
   assert.equal(await page.locator('#answer').inputValue(),draftBeforePreviewFailure);
-  assert.equal(await mic.isEnabled(),true,'A preview failure does not disable stopping or retrying dictation.');
+  assert.equal(await stopDictation.isEnabled(),true,'A preview failure does not disable stopping or retrying dictation.');
   await emitChunk(' recovery audio');await interviewPreview.getByText('Recovered preview.',{exact:true}).waitFor();
   await stopDictation.click();await page.waitForFunction(expected=>document.querySelector('#answer')?.value===expected,draftBeforePreviewFailure+' Recovered final.');
 
@@ -200,6 +203,7 @@ try {
   // Tutor previews follow the same separate-draft and serialization rules.
   await page.getByRole('button',{name:'Learning',exact:true}).click();
   await page.getByRole('button',{name:'Ask tutor',exact:true}).click();
+  if (await page.getByRole('button',{name:'Type instead',exact:true}).count()) await page.getByRole('button',{name:'Type instead',exact:true}).click();
   const coachDraft=page.locator('#coach-message'),coachPreview=page.getByTestId('coach-dictation-preview');
   await coachDraft.fill('Typed tutor question.');
   transcriptionReplies.push({text:'Tutor partial.'},{text:'Tutor final.'});
@@ -310,7 +314,7 @@ try {
   const sourceInterview=await fixturePost('/api/interviews',{provider:'codex',round:'technical',mode:'learn',durationMinutes:5});
   await fixturePost('/api/interviews/'+sourceInterview.id+'/turn',{answer:'I cancel stale requests and verify the newest result stays visible.',elapsedSeconds:60});
   await fixturePost('/api/interviews/'+sourceInterview.id+'/complete',{elapsedSeconds:60});
-  await page.reload();await coachDraft.waitFor();
+  await page.reload();await page.getByRole('heading',{name:'Your AI tutor',exact:true}).waitFor();
   await page.locator('.sidebar nav').getByRole('button',{name:'Interviews',exact:true}).click();
   await page.locator('.history-row').first().click();
   assert.equal(new URL(page.url()).hash,'#/interviews/report/'+sourceInterview.id);

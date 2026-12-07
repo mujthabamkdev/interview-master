@@ -33,16 +33,19 @@ try {
   };
   await page.goto(base);
   await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
+  await page.locator('.sidebar .settings-link').click();
   await page.locator('input[name=name]').fill('Timing Fixture Candidate');
   await page.locator('input[name=role]').fill('Backend engineer');
   await page.locator('input[name=target]').fill('2027-04-01');
   await page.locator('input[name=hours]').fill('5');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
-  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Ready for your next interview?', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Start an interview', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to choices', exact: true }).click();
+  await page.locator('.advanced-setup summary').click();
   await page.getByLabel('Time pressure', { exact: false }).selectOption('timeboxed');
   await page.getByText(/timebox ends after your current answer is submitted and assessed/).waitFor();
-  await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();
 
   // A saved duration that differs from the round's suggested duration catches resume regressions.
   const interview = await api('/api/interviews', { provider: 'codex', round: 'technical', mode: 'learn', durationMinutes: 5, settings: { stage: 'technical', persona: 'neutral', pressure: 'timeboxed' } });
@@ -64,7 +67,7 @@ try {
   assert.equal(saved.turns[0].assessment.status, 'assessed');
   assert.equal(saved.turns[0].interviewerAction, 'finish');
   assert.ok(saved.elapsedSeconds >= 300);
-  await page.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to interviews', exact: true }).click();
   await nav('Interviews');
   await page.locator('.continue-round').getByRole('button', { name: 'Continue round', exact: true }).click();
   await page.locator('.live-heading').waitFor();

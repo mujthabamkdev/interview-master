@@ -48,16 +48,19 @@ try {
   };
   await page.goto(base);
   await page.getByRole('button', { name: 'Unlock local workspace', exact: true }).click();
+  await page.locator('.sidebar .settings-link').click();
   await page.locator('input[name=name]').fill('Workbench Fixture Candidate');
   await page.locator('input[name=role]').fill('Platform engineer');
   await page.locator('input[name=target]').fill('2027-06-01');
   await page.locator('input[name=hours]').fill('5');
   await page.getByRole('button', { name: 'Save profile', exact: true }).click();
-  await page.getByRole('heading', { name: 'Your interview practice', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Ready for your next interview?', exact: true }).waitFor();
   await nav('Learning');
+  if (await page.getByRole('button', { name: 'Type instead', exact: true }).count()) await page.getByRole('button', { name: 'Type instead', exact: true }).click();
   await page.locator('#coach-message').fill('Add a focused overload drill.');
   await page.getByRole('button', { name: 'Send to tutor', exact: true }).click();
-  await page.locator('.task-title').filter({ hasText: 'Design an overload boundary' }).waitFor();
+  await page.locator('.coach-message').filter({ hasText: /tutor/i }).first().waitFor().catch(() => {});
+  await page.getByRole('button', { name: 'My practice', exact: true }).click();
   await openTask();
   await page.getByLabel('Work sample format').selectOption('code');
   await page.getByLabel('Exercise code', { exact: true }).fill('const queueLimit = 8;');
@@ -91,6 +94,7 @@ try {
   await page.getByRole('button', { name: 'Close exercise', exact: true }).click();
 
   // A library system-design task can save prose without an empty diagram error.
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
   await page.locator('.curriculum-grid').getByRole('button', { name: /Handle an overloaded service/ }).click();
   await page.getByLabel('Your answer and reasoning').fill('Bound each queue and give requests a deadline.');
   await page.getByLabel('Architecture notes').fill('Notes remain a draft until components are added.');
@@ -102,6 +106,7 @@ try {
   await page.getByLabel('Architecture notes').fill('Gateway bounds admitted work.');
   await save();
   await page.reload(); await nav('Learning');
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
   await page.locator('.curriculum-grid').getByRole('button', { name: /Handle an overloaded service/ }).click();
   assert.equal(await page.getByLabel('Architecture notes').inputValue(), 'Gateway bounds admitted work.');
   await workbench.locator('.artifact-revisions summary').click();
@@ -113,6 +118,7 @@ try {
   assert.ok(checks.some(item => item.artifactKind === 'diagram' && item.status === 'assessed'));
   assert.ok(await workbench.getByRole('button', { name: 'Assess this saved revision', exact: true }).count(), 'Library mapping survives the task refresh after assessment.');
   await page.getByRole('button', { name: 'Close exercise', exact: true }).click();
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
   await page.locator('.curriculum-grid').getByRole('button', { name: /Roll out a risky change/ }).click();
   await page.getByLabel('Your answer and reasoning').fill('Retain the old reader until rollback is verified.');
   await save();
@@ -128,11 +134,15 @@ try {
   await page.screenshot({ path: 'output/qa/p1-workbench-types.png', fullPage: true });
   await nav('Today');
   await page.getByRole('button', { name: 'Start an interview', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to choices', exact: true }).click();
+  await page.locator('.advanced-setup summary').click();
   await page.getByLabel('Audio only / text', { exact: true }).check();
   await page.getByLabel('Interview stage', { exact: false }).selectOption('work_sample');
   await page.getByLabel('Attach saved work sample', { exact: false }).selectOption(revised.id);
-  await page.getByRole('button', { name: 'Begin AI interview', exact: true }).click();
+  await page.getByRole('button', { name: 'Check my setup', exact: true }).click();
+  await page.getByRole('button', { name: 'Start interview', exact: true }).click();
   await page.locator('#answer').waitFor();
+  await page.locator('.room-options > summary').click();
   await page.getByText('Attached work sample', { exact: false }).click();
   const sample = page.locator('.answer-history').filter({ hasText: 'Attached work sample' });
   await sample.getByText(revised.content.note, { exact: false }).waitFor();
@@ -140,6 +150,10 @@ try {
   assert.ok((await sample.innerText()).includes(revised.contentHash));
   await sample.getByText(revised.content.note, { exact: false }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'output/qa/p1-workbench-shared-diagram.png', fullPage: true });
+  await page.getByRole('button', { name: 'Pause interview', exact: true }).click();
+  await page.getByRole('button', { name: 'Resume interview', exact: true }).waitFor();
+  await page.goBack();
+  await page.locator('.workspace-auth').waitFor();
   await page.evaluate(() => document.querySelector('.workspace-auth').click());
   await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.equal(await page.getByLabel('Exercise code', { exact: true }).count(), 0);
