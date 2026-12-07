@@ -1180,8 +1180,10 @@
 <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ interviewAnnouncement }}</p>
 <p class="field-note" *ngIf="interviewSettings.pressure === 'timeboxed'">{{ sessionElapsed < selectedRound.duration * 60 ? timeboxRemainingLabel + ' remaining' : sessionLiveVoice ? 'Time is up. End the call when ready.' : 'Time is up. Submit your current answer to finish.' }}</p>
 <section *ngIf="sessionLiveVoice" class="voice-stage duplex-stage" aria-label="Live call with Maya">
-  <div class="voice-orb" [class.is-speaking]="liveCallState.interviewerSpeaking" [attr.data-state]="liveCallState.phase === 'connecting' ? 'preparing' : liveCallState.phase" aria-hidden="true"><span class="orb-ring orb-ring-outer"></span><span class="orb-ring orb-ring-inner"></span><span class="orb-core"><span class="orb-wave"><i></i><i></i><i></i><i></i><i></i></span></span></div>
-  <h3>Maya</h3>
+  <app-interviewer-visual *ngIf="interviewerVisual" [phase]="liveCallState.phase === 'connected' ? (liveCallState.interviewerSpeaking ? 'speaking' : 'listening') : liveCallState.phase" [speaking]="liveCallState.phase === 'connected' && liveCallState.interviewerSpeaking" [level]="liveCallState.interviewerLevel"></app-interviewer-visual>
+  <div *ngIf="!interviewerVisual" class="voice-orb" [class.is-speaking]="liveCallState.interviewerSpeaking" [attr.data-state]="liveCallState.phase === 'connecting' ? 'preparing' : liveCallState.phase" aria-hidden="true"><span class="orb-ring orb-ring-outer"></span><span class="orb-ring orb-ring-inner"></span><span class="orb-core"><span class="orb-wave"><i></i><i></i><i></i><i></i><i></i></span></span></div>
+  <h3 *ngIf="!interviewerVisual">Maya · AI interviewer</h3>
+  <button type="button" class="text-link" (click)="interviewerVisual = !interviewerVisual" [attr.aria-pressed]="!interviewerVisual">{{ interviewerVisual ? 'Use audio only' : 'Show AI interviewer' }}</button>
   <p class="voice-stage-status" role="status">{{ liveCallStatus }}</p>
   <div class="duplex-captions" aria-label="Live captions" role="region">
     <div *ngIf="liveCallState.interviewerCaption" class="call-caption">
@@ -1198,6 +1200,8 @@
   <div class="live-text-message" *ngFor="let turn of transcript" [class.from-interviewer]="turn.role === 'interviewer'" [class.from-candidate]="turn.role === 'candidate'"><span>{{ turn.role === 'interviewer' ? 'Interviewer' : 'You' }}</span><p>{{ turn.content }}</p></div>
 </section>
 <section *ngIf="sessionLiveVoice === undefined" class="voice-stage" aria-label="Interviewer voice">
+<app-interviewer-visual *ngIf="interviewerVisual" [phase]="interviewerPhase" [speaking]="spokenState.phase === 'speaking'"></app-interviewer-visual>
+<button type="button" class="text-link" (click)="interviewerVisual = !interviewerVisual" [attr.aria-pressed]="!interviewerVisual">{{ interviewerVisual ? 'Use audio only' : 'Show AI interviewer' }}</button>
 <div class="voice-orb" [attr.data-state]="interviewerPhase" [class.is-speaking]="spokenState.phase === 'speaking'" [class.minimal]="interviewerPhase === 'off'" aria-hidden="true"><span class="orb-ring orb-ring-outer"></span><span class="orb-ring orb-ring-inner"></span><span class="orb-core"><span class="orb-wave"><i></i><i></i><i></i><i></i><i></i></span></span></div>
 <p class="voice-stage-status" role="status">{{ interviewerStateLabel }}</p>
 <h3 class="current-question" aria-live="polite" aria-atomic="true">{{ currentQuestion }}</h3>

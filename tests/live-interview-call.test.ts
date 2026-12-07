@@ -121,3 +121,30 @@ test('malformed live events close audio and expose recovery instead of leaving a
     } finally { f.restore(); }
   }
 });
+
+test('avatar level is bounded, silent off playback, and cleared on disconnect and stop', async () => {
+  const f = fixture();
+  try {
+    await f.call.start('/api/interviews/synthetic/live-voice', 'fixture-token');
+    const socket = f.sockets[0]!;
+    socket.message({ type: 'ready' });
+    const activity = (data: unknown) => (f.worklets[0]!.port.onmessage as unknown as (event: {data: unknown}) => void)({ data });
+    activity({ type: 'playback-level', level: .6 });
+    assert.equal(f.state.interviewerLevel, 0);
+    activity({ type: 'activity', interviewerSpeaking: true, candidateSpeaking: false });
+    for (const [level, expected] of [[.3, .3], [5, 1], [-1, 0], [NaN, 0], [Infinity, 0]]) {
+      activity({ type: 'playback-level', level });
+      assert.equal(f.state.interviewerLevel, expected);
+    }
+    activity({ type: 'playback-level', level: .7 });
+    activity({ type: 'activity', interviewerSpeaking: false, candidateSpeaking: false });
+    assert.equal(f.state.interviewerLevel, 0);
+    activity({ type: 'activity', interviewerSpeaking: true, candidateSpeaking: false });
+    activity({ type: 'playback-level', level: .7 });
+    socket.onclose?.();
+    assert.equal(f.state.interviewerLevel, 0);
+    f.call.stop();
+    activity({ type: 'playback-level', level: 1 });
+    assert.equal(f.state.interviewerLevel, 0, 'Late audio events cannot revive the avatar');
+  } finally { f.restore(); }
+});

@@ -342,6 +342,10 @@ try {
   // Completing a live spoken round automatically reads its saved debrief.
   await navigate('Today');
   await page.getByRole('button', { name: 'Start an interview', exact: true }).click();
+  await page.getByRole('button', { name: 'Interview options', exact: true }).click();
+  await page.locator('.advanced-setup > summary').click();
+  await page.getByLabel('Interview stage', { exact: false }).selectOption('work_sample');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('button', { name: 'Start interview', exact: true }).click();
   await beginPlayback('explain a request boundary you owned');
   await finishPlayback();

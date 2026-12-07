@@ -3,5 +3,10 @@
   "framework": "angular",
   "installCommand": "npm ci",
   "buildCommand": "npm run build:web",
-  "outputDirectory": "dist/web/browser"
+  "outputDirectory": "dist/web/browser",
+  "git": {
+    "deploymentEnabled": {
+      "codex/mc04-11-visible-interviewer": false
+    }
+  }
 }

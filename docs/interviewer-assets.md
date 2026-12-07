@@ -1,45 +1,43 @@
-# Local illustrated interviewer and speech loop
+# Visible interviewer, voice and media boundaries
 
-## What is implemented
+## Rendered participant
 
-The interview room offers an explicitly disclosed fictional illustrated AI interviewer and an audio-only/text choice. The portrait is an inline original SVG in `src/app/app.component.html`; it never opens a video connection or impersonates a human. Its speaking treatment starts only on the device utterance's `start` event and stops on completion, failure, interruption, close, pause, pagehide or sign-out. Reduced-motion settings remove mouth animation. This is speech-state synchronization, not phoneme/viseme lip synchronization.
+The interview room displays Maya, a disclosed fictional illustrated AI participant, from `src/app/interviewer-visual.component.ts`. The source draws the portrait on a local canvas and presents its manually captured frames through a muted, inline video element. It uses no camera, external image, stock video, reference photograph, cloned likeness, or remote avatar service. Capture is a browser rendering stream, not a saved recording or a remote human video call.
 
-The local spoken mode in `src/app/local-spoken-interview.ts` uses a browser microphone, sound-level pause detection, bounded MediaRecorder clips, the authenticated local companion's existing Whisper transcription route and the interview turn API. The candidate can answer successive questions without manually stopping a recorder or pressing Send. Quiet-pause timing is selectable (1.5, 3 or 6 seconds); thinking time keeps recognized draft text and stops the microphone. A conservative English transcript check continues listening after some likely unfinished clause endings (for example, “because”); this lexical guard is only a pause-handling aid, not semantic end-of-turn detection. An explicit Interrupt interviewer button cancels local playback before candidate recording starts. Automatic voice-over interruption is deliberately unavailable because the application cannot safely distinguish candidate speech from loudspeaker echo.
+For native live calls, mouth opening follows RMS amplitude measured from the PCM actually rendered by `public/live-voice-worklet.js`. Playback-level updates are bounded to 25 Hz and reset when playback is silent, interrupted, disconnected, or stopped. Queued model audio, captions and microphone noise do not animate the mouth. This is amplitude synchronization, not phoneme/viseme or word-accurate lip synchronization. The room continues to use the existing actual playback activity signal for speaking/listening state.
 
-Spoken mode requires speech status `ready: true` and `destination: companion`, and rejects hosted deployment/speech destinations. It uses only a browser-reported on-device English TTS voice (`localService: true`). There is no browser speech-recognition fallback. Local speech readiness does not prove a configured text/model provider is free or available; repository billing guardrails still govern any actual model use. Automated verification uses an in-memory fixture and never invokes a model service.
+The guided device-voice path has no decoded audio samples available to this component. Its portrait stays static while its accessible speaking status follows the existing playback/utterance events. Do not describe that path as synchronized mouth animation.
 
-This is **pause-segment batch transcription**, not a streaming STT/TTS provider or semantic end-of-turn system. The microphone stream supplies short chunks to the recorder, but audio is sent to Whisper only after that recorder stops. A 55-second or roughly 4 MB clip limit pauses for transcript review; it does not silently discard the end of a long answer. Device/browser/local-model performance remains unmeasured in this change.
+The component shows preparation, quiet, speaking, recovery and unavailable states. Capture/play failure offers Retry avatar while audio can continue. Use audio only is an explicit choice and immediately destroys the video stream without ending microphone capture. Reduced motion uses a static portrait. Hidden tabs and pagehide stop capture; returning pages attempt a fresh stream. Destruction releases tracks, video sources, animation frames and listeners. There is no synthetic idle movement.
 
-## Assets, voice and likeness
+## Asset and voice record
 
-| Element | Origin and rights boundary |
-| --- | --- |
-| Interviewer portrait | Project-authored geometric SVG created for this feature. No reference photograph, imported avatar asset, named individual or cloned likeness was used. Its source is part of the project; no third-party avatar redistribution license is required by this implementation. |
-| Speaking treatment | Project-authored CSS mouth animation, active only during actual device playback. No animation/media library or stock video loop. |
-| Voice | User's installed device English voice, selected only when the browser marks it on-device. No voice/model/audio asset is bundled, copied or redistributed. The voice name and applicable device/voice license must be documented for any published real-device demonstration; the repository does not establish those rights for every installed voice. |
-| Fonts and palette | Existing workspace font inheritance and green palette. This feature downloads no font, image, avatar or other external asset. |
+- **Portrait and motion:** project-authored geometric canvas drawing, included as source. It is fictional and was drawn without a reference person or imported avatar asset. No third-party portrait or animation is bundled.
+- **Native reference voice:** existing local PersonaPlex 7B v1 MLX assets, voice prompt `NATF1.npz`. `scripts/setup-live-voice.mjs` pins the model revision and SHA-256 hashes. The installed voice prompt hash is `b94e9ba4b754f1d2ef8fd9a417b3e136fcd80819bd02eb6c43ec3c0bcc75d4bb`.
+- **Model notices:** copies of the installed NVIDIA Open Model License and NOTICE are retained in `docs/licenses/personaplex-NVIDIA-Open-Model-License.txt` and `docs/licenses/personaplex-NOTICE.txt`. NOTICE identifies PersonaPlex, its MLX repacking/voice conversion, and its Moshi (Moshiko weights) attribution under CC-BY-4.0. The model, voice prompt and generated demonstration audio are not redistributed in this change.
+- **Other speech paths:** the app also supports installed on-device English browser voices and locally configured speech tools. Their specific selected voices and applicable notices must be recorded separately for a published demonstration; this native reference does not establish the provenance of every optional voice.
+- **Fonts and assets:** existing project typography and CSS; no additional font, image, avatar or generation service is downloaded by this feature.
 
-The portrait is a fictional representation, not evidence that an AI interviewer video feed is connected. Do not market state-driven mouth motion as word-accurate lip sync or a human interviewer.
+The visible disclosure reads “AI-generated voice · original rendered avatar.” No human participant, facial analysis, emotion inference, or realistic likeness is represented.
 
-## Captions and evidence
+## Capture, captions and storage
 
-Question text stays available throughout. A word is highlighted only when the local speech engine supplies a word-boundary event; without one the complete question remains visible. Candidate text is explicitly provisional and appears after each stopped clip, with existing report correction controls. It is not a live streaming caption feed.
+The avatar component requests no microphone/camera permission and uploads or records nothing. Its muted video stream is synthesized in the same browser tab. Existing audio paths govern candidate capture, model inference and temporary transcription retention. Camera self-preview remains separate and unrecorded.
 
-Each submitted answer includes the existing server question's stable turn ID. Retries preserve the same turn ID and answer so the server can replay the result without requesting another model turn. Generation/token/session guards discard late capture, transcription and playback events. The report can show answer-received time and approximate first/last detected-speech offsets on the interview clock. Those offsets are sound-detector metadata, not exact words or replayable media timestamps.
+Native live captions remain the model's transcript events; they are not guaranteed word-timed captions. Guided questions stay visible and use word highlighting only when the device speech engine supplies boundary events. Pause-segment companion transcription is batch transcription, not streaming speech recognition or semantic end-of-turn detection.
 
-No audio/video recording is saved to the vault, backup or disk by this frontend feature. Candidate clips exist temporarily in browser memory and at the existing companion transcription endpoint. A failed transcription clip can remain in that tab for an explicit retry; Stop spoken mode, Finish, Pause, pagehide and sign-out discard it. Recognized drafts remain editable/savable text. Consent-based retained recording, media replay, encrypted media backup and media deletion are not implemented or implied.
+This feature does not add retained audio/video recording, encrypted media backup, media replay or media deletion. Candidate text and report persistence continue through existing owner-scoped storage. A browser test recording, if produced by QA, is synthetic evidence and must be labeled separately from a consented physical-device demonstration.
 
-## Deterministic local proof
-
-After rebuilding frontend assets:
+## Local proof and remaining gates
 
 ```sh
-npm run build:web
-node tests/p0-media-browser.mjs
-npm run test:speech
-npm run test:frontend
+npm run build
+node --import tsx --test tests/live-voice-worklet.test.ts tests/live-interview-call.test.ts
+node tests/interviewer-visual-browser.mjs
+npm test
+npm run check
 ```
 
-The dedicated browser fixture runs solely against loopback with in-memory interviews, stubbed device audio, stubbed local transcription and stubbed on-device speech events. It exercises automatic answers and continuation after an unfinished-clause pause, interruption, normal short-pause tolerance, deliberate thinking time with draft preservation, playback-driven portrait/captions, audio-only mode, clicked camera preflight, denied microphone, device loss, stale transcription rejection, pagehide and sign-out cleanup. It blocks unexpected external page requests. Existing speech/frontend suites cover the explicit dictation accommodation and delayed camera cleanup.
+The dedicated browser fixture uses real Angular rendering, canvas capture, decoded video frames and track cleanup with synthetic microphone/audio/WebSocket events and an in-memory API. It verifies amplitude changes, silent/queued audio, audio-only mode, reduced motion, failure/retry, reconnect, hidden-page cleanup, end-call/report/sign-out cleanup and narrow viewports. It blocks external requests and does not run a provider.
 
-Passing fixtures do not close MC-03/MC-04 acceptance. Still required are a named entirely local device/model/voice reference setup; actual microphone/recognition and pause tests with candidates; semantic end-of-turn support if claimed; automatic voice barge-in if claimed; audible interruption and end-of-turn-to-first-audio measurements; Safari/WebKit/mobile support validation or limits; and a recorded real-device demonstration of an actual follow-up with asset/voice rights recorded. No cloud resource, paid provider, account upgrade or billing fallback is authorized by this document.
+Passing fixtures do not complete MC-04 or MC-11. A recorded actual-device conversation must still show a question and answer-dependent follow-up, measure acoustic sync/recognition/interruption/first-audio performance, and identify the device, browser, model and voice. Hosted OAuth/provider/media must be exercised on the exact released frontend/API revision with verified free capacity. See `docs/mc04-11-verification.md` for the current evidence and explicit browser limits.

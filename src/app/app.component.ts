@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { workbenchCompetencyIds } from '../../shared/workbench';
 import { initialSpokenSnapshot, LocalSpokenInterview, type SpokenCaptureSpan, type SpokenReply } from './local-spoken-interview';
 import { initialCallState, LiveInterviewCall } from './live-interview-call';
+import { InterviewerVisualComponent } from './interviewer-visual.component';
 import { selectInterviewerVoice } from './interviewer-voice';
 import type { LiveVoiceStatus } from '../../shared/live-voice';
 import type { InterviewRecap, Turn as InterviewTurn } from '../../shared/types';
@@ -22,7 +23,7 @@ interface Round { id: string; title: string; category: string; duration: number;
 interface Turn { role: 'interviewer' | 'candidate'; content: string; conversational?: boolean; }
 interface Session { id: string; title: string; date: string; minutes: number; answers: number; strict: boolean; transcript: Turn[]; assessment?: any; source: 'server'; round?: string; turns?: InterviewTurn[]; liveTranscriptMissing?: boolean; recap?: InterviewRecap; learningTarget?: {competencyId:string;observationId:string;sourceCheckId:string}; }
 
-@Component({ selector: 'app-root', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, imports: [CommonModule, FormsModule, ExpansionComponent, GuestPracticeComponent, RoundReportVisualsComponent, ModernSelectDirective, ModernDateDirective], templateUrl: './app.component.html', styleUrls: ['./app.component.css', './workspace-theme.css', './spoken-interview.css', './redesign.css', './voice-first.css', './interviewer-app.css', './reference-theme.css', './studio-theme.css', './simple-workspace.css', './button-theme.css'] })
+@Component({ selector: 'app-root', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, imports: [CommonModule, FormsModule, InterviewerVisualComponent, ExpansionComponent, GuestPracticeComponent, RoundReportVisualsComponent, ModernSelectDirective, ModernDateDirective], templateUrl: './app.component.html', styleUrls: ['./app.component.css', './workspace-theme.css', './spoken-interview.css', './redesign.css', './voice-first.css', './interviewer-app.css', './reference-theme.css', './studio-theme.css', './simple-workspace.css', './button-theme.css'] })
 export class AppComponent implements OnInit, OnDestroy {
   @ViewChild('cameraPreview') cameraPreview?: ElementRef<HTMLVideoElement>;
   readonly api = typeof window !== 'undefined' ? String((window as any).__INTERVIEW_API_BASE__ || '').replace(/\/$/, '') : '';

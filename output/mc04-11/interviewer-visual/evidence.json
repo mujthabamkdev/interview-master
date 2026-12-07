@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "observations": [
+    "Real canvas capture video decodes mouth frames for output levels 0, .8, .15 and 0; queued frames and captions leave mouth still."
+  ],
+  "real": [
+    "Angular app",
+    "canvas captureStream",
+    "video decode",
+    "video track lifecycle"
+  ],
+  "synthetic": [
+    "microphone",
+    "AudioContext",
+    "worklet playback levels",
+    "WebSocket",
+    "interview response"
+  ],
+  "limitations": [
+    "No physical microphone or speaker",
+    "No live inference or hosted flow",
+    "No phoneme/viseme measurement",
+    "Chromium desktop with mobile viewport sizes only"
+  ]
+}

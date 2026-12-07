@@ -169,6 +169,10 @@ try {
   assert.equal(stored.status(), 200);
   assert.deepEqual(await stored.json(), saves[0], 'Confirmation reaches the fixture vault, not only local UI state.');
   noAI();
+  await page.getByRole('button', { name: 'Interview options', exact: true }).click();
+  await page.locator('.advanced-setup > summary').click();
+  await page.getByLabel('Interview stage', { exact: false }).selectOption('work_sample');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await button('Start interview').click();
   await page.locator('.voice-stage').waitFor();
   await page.locator('#answer').waitFor({ state: 'visible' });

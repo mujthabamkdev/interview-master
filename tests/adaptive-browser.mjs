@@ -160,6 +160,8 @@ try {
   await page.getByRole('button', { name: 'Start an interview', exact: true }).click();
   await page.getByRole('button', { name: 'Interview options', exact: true }).click();
   await page.getByRole('radio', { name: 'Strict mock', exact: false }).check();
+  await page.locator('.advanced-setup > summary').click();
+  await page.getByLabel('Interview stage', { exact: false }).selectOption('work_sample');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('button', { name: 'Start interview', exact: true }).click();
   await page.getByRole('heading', { name: 'Deterministic fixture: as a Platform engineer using Rust, PostgreSQL, how would you verify cancellation?', exact: true }).waitFor();
@@ -172,13 +174,15 @@ try {
   await page.locator('#answer').fill(secondAnswer);
   await page.getByRole('button', { name: 'Send typed answer', exact: true }).click();
   await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
-  await page.locator('.debrief-assessment').getByText('Answer feedback available', { exact: true }).waitFor();
-  assert.match(await page.locator('.debrief-assessment').innerText(), /do not share one anchored competency rubric/, 'Unrelated answers receive no aggregate score.');
+  await page.locator('app-round-report-visuals').getByText('No round score', { exact: true }).waitFor();
+  await page.locator('.report-disclosure').getByText('Assessment details', { exact: true }).click();
+  assert.match(await page.locator('.report-disclosure[open]').innerText(), /do not share one anchored competency rubric/, 'Unrelated answers receive no aggregate score.');
   assert.equal(await page.locator('.answer-feedback').count(), 2);
-  await page.locator('.answer-feedback').first().getByRole('heading', { name: /Question 1/ }).waitFor();
+  await page.locator('.report-transcript > summary').click();
+  await page.locator('.answer-feedback').first().getByRole('heading', { name: 'Deterministic fixture: as a Platform engineer using Rust, PostgreSQL, how would you verify cancellation?', exact: true }).waitFor();
   assert.equal(await page.locator('.answer-feedback').first().locator(':scope > summary').count(), 0, 'Per-question feedback is directly visible.');
   assert.equal(await page.locator('.answer-feedback').first().locator('.feedback-answer').innerText(), firstAnswer);
-  assert.ok((await page.locator('.answer-feedback').first().innerText()).includes('Exact saved answer'));
+  assert.equal(await page.locator('.answer-feedback').first().getByText('Answer 1 · 82/100', { exact: true }).count(), 1, 'Per-answer scoring remains attached to the exact saved answer.');
   await page.screenshot({ path: 'output/qa/adaptive-report-desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'View saved report', exact: true }).click();
   await page.locator('.transcript-card').waitFor();

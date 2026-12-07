@@ -5,6 +5,7 @@ export interface LiveCallState {
   muted: boolean;
   candidateSpeaking: boolean;
   interviewerSpeaking: boolean;
+  interviewerLevel: number;
   candidateCaption: string;
   finalCandidateCaption: string;
   interviewerCaption: string;
@@ -13,7 +14,7 @@ export interface LiveCallState {
 
 export const initialCallState = (): LiveCallState => ({
   phase: 'off', muted: false, candidateSpeaking: false, interviewerSpeaking: false,
-  candidateCaption: '', finalCandidateCaption: '', interviewerCaption: '', error: '',
+  interviewerLevel: 0, candidateCaption: '', finalCandidateCaption: '', interviewerCaption: '', error: '',
 });
 
 function isLiveVoiceEvent(value: unknown): value is LiveVoiceEvent {
@@ -65,7 +66,7 @@ export class LiveInterviewCall {
       if (!tracks.length) throw new Error('No microphone was found.');
       for (const track of tracks) track.addEventListener('ended', () => fail('The microphone disconnected. Reconnect or continue by typing.'), { once: true });
       this.timer = setTimeout(() => fail('The call took too long to connect. Reconnect or continue by typing.'), 35_000);
-      await Promise.all([resume, context.audioWorklet.addModule(new URL('live-voice-worklet.js?v=speech-vad-1', document.baseURI))]);
+      await Promise.all([resume, context.audioWorklet.addModule(new URL('live-voice-worklet.js?v=avatar-output-1', document.baseURI))]);
       if (!active()) return;
 
       const address = new URL(url, window.location.href);
@@ -109,6 +110,8 @@ export class LiveInterviewCall {
               socket.send(data);
             } else if (data.type === 'activity') {
               this.update({ candidateSpeaking: !this.state.muted && data.candidateSpeaking, interviewerSpeaking: data.interviewerSpeaking });
+            } else if (data.type === 'playback-level') {
+              this.update({ interviewerLevel: typeof data.level === 'number' && Number.isFinite(data.level) ? Math.min(1, Math.max(0, data.level)) : 0 });
             } else if (data.type === 'playback-overflow') {
               fail('The audio connection fell behind. Reconnect to continue.');
             }
@@ -156,6 +159,7 @@ export class LiveInterviewCall {
 
   private update(update: Partial<LiveCallState>): void {
     this.state = { ...this.state, ...update };
+    if (this.state.phase !== 'connected' || !this.state.interviewerSpeaking) this.state.interviewerLevel = 0;
     this.changed(this.state);
   }
 }

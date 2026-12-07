@@ -14,6 +14,8 @@ class InterviewAudio extends AudioWorkletProcessor {
     this.outputIsActive = false;
     this.candidateSpeaking = false;
     this.outputTail = 0;
+    this.levelSamples = 0;
+    this.lastOutputLevel = 0;
     this.port.onmessage = ({ data }) => {
       if (data instanceof ArrayBuffer) {
         if (this.candidateSpeaking) return;
@@ -76,6 +78,15 @@ class InterviewAudio extends AudioWorkletProcessor {
     if (outputEnergy / speaker.length > .009 ** 2) this.outputTail = sampleRate * .18;
     else this.outputTail = Math.max(0, this.outputTail - speaker.length);
     const interviewerSpeaking = this.outputTail > 0;
+    // Measure rendered PCM, never queued model audio. Bound UI updates to 25 Hz;
+    // send zero immediately when playback is cleared or runs dry.
+    this.levelSamples += speaker.length;
+    const outputLevel = Math.min(1, Math.sqrt(outputEnergy / speaker.length) * 5);
+    if (this.levelSamples >= sampleRate / 25 || (this.lastOutputLevel > 0 && outputLevel === 0)) {
+      this.levelSamples = 0;
+      this.lastOutputLevel = outputLevel;
+      this.port.postMessage({ type: 'playback-level', level: outputLevel });
+    }
     if (candidateSpeaking !== this.inputIsActive || interviewerSpeaking !== this.outputIsActive) {
       this.inputIsActive = candidateSpeaking;
       this.outputIsActive = interviewerSpeaking;

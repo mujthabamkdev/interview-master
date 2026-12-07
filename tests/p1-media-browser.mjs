@@ -381,11 +381,12 @@ try {
     'The withdrawn clip remains cleared through debrief.');
   assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true,
     'Round completion releases all microphone tracks.');
+  await page.locator('.report-transcript > summary').click();
   await page.locator('.answer-feedback').first().waitFor();
   await page.getByText(/Answer received at .* on the interview clock/).first().waitFor();
-  await page.getByText(/Approximate detected speech span .* on the interview clock/).first().waitFor();
-  await page.getByText(/This score relies on a locally transcribed answer.*Transcript accuracy is not measured/i).first().waitFor();
-  await page.getByText(/Saved reports contain transcripts only/).first().waitFor();
+  await page.getByText(/Detected speech: approximately .* on the interview clock; not word-level alignment\./).first().waitFor();
+  await page.getByText(/Scored from local transcription; accuracy is unmeasured\..*Corrections invalidate this assessment\./i).first().waitFor();
+  await page.getByText(/Transcripts only\. Opted-in audio stays in this round’s tab playback panel until cleared; video is never retained\./).first().waitFor();
   assert.deepEqual(outside, [], 'Browser requests stayed within the loopback fixture.');
   assert.deepEqual(errors, [], 'No browser runtime errors occurred.');
   console.log('P1 media Chrome fixture passed: consent-gated source measurements, foreground timing, explicit practice report override, consent deletion, saved work-sample revision and interviewer continuation, opt-in playback and withdrawal, automatic voice turns, and speech-span debrief.');

@@ -146,6 +146,10 @@ try {
   const openInterview = async () => {
     returnHashBeforeInterview = await routeToken();
     await button('Start an interview').click();
+    await page.getByRole('button', { name: 'Interview options', exact: true }).click();
+    await page.locator('.advanced-setup > summary').click();
+    await page.getByLabel('Interview stage', { exact: false }).selectOption('work_sample');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await button('Start interview').click();
     await playbackStarted();
     assert.equal(await page.locator('#answer').count(), 0,
@@ -266,6 +270,10 @@ try {
   // Permission denial and device loss both expose a recoverable error and release capture.
   await page.evaluate(() => { window.mediaFixture.microphoneDenied = true; });
   await button('Start an interview').click();
+  await page.getByRole('button', { name: 'Interview options', exact: true }).click();
+  await page.locator('.advanced-setup > summary').click();
+  await page.getByLabel('Interview stage', { exact: false }).selectOption('work_sample');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await button('Start interview').click();
   await page.locator('#answer').waitFor();
   await page.locator('.speech-error[role="alert"]').waitFor();
