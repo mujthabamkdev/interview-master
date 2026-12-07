@@ -27,11 +27,12 @@
   "localDownload": "Actual explicit UI download completed; managed runtime cloud-disabled. A later setup reused the installed model without downloading again.",
   "nativeChrome": "Real local generated opening and typed synthetic answer-dependent follow-up; microphone and speaker acceptance excluded.",
   "localSetupCheckpoint": "cae1526",
-  "mainIntegration": "a1c86de latest merged UI must be used for final regression; earlier fixture results do not prove integrated source.",
+  "mainIntegration": "Integrated through e0175d056d5b4660f2a8502a1f645b3d8ed01999; final verified source bc4eb9fa1d2162bbf466cb06479f767ad9cfb8a5. Automated local checks pass; physical, hosted and model-quality acceptance remain open.",
   "billing": "No provider plan, payment, account tier or cloud resource changed. Deepgram live synthesis not exercised; key and verified no-charge entitlement not supplied.",
   "openGates": [
     "physical two-answer conversational acceptance",
     "hosted exact frontend/API revision and full release journey",
     "local interview-model quality acceptance"
-  ]
+  ],
+  "integratedRegressionEvidence": "output/mc04-11/continuation-release-final/evidence.json"
 }
