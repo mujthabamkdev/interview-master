@@ -1,3 +1,4 @@
+import {catalogExposuresSchema,registerCatalogExposureRoutes} from './question-exposure.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -6,6 +7,8 @@ import { curriculum } from '../shared/curriculum.js';
 import type { Interview, LearningTask, Profile } from '../shared/types.js';
 import type { RecallCheck } from './diagnostics.js';
 import { goalFingerprint } from './learner-identity.js';
+import { targetReferenceSchema } from '../shared/target-packets.js';
+import { resolvePacket, packetReference } from './target-packets.js';
 import { companyProcessGuides, rolePacks, selectRolePacks } from '../shared/role-packs.js';
 import { appendLearnerObservation, rebuildLearnerState } from './learner-evidence.js';
 
@@ -53,7 +56,7 @@ const supportedStoryCompetencies = new Set(rolePacks.flatMap(pack=>pack.competen
 const storyInput = z.object({ id: bounded(100).optional(), title: bounded(200).min(1), situation: bounded(1500).min(1), task: bounded(1500).optional().default(''), action: bounded(2000).min(1), ownership: bounded(1000).min(1), tradeoffs: bounded(1500), outcome: bounded(1500).optional(), competencies: z.array(bounded(100).min(1)).min(1).max(8).refine(ids=>new Set(ids).size===ids.length&&ids.every(id=>supportedStoryCompetencies.has(id)),{message:'Story competencies must be unique supported competency IDs.'}), sourceQuote: bounded(8000).min(1), confirmed: z.boolean(), useInPractice: z.boolean().optional().default(false) }).strict();
 const storyFacts = (story: Pick<z.infer<typeof storyInput>,'situation'|'task'|'action'|'ownership'|'tradeoffs'|'outcome'|'sourceQuote'>) => [story.situation,story.task,story.action,story.ownership,story.tradeoffs,story.outcome].every(value=>!value||story.sourceQuote.includes(value));
 const missingOutcomePrompt='What outcome did you actually observe? It is fine to say it was not measured.';
-const storySchema = storyInput.extend({ id: bounded(100).min(1), updatedAt: bounded(80), missing: z.array(bounded(100)).max(5) }).superRefine((story,ctx)=>{
+const storySchema = storyInput.extend({ targetReference:targetReferenceSchema.optional(), id: bounded(100).min(1), updatedAt: bounded(80), missing: z.array(bounded(100)).max(5) }).superRefine((story,ctx)=>{
   if(!storyFacts(story))ctx.addIssue({code:z.ZodIssueCode.custom,path:['sourceQuote'],message:'Story facts must appear in the candidate source statement.'});
   const expectedMissing=story.outcome?.trim()?[]:[missingOutcomePrompt];
   if(JSON.stringify(story.missing)!==JSON.stringify(expectedMissing))ctx.addIssue({code:z.ZodIssueCode.custom,path:['missing'],message:'Missing-outcome prompts must match the saved outcome.'});
@@ -84,9 +87,9 @@ function validateOutcomeReference(store: VaultStore, owner: string, input: z.inf
 }
 const consentSchema = z.object({ enabled: z.boolean(), updatedAt: bounded(80), purpose: z.literal('learning-outcomes-v1') });
 const correctionSchema = z.object({ id: bounded(100), interviewId: bounded(100), turnId: bounded(100), text: bounded(18000), updatedAt: bounded(80), invalidatesAssessment: z.literal(true) });
-export const practiceStateSchema = z.object({ artifacts: z.array(artifactSchema).max(2000), stories: z.array(storySchema).max(200), delivery: z.array(deliverySchema).max(1000), outcomes: z.array(outcomeSchema).max(10000), corrections: z.array(correctionSchema).max(2000), consent: consentSchema.optional() }).strict();
+export const practiceStateSchema = z.object({ catalogExposures:catalogExposuresSchema.default([]), artifacts: z.array(artifactSchema).max(2000), stories: z.array(storySchema).max(200), delivery: z.array(deliverySchema).max(1000), outcomes: z.array(outcomeSchema).max(10000), corrections: z.array(correctionSchema).max(2000), consent: consentSchema.optional() }).strict();
 export type PracticeState = z.infer<typeof practiceStateSchema>;
-const collections = { artifacts:'artifacts', stories:'stories', delivery:'delivery', outcomes:'outcomes', corrections:'corrections' } as const;
+const collections = { catalogExposures:'catalog-exposures', artifacts:'artifacts', stories:'stories', delivery:'delivery', outcomes:'outcomes', corrections:'corrections' } as const;
 type SourceMeasurement = {
   id: string; sessionId: string; turnId?: string; sourceKind: 'interview'|'recall-check';
   purpose: 'interview'|'diagnostic'|'retrieval'|'practice'; at: string; competencyId: string; itemId: string;
@@ -144,7 +147,7 @@ export function exportPracticeState(store: VaultStore, owner: string): PracticeS
 }
 export function importPracticeState(store: VaultStore, owner: string, raw: unknown): void {
   const incoming = practiceStateSchema.parse(raw);
-  const merged=Object.fromEntries(Object.entries(collections).map(([field,kind])=>[field,[...new Map([...store.list<{id:string}>(owner,kind),...incoming[field as keyof typeof collections]].map(item=>[item.id,item])).values()]]));
+  const merged=Object.fromEntries(Object.entries(collections).map(([field,kind])=>[field,[...new Map([...store.list<{id:string}>(owner,kind),...(incoming[field as keyof typeof collections]??[])].map(item=>[item.id,item])).values()]]));
   const state=practiceStateSchema.parse({...merged,consent:incoming.consent});
   for (const [field,kind] of Object.entries(collections)) for (const record of state[field as keyof typeof collections]) store.put(owner,kind,record.id,record);
   // Research consent must be given again after restore. Data remains exportable/deletable.
@@ -190,8 +193,11 @@ function deliveryFor(interview: Interview, corrections: z.infer<typeof correctio
   return deliverySchema.parse({id:`delivery-${hash([interview.id,interview.updatedAt,corrections]).slice(0,48)}`,interviewId:interview.id,createdAt:new Date().toISOString(),methodVersion:'observable-delivery-v1',suggestions:suggestions.slice(0,8),note:'Optional transcript structure coaching. Transcription may be inaccurate; corrections invalidate prior assessment for the corrected turn. Audio timing, interruptions, accent, emotion, honesty, personality, disability and camera use are not inferred or graded. No universal speaking-rate target is used.'});
 }
 export async function registerPracticeRoutes(app: FastifyInstance, store: VaultStore) {
+  registerCatalogExposureRoutes(app,store);
+  const sameTarget=(left:z.infer<typeof targetReferenceSchema>,right:z.infer<typeof targetReferenceSchema>)=>left.id===right.id&&left.version===right.version&&left.contentHash===right.contentHash;
+  const practiceTarget=(owner:string,raw:unknown)=>{const {targetPacketId,expectedVersion}=z.object({targetPacketId:z.uuid().optional(),expectedVersion:z.coerce.number().int().positive().optional()}).parse(raw);if(Boolean(targetPacketId)!==Boolean(expectedVersion))throw Object.assign(new Error('Choose a target and its reviewed revision together.'),{statusCode:400});if(!targetPacketId)return undefined;const profile=store.get<Profile>(owner,'profile','main');if(!profile)throw Object.assign(new Error('Profile not found.'),{statusCode:404});return packetReference(resolvePacket(store,owner,targetPacketId,expectedVersion!,profile,'adaptive').snapshot);};
   app.get('/api/role-packs', async request => ({ packs:rolePacks, selected:selectRolePacks(store.get(request.ownerId,'profile','main')), companyProcessGuides, note:'Original discussion prompts and rubrics. Linked sources ground lessons; they are not copied question banks. Only explicitly listed exercises have executable environments.' }));
-  app.get('/api/practice',async request=>({...exportPracticeState(store,request.ownerId),browserTestVersions:browserTestVersions()}));
+  app.get('/api/practice',async request=>{const state=exportPracticeState(store,request.ownerId),target=practiceTarget(request.ownerId,request.query);return {...state,...(target?{stories:state.stories.filter(story=>!story.targetReference||sameTarget(story.targetReference,target)),targetReference:target}:{}),browserTestVersions:browserTestVersions()};});
   app.get('/api/practice/measurements',async request=>{
     if(!store.get<z.infer<typeof consentSchema>>(request.ownerId,'outcome-consent','main')?.enabled)throw Object.assign(new Error('Choose learning-outcome collection before viewing source-linked measurements.'),{statusCode:409});
     return {version:'source-measurements-v1',source:'owner-scoped-saved-assessments',studyEvidence:false,note:'These rows are source-linked assessment records, not validated learning outcomes or study evidence. Assistance remains visible; assisted or unassessed work does not establish independent ability.',rows:sourceMeasurements(store,request.ownerId)};
@@ -206,19 +212,22 @@ export async function registerPracticeRoutes(app: FastifyInstance, store: VaultS
     return recordArtifactCheck(store,request.ownerId,(request.params as {id:string}).id,{...input,environment:'browser-reported'});
   });
   app.put('/api/practice/stories',async request=>{
-    const input=storyInput.parse(request.body),id=input.id??`story-${hash([input.title,input.situation]).slice(0,48)}`;
-    const before=store.get(request.ownerId,'stories',id);
+    const {targetPacketId,expectedVersion,...input}=storyInput.extend({targetPacketId:z.uuid().nullable().optional(),expectedVersion:z.number().int().positive().optional()}).parse(request.body),id=input.id??`story-${hash([input.title,input.situation]).slice(0,48)}`;
+    const before=store.get<z.infer<typeof storySchema>>(request.ownerId,'stories',id);
+    if(Boolean(targetPacketId)!==Boolean(expectedVersion))throw Object.assign(new Error('Choose a target and its reviewed revision together.'),{statusCode:400});
+    const targetReference=targetPacketId?practiceTarget(request.ownerId,{targetPacketId,expectedVersion}):targetPacketId===null?undefined:before?.targetReference;
     if(!before&&store.list(request.ownerId,'stories').length>=200)throw Object.assign(new Error('Story limit reached.'),{statusCode:409});
     // Every factual field must be grounded in the candidate's reviewable original statement.
     if(!storyFacts(input))throw Object.assign(new Error('Include the exact factual fields in your source statement before confirming this story.'),{statusCode:400});
     const missing=input.outcome?.trim()?[]:[missingOutcomePrompt];
-    return store.put(request.ownerId,'stories',id,{...input,id,missing,updatedAt:new Date().toISOString()});
+    return store.put(request.ownerId,'stories',id,{...input,id,missing,targetReference,updatedAt:new Date().toISOString()});
   });
   app.delete('/api/practice/stories/:id',async request=>{store.delete(request.ownerId,'stories',(request.params as {id:string}).id);return {ok:true};});
   app.get('/api/practice/stories/:id/prompts',async request=>{
     const story=store.get<z.infer<typeof storySchema>>(request.ownerId,'stories',(request.params as {id:string}).id);
     if(!story?.confirmed||!story.useInPractice)throw Object.assign(new Error('Confirm this story and opt in to practice use before rehearsal.'),{statusCode:409});
-    return {storyId:story.id,competencies:story.competencies,prompts:['Describe a decision you made under uncertainty.','Tell me about a trade-off you would reconsider today.','Describe a time your contribution changed a team outcome.'],followups:[`In “${story.title}”, what did you personally do and what did others own?`,...story.missing,'What would you change if the time or reliability constraint changed?'],note:'Recall the real event aloud. These are prompts, not a script or invented achievement.'};
+    const target=practiceTarget(request.ownerId,request.query);if(target&&story.targetReference&&!sameTarget(story.targetReference,target))throw Object.assign(new Error('This story belongs to a different target revision. Review its context before reuse.'),{statusCode:409});
+    return {storyId:story.id,targetReference:story.targetReference,competencies:story.competencies,prompts:['Describe a decision you made under uncertainty.','Tell me about a trade-off you would reconsider today.','Describe a time your contribution changed a team outcome.'],followups:[`In “${story.title}”, what did you personally do and what did others own?`,...story.missing,'What would you change if the time or reliability constraint changed?'],note:'Recall the real event aloud. These are prompts, not a script or invented achievement.'};
   });
   app.post('/api/practice/delivery',async request=>{
     const {interviewId}=z.object({interviewId:bounded(100).min(1)}).strict().parse(request.body),interview=store.get<Interview>(request.ownerId,'interviews',interviewId);

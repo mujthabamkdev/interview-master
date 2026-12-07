@@ -24,7 +24,14 @@
   </section>
   <section class="answer-chart" *ngIf="report.answers.length" aria-label="Saved answer results">
     <h3>Answer by answer</h3>
-    <ol><li *ngFor="let item of report.answers"><span class="answer-number">{{ item.number }}</span><div class="answer-result"><span>{{ item.label }}</span><svg *ngIf="item.score !== undefined" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="4" rx="2" class="bar-track"/><rect [attr.width]="item.score" height="4" rx="2" class="bar-value"/></svg></div></li></ol>
+    <ol><li *ngFor="let item of report.answers"><button type="button" [attr.aria-label]="item.accessibleName" [attr.aria-pressed]="selectedTurnId === item.turnId" (click)="answerSelected.emit(item.turnId)"><span class="answer-number">{{ item.number }}</span><div class="answer-result"><strong class="question-excerpt">{{ item.questionExcerpt || 'Question unavailable' }}</strong><span>{{ item.label }}</span><svg *ngIf="item.score !== undefined" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="4" rx="2" class="bar-track"/><rect [attr.width]="item.score" height="4" rx="2" class="bar-value"/></svg></div></button></li></ol>
+  </section>
+  <p class="note">Scores use the saved rubric. Aggregation weights are not available in this report; no new average is calculated. Missing or unsupported dimensions are excluded.</p>
+  <section class="retry-comparison" *ngIf="retryComparison as comparison" aria-label="Original and revised answer evidence">
+    <h3>Original → revised attempt</h3>
+    <p>Original · {{ comparison.originalOutcome }}</p><blockquote *ngIf="comparison.originalQuote">{{ comparison.originalQuote }}</blockquote>
+    <p>Revised · {{ comparison.revisedOutcome }}</p><blockquote *ngIf="comparison.revisedQuote">{{ comparison.revisedQuote }}</blockquote>
+    <p class="note">{{ comparison.reason }}</p><p class="note">Help: {{ comparison.assistance }} · Exposure: {{ comparison.exposure }}. A coached or repeated answer does not establish independent mastery.</p>
   </section>
   <p class="note">Coaching feedback only; not a hiring prediction or proof of lasting mastery.</p>
 </section>

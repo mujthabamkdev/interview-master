@@ -342,3 +342,48 @@ test('failed call retains unacknowledged audio for explicit retry and discard cl
     assert.equal(f.call.hasUnsentAudio, false);
   } finally { f.restore(); }
 });
+
+test('full interviewer utterance survives long captions and reconnect snapshots without replay duplication', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture();
+  try {
+    await f.call.start('/api/interviews/synthetic/live-voice', 'fixture-token');
+    const first = f.sockets[0]!; first.ready();
+    const beginning = 'Beginning: ' + 'Explain your reasoning. '.repeat(40);
+    const ending = ' Finally, describe the outcome?';
+    const caption = (sequence: number, text: string, extra = {}) => ({ type: 'caption', text, eventId: `event-${sequence}`, callId: first.callId, turnId: 'turn-1', sequence, speakerId: 'interviewer', startMs: 0, endMs: 80, utteranceStartMs: 0, ...extra });
+    first.message(caption(1, beginning));
+    t.mock.timers.tick(2000);
+    first.message(caption(2, ending));
+    first.message(caption(2, ending));
+    assert.equal(f.state.fullInterviewerCaption, beginning + ending);
+    assert.equal(f.state.interviewerCaption, (beginning + ending).slice(-600));
+    first.onclose!(); t.mock.timers.tick(250);
+    const resumed = f.sockets[1]!; resumed.ready(0, true);
+    assert.equal(f.state.fullInterviewerCaption, beginning + ending, 'question remains readable during reconnect');
+    resumed.message(caption(3, beginning + ending, { snapshot: true }));
+    resumed.message(caption(4, ' More detail?'));
+    assert.equal(f.state.fullInterviewerCaption, beginning + ending + ' More detail?');
+    resumed.message(caption(5, 'Next utterance.', { utteranceStartMs: 4000, startMs: 4000, endMs: 4080 }));
+    assert.equal(f.state.fullInterviewerCaption, 'Next utterance.');
+    resumed.message(caption(6, 'Next turn.', { turnId: 'turn-2' }));
+    assert.equal(f.state.fullInterviewerCaption, 'Next turn.');
+    assert.equal(f.state.interviewerTurnId, 'turn-2');
+    f.call.stop();
+    assert.equal(f.state.fullInterviewerCaption, '');
+  } finally { f.restore(); }
+});
+
+test('thinking controls expose pending acknowledgement and ignore duplicate clicks', async () => {
+  const f = fixture();
+  try {
+    await f.call.start('/api/interviews/synthetic/live-voice', 'fixture-token');
+    const socket = f.sockets[0]!; socket.ready();
+    f.call.toggleThinkingTime(); f.call.toggleThinkingTime();
+    assert.equal(f.state.controlPending, true);
+    assert.equal(socket.sent.filter(value => typeof value === 'string').length, 1);
+    socket.message({ type: 'state', phase: 'holding', eventId: 'event-1', callId: socket.callId, turnId: 'turn-1', sequence: 1, speakerId: 'interviewer' });
+    assert.equal(f.state.controlPending, false);
+    assert.equal(f.state.conversationPhase, 'holding');
+  } finally { f.restore(); }
+});

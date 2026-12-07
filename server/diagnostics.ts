@@ -1,3 +1,4 @@
+import {catalogExposedQuestions,catalogQuestionViewed} from './question-exposure.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -52,7 +53,7 @@ function makeCheck(store:VaultStore,owner:string,profile:Profile,competency:Comp
  const checks=store.list<RecallCheck>(owner,'recall-checks').filter(check=>check.competencyId===competency.id&&check.difficultyId===currentDifficulty), fingerprint=goalFingerprint(profile);
  if(store.list(owner,'recall-checks').length>=5000)throw Object.assign(new Error('Recall-check limit reached. Export or delete old practice data.'),{statusCode:409});
  const previouslyExposed=new Set(checks.map(check=>check.itemId));
- const exposedQuestions=new Set([...store.list<RecallCheck>(owner,'recall-checks').map(check=>canonicalQuestion(check.question)),...store.list<Interview>(owner,'interviews').flatMap(session=>session.turns.map(turn=>canonicalQuestion(turn.question)))]);
+ const exposedQuestions=new Set([...catalogExposedQuestions(store,owner),...store.list<RecallCheck>(owner,'recall-checks').map(check=>canonicalQuestion(check.question)),...store.list<Interview>(owner,'interviews').flatMap(session=>session.turns.map(turn=>canonicalQuestion(turn.question)))]);
  const unseen=competency.questionPrompts.map((_,i)=>i).filter(i=>!previouslyExposed.has(itemId(competency,i))&&!exposedQuestions.has(canonicalQuestion(competency.questionPrompts[i]!)));
  const level=experienceLevel(profile);
  const selected=unseen.length
@@ -270,6 +271,7 @@ export async function registerDiagnosticRoutes(app:FastifyInstance,store:VaultSt
    if(input.assistance!==check.assistance||input.transcriptionQuality!=='clear')return reply.code(409).send({error:'Keep the review’s saved assistance and source provenance. Save a new revision to change the work.'});
   }
   if(active.has(key))return reply.code(409).send({error:'This answer is still being evaluated.'});
+  if(check.status!=='assessed'&&catalogQuestionViewed(store,owner,check.question)){check={...check,exposure:'repeated-item'};store.put(owner,'recall-checks',id,check);}
    if(check.requiresIndependent&&(input.assistance!=='none'||check.revealedAt||check.exposure!=='unseen-bank-item'))return reply.code(409).send({error:'This transfer check must be answered independently without hints or a revealed solution.'});
   if(check.goalFingerprint!==goalFingerprint(profile))return reply.code(409).send({error:'Your target changed. Start a new check; your earlier work remains saved.'});
   if(Date.parse(check.notBeforeAt)>Date.now())return reply.code(409).send({error:`This delayed check is scheduled for ${check.notBeforeAt}. You can practice with help separately meanwhile.`});
@@ -299,7 +301,7 @@ export async function registerDiagnosticRoutes(app:FastifyInstance,store:VaultSt
    const current=store.get<RecallCheck>(owner,'recall-checks',id);
    if(current?.answer!==input.answer||current.status!=='pending')return reply.code(409).send({error:'The answer changed during evaluation. No stale assessment was applied.'});
    const evaluator=z.object({evaluator:z.string().trim().min(1).max(200),modelVersion:z.string().trim().min(1).max(200)}).strict().safeParse(result.evaluator);
-   let updated:RecallCheck={...check,assessment:evaluated,status:evaluated.status,evaluator:evaluator.success?evaluator.data.evaluator:'unresolved-evaluator',modelVersion:evaluator.success?evaluator.data.modelVersion:'unresolved-default'};
+   let updated:RecallCheck={...check,...(catalogQuestionViewed(store,owner,check.question)?{exposure:'repeated-item' as const}:{}),assessment:evaluated,status:evaluated.status,evaluator:evaluator.success?evaluator.data.evaluator:'unresolved-evaluator',modelVersion:evaluator.success?evaluator.data.modelVersion:'unresolved-default'};
    updated.nextReviewAt=reviewDate(updated,check.previousCheckId?store.get(owner,'recall-checks',check.previousCheckId):undefined,profile,new Date());
    updated=persistCheckEvidence(store,owner,profile,updated);
    const retargeted=updated.status==='assessed'&&(updateAssessedPracticeTask(store,owner,updated)||retargetCorrectedPracticeTask(store,owner,check,updated));
