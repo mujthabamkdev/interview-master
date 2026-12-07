@@ -34,10 +34,6 @@
 .page h3 { font-size: 18px; font-weight: 600; letter-spacing: -.15px; }
 .page-heading { margin-bottom: 22px; min-height: 32px; }
 .app-shell .button { min-height: 40px; padding: 10px 16px; border-radius: 7px; font-size: 16px; font-weight: 500; line-height: 1.45; box-shadow: none; }
-.app-shell .button.primary { color: #fff; background: var(--accent); }
-.app-shell .button.primary:hover { background: var(--accent-hover); }
-.app-shell .button.secondary { color: var(--accent-ink, var(--accent)); background: #eef5ff; border: 1px solid #e4eeff; }
-.app-shell .button.secondary:hover { background: #e2eeff; border-color: #cdddF6; }
 .app-shell .text-link { font-size: 16px; font-weight: 500; }
 .app-shell :is(input, select, textarea) { font-size: 17px; border-color: #e5e8ef; background: #fafbfd; border-radius: 7px; }
 .app-shell :is(input, select) { min-height: 42px; padding: 10px 12px; }

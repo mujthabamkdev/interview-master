@@ -3,7 +3,7 @@ export type RoundType = 'project' | 'technical' | 'coding' | 'writing' | 'design
 export interface Profile {
   name: string; role: string; experience: string; employer: string; location?: string; stack: string[]; markets: string[];
   goal: string; targetDate: string; weeklyHours: number; gaps: string[]; projects: string[];
-  language?: string; accommodations?: string; interviewStages?: string[]; dailyMinutes?: number; studyDays?: number[];
+  language?: string; timeZone?: string; accommodations?: string; interviewStages?: string[]; dailyMinutes?: number; studyDays?: number[];
   confirmed: boolean; company?: string; companyType?: 'mnc'|'startup'|'product'|'bank'; jobDescription?: string; resumeText?: string; resumeName?: string;
 }
 export interface AssessmentDimensionScore {
@@ -39,7 +39,7 @@ export interface PostCallReview {
  groups:{id:string;mainTurnId:string;candidateTurnIds:string[];excluded:{turnId:string;reason:string}[];status:'not_assessed'|'assessed';reason?:string}[];
  error?:string;startedAt?:string;completedAt?:string;
 }
-export interface Interview { targetPacket?: import('./target-packets.js').TargetPacketSnapshot; textDrill?:{questionCount:number;targetVersion:string;sourceSessionId?:string;competencyId?:string;difficultyId?:string};
+export interface Interview { practiceLanguage?:{locale:string;coverageVersion:'english-practice-v1'}; targetPacket?: import('./target-packets.js').TargetPacketSnapshot; textDrill?:{questionCount:number;targetVersion:string;sourceSessionId?:string;competencyId?:string;difficultyId?:string};
   id: string; provider: ProviderId; model?: string; round: RoundType; mode: 'learn' | 'exam';
   postCallReview?:PostCallReview; transcriptSaved?:boolean; recordingAvailability?:'unavailable'|'ready';
   liveVoice?: boolean;

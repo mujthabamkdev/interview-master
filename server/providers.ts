@@ -1,3 +1,4 @@
+import { practiceLanguagePreflight, PRACTICE_LANGUAGE_PROMPT } from '../shared/practice-language.js';
 import { artifactCheckFreshness } from './practice.js';
 import { spawn } from 'node:child_process';
 import { constants } from 'node:fs';
@@ -6,7 +7,7 @@ import { homedir, tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { z } from 'zod';
-import { selectRolePacks } from '../shared/role-packs.js';
+import { selectRolePacks } from './role-packs.js';
 import { assessmentDimensionScoresSchema, normalizeAnchoredAssessment } from '../shared/assessment.js';
 import { interviewerPersona, type InterviewHistoryItem } from './interviewer-context.js';
 import type { Assessment, Interview, LearningTask, ModelResult, Profile, ProviderId, ProviderStatus, RoundType, Turn, TeachingAction, PlanDecision, LearnerMemory, InterviewerSettings } from '../shared/types.js';
@@ -21,7 +22,7 @@ export interface GenerateTurnInput {
   panelHandoff?: string;
   timing?: { durationMinutes: number; elapsedSeconds: number };
   workSample?: Interview['workSample'];
-  assessmentContext?: {purpose:string;competencyId:string;rubric:unknown;assistance:string};
+  assessmentContext?: {purpose:string;competencyId:string;rubric:unknown;assistance:string;itemContract?:import('../shared/question-item-contract.js').QuestionItemContract};
   learnerMemory?: LearnerMemory;
   recentHistory?: InterviewHistoryItem[]; signal?: AbortSignal;
 }
@@ -314,6 +315,8 @@ function compactMemory(memory:LearnerMemory|undefined):boolean {
  return false;
 }
 function promptFor(input: GenerateTurnInput): string {
+  const language = practiceLanguagePreflight(input.profile?.language);
+  if (!language.supported) throw new ProviderError('INVALID_REQUEST', language.message);
   if (!input.profile?.confirmed) throw new ProviderError('PROFILE_REQUIRED', 'Confirm your profile before starting an interview.');
   if (input.model && !modelPattern.test(input.model)) throw new ProviderError('INVALID_MODEL', 'Use a model identifier containing letters, numbers, dots, colons, slashes, hashes, underscores, or hyphens.');
   if (!['learn', 'exam'].includes(input.mode) || !['project', 'technical', 'coding', 'writing', 'design', 'behavioral', 'hr'].includes(input.round)) throw new ProviderError('INVALID_REQUEST', 'The interview mode or round is invalid.');
@@ -880,7 +883,7 @@ export async function getProviderStatuses(): Promise<ProviderStatus[]> {
 
 let activeRequests = 0;
 export async function generateTurn(input: GenerateTurnInput): Promise<ModelResult> {
-  const prompt = promptFor(input);
+  const prompt = PRACTICE_LANGUAGE_PROMPT + '\n' + promptFor(input);
   const parsed = await invokeJson(input, prompt, schema, 'interview');
   if(input.textDrill && parsed.value && typeof parsed.value==='object'){const value=parsed.value as Record<string,unknown>;if(input.textDrill.questionNumber<input.textDrill.questionCount && typeof value.question==='string' && value.question.trim()){value.done=false;if(value.interviewerAction==='finish')value.interviewerAction='ask';}}
   const result = validateResult(parsed.value, input.turns.at(-1)?.answer, input.turns.length === 0, input.assessmentContext?.rubric);
@@ -890,7 +893,7 @@ export async function generateTurn(input: GenerateTurnInput): Promise<ModelResul
 }
 
 export async function generateCoaching(input: CoachingInput): Promise<CoachingResult> {
-  const prompt = coachingPromptFor(input);
+  const prompt = PRACTICE_LANGUAGE_PROMPT + '\n' + coachingPromptFor(input);
   const parsed = await invokeJson(input, prompt, coachingSchema, 'coaching');
   return validateCoachingResult(parsed.value, input);
 }
@@ -900,6 +903,7 @@ export async function generateInterviewRecap(input: {
 }) {
   if (process.env.GEMINI_API_KEY) throw new ProviderError('INVALID_PROVIDER_CONFIG', 'Quick feedback requires the Antigravity subscription sign-in.');
   const prompt = [
+    PRACTICE_LANGUAGE_PROMPT,
     'You are the post-interview reviewer. Your only job is to turn saved answers into short, evidence-based practice feedback. You do not conduct the interview, use tools, or issue a score.',
     'Pick one substantive question with a clear takeaway. Return JSON with a recap containing its supplied turnId, a short verbatim quote from that answer, one thing done well (strength), one actionable gap, and an example of a stronger answer in at most two short sentences. Use simple language.',
     'Use an empty string for unsupported strengths or gaps. If a turn is excerpted, do not infer what was omitted. Do not treat likely caption errors, hesitations, or accent as knowledge gaps. For personal questions, show a structure with placeholders instead of inventing accomplishments. Do not claim there is only one valid answer. If you are unsure the example is correct or the transcript is too unclear, return {"recap":null}.',

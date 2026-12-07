@@ -3754,26 +3754,6 @@ h1, .page-heading h1 {
   text-align: center;
 }
 
-.button.primary {
-  background: var(--accent);
-  color: var(--surface);
-}
-
-.button.primary:hover {
-  background: var(--accent-hover);
-}
-
-.button.secondary {
-  color: var(--ink);
-  background: var(--surface);
-  border-color: var(--border);
-}
-
-.button.secondary:hover {
-  background: var(--surface-soft);
-  border-color: var(--muted);
-}
-
 .text-link {
   min-height: 44px;
   color: var(--accent-ink, var(--accent));

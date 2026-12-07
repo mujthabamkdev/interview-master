@@ -1,4 +1,6 @@
-/* Shared action hierarchy. Keep card, navigation and live-call layouts intact. */
+/* Owns shared action geometry, primary/secondary palette and interaction states.
+   Earlier themes own page layout; do not reintroduce generic action overrides there.
+   Migration boundary and preservation fixture: docs/style-ownership.md. */
 :host {
   --button-radius: 10px;
   --button-border: #b4b0c0;

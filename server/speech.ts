@@ -1,3 +1,4 @@
+import { practiceLanguagePreflight } from '../shared/practice-language.js';
 import type { FastifyInstance } from 'fastify';
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
@@ -17,7 +18,7 @@ const FFMPEG_TIMEOUT_MS = 20_000;
 const WHISPER_TIMEOUT_MS = 90_000;
 const PIPER_TIMEOUT_MS = 15_000;
 const SPEECH_WAV_LIMIT = 12 * 1024 * 1024;
-const synthesisInput = z.object({ text: z.string().trim().min(1).max(3000), voiceId: z.string().min(1).max(64).optional() });
+const synthesisInput = z.object({ language: z.unknown().optional(), text: z.string().trim().min(1).max(3000), voiceId: z.string().min(1).max(64).optional() });
 const AUDIO_KILL_GRACE_MS = 400;
 let transcribing = false;
 
@@ -252,6 +253,8 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
   app.post('/api/speech/synthesize', { bodyLimit: 32 * 1024 }, async (request, reply) => {
     const parsed = synthesisInput.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Voice playback requires 1 to 3000 characters of text.' });
+    const language = practiceLanguagePreflight(parsed.data.language);
+    if (!language.supported) return reply.code(400).send({ error: language.message, code: 'UNSUPPORTED_PRACTICE_LANGUAGE', coverage: language });
     if (parsed.data.voiceId && !PIPER_VOICES.some(voice => voice.id === parsed.data.voiceId)) return reply.code(400).send({ error: 'Unknown character voice.' });
     if (synthesizing) return reply.code(409).send({ error: 'The local voice is busy.' });
     synthesizing = true;
@@ -286,7 +289,9 @@ export async function registerSpeechRoutes(app: FastifyInstance, statusFor: type
     }
   });
   app.post('/api/speech/transcribe', async (request, reply) => {
-    const parsed = z.object({ base64: z.string().min(1).max(7 * 1024 * 1024) }).parse(request.body);
+    const parsed = z.object({ language: z.unknown().optional(), base64: z.string().min(1).max(7 * 1024 * 1024) }).parse(request.body);
+    const language = practiceLanguagePreflight(parsed.language);
+    if (!language.supported) return reply.code(400).send({ error: language.message, code: 'UNSUPPORTED_PRACTICE_LANGUAGE', coverage: language });
     if (!/^[A-Za-z\d+/]*={0,2}$/.test(parsed.base64)) return reply.code(400).send({ error: 'Invalid audio encoding.' });
     const buffer = Buffer.from(parsed.base64, 'base64');
     if (buffer.length > 5 * 1024 * 1024) return reply.code(413).send({ error: 'Keep dictation under 5 MB (about one minute).' });
