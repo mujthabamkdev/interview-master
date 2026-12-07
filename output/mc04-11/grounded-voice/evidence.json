@@ -88,7 +88,16 @@
     "output/qa/mc04-11/grounded-voice/held-audio-build.log": "0accf9dd8ded924fc984f148bade3dcbc455c12dccd52ffce0c7b5fb53158b4b",
     "output/qa/mc04-11/guided-browser/held-audio/evidence.json": "613bebf1050cdb2a838ee3aef34b4184839c40aa0513930776981db4c40fa20f",
     "output/qa/mc04-11/guided-browser/held-audio/browser.log": "4a5de5f87824c3504697d87c586ba76dc2903dc42e4a4e95d118c0575b6f917a",
-    "output/qa/mc04-11/guided-browser/held-audio/run-result.json": "a947003e64b1e396ec5cf89144f72187abac984a11f3868fae12570c2ec27f13"
+    "output/qa/mc04-11/guided-browser/held-audio/run-result.json": "a947003e64b1e396ec5cf89144f72187abac984a11f3868fae12570c2ec27f13",
+    "output/qa/mc04-11/hosted-artifact-inspection.json": "205594379f423291f4333a6e57d6a10710df3acd58de5ce59f8655e5916c7e71",
+    "output/qa/mc04-11/guided-device-followup/muted-comparison-metadata.json": "1a48c24645e43594b211b0b632f2869c2a910acddf5e59f1134b572672dbbbd3",
+    "output/qa/mc04-11/guided-device-followup/muted-comparison-summary.json": "e795f980cb91091c1363c53a2322972f8cc02e034526b354ce14ed571e3dcb56",
+    "output/qa/mc04-11/final-current/final-summary.json": "2e2687c5b96321f8218f3d4034c0772f2121adbbc3a3e315c23e5ca6cca8d2cd",
+    "output/qa/mc04-11/final-current/inventory.json": "42aaf60900d666d3b5b9f19fcae21ada7cd32447de7abd8abdbbbb13a414ee94",
+    "output/qa/mc04-11/final-current/source-hashes-before.json": "4f3cfb058af81d9bdd845963bafda50f3c418f32f8a7529c89ea8ef7d0847eed",
+    "output/qa/mc04-11/final-current/source-hashes-after.json": "4f3cfb058af81d9bdd845963bafda50f3c418f32f8a7529c89ea8ef7d0847eed",
+    "output/qa/mc04-11/guided-device-followup/positive-two-references-metadata.json": "15490a1d08764ec64a65bb1af8df8a3561e95a2ef58de56dffc1cae902b3601c",
+    "output/qa/mc04-11/guided-device-followup/positive-two-references-summary.json": "b6ef9b91e8e815718dd318256a1c061acf200e6dfd46c5f3baeed280b05a5a3e"
   },
   "nativeWebmFixture": {
     "passed": true,
@@ -272,14 +281,231 @@
     }
   },
   "hostedOracleAuditFollowUp": {
+    "observedOn": "2026-12-07",
+    "approximateBrowserObservationWindowUTC": "08:00\u201308:03",
+    "observationSource": "parent agent authenticated native Chrome read-only dashboard observations",
     "authenticationCommand": "oci --profile INTERVIEW_FREE session refresh",
     "authenticationResult": "failed; session no longer valid",
     "browserAccount": "mujthabamkdev",
     "identityDomain": "Default",
-    "browserSignInResult": "invalid username/password; user still completing sign-in at observation",
-    "currentTierVerified": false,
-    "currentQuotaVerified": false,
+    "browserSignInResult": "signed in; supersedes prior pending/invalid-credentials observation",
+    "currentTierVerified": true,
+    "currentTierVerificationScope": "dated authenticated Upgrade and Manage Payment dashboard labels; scoped compute/storage/backup quotas below; complete tenancy inventory not verified",
+    "plan": "Free Tier",
+    "accountType": "Promo",
+    "paymentMethodDisplayed": "--",
+    "upgradeAccountControlDisabled": true,
+    "subscription": {
+      "listedCount": 1,
+      "status": "Active",
+      "currency": "SGD",
+      "listAmountDisplayed": 0,
+      "detailCommitmentAmountDisplayed": 400,
+      "zeroSpendProved": false
+    },
+    "instance": {
+      "region": "Hyderabad",
+      "compartmentScope": "root",
+      "name": "interview-master-api",
+      "state": "Running",
+      "alwaysFreeLabelObserved": true,
+      "publicIp": "129.154.40.71",
+      "shape": "VM.Standard.E2.1.Micro",
+      "memoryGB": 1,
+      "imageType": "Canonical platform image",
+      "os": "Ubuntu 24.04",
+      "image": "Canonical-Ubuntu-24.04-2026.11.05-0",
+      "attachedBootVolumeGB": 47,
+      "attachedBlockVolumesListed": 0
+    },
+    "currentQuotaVerified": true,
+    "remainingAggregateFreeCapacityVerified": false,
+    "unverified": [
+      "networking and public IP eligibility",
+      "data transfer",
+      "attached services",
+      "resources in other compartments",
+      "same-revision hosted acceptance",
+      "Supabase/provider eligibility and free limits",
+      "supported full hosted media capacity"
+    ],
     "hostedMutationPerformed": false,
-    "billingMutationPerformed": false
+    "billingMutationPerformed": false,
+    "resourceMutationPerformed": false,
+    "releaseAcceptancePassed": false,
+    "scopedQuotaVerified": true,
+    "quotas": [
+      {
+        "limitName": "standard-e2-micro-core-count",
+        "region": "ap-hyderabad-1",
+        "availabilityDomain": "vWbo:AP-HYDERABAD-1-AD-1",
+        "compartment": "root",
+        "limit": 2,
+        "usage": 1,
+        "available": 1
+      },
+      {
+        "limitName": "total-free-storage-gb-regional",
+        "region": "ap-hyderabad-1",
+        "compartment": "root",
+        "unit": "GB",
+        "limit": 200,
+        "usage": 47,
+        "available": 153
+      },
+      {
+        "limitName": "free-backup-count",
+        "region": "ap-hyderabad-1",
+        "compartment": "root",
+        "limit": 5,
+        "usage": 0,
+        "available": 5
+      }
+    ],
+    "billingSafeguardDocumentation": "https://docs.oracle.com/en-us/iaas/Content/GSG/Tasks/signingup_topic-Sign_Up_for_Free_Oracle_Cloud_Promotion.htm"
+  },
+  "hostedArtifactInspection": {
+    "observed_date": "2026-12-07",
+    "method": "Read-only SSH; explicit approved identity; BatchMode=yes; IdentitiesOnly=yes; StrictHostKeyChecking=yes; UpdateHostKeys=no; existing known_hosts entries lines 5-7.",
+    "target_commit": "c33ea9ff004ae3f592e3265c30c3d79583539113",
+    "remote_current_realpath": "/opt/interview-master/releases/755caf4",
+    "remote_git_directory_present": false,
+    "release_label_matching_local_git_commit": "755caf449685d3845384cd1f9d89bf46351f26b7",
+    "label_caveat": "Directory label alone does not prove installed Git revision.",
+    "remote_compiled_js_count": 18,
+    "remote_sha256": {
+      "dist/server/server/index.js": "a6d4e981e6eac2fd3a702c3976cc9550d28d0cffd02d1f8173dc9cc6786c3bee",
+      "package-lock.json": "ea1399583a984cbbd5c325e504641e66999194c6e0a937cd0a927fbad6a8ad7c"
+    },
+    "local_available_compiled_js_count": 41,
+    "local_sha256": {
+      "dist/server/server/index.js": "d3db3777633f515c436a0b84bf5ae06b71685833830535fbc8ea458879360cd5",
+      "package-lock.json": "31fba8057c2bb22d760584db8a1500694e47168ed4f3c53be0bd6678d0ec0dae"
+    },
+    "local_build_caveat": "Existing compiled directory was read only; its build freshness was not established by this inspection.",
+    "result": "Remote installed backend is not equivalent to available local backend artifacts; same-revision hosted gate remains unproven.",
+    "actions_not_taken": [
+      "deployment",
+      "restart",
+      "resource or billing changes",
+      "inference",
+      "environment or credential contents read",
+      "key copying"
+    ]
+  },
+  "mutedPhysicalControl": {
+    "durationMs": 40002,
+    "microphoneDisabledMs": 20001,
+    "microphoneEnabledMs": 20001,
+    "readbackMuted": true,
+    "readbackPlaybackMs": 12903,
+    "question": 1,
+    "domSamples": 40,
+    "observedAnswerSubmissions": 0,
+    "subsequentSyntheticGenerations": 0,
+    "mouthMin": 0,
+    "mouthMax": 0,
+    "browserTranscriptionCompletions": 4,
+    "serverTranscriptionCompletions": 6,
+    "finalTranscriptionProved": false,
+    "postWindowRecorderError": "after intentional track stop; not product regression proof",
+    "cleanup": "owned tab closed, harness/worker/listener stopped",
+    "rawAudioOrTranscriptRetained": false,
+    "releaseAcceptancePassed": false
+  },
+  "finalCurrentBrowserGate": {
+    "testedCommit": "c33ea9ff004ae3f592e3265c30c3d79583539113",
+    "mainAsset": "dist/web/browser/main-YGQBVJDS.js",
+    "mainSha256": "49bc31668c0a53eb84f5a3f077b6d785efc68e43b5cc5643aa257274de20585e",
+    "existing": {
+      "total": 24,
+      "passed": 24,
+      "failed": 0,
+      "timedOut": 0,
+      "skipped": 0
+    },
+    "supplemental": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "timedOut": 0,
+      "skipped": 0
+    },
+    "initialAttempt": {
+      "total": 25,
+      "passed": 23,
+      "failed": 2,
+      "causes": {
+        "tests/auth-loading.mjs": "Runner port 5037 occupied (EADDRINUSE), before app assertions.",
+        "tests/p1-media-browser.mjs": "Runner port 5061 rejected by Node undici as bad port, before app assertions."
+      }
+    },
+    "retries": [
+      {
+        "file": "tests/auth-loading.mjs",
+        "code": 0,
+        "timedOut": false,
+        "port": 50016,
+        "command": "AUTH_LOADING_PORT=50016 node tests/auth-loading.mjs",
+        "startedAt": "2026-12-07T08:35:27.099Z",
+        "endedAt": "2026-12-07T08:35:31.896Z",
+        "elapsedMs": 4797,
+        "log": "output/qa/mc04-11/final-current/port-retries/auth-loading.log"
+      },
+      {
+        "file": "tests/p1-media-browser.mjs",
+        "code": 0,
+        "timedOut": false,
+        "port": 50064,
+        "command": "P1_MEDIA_TEST_PORT=50064 node tests/p1-media-browser.mjs",
+        "startedAt": "2026-12-07T08:35:31.899Z",
+        "endedAt": "2026-12-07T08:35:45.577Z",
+        "elapsedMs": 13678,
+        "log": "output/qa/mc04-11/final-current/port-retries/p1-media-browser.log"
+      }
+    ],
+    "sourceTestAssetFiles": 189,
+    "sourceTestAssetDrift": [],
+    "engines": {
+      "chromium": "151.0.7922.34",
+      "chrome": "158.0.8127.108"
+    },
+    "existingSuiteEngineCounts": {
+      "chromium": 12,
+      "chrome": 12
+    },
+    "supplementalEngine": "chromium",
+    "limitations": [
+      "Existing suites use one configured engine each, not all suites on every engine. No Firefox, WebKit, real mobile device or assistive-technology conformance coverage.",
+      "Local in-memory/synthetic API, speech, detector and provider fixtures. No actual provider requests, hosted flow, model accuracy, microphone/speaker hardware or physical conversation proved.",
+      "Native WebM supplemental uses real oscillator MediaStream, AudioWorklet, MediaRecorder WebM/Opus encoding and decode; neural results/STT/readback/provider replies are synthetic.",
+      "Native WebM resource cleanup is fixture-assisted and does not independently prove automatic product teardown.",
+      "No unit/build repeat; current source unit/build results were supplied by parent and are not counted as newly run here."
+    ]
+  },
+  "controlledAcousticAttempt": {
+    "microphoneGatedDuringInterviewerPlayback": true,
+    "defaultEchoOrBargeInTest": false,
+    "piperPlayingMs": 955,
+    "piperEndedMs": 13411,
+    "microphoneEnabledMs": 13751,
+    "mouthMin": 0,
+    "mouthMax": 0.38,
+    "reference1StartMs": 45737,
+    "reference1EndMs": 52002,
+    "reference2Played": false,
+    "questionDuringWindow": 1,
+    "recognizedReferenceSubmissionProved": false,
+    "pauseRequestedMs": 110255,
+    "observerSafetyStopMs": 120003,
+    "pauseUiAfterWindow": "paused; no recording indicator",
+    "laterActivity": "outside measured observer window; not attributable",
+    "releaseAcceptancePassed": false,
+    "rawAudioOrTranscriptRetained": false,
+    "mouthMeasurement": "normalized DOM level; not independently measured raw RMS",
+    "speechActiveVadResultDuringReference": false,
+    "segmentOnlyReferenceWerExcluded": true,
+    "observedTurnPosts": 0,
+    "cleanup": "owned tab closed; harness, workers and listener stopped"
   }
 }
