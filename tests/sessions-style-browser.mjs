@@ -196,8 +196,31 @@ try {
   for (const width of [768, 390, 320]) { await fits(width); if (width === 390) await capture('mobile'); }
 
   await fits(1440);
-  await page.locator('#previous-sessions-heading').focus();
-  await page.keyboard.press('Tab');
+  const heading = page.locator('#previous-sessions-heading');
+  await heading.focus();
+  const filters = page.getByRole('form', { name: 'Filter saved interviews', exact: true });
+  const filterControl = name => ({ name, control: ['Saved role', 'Saved target', 'Round', 'Participation', 'Assessment state'].includes(name) ? filters.getByRole('combobox', { name: new RegExp(`^${name}(?:\\s|$)`) }) : filters.getByLabel(name, { exact: true }) });
+  const calendarToggle = index => filters.getByRole('button', { name: 'Open calendar', exact: true }).nth(index);
+  assert.equal(await calendarToggle(0).getAttribute('title'), 'Open calendar for From date (UTC)');
+  assert.equal(await calendarToggle(1).getAttribute('title'), 'Open calendar for Through date (UTC)');
+  const tabOrder = [
+    ...['Search saved interviews', 'Saved role', 'Saved target', 'Round', 'From date (UTC)'].map(filterControl),
+    { name: 'From date calendar', control: calendarToggle(0) },
+    filterControl('Through date (UTC)'),
+    { name: 'Through date calendar', control: calendarToggle(1) },
+    ...['Participation', 'Assessment state'].map(filterControl),
+    { name: 'Clear filters', control: filters.getByRole('button', { name: 'Clear filters', exact: true }) },
+    { name: 'First saved result', control: rows().first() },
+  ];
+  let previous = heading;
+  for (const { name, control } of tabOrder) {
+    await page.keyboard.press('Tab');
+    // Chromium exposes native date segments as multiple Tab stops on the same
+    // input. Leave those segments using real Tab without skipping another control.
+    for (let segment = 0; segment < 6 && await previous.evaluate(element => element === document.activeElement && element instanceof HTMLInputElement && element.type === 'date'); segment++) await page.keyboard.press('Tab');
+    assert.equal(await control.evaluate(element => element === document.activeElement), true, `${name} is the next control in the saved-history keyboard order`);
+    previous = control;
+  }
   const focus = await rows().first().evaluate(row => {
     const css = getComputedStyle(row);
     return { active: document.activeElement === row, visible: row.matches(':focus-visible'), outline: css.outlineStyle, width: parseFloat(css.outlineWidth) };
