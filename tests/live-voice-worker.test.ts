@@ -965,3 +965,76 @@ g.sampler = lambda values: (mx.array([[14]]), values)
 assert int(g(logits)[0].item()) == 14
 `], { timeout: 30000 });
 });
+
+test('thinking intent survives endpoint splits without promoting reported speech to controls', () => {
+  execFileSync('python3', ['-c', `
+import ast, re
+source = ast.parse(open('server/live-voice-worker.py').read())
+controller = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == 'TurnBoundary')
+ns = dict(re=re, FRAME_MS=80, CANDIDATE_PAUSE_MS=1440)
+exec(compile(ast.Module(body=[controller], type_ignores=[]), '<split-thinking-intent>', 'exec'), ns)
+def segmented(parts):
+    turn = ns['TurnBoundary']()
+    for index, text in enumerate(parts):
+        onset = index * 2000
+        for offset in range(onset, onset + 800, 80): turn.advance(offset, True)
+        for offset in range(onset + 800, onset + 1760, 80): turn.advance(offset, False)
+        turn.captions([dict(text=text, start=onset, end=onset + 800, final=True)])
+        turn.advance(onset + 1760, False)
+    return turn
+for parts in [('Please give me a second',), ('Please give me', 'a second'), ('I need', 'some time to think'),
+              ('I first checked the retry queue', 'Please give me a second'),
+              ('I checked queue', 'give me', 'a second')]:
+    turn = segmented(parts)
+    assert turn.held and turn.waiting(600000), parts
+    turn.advance(600080, True)
+    turn.captions([dict(text='I isolated the failed consumer.', start=600080, end=600880, final=True)])
+    turn.advance(600880, False)
+    assert not turn.held and not turn.waiting(602320), 'Resumed answer clears caption intent'
+for parts in [('The colleague said let me think',), ('The colleague said', 'let me think'),
+              ('The message was "give me', 'a second"'), ('I did not say', 'give me a second'),
+              ('If I lose the figures I might say', 'give me', 'a second'), ('Forgive me a second',),
+              ('My response was let me think',), ('The error message reads please give me a second',),
+              ('The button text is give me a second',), ('The screen displays I need a moment',),
+              ('My response was please give me', 'a second')]:
+    turn = segmented(parts)
+    assert not turn.held, parts
+turn = segmented(('Please give me', 'a second'))
+turn.captions([dict(text='a second of CPU time', start=2000, end=2800, final=True)])
+assert not turn.held, 'A correction retracts the composed request'
+turn = segmented(('Please give me', 'a second'))
+turn.control('hold')
+turn.captions([dict(text='The retry succeeded.', start=4000, end=4800, final=True)])
+assert turn.held, 'Caption context cannot retract an explicit control'
+`]);
+});
+
+test('promised lists count explicit items rather than words in one item', () => {
+  execFileSync('python3', ['-c', `
+import ast, re
+source = ast.parse(open('server/live-voice-worker.py').read())
+controller = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == 'TurnBoundary')
+ns = dict(re=re, FRAME_MS=80, CANDIDATE_PAUSE_MS=1440)
+exec(compile(ast.Module(body=[controller], type_ignores=[]), '<explicit-list-items>', 'exec'), ns)
+def boundary(text):
+    turn = ns['TurnBoundary']()
+    turn.captions([dict(text=text, start=0, end=800, final=True)])
+    turn.advance(0, True); turn.advance(80, False)
+    return turn
+for text in ('We made three changes retrying failed jobs',
+             'We made three changes retrying failed jobs and limiting concurrency',
+             'We made three changes first retrying failed jobs second limiting concurrency',
+             'We made three changes first retrying failed jobs second limiting concurrency third'):
+    turn = boundary(text)
+    assert turn.incomplete() and turn.waiting(1520), text
+    assert not turn.waiting(3600), 'List protection retains the bounded fallback'
+for text in ('We made three changes retrying failed jobs, limiting concurrency, and tracking failures',
+             'We made two changes retrying failed jobs and tracking failures',
+             'We made three changes first retrying failed jobs second limiting concurrency third tracking failures',
+             'We made three changes. First retrying failed jobs. Second limiting concurrency. Third tracking failures.',
+             'We made three changes retrying failed jobs; limiting concurrency; tracking failures',
+             'We made three changes retrying failed jobs that is all'):
+    turn = boundary(text)
+    assert not turn.incomplete() and not turn.waiting(1520), text
+`]);
+});

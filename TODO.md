@@ -1,12 +1,14 @@
 # Production readiness TODO
 
-Last checked: 2026-12-07
+Last checked: 2026-12-08
 
 ## Current checkpoint and next priorities — December 7, 2026
 
 **Locally complete:** UX-01–UX-12, MC-06–MC-08, CR-01–CR-04, CR-10, HURU-F01/F02/F03/F04/F06/F10/F11/F12 and HURU-U01–U12. The current batch adds private versioned item contracts and 17 original question variants, optional delivery observations, candidate-only replay controls, explicit English practice coverage, timezone/calendar planning, source-backed résumé revisions, reviewed pasted-job capture and bounded CSS consolidation. **The broader lists still retain 20 MC items and 5 CR items.** Their implementation overlaps these workflows; physical devices, semantic quality, expert review, candidate studies and hosted-release evidence remain open. Four Huru findings remain open: F05/F07/F08/F09. Local closures of F10/F11/F12/U12 apply to their deliberately bounded first versions, not optional external integrations or full-conversation/durable replay. See the [complete 25-item audit and batch proof](docs/remaining-backlog-audit.md).
 
 **Latest verification, December 7:** `INTERVIEW_NATIVE_LABS_INTEGRATION=0 npm test` passes **626 of 635 tests**, with 9 platform/environment/opt-in skips and zero failures. `INTERVIEW_API_BASE_URL= npm run build` passes frontend build and server typechecking. The initial bundle is approximately 1.29 MB, **290.98 kB** above its 1 MB warning budget. Local Chromium verifies reviewed job capture, language guards, timezone/calendar downloads, exact résumé approval/export/attachment and synthetic candidate replay; all 144 CSS baseline/after snapshots match. The compiled frontend withholds 306 private item expectations/probes/anchors. These fixture results establish neither physical speech quality nor calibrated grading/learning benefit. Prior [ten-step proof](docs/next-ten-todo-implementation.md), [Huru core](docs/huru-core-implementation.md) and [MC-06–MC-08](docs/mc06-08-implementation.md) checkpoints remain historical evidence.
+
+**Further code audit, December 8:** the [strict-feedback, caption-boundary and replay follow-up](docs/strict-feedback-and-caption-boundaries.md) closes active-exam feedback leaks and review-recovery data loss, fixes endpoint-split thinking intent and promised-list counting, and connects debrief evidence to the matching session's temporary candidate clip. The full suite passes 635 of 646 tests, with 11 skips and zero failures; frontend/server build passes with a 293.17 kB initial-bundle warning. Real-model question neutrality, semantic turn quality, exact quote-to-audio alignment and all existing acceptance gates remain open.
 
 Recommended priority order:
 

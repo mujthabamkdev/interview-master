@@ -3,7 +3,8 @@
   "framework": "angular",
   "git": {
     "deploymentEnabled": {
-      "codex/remaining-todo-batch-one": false
+      "codex/remaining-todo-batch-one": false,
+      "codex/remaining-media-controls": false
     }
   },
   "installCommand": "npm ci",

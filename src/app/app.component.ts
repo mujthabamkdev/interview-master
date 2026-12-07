@@ -1,3 +1,4 @@
+import { type CandidateReplayClip, type CandidateReplayRequest } from './candidate-replay';
 import { CandidateReplayComponent } from './candidate-replay.component';
 import { ResumeEditorComponent } from './resume-editor.component';
 import { practiceLanguagePreflight, PRACTICE_LANGUAGE_COVERAGE } from '../../shared/practice-language';
@@ -969,6 +970,9 @@ export class AppComponent implements OnInit, OnDestroy {
   async openReportDiagnostic(session:Session):Promise<void> { if(!this.learningSupportAllowed)return;this.practiceSourceSession=session;this.closeSession();await this.checkWhereToStart(); }
   hasIndependentFromReport(session:Session): boolean { return this.learningSupportAllowed&&!this.reportCorrectionResolved(session)&&!!this.independentReportObservation(session); }
   openReportEvidence(session: Session, turnId: string): void {
+    this.candidateReplayRequest={sessionId:session.id,turnId,sequence:++this.candidateReplaySequence};
+    document.querySelectorAll<HTMLAudioElement>('.local-answer-playback audio').forEach(audio=>audio.pause());
+    setTimeout(()=>{const panel=document.querySelector<HTMLDetailsElement>('.playback-details');if(panel)panel.open=true;});
     if (!session.turns?.some(turn=>turn.id===turnId)) return;
     this.selectedReportTurnId=turnId; this.writeRoute(); this.focusReportEvidence(turnId);
   }
@@ -1072,12 +1076,17 @@ export class AppComponent implements OnInit, OnDestroy {
   workSampleBusy = false;
   workSampleStatus = '';
   retainAnswerAudio = false;
-  answerClips: {url:string;turnId:string;bytes:number;durationMs:number}[] = [];
-  get replayTurns():InterviewTurn[]{return this.activeInterviews.find(item=>item.id===this.sessionId)?.turns??this.lastSession?.turns??[];}
+  answerClips: CandidateReplayClip[] = [];
+  candidateReplayRequest:CandidateReplayRequest|null=null;
+  private candidateReplaySequence=0;
+  private audioRetentionSessionId='';
+  get replayTurns():InterviewTurn[]{return this.activeInterviews.find(item=>item.id===this.sessionId)?.turns??(this.lastSession?.id===this.sessionId?this.lastSession.turns:[])??[];}
   private audioRetentionEpoch = 0;
   private audioRetentionTimer?: ReturnType<typeof setTimeout>;
   setAudioRetention(enabled:boolean):void {
     document.querySelectorAll<HTMLAudioElement>('.local-answer-playback audio').forEach(audio=>{audio.pause();audio.removeAttribute('src');audio.load();});
+    this.candidateReplayRequest=null;
+    this.audioRetentionSessionId=enabled?this.sessionId:'';
     this.audioRetentionEpoch++;
     this.retainAnswerAudio=enabled;
     if(this.audioRetentionTimer)clearTimeout(this.audioRetentionTimer);
@@ -1085,9 +1094,9 @@ export class AppComponent implements OnInit, OnDestroy {
     if(enabled)this.audioRetentionTimer=setTimeout(()=>this.speechZone.run(()=>this.setAudioRetention(false)),2*60*60*1000);
   }
   retainClip(clip:Blob,turnId:string,durationMs:number,epoch:number):void {
-    if(!this.retainAnswerAudio||epoch!==this.audioRetentionEpoch||this.sessionStage!=='live'||!turnId||!clip.size)return;
+    if(!this.retainAnswerAudio||epoch!==this.audioRetentionEpoch||this.sessionStage!=='live'||!turnId||!clip.size||!this.sessionId||this.audioRetentionSessionId!==this.sessionId||!this.replayTurns.some(turn=>turn.id===turnId))return;
     if(this.answerClips.length>=120||this.answerClips.reduce((sum,item)=>sum+item.bytes,0)+clip.size>32*1024*1024||this.answerClips.reduce((sum,item)=>sum+item.durationMs,0)+durationMs>30*60*1000){this.notify('Local playback limit reached. New clips were not retained.');return;}
-    this.answerClips=[...this.answerClips,{url:URL.createObjectURL(clip),turnId,bytes:clip.size,durationMs}];
+    this.answerClips=[...this.answerClips,{url:URL.createObjectURL(clip),sessionId:this.sessionId,turnId,bytes:clip.size,durationMs}];
   }
   get selectedWorkSample():any{return this.interviewWorkSamples.find(sample=>sample.id===this.selectedWorkSampleId);}
   get workSampleControlsDisabled():boolean{return this.workSampleBusy||this.sessionBusy||this.finishing||this.pausing||this.sessionPaused||this.controlBusy||this.spokenStarting||!!this.retryAnswer||this.sessionComplete||this.sessionStage!=='live'||this.spokenState.active&&this.spokenState.phase!=='paused';}

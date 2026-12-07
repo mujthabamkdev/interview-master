@@ -1,9 +1,12 @@
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, Output, ViewChild } from '@angular/core';
-import { candidateReplayEntries, releaseReplayPlayer, replaySeekPosition, replayTime, type CandidateReplayClip, type CandidateReplayTurn } from './candidate-replay';
+import { candidateReplayEntries, releaseReplayPlayer, replaySeekPosition, replayTime, replaySelectionForUpdate, type CandidateReplayRequest, type CandidateReplayClip, type CandidateReplayTurn } from './candidate-replay';
 
 @Component({selector:'app-candidate-replay',standalone:true,imports:[CommonModule],templateUrl:'./candidate-replay.component.html',styleUrl:'./candidate-replay.component.css'})
 export class CandidateReplayComponent implements OnChanges,OnDestroy {
+ @Input() sessionId='';
+ @Input() request:CandidateReplayRequest|null=null;
+ private handledSequence=-1;
  @Input() clips:CandidateReplayClip[]=[];
  @Input() turns:CandidateReplayTurn[]=[];
  @Output() discard=new EventEmitter<void>();
@@ -20,7 +23,14 @@ export class CandidateReplayComponent implements OnChanges,OnDestroy {
  get canNext(){return this.entries.slice(this.selectedIndex+1).some(entry=>entry.available);}
  get canSeek(){return this.duration>0&&this.state!=='loading'&&this.state!=='error'&&this.state!=='empty';}
  ngOnChanges():void{
-  this.entries=candidateReplayEntries(this.clips??[],this.turns??[]);
+  this.entries=candidateReplayEntries(this.clips??[],this.turns??[],this.sessionId);
+  if(this.request){
+   const match=replaySelectionForUpdate(this.entries,this.request,this.sessionId,this.handledSequence,this.selectedUrl);
+   if(this.handledSequence===this.request.sequence&&this.selected?.url===match?.url&&match)return;
+   this.handledSequence=this.request.sequence;this.clearPlayer();
+   if(match)this.select(match.index);else{this.state='error';this.message='Media unavailable for this answer. Read the saved transcript; recording may have been off or deleted.';}
+   return;
+  }
   if(this.selected&&this.selected.available)return;
   this.clearPlayer();
   const first=this.entries.find(entry=>entry.available);

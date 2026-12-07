@@ -113,7 +113,28 @@ try{
   await page.waitForFunction(()=>!!window.__replayFixture.speech);await page.evaluate(()=>{const s=window.__replayFixture.speech;window.__replayFixture.speech=null;s.onstart?.();s.onend?.();});await button('Turn microphone off').waitFor();await page.evaluate(()=>window.__replayFixture.level=.12);await page.waitForTimeout(500);await page.evaluate(()=>window.__replayFixture.level=0);await wait(async()=>assert.equal(await page.locator('.replay-clips li').count(),turn+1));
  }
  await page.getByRole('button',{name:'Next clip',exact:true}).click();await wait(async()=>assert.equal(await page.locator('.replay-clips button').nth(1).getAttribute('aria-pressed'),'true'));await page.getByRole('button',{name:'Previous clip',exact:true}).click();await wait(async()=>assert.equal(await page.locator('.replay-clips button').nth(0).getAttribute('aria-pressed'),'true'));
- const player=page.getByLabel('Selected candidate microphone clip',{exact:true});await wait(async()=>assert.ok(await player.evaluate(el=>el.duration>0)));await player.evaluate(el=>el.play());await wait(async()=>assert.match(await page.locator('.candidate-replay [role=status]').innerText(),/Playing/));await player.evaluate(el=>el.pause());await wait(async()=>assert.match(await page.locator('.candidate-replay [role=status]').innerText(),/Paused/));await button('Forward 5 seconds').click();assert.ok(await player.evaluate(el=>el.currentTime<=el.duration));await button('Go to clip start').click();assert.equal(await player.evaluate(el=>el.currentTime),0);assert.match(await page.locator('.candidate-replay').innerText(),/Candidate transcript|transcript unavailable/);await noOverflow('candidate replay 320');await page.screenshot({path:output+'/candidate-replay-320.png',fullPage:true});const urls=await page.locator('.replay-clips button').count();await button('Delete clips and stop retaining audio').click();assert.equal(await retain.isChecked(),false);assert.equal(await page.locator('.replay-clips li').count(),0);assert.ok(await page.evaluate(n=>window.__replayFixture.revoked.length>=n,urls));assert.equal(await page.locator('.candidate-replay audio').count(),0);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+ const player=page.getByLabel('Selected candidate microphone clip',{exact:true});await wait(async()=>assert.ok(await player.evaluate(el=>el.duration>0)));await player.evaluate(el=>el.play());await wait(async()=>assert.match(await page.locator('.candidate-replay [role=status]').innerText(),/Playing/));await player.evaluate(el=>el.pause());await wait(async()=>assert.match(await page.locator('.candidate-replay [role=status]').innerText(),/Paused/));await button('Forward 5 seconds').click();assert.ok(await player.evaluate(el=>el.currentTime<=el.duration));await button('Go to clip start').click();assert.equal(await player.evaluate(el=>el.currentTime),0);assert.match(await page.locator('.candidate-replay').innerText(),/Candidate transcript|transcript unavailable/);await noOverflow('candidate replay 320');await page.screenshot({path:output+'/candidate-replay-320.png',fullPage:true});const urls=await page.locator('.replay-clips button').count();
+ const secondUrl=await page.locator('.replay-clips button').nth(1).evaluate(el=>{el.click();return document.querySelector('.candidate-replay audio')?.getAttribute('src');});
+ await page.locator('.room-options > summary').click();await button('End interview').click();await button('Save session').click();
+ await wait(async()=>assert.ok(await page.locator('app-round-report-visuals button').count()>=2));
+ const evidenceButtons=page.locator('app-round-report-visuals ol button');
+ for(let repeat=0;repeat<2;repeat++){
+  await evidenceButtons.nth(1).click();
+  await wait(async()=>assert.equal(await player.getAttribute('src'),secondUrl));
+  assert.equal(await player.evaluate(el=>el.paused),true);
+  await wait(async()=>assert.equal(await page.locator('.playback-details').evaluate(el=>el.open),true));
+  assert.match(await page.locator('.candidate-replay').innerText(),/Exact quote position is unavailable/);
+ }
+ await button('Delete clips and stop retaining audio').click();
+ await evidenceButtons.nth(1).click();
+ await wait(async()=>assert.match(await page.locator('.candidate-replay').innerText(),/Media unavailable for this answer/));
+ assert.equal(await page.locator('.candidate-replay audio').count(),0);
+ assert.ok(await page.evaluate(n=>window.__replayFixture.revoked.length>=n,urls));
+ await button('Back to interviews').click();
+ await page.locator('app-round-report-visuals ol button').nth(1).click();
+ await wait(async()=>assert.match(await page.locator('body').innerText(),/History keeps the transcript only/));
+ assert.equal(await page.locator('.candidate-replay audio').count(),0);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+ checks.push('MC10 synthetic completed round: second evidence selects the matching paused clip twice, opens playback, discloses unavailable exact quote position; deletion removes player and later debrief/history evidence reports unavailable without fallback.');
  checks.push('F08 actual root capture callbacks with two synthetic WAVs: opt-in retention, question clip navigation, browser decoded duration/seek bounds, transcript context, deletion revokes URLs and removes player, 320px no overflow. Physical hardware never requested.');
  await writeFile(output+'/result.json',JSON.stringify({checks,external,errors,limitations:['Synthetic local Chromium only; no provider, real device, external calendar import or domain review.']},null,2));console.log(checks.join('\n'));
 }catch(error){if(page){await writeFile(output+'/failure.txt',await page.locator('body').innerText());await page.screenshot({path:output+'/failure.png',fullPage:true});}throw error;}

@@ -1539,6 +1539,7 @@
 <p class="error-text" role="alert" *ngIf="practiceError">{{ practiceError }}</p>
 </details>
 @defer (on immediate) { <app-round-report-visuals [session]="session" [selectedTurnId]="selectedReportTurnId" (answerSelected)="openReportEvidence(session,$event)"></app-round-report-visuals> }
+<p *ngIf="candidateReplayRequest && sessionStage === 'closed'" role="status">Media unavailable for this saved answer. History keeps the transcript only; temporary audio was cleared when the round closed.</p>
 <p *ngIf="reportRetryError" role="alert">{{ reportRetryError }}</p><section class="retry-comparisons" aria-label="Saved answer revisions"><h3 *ngIf="reportComparisons(session).length">Original → coached retry</h3><article *ngFor="let comparison of reportComparisons(session)"><p>Revised {{ comparison.at | date:'medium' }} · Help: {{ comparison.assistance }} · Exposure: {{ comparison.exposure }}</p><h4>Original evidence</h4><blockquote>{{ comparison.originalQuote }}</blockquote><p>{{ comparison.originalOutcome }}</p><h4>Revised candidate evidence</h4><blockquote>{{ comparison.revisedQuote }}</blockquote><p>{{ comparison.revisedOutcome }}</p><p>{{ comparison.reason }} A coached retry does not establish independent mastery.</p><button *ngIf="comparison.turnId" type="button" class="text-link" (click)="openReportEvidence(session,comparison.turnId)">Open original answer</button></article></section>
 <details class="report-disclosure report-transcript" *ngIf="session.turns?.length">
 <summary>Full interview transcript</summary>
@@ -1609,12 +1610,12 @@
 
 <ng-template #answerPlayback>
   <ng-container *ngIf="sessionStage === 'live' || sessionStage === 'debrief'">
-<details class="playback-details" *ngIf="sessionStage === 'live' || answerClips.length"><summary>{{ sessionStage === 'live' ? 'Audio retention & playback (optional)' : 'Available temporary answer clips' }}</summary><section class="local-answer-playback" aria-labelledby="playback-heading">
+<details class="playback-details" *ngIf="sessionStage === 'live' || answerClips.length || candidateReplayRequest"><summary>{{ sessionStage === 'live' ? 'Audio retention & playback (optional)' : 'Available temporary answer clips' }}</summary><section class="local-answer-playback" aria-labelledby="playback-heading">
 <h3 id="playback-heading">Optional answer audio playback</h3>
 <label>
 <input type="checkbox" [ngModel]="retainAnswerAudio" (ngModelChange)="setAudioRetention($event)"> Keep my next candidate microphone clips in this tab for playback</label>
 <p class="field-note">Off by default. Uses existing microphone capture only; camera is never retained. Clips may include silence or transcription failures and are grouped by question turn ID, including all split clips. Tab memory only: up to 30 minutes, 32 MB or 120 clips; cleared after two hours, on withdrawal, closing this round, sign-out or leaving the page. No durable recording is saved. Existing transcription still uses the companion. No emotion, accent or personality analysis.</p>
-<app-candidate-replay [clips]="answerClips" [turns]="replayTurns" (discard)="setAudioRetention(false)"></app-candidate-replay>
+<app-candidate-replay [sessionId]="sessionId" [request]="candidateReplayRequest" [clips]="answerClips" [turns]="replayTurns" (discard)="setAudioRetention(false)"></app-candidate-replay>
 </section></details>
 </ng-container>
 </ng-template>

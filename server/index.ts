@@ -160,7 +160,17 @@ function visibleInterview(interview: Interview): Interview {
   if (interview.mode !== 'exam' || interview.status !== 'active') return interview;
   const visible = structuredClone(interview);
   delete visible.assessment;
-  visible.turns.forEach(turn => { delete turn.coachingExample; if (turn.assessment?.status === 'assessed') delete turn.assessment; });
+  delete visible.recap;
+  delete visible.postCallReview;
+  // Provider-authored unassessed reasons and exercises are feedback too.
+  // Keep their complete provenance in the vault for the completed report.
+  visible.turns.forEach(turn => {
+    delete turn.coachingExample;
+    delete turn.assessment;
+    delete turn.originalAssessment;
+    delete turn.assessmentTarget;
+    delete turn.assessmentEvaluator;
+  });
   return visible;
 }
 

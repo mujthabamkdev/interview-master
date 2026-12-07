@@ -2,6 +2,7 @@
  <div class="replay-heading"><h3>Replay your candidate clips</h3><button type="button" *ngIf="entries.length" (click)="discardAll()">Delete clips and stop retaining audio</button></div>
  <p class="replay-note">Candidate microphone clips only. Interviewer audio is not included. Clips stay temporarily in this tab; this player does not upload or save recordings. Question links open a clip, without word-level transcript alignment.</p>
  <p *ngIf="!entries.length" role="status">No temporary clips are available. Read your saved transcript below; recording is optional.</p>
+ <p *ngIf="request" class="replay-note">Selected evidence opens the first available clip for this answer, paused. Exact quote position is unavailable; split parts may cover different portions of the answer.</p>
  <ol class="replay-clips" *ngIf="entries.length" aria-label="Candidate clips by question">
   <li *ngFor="let clip of entries"><button type="button" (click)="select(clip.index)" [attr.aria-pressed]="clip.url === selectedUrl"><strong>Clip {{clip.index + 1}} · part {{clip.part}}</strong><span>{{clip.question}}</span><small>{{clip.available ? 'Approximate captured length: ' + time(clip.durationMs / 1000) : 'Media unavailable'}}</small></button></li>
  </ol>

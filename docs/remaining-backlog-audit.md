@@ -21,6 +21,10 @@ This batch closes the bounded local versions of HURU-F10/F11/F12/U12. HURU-F05/F
 
 Two independent review findings were reproduced and fixed: exact résumé attachment whitespace and unsupported legacy native session language. New tests fail on the prior behavior and pass with the fixes. The review identified no further confirmed defects in the inspected paths.
 
+## Continued code audit
+
+The [strict-feedback, caption-boundary and replay follow-up](strict-feedback-and-caption-boundaries.md) records the next concrete defects and their regression proof, including active-review data preservation and session-bound temporary clip selection. It preserves all broader acceptance gates below and the separately active MC-04/11 integration work.
+
 ## All 25 broader open items
 
 The following items retain their original acceptance conditions. These entries identify the implemented path and the specific missing proof; they do not redefine completion as merely having code.

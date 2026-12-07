@@ -122,18 +122,19 @@ class TurnBoundary:
         self.last_speech_end = None
         self.response_started = False
 
-    def thinking_request(self, text):
+    def thinking_request(self, text, context=None):
         # Match direct requests only. Mentions, reported speech, quoted examples,
         # negation and hypothetical requests must not create an indefinite hold.
         tail = re.split(r"[.!?;]", text.rstrip(".!?; "))[-1].strip()
-        if re.search(r"[\"“”]|\b(?:said|says|say|asked|quote|phrase|words|told|would|might|if|not|never|don't|doesn't|didn't)\b", tail):
+        context_tail = tail if context is None else re.split(r"[.!?;]", context.rstrip(".!?; "))[-1].strip()
+        if re.search(r"[\"“”]|\b(?:said|says|say|asked|quote|phrase|words|told|would|might|if|not|never|don't|doesn't|didn't)\b", context_tail):
             return None
         match = re.fullmatch(
             r"(?:please[ ,]+)?(?:let me think(?: about (?:that|this))?(?: for a (?:moment|second))?|"
             r"(?:can|could) you (?:please )?give me (?:a moment|a second|some time)|"
             r"give me (?:a moment|a second|some time)|i need (?:a moment|a second|some time))"
             r"(?: (?:please|to think|to remember(?: the)?(?: numbers|details)?|to recall(?: the)?(?: numbers|details)?))?[ ,]*", tail)
-        return re.sub(r"[^a-z ]", "", tail).strip() if match else None
+        return re.sub(r"[^a-z ]", "", match.group(0)).strip() if match else None
 
     def captions(self, updates):
         for update in updates:
@@ -144,19 +145,34 @@ class TurnBoundary:
             if start is not None and self.caption_start is not None and start < self.caption_start:
                 continue  # A delayed prior endpoint cannot replace current speech.
             if start is not None and self.segments and self.segments[-1][0] == start:
-                self.segments[-1] = (start, text)
+                self.segments[-1] = (start, text, update.get("final", True))
             else:
-                self.segments.append((start, text))
+                self.segments.append((start, text, update.get("final", True)))
             self.segments = self.segments[-6:]
             self.text = " ".join(segment[1] for segment in self.segments)[-1600:]
-            request = self.thinking_request(text)
+            # A request must occupy whole ASR endpoints, never an arbitrary
+            # suffix within narrative prose. Combine contiguous final fragments
+            # while retaining their context for reported/negated request guards.
+            fragments = [text]
+            if start is not None:
+                for previous in reversed(self.segments[:-1]):
+                    if previous[0] is None or not previous[2]:
+                        break
+                    fragments.insert(0, previous[1])
+            context = " ".join(fragments)[-1600:]
+            request = None
+            for index in range(len(fragments) - 1, -1, -1):
+                request = self.thinking_request(" ".join(fragments[index:])[-1600:], context)
+                if request:
+                    break
             key = (start, request)
             end = update.get("end")
             stale_request = (end is not None and self.latest_speech_start is not None
                              and end <= self.latest_speech_start)
-            if self.held and self.hold_source == ("caption", start) and not request:
-                # ASR hypotheses can change meaning within one endpoint. A
-                # retracted request must not strand the candidate in a hold.
+            if (self.held and self.hold_source is not None
+                    and self.hold_source[0] == "caption" and not request):
+                # A revision or later endpoint can retract the composed intent.
+                # Explicit control holds remain independent of caption meaning.
                 self.held = False
                 self.hold_source = None
             if (request and key != self.hold_key and not stale_request
@@ -220,18 +236,31 @@ class TurnBoundary:
         if re.search(r"\b(?:there (?:are|were)|i have|we have|considered) (?:two|three|four|several) "
                      r"(?:reasons|options|steps|tradeoffs|things)\s*(?:first)?$", tail):
             return True
-        # Explicitly promised lists remain open until enough named items or
-        # ordinal clauses arrive; a completion marker can close the promise.
-        promised = re.search(r"\b(two|three|four) (?:changes|options|steps|reasons|tradeoffs|constraints|things)\b", tail)
-        if promised and not re.search(r"\b(?:that covers|that is all|that's all|both|finally)\b", tail):
+        # A word count cannot establish a promised item count. Keep the
+        # promise across sentence/ASR boundaries and require explicit item
+        # separators or ordinal clauses with content after each label.
+        promises = list(re.finditer(r"\b(two|three|four) (?:changes|options|steps|reasons|tradeoffs|constraints|things)\b", text))
+        if promises:
+            promised = promises[-1]
             count = {"two": 2, "three": 3, "four": 4}[promised.group(1)]
-            items = tail[promised.end():].strip(" :,.")
-            ordinals = re.findall(r"\b(?:first|second|third|fourth)\b", items)
-            if ordinals:
-                if len(set(ordinals)) < count:
-                    return True
-            elif len(re.findall(r"[a-z]+", items)) < count:
-                return True
+            items = text[promised.end():].strip(" :,.")
+            finished = re.search(r"\b(?:that covers|that is all|that's all|finally)\b", items)
+            if not finished and not (count == 2 and re.search(r"\bboth\b", items)):
+                ordinals = list(re.finditer(r"\b(first|second|third|fourth)\b", items))
+                if ordinals:
+                    named = set()
+                    for index, ordinal in enumerate(ordinals):
+                        end = ordinals[index + 1].start() if index + 1 < len(ordinals) else len(items)
+                        content = re.sub(r"^\s*(?:of all\b)?", "", items[ordinal.end():end])
+                        if re.search(r"[a-z]+", content):
+                            named.add(ordinal.group(1))
+                    if len(named) < count:
+                        return True
+                else:
+                    named = [item for item in re.split(r"\s*[,;]\s*(?:and\s+)?|\s+and\s+", items)
+                             if re.search(r"[a-z]+", item)]
+                    if len(named) < count:
+                        return True
         if re.match(r"^(?:what|how|why) (?:i|we|they)\b", tail):
             if not re.search(r"\b(?:is|was|are|were)\b", tail):
                 return True
