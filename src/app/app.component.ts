@@ -360,6 +360,7 @@ export class AppComponent implements OnInit, OnDestroy {
   discardIntroductionAudioAndType(): void { this.stopIntroductionVoice(); this.introductionDiscardWarning = false; this.introductionTypingFallback = true; }
   tutorVoiceState = initialSpokenSnapshot();
   tutorVoiceStarting = false;
+  autoReadCoach = false;
   tutorVoiceError = '';
   tutorTypingFallback = false;
   tutorFallbackBusy = false;
@@ -401,7 +402,7 @@ export class AppComponent implements OnInit, OnDestroy {
     const controller = new AbortController(); this.tutorStartController = controller;
     const token = this.accessToken, generation = ++this.tutorVoiceGeneration;
     let stream: MediaStream | undefined, adopted = false;
-    const active = () => token === this.accessToken && generation === this.tutorVoiceGeneration && this.view === 'Learning' && this.learningTab === 'tutor' && this.sessionStage === 'closed';
+    const active = () => token === this.accessToken && generation === this.tutorVoiceGeneration && (this.view === 'Today' && !!this.backendProfile?.confirmed || this.view === 'Learning' && this.learningTab === 'tutor') && this.sessionStage === 'closed';
     try {
       if (!this.selectedProviderReady) throw new Error('Connect your AI tutor in Settings before starting.');
       const status = await this.request('/api/speech');
@@ -2382,9 +2383,10 @@ export class AppComponent implements OnInit, OnDestroy {
     try{const result=await this.request('/api/coach',{method:'POST',body:JSON.stringify({provider:this.harness,model:this.harness==='local'?this.localModelId||undefined:undefined,message,requestId}),signal});if(token!==this.accessToken||signal?.aborted)return;this.coachInput='';this.coachRetryMessage='';this.coachRequestId='';this.coachRequestMessage='';this.coachRequestProvider='';this.coachMessages=result.messages||[...this.coachMessages,{id:crypto.randomUUID(),role:'user',content:message,at:new Date().toISOString()},{id:crypto.randomUUID(),role:'assistant',content:result.reply,at:new Date().toISOString()}];if(result.updatedProfile){const updated=result.updatedProfile;this.backendProfile=updated;this.profile={...this.profile,name:updated.name,role:updated.role,experience:updated.experience,location:updated.location||'',targetMarket:(updated.markets||[]).join(' & '),targetDate:updated.targetDate,weeklyHours:updated.weeklyHours,focus:updated.goal};this.profileDirty=false;this.notify('Your confirmed goal was updated, and the tutor has adapted your practice.');}const hasSuggestions=Boolean(result.profileSuggestions&&Object.keys(result.profileSuggestions).length);this.profileSuggestions=hasSuggestions?result.profileSuggestions:undefined;this.profileSuggestionSources=hasSuggestions?result.profileSuggestionSources||undefined:undefined;const refreshed=await Promise.allSettled([this.request('/api/tasks',{signal}),this.request('/api/learning-plan',{signal})]);if(token!==this.accessToken||signal?.aborted)return;if(refreshed[0].status==='fulfilled'){const tasks=refreshed[0].value;this.protectedTaskAnswers=Object.fromEntries(tasks.filter((task:any)=>task.answer).map((task:any)=>[task.id,task.answer]));this.tasks=tasks.map((task:any)=>({id:task.id,title:task.title,category:task.skill,minutes:task.durationMinutes,detail:task.instruction,done:task.completed,competencyId:task.competencyId,source:task.source,sessionId:task.sessionId,targetObservationId:task.targetObservationId,targetAttemptId:task.targetAttemptId,retestOfAttemptId:task.retestOfAttemptId}));}if(refreshed[1].status==='fulfilled'){this.learningPlan=refreshed[1].value;this.syncProfileSuggestions(this.learningPlan);}if(refreshed.some(item=>item.status==='rejected'))this.notify('Tutor reply saved. Refresh the connection to reload all learning tasks.');}
     catch(error){if(token===this.accessToken){this.coachError=this.errorText(error);this.coachRetryMessage=message;}}
     finally{if(token===this.accessToken)this.coachBusy=false;}
+    if(token===this.accessToken&&!signal&&!this.coachError&&!this.coachRetryMessage&&this.autoReadCoach&&!this.tutorVoiceState.active&&(this.view==='Today'||this.view==='Learning'&&this.learningTab==='tutor'))this.readCoachReply();
   }
   readCoachReply():void{
-    if(this.coachDictating||this.coachTranscribing||this.coachSpeechStarting)return;
+    if(this.coachDictating||this.coachTranscribing||this.coachSpeechStarting||this.tutorVoiceStarting||this.tutorVoiceState.active)return;
     if(this.coachSpeaking){this.readbackVoice.stop();return;}
     const text=[...this.coachMessages].reverse().find(message=>message.role==='assistant')?.content;if(!text)return;
     this.stopTutorMedia();this.voicePreview.stop();this.readbackTarget='coach';this.readbackVoice.readAloud(text);

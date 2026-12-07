@@ -58,7 +58,7 @@
 <button class="mobile-menu" (click)="toggleNavigation()" [attr.aria-expanded]="mobileNavOpen" aria-controls="workspace-navigation" aria-label="Open navigation">
 <svg viewBox="0 0 24 24" aria-hidden="true">
 <path d="M4 6h16 M4 12h16 M4 18h16"/>
-</svg>Menu</button>
+</svg><span class="sr-only">Menu</span></button>
 <div class="topbar-right">
 <button class="text-link workspace-auth" (click)="accessToken ? signOut() : go('Connections')" [disabled]="authBusy" [attr.aria-label]="accessToken ? 'Sign out of local workspace' : 'Sign in to local workspace'">{{ accessToken ? 'Sign out' : 'Sign in' }}</button>
 <button class="small-avatar" (click)="go('Profile')" aria-label="Open profile">{{ initials }}</button>
@@ -109,6 +109,27 @@
 <p role="alert" *ngIf="todayError">{{ todayError }} <button class="text-link" (click)="reloadHistory()" [disabled]="historyLoading">Refresh Today</button></p>
 
 <button class="text-link" (click)="setLearningTab('tutor')">Open voice tutor</button>
+<details class="home-voice-coach" [attr.data-state]="tutorVoiceState.phase"><summary>Talk with your interview coach</summary>
+<p role="status" aria-live="polite">{{ tutorVoiceStatus }}</p>
+<p class="spoken-caption" *ngIf="tutorVoiceState.active">{{ tutorVoiceState.caption }}</p>
+<div class="answer-actions">
+<button type="button" class="button primary" *ngIf="!tutorVoiceState.active" (click)="startTutorVoice()" [disabled]="tutorVoiceStarting || coachBusy || !!coachRetryMessage || coachDictating || coachSpeechStarting || coachTranscribing || !selectedProviderReady">{{ tutorVoiceStarting ? 'Starting voice…' : 'Talk with coach' }}</button>
+<button type="button" class="button secondary" *ngIf="tutorVoiceState.phase === 'speaking' || tutorVoiceState.phase === 'preparing'" (click)="interruptTutor()">Interrupt coach</button>
+<button type="button" class="button secondary" *ngIf="tutorVoiceState.phase === 'listening' || tutorVoiceState.phase === 'paused' || tutorVoiceState.phase === 'error'" (click)="toggleTutorMicrophone()" [disabled]="coachBusy || !!coachRetryMessage || coachDictating || coachSpeechStarting || coachTranscribing">{{ tutorVoiceState.phase === 'listening' ? 'Pause microphone' : 'Resume voice coach' }}</button>
+<button type="button" class="text-link" (click)="useTutorTypingFallback()" [disabled]="tutorFallbackBusy || tutorVoiceStarting || coachBusy">Type instead</button>
+<button type="button" class="text-link" *ngIf="tutorDiscardWarning" (click)="discardTutorAudioAndType()">Discard recording and type</button>
+</div>
+<p class="error-text" role="alert" *ngIf="tutorDiscardWarning">Your recording still needs transcription. Resume to retry, or discard it to type. Your transcribed draft is kept.</p>
+<p class="error-text" role="alert" *ngIf="tutorVoiceError || coachError">{{ tutorVoiceError || coachError }}</p>
+<ng-container *ngTemplateOutlet="hostedVoicePermission"></ng-container>
+<section *ngIf="tutorTypingVisible" aria-label="Type to your interview coach">
+<div class="transcript-turn" *ngFor="let message of coachMessages"><strong>{{ message.role === 'user' ? 'You' : 'Coach' }}</strong><p>{{ message.content }}</p></div>
+<form class="interviewer-compose" (ngSubmit)="sendTutorTyped()"><label class="sr-only" for="home-coach-message">Message your interview coach</label><textarea id="home-coach-message" name="homeCoachMessage" [(ngModel)]="coachInput" rows="3" maxlength="12000" [disabled]="coachBusy || tutorFallbackBusy" placeholder="Ask a question or paste a transcript…"></textarea><button type="submit" class="button primary" [disabled]="coachBusy || !coachInput.trim() || !selectedProviderReady || !!coachRetryMessage">{{ coachBusy ? 'Thinking…' : 'Send to coach' }}</button></form>
+<button type="button" class="text-link" *ngIf="coachRetryMessage" (click)="retryTutorMessage()" [disabled]="coachBusy">Retry saved message</button>
+<button type="button" class="text-link" *ngIf="coachMessages.length" (click)="readCoachReply()" [disabled]="coachBusy || tutorVoiceState.active || tutorVoiceStarting" [attr.aria-pressed]="coachSpeaking">{{ coachSpeaking ? 'Stop reading aloud' : 'Read latest reply aloud' }}</button>
+<label><input type="checkbox" [(ngModel)]="autoReadCoach" name="autoReadHomeCoach"> Read replies aloud automatically</label>
+</section>
+</details>
 </section>
 <section class="introduction-review" *ngIf="!backendProfile?.confirmed && (introductionReview || introductionComplete)" aria-labelledby="introduction-review-heading">
 <h2 id="introduction-review-heading">Does this sound right?</h2>
@@ -295,6 +316,7 @@
 </article>
 </div>
 </details>
+<label *ngIf="tutorTypingVisible"><input type="checkbox" [(ngModel)]="autoReadCoach" name="autoReadTutorCoach"> Read replies aloud automatically</label>
 <button class="text-link" *ngIf="coachMessages.length && tutorTypingVisible" (click)="readCoachReply()" [disabled]="coachBusy || coachDictating || coachTranscribing || coachSpeechStarting" [attr.aria-pressed]="coachSpeaking">{{ coachSpeaking ? 'Stop reading tutor reply' : 'Read latest tutor reply aloud' }}</button>
 <p role="status" class="field-note" *ngIf="coachBusy">Thinking… This can take up to two minutes.</p>
 <div class="coach-suggestions" *ngIf="suggestionEntries.length">
