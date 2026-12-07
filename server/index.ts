@@ -23,6 +23,8 @@ import { registerNativeLabRoutes } from './native-labs.js';
 import { registerSpeechRoutes, speechStatus } from './speech.js';
 import { LiveVoiceEngine } from './live-voice-engine.js';
 import { registerLiveInterview } from './live-interview.js';
+import { CandidateActivity } from './candidate-activity.js';
+import { registerCandidateActivity } from './candidate-activity-route.js';
 import { recentInterviewHistory } from './interviewer-context.js';
 import { goalFingerprint } from './learner-identity.js';
 import { LIVE_VOICE_INPUT_BYTES, LIVE_VOICE_PROTOCOL } from '../shared/live-voice.js';
@@ -153,7 +155,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   };
   const coachFor = (owner:string) => store.get<z.infer<typeof coachStateSchema>>(owner,'coach','main') ?? {messages:[] as CoachMessage[],profileSuggestions:{},generatedAt:''};
   const getInterview = (owner: string, id: string) => store.get<Interview>(owner, 'interviews', id);
-  const endLiveCall = isRemoteDeployment(env) ? undefined : registerLiveInterview(app, liveVoice, getInterview,
+  const endNativeCall = isRemoteDeployment(env) ? undefined : registerLiveInterview(app, liveVoice, getInterview,
     (owner, interview) => store.put(owner, 'interviews', interview.id, interview),
     (owner, id) => !busy.has(`${owner}:import`) && !busy.has(`${owner}:${id}`),
     (owner, interview) => {
@@ -162,6 +164,11 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
         recentHistory: recentInterviewHistory(interview.profileSnapshot, evidenceInterviews(owner), interview.id),
         currentTurns: projectInterview(owner, interview).turns };
     });
+  const endCandidateActivity = isRemoteDeployment(env) ? undefined : registerCandidateActivity(app, new CandidateActivity(env), getInterview);
+  const endLiveCall = endNativeCall ? async (owner: string, id?: string, keep = true) => {
+    endCandidateActivity?.(owner, id);
+    await endNativeCall(owner, id, keep);
+  } : undefined;
   if (!options.store) app.addHook('onClose', async () => store.close());
   const projectInterview = (owner:string,session:Interview):Interview => {
     const corrections=store.list<{id:string;interviewId:string;turnId:string;text:string;invalidatesAssessment:boolean}>(owner,'corrections').filter(item=>item.interviewId===session.id&&item.invalidatesAssessment);

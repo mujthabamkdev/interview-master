@@ -263,21 +263,21 @@ try {
   await page.getByRole('heading', { name: 'Check your setup', exact: true }).waitFor();
   await focus(button('Start interview'), 'Setup primary'); await screens('setup');
   await button('Start interview').click();
-  await button('Voice isn’t working · use typing').waitFor();
-  await focus(button('Voice isn’t working · use typing'), 'Explicit typing recovery');
+  await page.getByLabel('Typing fallback · voice unavailable', { exact: true }).waitFor();
+  await focus(button('Turn microphone on'), 'Guided voice recovery');
   await screens('typing-recovery');
-  await button('Voice isn’t working · use typing').click(); await page.locator('#answer').waitFor();
   await page.locator('#answer').fill('Synthetic style answer: I verified the cancellation boundary.');
-  await focus(button('Send answer'), 'Interview dock primary'); await screens('interview-dock');
-  await button('Send answer').click(); await page.getByText('What failure case would you test first?', { exact: true }).first().waitFor();
+  await focus(button('Send typed answer'), 'Interview dock primary'); await screens('interview-dock');
+  await button('Send typed answer').click(); await page.getByRole('heading', { name: 'What failure case would you test first?', exact: true }).waitFor();
   await page.locator('#answer').fill('I delayed an older response and verified that the newer response won.');
-  await button('Send answer').click(); await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
+  await button('Send typed answer').click(); await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
   await focus(button('View saved report'), 'Report secondary action');
   await screens('report'); await button('View saved report').click();
-  await go('/today');
-  await button('Start an interview').click(); await button('Start interview').click();
-  await button('Voice isn’t working · use typing').waitFor();
-  await button('Voice isn’t working · use typing').click();
+  // Saved explicit typing-recovery rounds retain the circular legacy call dock.
+  // Seed that supported state honestly; ordinary creation now uses guided voice.
+  const typedRound = await api('/api/interviews', 'POST', { provider: 'codex', round: 'technical', mode: 'learn', durationMinutes: 30, liveVoice: false });
+  assert.equal(typedRound.liveVoice, false);
+  await page.goto(base + '/interview/' + typedRound.id);
   await page.locator('.call-dock').waitFor();
   await focus(button('End call'), 'Circular call danger action');
   await screens('call-dock');

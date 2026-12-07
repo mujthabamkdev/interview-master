@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { workbenchCompetencyIds } from '../../shared/workbench';
 import { initialSpokenSnapshot, LocalSpokenInterview, type SpokenCaptureSpan, type SpokenReply } from './local-spoken-interview';
 import { initialCallState, LiveInterviewCall } from './live-interview-call';
+import { createCandidateActivity } from './candidate-activity';
 import { InterviewerVisualComponent } from './interviewer-visual.component';
 import { selectInterviewerVoice } from './interviewer-voice';
 import type { LiveVoiceStatus } from '../../shared/live-voice';
@@ -570,7 +571,9 @@ export class AppComponent implements OnInit, OnDestroy {
   get usesHostedSpeech():boolean { return this.localSpeechDestination==='hosted'||this.authConfig?.deployment==='remote'; }
   get automaticSpeechReady():boolean { return this.localSpeechReady&&(this.usesHostedSpeech?this.localSpeechDestination==='hosted'&&this.hostedSpeechConsent:this.localSpeechDestination==='companion'); }
   get useNativeVoice(): boolean {
-    return !this.usesHostedSpeech && !this.panelId && this.interviewSettings.stage !== 'work_sample';
+    // Native conversational role/follow-up verification has not passed.
+    // New spoken interviews use validated, profile-grounded questions and local readback.
+    return false;
   }
   setHostedSpeechConsent(enabled:boolean):void {
     this.hostedSpeechConsent=enabled;
@@ -851,7 +854,19 @@ export class AppComponent implements OnInit, OnDestroy {
   spokenSilenceMs = 3000;
   currentInterviewTurnId = '';
   private retryTurnId = '';
+  spokenInterruptionReady = false;
   private readonly spokenLoop = new LocalSpokenInterview({
+    candidateActivity: source => {
+      this.spokenInterruptionReady = false;
+      if (this.usesHostedSpeech || this.sessionLiveVoice !== undefined || !this.sessionId || !this.accessToken) return undefined;
+      const id = this.sessionId, token = this.accessToken;
+      const active = () => !source.signal.aborted && id === this.sessionId && token === this.accessToken;
+      source.signal.addEventListener('abort', () => this.speechZone.run(() => { this.spokenInterruptionReady = false; }), { once: true });
+      return createCandidateActivity({ ...source, url: this.api + `/api/interviews/${encodeURIComponent(id)}/candidate-activity`, token,
+        ready: () => { if (active()) this.speechZone.run(() => { this.spokenInterruptionReady = true; }); },
+        unavailable: () => { if (active()) this.speechZone.run(() => { this.spokenInterruptionReady = false; }); },
+      });
+    },
     synthesize: (text, signal) => this.synthesizeSpokenText(text, signal),
     retentionToken: () => this.retainAnswerAudio ? this.audioRetentionEpoch : -1,
     clip: (clip,turnId,duration,epoch) => this.speechZone.run(()=>this.retainClip(clip,turnId,duration,epoch)),
@@ -1188,19 +1203,6 @@ export class AppComponent implements OnInit, OnDestroy {
     this.sessionElapsed = Math.max(this.sessionElapsed, interview.elapsedSeconds ?? 0);
   }
   async resumeInterview(raw: any): Promise<void> {
-    if (raw.liveVoice === undefined && !raw.panelId && !raw.workSample && raw.settings?.stage !== 'work_sample' && !this.usesHostedSpeech) {
-      const token = this.accessToken;
-      const route = this.routeToken();
-      const generation = ++this.sessionStartGeneration;
-      const current = () => token === this.accessToken && route === this.routeToken() && generation === this.sessionStartGeneration;
-      try {
-        raw = await this.request(`/api/interviews/${encodeURIComponent(raw.id)}/live-voice`, { method: 'POST' });
-      } catch (error) {
-        if (current()) this.notify(this.errorText(error));
-        return;
-      }
-      if (!current()) return;
-    }
     this.stopTutorMedia();
     this.stopSpokenInterview();
     this.setAudioRetention(false);

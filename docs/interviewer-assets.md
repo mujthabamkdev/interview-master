@@ -6,7 +6,7 @@ The interview room displays Maya, a disclosed fictional illustrated AI participa
 
 For native live calls, mouth opening follows RMS amplitude measured from the PCM actually rendered by `public/live-voice-worklet.js`. Playback-level updates are bounded to 25 Hz and reset when playback is silent, interrupted, disconnected, or stopped. Queued model audio, captions and microphone noise do not animate the mouth. This is amplitude synchronization, not phoneme/viseme or word-accurate lip synchronization. The room continues to use the existing actual playback activity signal for speaking/listening state.
 
-The guided device-voice path has no decoded audio samples available to this component. Its portrait stays static while its accessible speaking status follows the existing playback/utterance events. Do not describe that path as synchronized mouth animation.
+New interviews use the existing grounded question-generation, companion transcription and local speech-readback path; existing saved native calls keep their explicit mode. During local audio-element playback, a Web Audio analyser measures actual output RMS at up to 25 Hz and drives the same rendered mouth. Queued speech, silence, waiting, mute, pause, end and interrupted playback reset its level. Browser speech-synthesis fallback and unsupported output analysis retain a static portrait with accessible playback status. This remains amplitude synchronization, not phoneme/viseme or acoustic synchronization proof.
 
 The component shows preparation, quiet, speaking, recovery and unavailable states. Capture/play failure offers Retry avatar while audio can continue. Use audio only is an explicit choice and immediately destroys the video stream without ending microphone capture. Reduced motion uses a static portrait. Hidden tabs and pagehide stop capture; returning pages attempt a fresh stream. Destruction releases tracks, video sources, animation frames and listeners. There is no synthetic idle movement.
 
@@ -24,9 +24,11 @@ The visible disclosure reads “AI-generated voice · original rendered avatar.�
 
 The avatar component requests no microphone/camera permission and uploads or records nothing. Its muted video stream is synthesized in the same browser tab. Existing audio paths govern candidate capture, model inference and temporary transcription retention. Camera self-preview remains separate and unrecorded.
 
+Guided automatic interruption is optional and local only. When installed on a supported Apple Silicon Mac, the existing Silero VAD model receives bounded 80 ms PCM frames through an authenticated, owner-scoped loopback WebSocket and a network-denied worker. It performs speech activity detection, without ASR or a conversational model. The microphone stays active during interviewer playback and holds no more than 640 ms in the browser for the beginning of an interruption. A valid speech result cancels playback before answer capture starts. Unsupported or failed detection leaves the explicit Interrupt interviewer control available. These bounded transport timings are not measured human interruption latency.
+
 Native live captions remain the model's transcript events; they are not guaranteed word-timed captions. Guided questions stay visible and use word highlighting only when the device speech engine supplies boundary events. Pause-segment companion transcription is batch transcription, not streaming speech recognition or semantic end-of-turn detection.
 
-This feature does not add retained audio/video recording, encrypted media backup, media replay or media deletion. Candidate text and report persistence continue through existing owner-scoped storage. A browser test recording, if produced by QA, is synthetic evidence and must be labeled separately from a consented physical-device demonstration.
+The avatar and detector do not add durable audio/video recording or encrypted media backup. The existing temporary, opt-in answer-playback choice remains responsible for retaining answer clips; pre-roll must carry capture-time consent provenance and cannot inherit a later opt-in. Candidate text and report persistence continue through existing owner-scoped storage. A browser test recording, if produced by QA, is synthetic evidence and must be labeled separately from a consented physical-device demonstration.
 
 ## Local proof and remaining gates
 

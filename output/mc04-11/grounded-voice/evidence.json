@@ -1,0 +1,174 @@
+{
+  "schemaVersion": "mc04-11-grounded-voice-local-gate-v1",
+  "observedOn": "2026-12-07",
+  "baseRevision": "ce6599a1ef9beb3e8777e0667794f085a2330952",
+  "releaseDecision": "not verified; physical conversation and hosted exact-revision release remain open",
+  "unit": {
+    "total": 496,
+    "passed": 489,
+    "skipped": 7,
+    "failed": 0,
+    "cancelled": 0
+  },
+  "build": {
+    "passed": true,
+    "bundle": "main-THH45OHP.js",
+    "bundleSha256": "13774564c99c9303afc625f31ee0be05e27aea84363e8b265f39d10a0bf108e0",
+    "initialBundleWarning": "1.06MB;58.74kB above1MB warning;below2MB error"
+  },
+  "affectedBrowserSuitesPassed": [
+    "speech-browser",
+    "voice-first-browser",
+    "spoken-practice-browser",
+    "spoken-tutor-browser",
+    "p0-media-browser",
+    "p1-media-browser",
+    "browser-smoke",
+    "interviewer-visual-browser"
+  ],
+  "interruptionFixture": {
+    "preRollMs": 640,
+    "continuationMs": 100,
+    "transcriptionRequests": 1,
+    "joinedWavBytes": 35564,
+    "submittedAnswers": 1,
+    "additionalMicrophoneForDetector": false,
+    "cancellationBeforeCapture": true,
+    "real": [
+      "production helper/controller/Angular",
+      "browser WAV decoding",
+      "canvas capture",
+      "video decoding"
+    ],
+    "synthetic": [
+      "microphone",
+      "detector results",
+      "STT results",
+      "recorder WAV",
+      "API question generator"
+    ],
+    "limitations": [
+      "no physical device or acoustic timing",
+      "no real WebM microphone container",
+      "no neural or model quality acceptance",
+      "no hosted release"
+    ]
+  },
+  "localQuestionModel": {
+    "model": "Qwen3-4B-Q4_K_M.gguf",
+    "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+    "baseline": {
+      "contractPass": 4,
+      "fullSemanticPass": 3,
+      "cases": 8
+    },
+    "thinkingGate": {
+      "contractPass": 2,
+      "fullSemanticPass": 0,
+      "cases": 3,
+      "remainingCasesNotRun": 5
+    },
+    "accepted": false,
+    "productAdapterAdded": false
+  },
+  "artifactSha256": {
+    "output/qa/mc04-11/grounded-voice/final-unit.log": "0c9a1d39fb2406e4701765526180147de872001281bc77812b3afd81c9d8ddbe",
+    "output/qa/mc04-11/grounded-voice/final-build.log": "c922e4e7890c3f65577bcabdc05705f431c10813e80e884157add1f0844e7216",
+    "output/qa/mc04-11/guided-browser/interruption/evidence.json": "e20eb71897d1b8c75ede4b51915ca8462dd375dafcb32999b5a2eb2964943b59",
+    "output/qa/mc04-11/local-decision-feasibility/baseline-evaluation.json": "6126c40b8ee5d7e3baa481e9ee13113c27de89ac34cf8533c7485338d7ffeca7",
+    "output/qa/mc04-11/local-decision-feasibility/thinking-mode/evaluation.json": "5659f98de075dd735e785036ea9cc7e5650ee98a678a8586151fecaad00a31d0",
+    "output/qa/mc04-11/guided-browser/native-webm/evidence.json": "925c324e27beec3689f1b2d1b211a4aa6579d2622a58b785c043431dfb8fdacb",
+    "output/qa/mc04-11/guided-browser/native-webm/run-result.json": "dd128557ab4e3fbf57084d0fbe855d99d227db5136ae45b4112de867b46e2065",
+    "output/qa/mc04-11/grounded-voice/remaining-browser/final-summary.json": "a4a20c1bb4214485255a6ff3305c0631ff44b9e66132f79bfb81d42f40cde592",
+    "output/qa/mc04-11/guided-device/metrics.json": "ba5f5e8dc70835f2cdd2a794f94446402a4a0e3875aecd9db551510c7a0ab411",
+    "output/qa/mc04-11/guided-device/result.md": "66159ef29c8b520a265d6f8b226b8e0ce1566f3269575f305e3db4c87f55ee9b"
+  },
+  "nativeWebmFixture": {
+    "passed": true,
+    "startedAt": "2026-12-07T07:05:53.254Z",
+    "endedAt": "2026-12-07T07:05:59.924Z",
+    "recorderMimeType": "audio/webm;codecs=opus",
+    "nativeDecode": {
+      "signature": "1a45dfa3",
+      "bytes": 23828,
+      "sampleRate": 24000,
+      "length": 95040,
+      "channels": 2,
+      "peak": 0.12696225941181183
+    },
+    "prefixBytes": 30720,
+    "prefixMilliseconds": 640,
+    "mergedWavBytes": 220844,
+    "transcriptionRequests": 1,
+    "submittedAnswers": 1,
+    "real": [
+      "Angular/controller/candidate-activity helper",
+      "local oscillator MediaStream",
+      "AudioWorklet PCM frames",
+      "MediaRecorder WebM/Opus encoding",
+      "AudioContext WebM decoding",
+      "production prefix merge"
+    ],
+    "synthetic": [
+      "oscillator input replaces getUserMedia microphone",
+      "neural activity results",
+      "silent muted readback WAV",
+      "STT and provider replies"
+    ],
+    "limitations": [
+      "No microphone or speaker hardware",
+      "No neural or transcription accuracy proof",
+      "Chromium desktop codec only"
+    ],
+    "sourceAndAssetStable": true,
+    "cleanup": {
+      "recordersInactive": true,
+      "socketsClosed": true,
+      "tracksAndContexts": "fixture-assisted teardown; automatic product cleanup not established by this case"
+    }
+  },
+  "fullBrowserInventory": {
+    "passed": 24,
+    "failed": 0,
+    "skipped": 0,
+    "additionalNativeWebmCasePassed": true,
+    "totalPassingBrowserChecks": 25,
+    "remainingSuites": 16,
+    "initialRemainingFailuresCorrected": 2,
+    "sourceAndAssetsStable": true
+  },
+  "guidedPhysicalMedia": {
+    "fixedSyntheticQuestions": true,
+    "externalProvidersDisabled": true,
+    "nativeModelStartupDisabled": true,
+    "actualLocalSpeechAndVad": true,
+    "deliberateSyntheticSpeakerAnswers": 2,
+    "highestQuestionObserved": 4,
+    "unexpectedAdvanceCause": "unproven; echo or ambient input not excluded",
+    "microphoneOffOnPauseObserved": true,
+    "resumeReachedListeningWithoutBusy": true,
+    "laterPauseSave": "not completed; no-clear-speech retry clip held",
+    "ownedTestTabClosed": true,
+    "retainedRecording": false,
+    "conversationAcceptancePassed": false,
+    "acousticSyncMeasured": false,
+    "modelQualityProved": false,
+    "cleanup": {
+      "harnessStopped": true,
+      "ownedChildrenRemaining": false,
+      "rawAudioOrTranscriptsSaved": false
+    }
+  },
+  "sourceVerification": {
+    "frozenFiles": 178,
+    "productionDrift": [],
+    "reviewedFixtureChanges": [
+      "tests/button-style-browser.mjs",
+      "tests/interviewer-visual-browser.mjs",
+      "tests/simple-experience-browser.mjs"
+    ],
+    "currentFiles": 196,
+    "newNativeWebmTest": true,
+    "snapshotSha256": "577e80924c1eaa8e7477d6abf22b60dc9bd642f7e4d18ccf5fad94082bca1459"
+  }
+}

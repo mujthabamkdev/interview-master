@@ -1,3 +1,5 @@
+import { LIVE_VOICE_FRAME_BYTES, LIVE_VOICE_SAMPLE_RATE } from '../../shared/live-voice.js';
+import type { CandidateActivityHandle, CandidateActivitySource } from './candidate-activity.js';
 import { selectInterviewerVoice } from './interviewer-voice.js';
 
 /** Device capture + local-companion clip transcription. This is not a streaming STT provider. */
@@ -14,10 +16,13 @@ export interface SpokenSnapshot {
   sequence: number;
   firstAudioMs?: number;
   cancelDispatchMs?: number;
+  /** Actual local Audio playback RMS in [0, 1]; browser synthesis remains zero. */
+  interviewerLevel?: number;
 }
 export interface SpokenReply { question: string; turnId: string; complete: boolean; readAloud?: boolean; }
 export interface SpokenCaptureSpan { startedAt: number; endedAt: number; }
 interface SpokenCallbacks {
+  candidateActivity?(source: CandidateActivitySource): CandidateActivityHandle | undefined | Promise<CandidateActivityHandle | undefined>;
   preferredVoiceURI?(): string | undefined;
   retentionToken?(): number;
   clip?(clip: Blob, turnId: string, durationMs: number, token: number): void;
@@ -45,13 +50,14 @@ interface Capture {
   ended: Promise<void>;
   resolve(): void;
 }
-export const initialSpokenSnapshot = (): SpokenSnapshot => ({ active: false, phase: 'off', detail: '', caption: '', speaker: 'interviewer', wordStart: 0, wordLength: 0, turnId: '', sequence: 0 });
+export const initialSpokenSnapshot = (): SpokenSnapshot => ({ active: false, phase: 'off', detail: '', caption: '', speaker: 'interviewer', wordStart: 0, wordLength: 0, turnId: '', sequence: 0, interviewerLevel: 0 });
 
 /** One bounded local loop. No browser recognition, remote fallback, retained recording or credentials. */
 export class LocalSpokenInterview {
   #state = initialSpokenSnapshot();
   #generation = 0;
   #playback = 0;
+  #captureTail?: { generation: number; playback: number };
   #stream?: MediaStream;
   #context?: AudioContext;
   #analyser?: AnalyserNode;
@@ -62,12 +68,16 @@ export class LocalSpokenInterview {
   #playbackLimit?: ReturnType<typeof setTimeout>;
   #playbackRequest?: AbortController;
   #cancelVoiceWait?: () => void;
+  #cancelPlaybackMeter?: () => void;
+  #activityRequest?: AbortController;
+  #activity?: CandidateActivityHandle;
   #capture?: Capture;
   #operation?: AbortController;
   #preview?: { controller: AbortController; pending: Promise<void> };
   #pending: Promise<void> = Promise.resolve();
   #draft = '';
   #failedClips: Blob[] = [];
+  #preRollClips = new WeakSet<Blob>();
   #failedHold = false;
   #question = '';
   #questionPending = false;
@@ -122,7 +132,9 @@ export class LocalSpokenInterview {
     if (this.#playbackOnly) { this.stop(); return; }
     const at = performance.now();
     this.#questionPending = false;
+    this.#activity?.clear();
     this.#cancelPlayback();
+    this.#captureTail = { generation: this.#generation, playback: this.#playback };
     this.#set({ cancelDispatchMs: performance.now() - at, phase: 'preparing', detail: 'Interviewer interrupted. Opening your microphone after the playback tail.' });
     const generation = this.#generation;
     const playback = this.#playback;
@@ -131,6 +143,7 @@ export class LocalSpokenInterview {
 
   async takeThinkingTime(): Promise<void> {
     if (!this.#state.active) return;
+    this.#stopCandidateActivity();
     if (this.#state.phase === 'thinking') {
       if (this.#failedClips.length || !this.#operation) {
         this.#hold = true;
@@ -231,7 +244,7 @@ export class LocalSpokenInterview {
 
   #current(generation: number): boolean { return generation === this.#generation && this.#state.active; }
   #set(patch: Partial<SpokenSnapshot>): void {
-    this.#state = { ...this.#state, ...patch, sequence: this.#state.sequence + 1 };
+    this.#state = { ...this.#state, ...patch, ...(patch.phase && patch.phase !== 'speaking' ? { interviewerLevel: 0 } : {}), sequence: this.#state.sequence + 1 };
     this.callbacks.change({ ...this.#state });
   }
   #message(error: unknown, fallback: string): string { return error instanceof Error && error.message ? error.message : fallback; }
@@ -245,7 +258,9 @@ export class LocalSpokenInterview {
     if (!this.#current(generation) || this.#hold) { stream.getTracks().forEach(track => track.stop()); return; }
     if (!stream.getAudioTracks().length) { stream.getTracks().forEach(track => track.stop()); throw new Error('No audio input track was available. Check your microphone.'); }
     this.#stream = stream;
-    const context = new Context();
+    let context: AudioContext;
+    try { context = this.callbacks.candidateActivity ? new Context({ sampleRate: LIVE_VOICE_SAMPLE_RATE, latencyHint: 'interactive' }) : new Context(); }
+    catch { context = new Context(); }
     this.#context = context;
     if (context.state === 'suspended') await Promise.race([context.resume(), this.#delay(3000).then(() => { throw new Error('The browser paused audio processing. Retry with a user click or use typed answers.'); })]);
     if (!this.#current(generation) || this.#hold) {
@@ -261,6 +276,30 @@ export class LocalSpokenInterview {
     for (const track of stream.getAudioTracks()) track.addEventListener('ended', () => { if (this.#current(generation) && this.#stream === stream) this.#fail('Microphone disconnected. Your transcript is kept. Reconnect the device and resume spoken mode.'); }, { once: true });
     this.#lastTick = performance.now();
     this.#monitor = setInterval(() => this.#tick(generation), 50);
+    this.#startCandidateActivity(context, stream, generation);
+  }
+
+  #startCandidateActivity(context: AudioContext, stream: MediaStream, generation: number): void {
+    if (!this.callbacks.candidateActivity) return;
+    const request = new AbortController();
+    this.#activityRequest = request;
+    const active = () => this.#current(generation) && !request.signal.aborted && this.#context === context && this.#stream === stream;
+    void Promise.resolve().then(() => {
+      if (!active()) return undefined;
+      return this.callbacks.candidateActivity!({ context, stream, signal: request.signal, retentionToken: () => this.callbacks.retentionToken?.() ?? -1, activity: (speaking, preRoll, retentionToken = -1) => {
+        const tail = this.#captureTail;
+        const acceptingSpeech = this.#questionPending || (tail?.generation === generation && tail.playback === this.#playback);
+        if (!speaking || !preRoll || preRoll.type !== 'audio/wav' || preRoll.size <= 44 || preRoll.size > 44 + 8 * LIVE_VOICE_FRAME_BYTES || !active() || this.#hold || !acceptingSpeech || this.#capture || !['speaking', 'preparing'].includes(this.#state.phase)) return;
+        const at = performance.now();
+        this.#questionPending = false;
+        this.#cancelPlayback(); // Abort/pause output synchronously before recorder.start().
+        this.#set({ cancelDispatchMs: performance.now() - at, phase: 'preparing', detail: 'Your speech interrupted the interviewer. Listening with a brief microphone pre-roll.' });
+        this.#listen(generation, preRoll, retentionToken);
+      } });
+    }).then(handle => {
+      if (!active()) { handle?.close(); return; }
+      this.#activity = handle;
+    }).catch(() => { /* Optional VAD cannot disable explicit interruption or existing audio. */ });
   }
 
   #tick(generation: number): void {
@@ -287,14 +326,25 @@ export class LocalSpokenInterview {
     }
   }
 
-  #listen(generation: number): void {
+  #listen(generation: number, preRoll?: Blob, preRollToken = -1): void {
     if (!this.#current(generation) || this.#hold || !this.#stream || this.#capture) return;
+    this.#captureTail = undefined;
     try {
       let resolve!: () => void;
       const recorder = new MediaRecorder(this.#stream);
       const capture: Capture = { retentionToken: this.callbacks.retentionToken?.() ?? -1, recorder, chunks: [], startedAt: performance.now(), segmentStartedAt: performance.now(), segments: [], rotating: false, lastVoiceAt: performance.now(), lastPreviewAt: performance.now(), voicedMs: 0, segmentVoicedMs: 0, bytes: 0, cancelled: false, ended: new Promise<void>(done => { resolve = done; }), resolve: () => resolve() };
+      if (preRoll) {
+        capture.segments.push(preRoll);
+        this.#preRollClips.add(preRoll);
+        capture.voicedMs = 250; // Neural speech, including a short opening, must survive the quiet-tail gate.
+        capture.firstVoiceAt = performance.now() - (preRoll.size - 44) / (LIVE_VOICE_SAMPLE_RATE * 2 / 1000);
+      }
       this.#capture = capture;
       this.#startRecorder(capture, generation);
+      if (!this.#current(generation) || this.#capture !== capture || capture.cancelled) return;
+      // Match recorder-segment delivery: the retention owner checks the captured
+      // epoch (including -1/off), never a newly enabled retention preference.
+      if (preRoll) this.callbacks.clip?.(preRoll, this.#turnId, (preRoll.size - 44) / (LIVE_VOICE_SAMPLE_RATE * 2 / 1000), preRollToken);
       this.#set({ phase: 'listening', detail: `Listening. A ${this.#silenceMs / 1000}-second quiet pause sends your answer. Use thinking time for a longer pause. Provisional local transcript snapshots update about every five seconds after transcription; this is not word streaming.`, caption: this.#draft, speaker: 'candidate', wordStart: 0, wordLength: 0 });
     } catch (error) { this.#fail(this.#message(error, 'Audio capture could not start. Use local dictation or typed answers.')); }
   }
@@ -369,6 +419,7 @@ export class LocalSpokenInterview {
     if (capture.rotating) await this.#pending;
     if (this.#capture !== capture || !this.#current(generation)) return;
     this.#capture = undefined;
+    this.#stopCandidateActivity();
     this.#audioSpan = { startedAt: this.#audioSpan?.startedAt ?? capture.firstVoiceAt ?? capture.startedAt, endedAt: capture.lastVoiceAt };
     this.#set({ phase: 'thinking', detail: 'Finalizing the local clip transcript. Provisional snapshots may differ from this final transcription.' });
     try {
@@ -397,6 +448,20 @@ export class LocalSpokenInterview {
     this.#failedClips = [...clips];
     this.#failedHold = hold || this.#hold;
     this.#set({ phase: 'thinking', detail: 'Finalizing the local clip transcript. Provisional snapshots may differ from this final transcription.' });
+    if (this.#failedClips.length > 1 && this.#preRollClips.has(this.#failedClips[0]!)) {
+      try {
+        const joined = await this.#joinPreRoll(this.#failedClips[0]!, this.#failedClips[1]!, operation.signal);
+        if (!this.#current(generation) || operation.signal.aborted) return;
+        // Retry the complete utterance, never the tiny opening fragment alone.
+        this.#failedClips.splice(0, 2, joined);
+      } catch {
+        if (this.#current(generation)) {
+          this.#failedHold = true;
+          this.#fail('The interrupted answer could not be decoded as one utterance. Its original clips are held for retry. Resume to retry decoding, or stop spoken mode and use a typed answer.');
+        }
+        return;
+      }
+    }
     let text = '';
     while (this.#failedClips.length) {
       const clip = this.#failedClips[0]!;
@@ -452,6 +517,50 @@ export class LocalSpokenInterview {
     await this.#submit(generation);
   }
 
+  /** Decode the recorder container first; concatenating WAV and WebM bytes is not audio. */
+  async #joinPreRoll(prefix: Blob, recorded: Blob, signal: AbortSignal): Promise<Blob> {
+    signal.throwIfAborted();
+    const Context = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Context || recorded.size > 5 * 1024 * 1024) throw new Error('Audio decoding is unavailable.');
+    const decoder = new Context({ sampleRate: LIVE_VOICE_SAMPLE_RATE });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let abort: () => void = () => {};
+    try {
+      const work = async () => {
+        const opening = await prefix.arrayBuffer();
+        const head = new DataView(opening);
+        if (opening.byteLength <= 44 || opening.byteLength > 44 + 8 * LIVE_VOICE_FRAME_BYTES || head.getUint16(20, true) !== 1 || head.getUint16(22, true) !== 1 || head.getUint32(24, true) !== LIVE_VOICE_SAMPLE_RATE || head.getUint16(34, true) !== 16 || head.getUint32(40, true) !== opening.byteLength - 44) throw new Error('Invalid microphone pre-roll.');
+        const decoded = await decoder.decodeAudioData(await recorded.arrayBuffer());
+        signal.throwIfAborted();
+        if (!Number.isFinite(decoded.sampleRate) || decoded.sampleRate <= 0 || decoded.length <= 0 || decoded.length / decoded.sampleRate > 60 || decoded.numberOfChannels < 1 || decoded.numberOfChannels > 8) throw new Error('The recorder segment exceeds the decode bound.');
+        const count = Math.round(decoded.length * LIVE_VOICE_SAMPLE_RATE / decoded.sampleRate);
+        const first = (opening.byteLength - 44) / 2;
+        const output = new ArrayBuffer(44 + (first + count) * 2), view = new DataView(output);
+        new Uint8Array(output, 0, opening.byteLength).set(new Uint8Array(opening));
+        view.setUint32(4, output.byteLength - 8, true); view.setUint32(40, output.byteLength - 44, true);
+        const channels = Array.from({ length: decoded.numberOfChannels }, (_, index) => decoded.getChannelData(index));
+        for (let index = 0; index < count; index++) {
+          const position = index * decoded.sampleRate / LIVE_VOICE_SAMPLE_RATE;
+          const low = Math.min(decoded.length - 1, Math.floor(position)), high = Math.min(decoded.length - 1, low + 1), fraction = position - low;
+          let sample = 0;
+          for (const channel of channels) sample += channel[low]! * (1 - fraction) + channel[high]! * fraction;
+          sample = Math.max(-1, Math.min(1, sample / channels.length));
+          view.setInt16(44 + (first + index) * 2, Number.isFinite(sample) ? Math.round(sample * (sample < 0 ? 32768 : 32767)) : 0, true);
+        }
+        return new Blob([output], { type: 'audio/wav' });
+      };
+      return await Promise.race([work(), new Promise<never>((_resolve, reject) => {
+        abort = () => reject(signal.reason ?? new Error('Audio preparation cancelled.'));
+        signal.addEventListener('abort', abort, { once: true });
+        timer = setTimeout(() => reject(new Error('Audio decoding timed out.')), 5000);
+      })]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
+      if (decoder.state !== 'closed') void decoder.close().catch(() => undefined);
+    }
+  }
+
   /** Conservative English connector check; this is not semantic end-of-turn detection. */
   #likelyClauseContinuation(text: string): boolean {
     const value = text.trim();
@@ -487,6 +596,7 @@ export class LocalSpokenInterview {
   #speak(text: string, generation: number): void {
     if (!this.#current(generation) || this.#hold) return;
     this.#discardCapture();
+    this.#activity?.clear();
     this.#cancelPlayback();
     this.#questionPending = true;
     this.#set({ phase: 'preparing', caption: text, speaker: 'interviewer', wordStart: 0, wordLength: 0, detail: 'Preparing the interviewer’s voice.' });
@@ -528,23 +638,89 @@ export class LocalSpokenInterview {
     const audio = new Audio();
     const source = URL.createObjectURL(wav);
     let cancel: () => void = () => {};
+    let meter: { start(): void; quiet(): void; dispose(): void } | undefined;
     try {
+      meter = this.#createPlaybackMeter(audio, signal);
       await new Promise<void>((resolve, reject) => {
         cancel = () => { audio.pause(); reject(signal.reason); };
         signal.addEventListener('abort', cancel, { once: true });
-        audio.onplaying = started;
-        audio.onended = () => resolve();
-        audio.onerror = () => reject(new Error('The browser could not play local speech.'));
+        audio.onplaying = () => { if (!signal.aborted) { started(); meter?.start(); } };
+        audio.onpause = audio.onwaiting = audio.onstalled = () => meter?.quiet();
+        audio.onvolumechange = () => { if (audio.muted || audio.volume === 0) meter?.quiet(); else if (!audio.paused) meter?.start(); };
+        audio.onended = () => { meter?.quiet(); resolve(); };
+        audio.onerror = () => { meter?.quiet(); reject(new Error('The browser could not play local speech.')); };
         audio.src = source;
         audio.play().catch(reject);
       });
     } finally {
       signal.removeEventListener('abort', cancel);
+      meter?.dispose();
+      audio.onpause = audio.onwaiting = audio.onstalled = audio.onvolumechange = null;
       audio.onplaying = audio.onended = audio.onerror = null;
       audio.pause();
       audio.removeAttribute('src');
       URL.revokeObjectURL(source);
     }
+  }
+
+  /** One output graph per Audio element; unsupported/suspended analysis stays static. */
+  #createPlaybackMeter(audio: HTMLAudioElement, signal: AbortSignal): { start(): void; quiet(): void; dispose(): void } | undefined {
+    const Context = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Context) return undefined;
+    let context: AudioContext | undefined;
+    let ownsContext = false;
+    let analyser: AnalyserNode | undefined;
+    let source: MediaElementAudioSourceNode | undefined;
+    const closeOwned = () => { if (ownsContext && context && context.state !== 'closed') void context.close().catch(() => undefined); };
+    const disconnect = (node?: AudioNode) => { try { node?.disconnect(); } catch {} };
+    try {
+      context = this.#context;
+      if (!context) { context = new Context(); ownsContext = true; }
+      if (context.state !== 'running' || typeof context.createMediaElementSource !== 'function') { closeOwned(); return undefined; }
+      analyser = context.createAnalyser();
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0;
+      source = context.createMediaElementSource(audio);
+      source.connect(analyser);
+      analyser.connect(context.destination);
+    } catch {
+      // A source-bound element must retain a single audible route even if analysis fails.
+      disconnect(source);
+      disconnect(analyser);
+      if (source && context) {
+        try { source.connect(context.destination); } catch (error) { closeOwned(); throw error; }
+        return { start() {}, quiet() {}, dispose: () => { disconnect(source); closeOwned(); } };
+      }
+      closeOwned();
+      return undefined;
+    }
+    const samples = new Float32Array(analyser.fftSize);
+    const outputContext = context, outputAnalyser = analyser, outputSource = source;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let disposed = false;
+    const publish = (level: number) => {
+      if (!disposed && this.#cancelPlaybackMeter === dispose && (this.#state.interviewerLevel ?? 0) !== level) this.#set({ interviewerLevel: level });
+    };
+    const quiet = () => { if (timer !== undefined) clearInterval(timer); timer = undefined; publish(0); };
+    const sample = () => {
+      if (signal.aborted || this.#state.phase !== 'speaking' || audio.paused || audio.ended || audio.muted || audio.volume === 0 || outputContext.state !== 'running') { quiet(); return; }
+      try {
+        outputAnalyser.getFloatTimeDomainData(samples);
+        const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
+        publish(Number.isFinite(rms) ? Math.round(Math.max(0, Math.min(1, rms)) * 10000) / 10000 : 0);
+      } catch { quiet(); }
+    };
+    const dispose = () => {
+      if (disposed) return;
+      quiet();
+      disposed = true;
+      disconnect(outputSource);
+      disconnect(outputAnalyser);
+      closeOwned();
+      if (this.#cancelPlaybackMeter === dispose) this.#cancelPlaybackMeter = undefined;
+    };
+    this.#cancelPlaybackMeter = dispose;
+    return { quiet, dispose, start: () => { if (disposed || signal.aborted || timer !== undefined) return; timer = setInterval(sample, 40); sample(); } };
   }
 
   #playBrowserVoice(text: string, generation: number, active: () => boolean): void {
@@ -599,19 +775,25 @@ export class LocalSpokenInterview {
   }
 
   #playbackStarted(voice: string): void {
-    this.#set({ phase: 'speaking', detail: `AI interviewer speaking through ${voice}. Microphone audio is not recorded during playback.`, ...(this.#turnEndedAt === undefined ? {} : { firstAudioMs: performance.now() - this.#turnEndedAt }) });
+    const captureWarning = this.callbacks.candidateActivity && !this.#playbackOnly ? 'Microphone audio may be analyzed locally for speech interruption, with up to 640 ms held briefly in memory. Answer recording starts after playback stops.' : 'Microphone audio is not recorded during playback.';
+    this.#set({ phase: 'speaking', detail: `AI interviewer speaking through ${voice}. ${captureWarning}`, ...(this.#turnEndedAt === undefined ? {} : { firstAudioMs: performance.now() - this.#turnEndedAt }) });
   }
 
   #playbackEnded(generation: number, active: () => boolean): void {
+    if (!this.#questionPending) return;
     this.#clearPlaybackLimit();
     this.#questionPending = false;
     if (this.#playbackOnly) { this.stop(); return; }
+    this.#captureTail = { generation, playback: this.#playback };
     this.#set({ phase: 'preparing', wordStart: 0, wordLength: 0, detail: 'Question finished. Opening your microphone after the playback tail.' });
     this.#pending = this.#delay(250).then(() => { if (active()) this.#listen(generation); });
   }
 
   #cancelPlayback(): void {
     this.#playback++;
+    this.#captureTail = undefined;
+    this.#cancelPlaybackMeter?.();
+    this.#cancelPlaybackMeter = undefined;
     this.#cancelVoiceWait?.();
     this.#cancelVoiceWait = undefined;
     this.#playbackRequest?.abort();
@@ -628,7 +810,14 @@ export class LocalSpokenInterview {
     capture.chunks = [];
     if (capture.recorder.state !== 'inactive') { try { capture.recorder.stop(); } catch { capture.resolve(); } }
   }
+  #stopCandidateActivity(): void {
+    this.#activityRequest?.abort();
+    this.#activityRequest = undefined;
+    this.#activity?.close();
+    this.#activity = undefined;
+  }
   #releaseMicrophone(): void {
+    this.#stopCandidateActivity();
     if (this.#monitor) clearInterval(this.#monitor);
     this.#monitor = undefined;
     const stream = this.#stream;

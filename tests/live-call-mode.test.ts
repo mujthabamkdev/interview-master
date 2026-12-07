@@ -6,13 +6,13 @@ import { LiveVoiceEngine } from '../server/live-voice-engine.js';
 import { VaultStore } from '../server/store.js';
 import type { Interview } from '../shared/types.js';
 
-test('voice availability cannot silently select a transcript interview', () => {
+test('new interviews use grounded questions until native conversational verification passes', () => {
   const source = readFileSync('src/app/app.component.ts', 'utf8');
   const body = source.match(/get useNativeVoice\(\): boolean \{([\s\S]*?)\n  \}/)![1]!;
   const native = new Function(body);
   for (const nativeVoiceStatus of ['unavailable', 'warming', 'ready']) {
     const state = { usesHostedSpeech: false, nativeVoiceStatus, panelId: '', interviewSettings: { stage: 'technical' } };
-    assert.equal(native.call(state), true);
+    assert.equal(native.call(state), false);
     assert.equal(native.call({ ...state, panelId: 'panel' }), false);
     assert.equal(native.call({ ...state, interviewSettings: { stage: 'work_sample' } }), false);
     assert.equal(native.call({ ...state, usesHostedSpeech: true }), false);
@@ -57,7 +57,7 @@ test('returning to voice saves the draft first and leaves typing intact on failu
   assert.equal(state.answer, 'Keep this draft');
 });
 
-test('legacy rounds attempt voice restoration even when readiness was reported unavailable', async () => {
+test('resuming a guided round preserves its grounded questions and mode', async () => {
   const source = readFileSync('src/app/app.component.ts', 'utf8');
   const body = source.match(/async resumeInterview\(raw: any\): Promise<void> \{([\s\S]*?)    this.stopTutorMedia\(\);/)![1]!;
   const resume = new Function(`return async function (raw, location) {${body}}`)();
@@ -70,11 +70,11 @@ test('legacy rounds attempt voice restoration even when readiness was reported u
     errorText(error: unknown) { return (error as Error).message; },
   };
   await resume.call(state, { id: 'legacy' }, { hash: '#/today' });
-  assert.equal(attempted, 1);
+  assert.equal(attempted, 0);
   for (const raw of [{ id: 'typing', liveVoice: false }, { id: 'panel', panelId: 'panel' }, { id: 'sample', workSample: {} }, { id: 'stage', settings: { stage: 'work_sample' } }]) {
     await resume.call(state, raw, { hash: '#/today' });
   }
-  assert.equal(attempted, 1, 'Explicit typing recovery and guided tools are not silently converted');
+  assert.equal(attempted, 0, 'Saved guided and typing rounds are not silently converted');
 });
 
 test('typing recovery can explicitly return to the same call without losing saved work', async () => {
