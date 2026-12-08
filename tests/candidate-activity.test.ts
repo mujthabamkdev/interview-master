@@ -21,7 +21,7 @@ class FakeWorker extends EventEmitter {
   result(value: number) { this.stdout.emit('data', Buffer.from([value])); }
 }
 
-function fixture(t: TestContext) {
+function fixture(t: TestContext, sandboxAvailable = true) {
   const directory = mkdtempSync(join(tmpdir(), 'candidate-activity-'));
   mkdirSync(join(directory, 'live-voice/venv/bin'), { recursive: true });
   writeFileSync(join(directory, 'live-voice/venv/bin/python'), 'fake runtime');
@@ -34,7 +34,7 @@ function fixture(t: TestContext) {
     const worker = new FakeWorker(); workers.push(worker);
     return worker as unknown as ChildProcessWithoutNullStreams;
   };
-  const engine = new CandidateActivity(env, factory, path => path === '/usr/bin/sandbox-exec' || existsSync(path));
+  const engine = new CandidateActivity(env, factory, path => path === '/usr/bin/sandbox-exec' ? sandboxAvailable : existsSync(path));
   (engine as unknown as { supported: boolean }).supported = true;
   let ready = 0, failed = 0;
   const activity: boolean[] = [];
@@ -66,6 +66,13 @@ test('availability never spawns or performs inference; open is local-only and ex
   assert.ok(command.args.includes(join(f.directory, 'live-voice/venv/bin/python')));
   assert.ok(command.args.some(arg => arg.endsWith('/candidate-activity-worker.py')));
   assert.deepEqual(Object.keys(command.env).sort(), ['HF_HUB_OFFLINE', 'HOME', 'OMP_NUM_THREADS', 'PATH']);
+});
+
+test('a missing sandbox capability stays unavailable without spawning', t => {
+  const f = fixture(t, false);
+  assert.equal(f.engine.available(), false);
+  assert.equal(f.engine.open(f.output), false);
+  assert.equal(f.workers.length, 0);
 });
 
 test('a missing runtime or VAD asset stays unavailable without spawning', t => {
