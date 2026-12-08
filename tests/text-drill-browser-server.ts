@@ -20,6 +20,7 @@ const app = await buildApp({
     const question = () => `Text fixture question ${++questionSequence}: how would you verify request boundary ${questionSequence}?`;
     if (!input.turns.length) return { question: question(), done: false, assessment: unassessed('No candidate answer submitted.') };
     const answer = input.turns.at(-1)!.answer!;
+    if (answer === 'CLARIFY_FIXTURE') return { question: 'By request boundary, I mean where one request stops being allowed to update the result.', done: false, interviewerAction: 'clarify', assessment: unassessed('Clarification requested; no answer assessed.') };
     if (answer.includes('FAIL_ONCE') && !failedOnce) { failedOnce = true; throw new Error('Deterministic assessment outage.'); }
     const evidence = [{ quote: answer, observation: 'Exact candidate answer saved by the text fixture.' }];
     const rubric = input.assessmentContext?.rubric as { version: string; dimensions: { id: string }[] } | undefined;

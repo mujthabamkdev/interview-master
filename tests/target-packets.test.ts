@@ -4,19 +4,20 @@ import {buildApp} from '../server/index.js';
 import {VaultStore,decryptBackup,encryptBackup} from '../server/store.js';
 import {createArtifactRevision} from '../server/practice.js';
 import {profileHash} from '../server/target-packets.js';
+import {interviewerTurnText,neutralConversationText} from '../shared/interview-turns.js';
 import {providerTesting} from '../server/providers.js';
 import {questionCatalog} from '../shared/question-catalog.js';
 const notAssessed={status:'not_assessed' as const,reason:'No supported answer assessment in this synthetic fixture.',strengths:[],improvements:[],evidence:[],nextExercise:'',rubricVersion:'interview-v1'};
 async function fixture(){
- const store=new VaultStore(':memory:',Buffer.alloc(32,8));let sequence=0;const inputs:any[]=[];let gate:(()=>Promise<void>)|undefined;
- const app=await buildApp({store,staticRoot:false,env:{NODE_ENV:'test'},generate:async input=>{inputs.push(input);await gate?.();return {question:`Adaptive question ${++sequence}?`,done:false,assessment:notAssessed};}});
+ const store=new VaultStore(':memory:',Buffer.alloc(32,8));let sequence=0;const inputs:any[]=[];let gate:(()=>Promise<void>)|undefined;let response:any;
+ const app=await buildApp({store,staticRoot:false,env:{NODE_ENV:'test'},generate:async input=>{inputs.push(input);await gate?.();return response??{question:`Adaptive question ${++sequence}?`,done:false,assessment:notAssessed};}});
  const login=await app.inject({method:'POST',url:'/api/auth/local',payload:{}});const headers={authorization:`Bearer ${login.json().accessToken}`};
  const get=(url:string)=>app.inject({url,headers});const send=(method:'POST'|'PUT'|'DELETE',url:string,payload:any)=>app.inject({method,url,headers,payload});
  const profile={...(await get('/api/profile')).json(),name:'Candidate',role:'Backend Engineer',targetDate:'2027-04-01',weeklyHours:5,confirmed:true};await send('PUT','/api/profile',profile);
  const input={name:'Acme backend',reviewed:true,overrides:{company:'Acme',jobDescription:'Build queues',resumeText:'I built a queue'},stages:['technical'],questions:[{id:'q1',text:'Describe your queue decision.',enabled:true},{id:'q2',text:'Explain a failure case.',enabled:true}],source:{kind:'manual',label:'Candidate-reviewed job'}};
  const create=async(extra:any={})=>{const response=await send('POST','/api/target-packets',{...input,...extra});assert.equal(response.statusCode,200,response.body);return response.json();};
  const start=(packet:any,extra:any={})=>send('POST','/api/interviews',{provider:'codex',round:'technical',mode:'learn',durationMinutes:10,liveVoice:false,targetPacketId:packet.id,expectedVersion:packet.version,...extra});
- return {store,app,headers,get,send,profile,input,create,start,inputs,owner:login.json().user.id,setGate:(value:()=>Promise<void>)=>{gate=value;},close:async()=>{await app.close();store.close();}};
+ return {store,app,headers,get,send,profile,input,create,start,inputs,setResponse:(value:any)=>{response=value;},owner:login.json().user.id,setGate:(value:()=>Promise<void>)=>{gate=value;},close:async()=>{await app.close();store.close();}};
 }
 test('archive preserves frozen sessions, supports restore, and keeps catalog favorites portable',async()=>{
  const f=await fixture();try{
@@ -144,3 +145,81 @@ test('packet provenance validation preserves mixed adaptive fallback and skipped
  const passphrase='valid mixed return fixture',backup=(await f.send('POST','/api/export',{passphrase})).json(),restored=await f.send('POST','/api/import',{passphrase,backup});assert.equal(restored.statusCode,200,restored.body);
  const saved=(await f.get(`/api/interviews/${session.id}`)).json();assert.equal(saved.turns[2].questionSource.kind,'candidate');assert.equal(saved.turns[2].returnOfTurnId,session.turns[0].id);
  }finally{await f.close();}});
+
+
+test('packet conversation responses preserve actions, question quota and portable provenance',async()=>{
+ for(const mode of ['learn','exam'])for(const questionMode of ['candidate','mixed']){
+  const f=await fixture();try{
+   const packet=await f.create(),session=(await f.start(packet,{mode,questionMode,textDrill:{questionCount:2}})).json();
+   let current=session;
+   for(const action of ['clarify','repeat','wait','candidate_question']){
+    f.setResponse({question:'Neutral clarification response?',done:false,interviewerAction:action,assessment:notAssessed,coachingExample:'Must not teach a conversation control.'});
+    const response=await f.send('POST',`/api/interviews/${session.id}/turn`,{turnId:current.turns.at(-1).id,answer:`Request ${action}`});
+    assert.equal(response.statusCode,200,response.body);assert.equal(response.json().recoverableError,undefined);
+    current=response.json().interview;
+    assert.equal(current.status,'active');assert.equal(current.turns.at(-2).interviewerAction,action);
+    assert.equal(current.turns.at(-1).question,session.turns[0].question);
+    assert.deepEqual(current.turns.at(-1).questionSource,session.turns[0].questionSource);
+    assert.deepEqual(current.turns.at(-1).interviewerMessage,{action,text:mode==='exam'?neutralConversationText(action as any,session.turns[0].question):'Neutral clarification response?'});
+    assert.equal(interviewerTurnText(current.turns.at(-1)),current.turns.at(-1).interviewerMessage.text);
+    assert.equal(current.turns.at(-2).coachingExample,undefined);
+    if(mode==='exam')assert.equal(current.turns.at(-2).assessment,undefined);
+   }
+   f.setResponse(undefined);
+   const answered=await f.send('POST',`/api/interviews/${session.id}/turn`,{turnId:current.turns.at(-1).id,answer:'My independent queue decision.'});
+   assert.equal(answered.json().recoverableError,undefined);current=answered.json().interview;
+   assert.equal(current.turns.at(-1).question,'Explain a failure case.');
+   assert.ok(current.turns.at(-2).interviewerMessage,'Presentation survives answering the continuation');
+   const reload=(await f.get(`/api/interviews/${session.id}`)).json();assert.deepEqual(reload.turns,current.turns);
+   const finished=await f.send('POST',`/api/interviews/${session.id}/turn`,{turnId:current.turns.at(-1).id,answer:'The queue was durable.'});
+   assert.equal(finished.json().interview.turns.length,6,'Two substantive questions plus four conversation exchanges');
+   const completed=await f.send('POST',`/api/interviews/${session.id}/complete`,{});assert.equal(completed.statusCode,200,completed.body);
+   const passphrase='conversation provenance fixture',backup=(await f.send('POST','/api/export',{passphrase})).json();
+   const imported=await f.send('POST','/api/import',{passphrase,backup});assert.equal(imported.statusCode,200,imported.body);
+   const restored=(await f.get(`/api/interviews/${session.id}`)).json();assert.deepEqual(restored.turns[1].interviewerMessage,current.turns[1].interviewerMessage);
+  }finally{await f.close();}
+ }
+});
+
+test('packet overrides cannot turn scored conversation responses into accepted answer evidence',async()=>{
+ const f=await fixture();try{
+  const packet=await f.create(),session=(await f.start(packet,{mode:'exam',questionMode:'candidate'})).json();
+  const answer='Please clarify the question.';
+  f.setResponse({question:'Clarification?',done:false,interviewerAction:'clarify',assessment:{...notAssessed,status:'assessed',score:80,confidence:'high',reason:undefined,evidence:[{quote:'clarify',observation:'Unsupported scoring of clarification.'}]}});
+  const rejected=(await f.send('POST',`/api/interviews/${session.id}/turn`,{answer})).json();
+  assert.ok(rejected.recoverableError);assert.equal(rejected.interview.turns.length,1);assert.equal(rejected.interview.turns[0].answer,answer);assert.equal(rejected.interview.turns[0].assessment,undefined);
+  f.setResponse({question:'Please restate your decision.',done:false,interviewerAction:'clarify',assessment:notAssessed});
+  const retry=(await f.send('POST',`/api/interviews/${session.id}/turn`,{answer})).json();
+  assert.equal(retry.recoverableError,undefined);assert.equal(retry.interview.turns.length,2);assert.equal(retry.interview.turns[0].interviewerAction,'clarify');assert.equal(retry.interview.turns[1].question,session.turns[0].question);
+ }finally{await f.close();}
+});
+
+
+test('active strict reads and provider history neutralize hostile immutable conversation messages',async()=>{
+ const f=await fixture();try{
+  const packet=await f.create(),session=(await f.start(packet,{mode:'exam',questionMode:'candidate'})).json();
+  const saved=f.store.get<any>(f.owner,'interviews',session.id)!;
+  saved.turns[0].interviewerMessage={action:'clarify',text:'PRIVATE SOLUTION: use this exact implementation.'};
+  saved.turns[0].interviewerAction=undefined;
+  f.store.put(f.owner,'interviews',session.id,saved);
+  const visible=(await f.get(`/api/interviews/${session.id}`)).json();
+  assert.equal(visible.turns[0].interviewerMessage.text,neutralConversationText('clarify',saved.turns[0].question));
+  assert.equal(visible.turns[0].question,saved.turns[0].question);
+  assert.doesNotMatch(JSON.stringify((await f.get('/api/interviews')).json()),/PRIVATE SOLUTION/);
+  const repeated=(await f.send('POST',`/api/interviews/${session.id}/control`,{action:'repeat'})).json();assert.equal(repeated.control.question,visible.turns[0].interviewerMessage.text);
+  const prompt=providerTesting.promptFor({provider:'codex',profile:session.profileSnapshot,round:'technical',mode:'exam',turns:saved.turns});
+  assert.doesNotMatch(prompt,/PRIVATE SOLUTION/);assert.match(prompt,/never a candidate answer or scoring evidence/);
+  const learnPrompt=providerTesting.promptFor({provider:'codex',profile:session.profileSnapshot,round:'technical',mode:'learn',turns:saved.turns});assert.match(learnPrompt,/PRIVATE SOLUTION/);
+  assert.match(f.store.get<any>(f.owner,'interviews',session.id).turns[0].interviewerMessage.text,/PRIVATE SOLUTION/,'Display sanitization preserves vault content');
+  await f.send('POST',`/api/interviews/${session.id}/complete`,{});
+  const passphrase='hostile message archive fixture',backup=(await f.send('POST','/api/export',{passphrase})).json();
+  const archive=await decryptBackup(backup,passphrase) as any;
+  const archived=archive.interviews.find((item:any)=>item.id===session.id);archived.status='active';
+  archived.turns[0].interviewerMessage={action:'candidate_question',text:'PRIVATE IMPORTED SOLUTION'};
+  const imported=await f.send('POST','/api/import',{passphrase,backup:await encryptBackup(archive,passphrase)});assert.equal(imported.statusCode,200,imported.body);
+  const restored=(await f.get(`/api/interviews/${session.id}`)).json();
+  assert.doesNotMatch(JSON.stringify(restored),/PRIVATE IMPORTED SOLUTION/);
+  assert.equal(restored.turns[0].interviewerMessage.text,neutralConversationText('candidate_question',saved.turns[0].question));
+
+ }finally{await f.close();}
+});

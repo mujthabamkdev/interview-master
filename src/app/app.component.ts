@@ -13,7 +13,7 @@ import { reportRetryComparison } from '../../shared/report-visuals';
 import type { LearnerEvidenceBackup } from '../../shared/evidence-contract';
 import { CandidateRehearsal } from './candidate-rehearsal';
 import { createJourneyReporter } from './quality-events';
-import { hasReviewableAnswer, isConversationTurn, substantiveAnswerCount } from '../../shared/interview-turns';
+import { hasReviewableAnswer, interviewerTurnText, isConversationTurn, substantiveAnswerCount } from '../../shared/interview-turns';
 import { normalizeSpokenProfileInput } from './spoken-profile-input';
 import { buildSpokenDebrief, debriefExcerpt, groundedDebriefAnswers } from '../../shared/interview-debrief';
 import { hasInterviewFeedback } from '../../shared/interview-feedback';
@@ -22,7 +22,7 @@ import { GuestPracticeComponent } from './guest-practice.component';
 import { RoundReportVisualsComponent } from './round-report-visuals.component';
 import { ModernSelectDirective, ModernDateDirective } from './ui-controls';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, inject, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, Injector, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { workbenchCompetencyIds } from '../../shared/workbench';
 import { initialSpokenSnapshot, LocalSpokenInterview, type SpokenCaptureSpan, type SpokenReply, type SpokenSubmissionMode } from './local-spoken-interview';
@@ -679,10 +679,10 @@ export class AppComponent implements OnInit, OnDestroy {
   textDrillQuestionCount = 5;
   sessionTextDrill?: { questionCount: number; targetVersion: string };
   textDrillTurns: InterviewTurn[] = [];
-  get textDrillResolvedCount(): number { return this.textDrillTurns.filter(turn => !turn.returnOfTurnId && !!turn.answer && !!turn.followUpResolved).length; }
+  get textDrillResolvedCount(): number { return this.textDrillTurns.filter(turn => !turn.returnOfTurnId && !isConversationTurn(turn) && !!turn.answer && !!turn.followUpResolved).length; }
   get textDrillCurrentResolved(): boolean { return !!this.sessionTextDrill && !!this.textDrillTurns.at(-1)?.answer && !!this.textDrillTurns.at(-1)?.followUpResolved; }
-  get textDrillCoaching(): InterviewTurn[] { return this.strictMode ? [] : this.textDrillTurns.filter(turn => !!turn.answer); }
-  get textDrillReturnable(): InterviewTurn[] { return this.textDrillTurns.filter(turn => !turn.returnOfTurnId && turn.skipped && !this.textDrillTurns.some(other => other.returnOfTurnId === turn.id && other.answer && !other.skipped)); }
+  get textDrillCoaching(): InterviewTurn[] { return this.strictMode ? [] : this.textDrillTurns.filter(turn => !!turn.answer && !isConversationTurn(turn)); }
+  get textDrillReturnable(): InterviewTurn[] { return this.textDrillTurns.filter(turn => !turn.returnOfTurnId && turn.skipped && !this.textDrillTurns.some(other => other.returnOfTurnId === turn.id && other.answer && !other.skipped && !isConversationTurn(other))); }
   get canReturnTextQuestion(): boolean { return !!this.sessionTextDrill && this.textDrillResolvedCount >= this.sessionTextDrill.questionCount && this.textDrillCurrentResolved && !this.answer.trim() && !this.retryAnswer && !this.sessionBusy && !this.sessionPaused && !this.finishing && !this.pausing && !this.progressSaving && !this.workSampleBusy && !this.controlBusy; }
   async returnTextQuestion(turnId: string): Promise<void> {
     if (!this.canReturnTextQuestion) return;
@@ -1590,7 +1590,7 @@ export class AppComponent implements OnInit, OnDestroy {
       throw error;
     } finally { if(generation===this.remoteLoadGeneration)this.historyLoading=false; }
   }
-  mapTranscript(interview:any): Turn[] { return interview.turns.flatMap((turn:any)=>[...(turn.question?[{role:'interviewer' as const,content:turn.question,questionWorkSampleReference:turn.questionWorkSampleReference,workSample:turn.workSample}]:[]),...(turn.answer?[{role:'candidate' as const,content:turn.answer,workSample:turn.workSample,conversational:isConversationTurn(turn)}]:[])]); }
+  mapTranscript(interview:any): Turn[] { return interview.turns.flatMap((turn:any)=>[...(interviewerTurnText(turn)?[{role:'interviewer' as const,content:interviewerTurnText(turn),questionWorkSampleReference:turn.questionWorkSampleReference,workSample:turn.workSample}]:[]),...(turn.answer?[{role:'candidate' as const,content:turn.answer,workSample:turn.workSample,conversational:isConversationTurn(turn)}]:[])]); }
   mapInterview(interview:any): Session { return {practiceLanguage:interview.practiceLanguage,participationMode:interview.participationMode,liveVoice:interview.liveVoice,id:interview.id,title:({'project':'Project deep dive','technical':'Technical interview','coding':'Live coding & debugging','writing':'Technical writing','design':'Full-stack system design','behavioral':'Leading an engineering team','hr':'Recruiter & HR screen'} as Record<string,string>)[interview.round] || interview.round,date:interview.createdAt,minutes:Math.max(1,Math.ceil((interview.elapsedSeconds??0)/60)),answers:substantiveAnswerCount(interview),strict:interview.mode==='exam',transcript:this.mapTranscript(interview),assessment:interview.assessment,turns:interview.turns,liveTranscriptMissing:interview.liveTranscriptMissing,recap:interview.recap,contentSnapshot:interview.contentSnapshot,learningTarget:interview.learningTarget,source:'server',profileSnapshot:interview.profileSnapshot,targetPacket:interview.targetPacket,round:interview.round,reviewStage:interview.settings?.stage,targetSummary:this.textTargetSummary(interview.profileSnapshot),textDrill:interview.textDrill,postCallReview:interview.postCallReview,transcriptSaved:interview.transcriptSaved,recordingAvailability:interview.recordingAvailability}; }
   roleContentSnapshotSummary(snapshot:RoleContentSnapshot|undefined):string{return snapshot?.packs.map(pack=>`${pack.id} ${pack.packVersion} · ${pack.contentHash.slice(0,12)}`).join(' · ')||'Not recorded';}
   async preparePanelStage(selection:{panelId:string;stage:string;sessionId?:string}):Promise<void>{
@@ -1632,6 +1632,30 @@ export class AppComponent implements OnInit, OnDestroy {
       if (this.sessionElapsed % 10 === 0 && !this.sessionBusy) void this.saveSessionProgress();
     }, 1000);
   }
+  private readonly transcriptRenderInjector = inject(Injector);
+  private textChatUpdateKey = '';
+  private textChatScrollGeneration = 0;
+  private revealLatestTextResponse(interviewId: string): void {
+    if (interviewId !== this.sessionId) return;
+    if (this.sessionLiveVoice !== false) { this.textChatUpdateKey = ''; this.textChatScrollGeneration++; return; }
+    const key = JSON.stringify([interviewId, this.transcript.map(turn => [turn.role, turn.content])]);
+    if (this.sessionStage === 'live' && key === this.textChatUpdateKey) return;
+    this.textChatUpdateKey = key;
+    const generation = ++this.textChatScrollGeneration, token = this.accessToken;
+    // Wait for Angular to render the updated messages (including resumed rooms).
+    // Identical progress refreshes leave the reader's history position alone.
+    afterNextRender(() => {
+      if (generation !== this.textChatScrollGeneration || token !== this.accessToken || interviewId !== this.sessionId || this.sessionStage !== 'live' || this.sessionLiveVoice !== false) return;
+      const chat = document.querySelector<HTMLElement>('.live-text-chat');
+      const room = chat?.closest<HTMLElement>('.live-room-content');
+      const messages = chat?.querySelectorAll<HTMLElement>('.from-interviewer');
+      const latest = messages?.[messages.length - 1];
+      if (!room || !latest) return;
+      const response = latest.getBoundingClientRect(), viewport = room.getBoundingClientRect();
+      const top = viewport.top + room.clientTop;
+      if (response.top < top || response.bottom > top + room.clientHeight) room.scrollTop += response.top - top - 12;
+    }, { injector: this.transcriptRenderInjector });
+  }
   private applyLiveProgress(interview: any): void {
     this.sessionPacket=interview.targetPacket;this.sessionQuestionSource=interview.turns?.at(-1)?.questionSource?.kind || 'adaptive';
     this.updateActive(interview);
@@ -1640,6 +1664,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.currentInterviewTurnId = interview.turns.at(-1)?.id || '';
     this.questionIndex = substantiveAnswerCount(interview);
     this.sessionElapsed = Math.max(this.sessionElapsed, interview.elapsedSeconds ?? 0);
+    this.revealLatestTextResponse(interview.id);
   }
   async resumeInterview(raw: any): Promise<void> {
     this.rehearsal.discard();this.rehearsalAudio=false;this.rehearsalVideo=false;
@@ -2597,7 +2622,7 @@ export class AppComponent implements OnInit, OnDestroy {
   async requestDelivery(session:Session):Promise<void>{if(this.practiceBusy)return;this.practiceBusy=true;this.practiceError='';try{this.deliveryReview=await this.request('/api/practice/delivery',{method:'POST',body:JSON.stringify({interviewId:session.id})});}catch(error){this.practiceError=this.errorText(error);}finally{this.practiceBusy=false;}}
   async correctTranscript(session:Session,turn:any):Promise<void>{
     const text=this.transcriptCorrection[turn.id]?.trim();if(!text||this.practiceBusy||this.recapBusyId===session.id)return;if(this.debriefVoiceSessionId===session.id)this.stopDebriefSpeech();this.practiceBusy=true;this.practiceError='';
-    try{await this.request('/api/practice/corrections',{method:'PUT',body:JSON.stringify({interviewId:session.id,turnId:turn.id,text})});this.learnerEvidence=undefined;await this.refreshLearningAfterCheck();this.practice=await this.request('/api/practice');this.updateReportSession(this.mapInterview(await this.request(`/api/interviews/${session.id}`)));this.deliveryReview=undefined;this.recapError=undefined;this.notify('Correction saved separately. The earlier assessment no longer supports the corrected wording.');}
+    try{await this.request('/api/practice/corrections',{method:'PUT',body:JSON.stringify({interviewId:session.id,turnId:turn.id,text})});this.learnerEvidence=undefined;this.deliveryReview=undefined;this.recapError=undefined;await this.refreshLearningAfterCheck();this.practice=await this.request('/api/practice');this.updateReportSession(this.mapInterview(await this.request(`/api/interviews/${session.id}`)));this.notify('Correction saved separately. The earlier assessment no longer supports the corrected wording.');}
     catch(error){this.practiceError=this.errorText(error);}finally{this.practiceBusy=false;}
   }
   hasTranscriptCorrection(turnId:string):boolean{return Boolean(this.practice?.corrections?.some((item:any)=>item.turnId===turnId));}

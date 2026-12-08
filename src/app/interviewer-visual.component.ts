@@ -75,7 +75,7 @@ export class InterviewerVisualComponent implements AfterViewInit, OnChanges, OnD
     switch (this.phase) {
       case 'listening': return 'Listening to you';
       case 'thinking': return 'Preparing a response';
-      case 'holding': return 'Thinking time · microphone paused';
+      case 'holding': return 'Thinking time · interviewer paused';
       case 'reconnecting': return 'Reconnecting audio';
       case 'off': return 'Maya is quiet';
       case 'connecting': return 'Connecting audio';

@@ -39,11 +39,42 @@ const keyboardReach = async locator => {
   }
   assert.fail('Control is not reachable in the keyboard Tab order.');
 };
-const start = async ({ count, strict = false, targetSession } = {}) => {
+const clarification = 'By request boundary, I mean where one request stops being allowed to update the result.';
+const presented = () => page.getByRole('region', { name: 'Interview transcript', exact: true }).locator('.from-interviewer').last().locator(':scope > p').first();
+const assertPresented = async text => {
+  await presented().waitFor({ state: 'visible' });
+  await wait(async () => assert.equal(await presented().innerText(), text));
+  // Check the browser viewport and every clipping ancestor. Neither this check nor
+  // the viewport screenshot scrolls the message into view on behalf of the app.
+  await wait(async () => assert.equal(await presented().evaluate(node => {
+    const message = node.getBoundingClientRect();
+    const visual = window.visualViewport;
+    let left = visual?.offsetLeft ?? 0, top = visual?.offsetTop ?? 0;
+    let right = left + (visual?.width ?? innerWidth), bottom = top + (visual?.height ?? innerHeight);
+    for (let ancestor = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      const style = getComputedStyle(ancestor), bounds = ancestor.getBoundingClientRect();
+      if (/^(auto|scroll|hidden|clip|overlay)$/.test(style.overflowX)) {
+        left = Math.max(left, bounds.left + ancestor.clientLeft);
+        right = Math.min(right, bounds.left + ancestor.clientLeft + ancestor.clientWidth);
+      }
+      if (/^(auto|scroll|hidden|clip|overlay)$/.test(style.overflowY)) {
+        top = Math.max(top, bounds.top + ancestor.clientTop);
+        bottom = Math.min(bottom, bounds.top + ancestor.clientTop + ancestor.clientHeight);
+      }
+    }
+    left = Math.max(left, message.left); right = Math.min(right, message.right);
+    top = Math.max(top, message.top); bottom = Math.min(bottom, message.bottom);
+    if (right <= left || bottom <= top) return false;
+    // Fixed docks or overlays can cover an otherwise intersecting paragraph.
+    const front = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    return front === node || node.contains(front);
+  }), true, 'The latest interviewer paragraph is exposed through all clipping ancestors and the viewport without test scrolling.'));
+};
+const start = async ({ count, strict = false, targetSession, packet } = {}) => {
   await page.goto(base + '/#/today');
   await button('Start an interview').click();
   const format = page.getByRole('radio', { name: /Quick text drill/ });
-  await keyboardReach(page.getByRole('radio', { name: /Voice interview/ }));
+  await keyboardReach(page.getByRole('radio', { name: /^Guided voice/ }));
   await page.keyboard.press('ArrowRight');
   assert.equal(await format.isChecked(), true, 'Native format radio group supports keyboard arrows.');
   if (await button('Interview options').isVisible()) await button('Interview options').click();
@@ -59,6 +90,10 @@ const start = async ({ count, strict = false, targetSession } = {}) => {
     assert.equal(preview.includes('CHANGED_TARGET_FIXTURE'), false, 'Saved target preview does not use the changed profile.');
     assert.match(await page.getByRole('combobox', { name: 'Interview round', exact: true }).locator('option:checked').innerText(), /Technical interview/, 'Saved target restores a visible selected round.');
     await page.screenshot({ path: `${output}/saved-target-320.png`, fullPage: true });
+  }
+  if (packet) {
+    await page.getByRole('combobox', { name: /^Named target packet/ }).selectOption(packet.id);
+    await page.getByRole('combobox', { name: /^Question source/ }).selectOption('candidate');
   }
   const countInput = page.getByRole('spinbutton', { name: 'Number of questions', exact: true });
   assert.equal(await countInput.inputValue(), '5', 'Five questions are the deliberate text default.');
@@ -76,6 +111,10 @@ const start = async ({ count, strict = false, targetSession } = {}) => {
   assert.equal(response.request().postDataJSON().liveVoice, false);
   assert.equal(response.request().postDataJSON().textDrill.questionCount, count ?? 5);
   assert.equal(response.request().postDataJSON().targetSessionId, targetSession?.id);
+  if (packet) {
+    assert.equal(response.request().postDataJSON().targetPacketId, packet.id);
+    assert.equal(response.request().postDataJSON().questionMode, 'candidate');
+  }
   const interview = await response.json();
   await page.getByRole('region', { name: 'Typed interview', exact: true }).waitFor();
   await page.getByRole('textbox', { name: 'Your answer', exact: true }).waitFor();
@@ -206,19 +245,40 @@ try {
   assert.equal(saved.turns.at(-1).returnOfTurnId, skippedId);
   await page.getByText(/This repeats the original question/).waitFor();
   const firstReturnId = saved.turns.at(-1).id;
+  const returnSource = saved.turns.at(-1).questionSource;
+  const coachingBefore = await page.locator('.text-drill-coaching article').count();
+  await submit(learned.id, 'CLARIFY_FIXTURE');
+  await assertPresented(clarification);
+  saved = await api(sessionPath);
+  assert.equal(saved.turns.length, 4, 'Clarification creates a continuation, not another fresh question.');
+  const clarifiedReturnId = saved.turns.at(-1).id;
+  assert.deepEqual(saved.turns.at(-1).interviewerMessage, { action: 'clarify', text: clarification });
+  assert.equal(saved.turns.at(-1).question, learned.turns[0].question);
+  assert.deepEqual(saved.turns.at(-1).questionSource, returnSource);
+  assert.equal(saved.turns.at(-1).returnOfTurnId, skippedId);
+  assert.equal(await page.locator('.text-drill-coaching article').count(), coachingBefore, 'A clarification is not a coaching card.');
+  await page.getByText('Quick text drill · 2/2 questions resolved', { exact: true }).waitFor();
+  await page.reload();
+  await page.locator('#answer').waitFor();
+  await assertPresented(clarification); // The presented clarification survives reload.
+  assert.equal(await page.locator('.text-drill-coaching article').count(), coachingBefore);
+  await page.screenshot({ path: `${output}/returned-clarification-viewport-320.png`, fullPage: false });
+  await page.screenshot({ path: `${output}/returned-clarification-320.png`, fullPage: true });
   await submit(learned.id, undefined, 'Skip question');
   await wait(async () => assert.equal(await button('Return to skipped question 1').isEnabled(), true));
   await button('Return to skipped question 1').click();
   await page.locator('#answer').waitFor();
   saved = await api(sessionPath);
-  assert.equal(saved.turns.length, 4, 'Skipping a returned question permits another explicit return.');
+  assert.equal(saved.turns.length, 5, 'Skipping the clarification continuation permits another explicit return.');
   assert.notEqual(saved.turns.at(-1).id, firstReturnId);
   assert.equal(saved.turns.at(-1).returnOfTurnId, skippedId);
   assert.equal(saved.turns.at(-1).question, learned.turns[0].question);
-  assert.equal(saved.turns[2].skipped, true);
-  assert.equal(saved.turns[2].assessment.status, 'not_assessed');
+  assert.equal(saved.turns.find(turn => turn.id === clarifiedReturnId).skipped, true);
+  assert.equal(saved.turns.find(turn => turn.id === clarifiedReturnId).assessment.status, 'not_assessed');
+  assert.equal(saved.turns.at(-1).interviewerMessage, undefined, 'Explicit return presents the original question again.');
   await submit(learned.id, 'I test the returned boundary by resolving the older request last.');
   await wait(async () => assert.equal((await api(sessionPath)).turns.at(-1).assessment.status, 'assessed'));
+  assert.equal(await button('Return to skipped question 1').count(), 0, 'An actual answer resolves the original skipped question.');
   await overflow('Learn feedback');
   await page.screenshot({ path: `${output}/learn-320.png`, fullPage: true });
   saved = await finish(learned.id);
@@ -226,7 +286,9 @@ try {
   assert.deepEqual(saved.profileSnapshot, learned.profileSnapshot);
   assert.ok(saved.turns.filter(turn => turn.assessment?.status === 'assessed').every(turn => turn.assessment.evidence.every(item => turn.answer.includes(item.quote) && !item.quote.includes('FIXTURE EXEMPLAR'))));
   await button('View saved report').click();
-  await page.locator('.history-row').filter({ hasText: 'Quick text drill' }).waitFor();
+  await button('Back to results').waitFor();
+  await page.getByRole('heading', { name: 'Technical interview report', exact: true }).waitFor();
+  assert.equal((await api(sessionPath)).status, 'completed', 'The opened report is backed by the saved completed session.');
   await page.locator('.transcript-card').waitFor();
   assert.ok((await page.locator('.transcript-card').innerText()).includes(failedAnswer));
   await page.screenshot({ path: `${output}/report-320.png`, fullPage: true });
@@ -273,11 +335,56 @@ try {
   await page.getByText('Full interview transcript', { exact: true }).click();
   await page.getByText('Exemplar · coaching only', { exact: true }).first().waitFor();
   await page.screenshot({ path: `${output}/strict-report-320.png`, fullPage: true });
+  // A saved candidate-authored question has the same canonical/presented distinction.
+  const packet = await api('/api/target-packets', 'POST', {
+    name: 'Clarification boundary packet', reviewed: true,
+    source: { kind: 'manual', label: 'Synthetic reviewed question' }, stages: ['technical'],
+    overrides: { jobDescription: 'TARGET_PACKET_FIXTURE: protect stale request boundaries.' },
+    questions: [{ id: 'boundary-question', text: 'Describe the request boundary you owned.', enabled: true }],
+  });
+  await page.reload();
+  for (const strictPacket of [false, true]) {
+    const candidate = await start({ count: 1, packet, strict: strictPacket });
+    const candidatePath = `/api/interviews/${candidate.id}`;
+    await assertPresented(packet.questions[0].text);
+    const canonical = candidate.turns[0].question;
+    const source = candidate.turns[0].questionSource;
+    await submit(candidate.id, 'CLARIFY_FIXTURE');
+    let state = await api(candidatePath);
+    const continuation = state.turns.at(-1);
+    assert.equal(state.turns.length, 2);
+    assert.equal(continuation.question, canonical);
+    assert.deepEqual(continuation.questionSource, source);
+    assert.equal(continuation.interviewerMessage.action, 'clarify');
+    if (strictPacket) assert.notEqual(continuation.interviewerMessage.text, clarification, 'Strict mode replaces the provider wording with a fixed neutral response.');
+    else assert.equal(continuation.interviewerMessage.text, clarification);
+    await assertPresented(continuation.interviewerMessage.text);
+    await page.getByText('Quick text drill · 0/1 questions resolved', { exact: true }).waitFor();
+    assert.equal(await page.locator('.text-drill-coaching article').count(), 0);
+    if (strictPacket) assert.equal((await page.locator('body').innerText()).includes(clarification), false, 'Strict room does not expose provider clarification wording.');
+    await page.reload();
+    await page.locator('#answer').waitFor();
+    await assertPresented(continuation.interviewerMessage.text);
+    await submit(candidate.id, 'I revoked the old request permission before applying the newest result.');
+    await page.getByText('Quick text drill · 1/1 questions resolved', { exact: true }).waitFor();
+    state = await api(candidatePath);
+    assert.equal(state.turns.length, 2, 'The real answer resolves the single packet question without creating a fresh one.');
+    const packetReport = await finish(candidate.id);
+    assert.equal(packetReport.turns.at(-1).question, canonical);
+    assert.deepEqual(packetReport.turns.at(-1).questionSource, source);
+    await page.getByText('Full interview transcript', { exact: true }).click();
+    // The response is a named section, while the original canonical prompt remains a heading.
+    await page.locator('section[aria-label="Interviewer response"]').waitFor();
+    assert.equal(await page.locator('section[aria-label="Interviewer response"]').locator(':scope > p').first().innerText(), continuation.interviewerMessage.text);
+    await page.getByRole('heading', { name: canonical, exact: true }).last().waitFor();
+    await overflow('Packet clarification report');
+    await page.screenshot({ path: `${output}/packet-${strictPacket ? 'strict' : 'learn'}-clarification-320.png`, fullPage: true });
+  }
   assert.deepEqual(await page.evaluate(() => window.__mediaCalls), [], 'No microphone, camera, screen capture, recognition, or synthesis calls.');
   assert.deepEqual(mediaRequests, [], 'No speech generation/transcription/live voice requests.');
   assert.deepEqual(external, [], 'No external HTTP or WebSocket traffic.');
   assert.deepEqual(errors, [], 'No browser runtime errors.');
-  console.log('CR-02 browser passed: default five/custom two, saved target selection after profile changes, keyboard, 320px, autosave/reload/pause, skip/return, exact evidence, exemplar embargo, failure/retry, history/report, text correction, and zero media calls. Readiness GET is locally stubbed.');
+  console.log('CR-02 browser passed: default five/custom two, saved target selection after profile changes, keyboard, 320px, autosave/reload/pause, skip/return with persisted clarification and unchanged quota/coaching, candidate packet clarification, exact evidence, exemplar embargo, failure/retry, history/report, text correction, and zero media calls. Readiness GET is locally stubbed.');
 } catch (error) {
   await page?.screenshot({ path: `${output}/failure.png`, fullPage: true }).catch(() => {});
   console.error(error);

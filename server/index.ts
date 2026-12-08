@@ -6,7 +6,7 @@ import {isValidTimeZone} from '../shared/practice-time.js';
 import {targetPacketSnapshotSchema,targetPacketStateSchema,questionSourceSchema} from '../shared/target-packets.js';
 import {registerTargetPacketRoutes,exportTargetPackets,importTargetPackets,resolvePacket,packetQuestion,profileHash,validPacket,packetReference} from './target-packets.js';
 import {registerPostCallReview,projectPostCallReview,initialPostCallReview} from './post-call-review.js';
-import { hasReviewableAnswer, isConversationTurn, substantiveAnswerCount } from '../shared/interview-turns.js';
+import { hasReviewableAnswer, isConversationTurn, substantiveAnswerCount, interviewerTurnText, neutralConversationText } from '../shared/interview-turns.js';
 import {createOperationsMonitor,registerOperationsRoutes} from './operations.js';
 import {registerPanelRoutes, panelStateSchema, exportPanelState, importPanelState, preparePanelInterview, bindPanelInterview} from './panel-loops.js';
 import {registerFeedbackRoutes, feedbackStateSchema, exportFeedbackState, importFeedbackState} from './p2-feedback.js';
@@ -42,7 +42,7 @@ import { appendLearnerAttempt, appendLearnerObservation, exportLearnerEvidence, 
 import { learnerEvidenceBackupSchema } from '../shared/evidence-contract.js';
 import { summarizeInterview } from './scoring.js';
 import { parseResumePdf } from './pdf.js';
-import type { Assessment, CoachMessage, Interview, LearningTask, ModelResult, Profile, WorkSampleReference } from '../shared/types.js';
+import type { Assessment, CoachMessage, Turn, Interview, LearningTask, ModelResult, Profile, WorkSampleReference } from '../shared/types.js';
 import type { CandidateReflection } from '../shared/feedback-contract.js';
 
 const text = (max: number) => z.string().max(max);
@@ -70,7 +70,7 @@ function questionWorkSampleReference(sample:Interview['workSample']):WorkSampleR
 }
 const assessmentTargetSchema=z.object({competencyId:text(200).min(1),itemId:text(200).min(1),difficultyId:text(200).min(1),assistance:z.enum(['none','unknown','hint','worked-example','solution']),exposure:z.enum(['novel','repeated','unknown'])}).strict();
 const assessmentEvaluatorSchema=z.object({evaluator:text(200).trim().min(1),modelVersion:text(200).trim().min(1)}).strict();
-const turnSchema = z.object({ questionSource:questionSourceSchema.optional(), originalAnswer:text(18000).optional(),originalAssessment:assessmentSchema.optional(),correctionId:text(100).optional(),id: text(100).min(1), question: text(6000), followUpResolved:z.boolean().optional(), returnOfTurnId:text(100).optional(), coachingExample:text(6000).optional(), answer: text(18000).optional(), skipped:z.boolean().optional(), at: text(80), answeredAt:text(80).optional(),answerElapsedSeconds:z.number().int().min(0).max(43200).optional(),answerStartElapsedSeconds:z.number().int().min(0).max(43200).optional(),answerEndElapsedSeconds:z.number().int().min(0).max(43200).optional(),interviewerAction: z.enum(['ask','clarify','repeat','wait','probe','constraint_change','candidate_question','finish']).optional(), workSample: artifactSchema.optional(), questionWorkSampleReference:workSampleReferenceSchema.nullable().optional(), assessment: assessmentSchema.optional(), assessmentTarget:assessmentTargetSchema.optional(), assessmentEvaluator:assessmentEvaluatorSchema.optional() }).superRefine((turn,context)=>{if(turn.answerStartElapsedSeconds!==undefined&&turn.answerEndElapsedSeconds!==undefined&&turn.answerEndElapsedSeconds<turn.answerStartElapsedSeconds)context.addIssue({code:'custom',path:['answerEndElapsedSeconds'],message:'Answer end time cannot precede its start time.'});if(turn.skipped&&turn.answer===undefined)context.addIssue({code:'custom',path:['answer'],message:'A skipped question needs its explicit skip marker.'});});
+const turnSchema = z.object({ interviewerMessage:z.object({action:z.enum(['clarify','repeat','wait','candidate_question']),text:text(6000).trim().min(1)}).strict().optional(), questionSource:questionSourceSchema.optional(), originalAnswer:text(18000).optional(),originalAssessment:assessmentSchema.optional(),correctionId:text(100).optional(),id: text(100).min(1), question: text(6000), followUpResolved:z.boolean().optional(), returnOfTurnId:text(100).optional(), coachingExample:text(6000).optional(), answer: text(18000).optional(), skipped:z.boolean().optional(), at: text(80), answeredAt:text(80).optional(),answerElapsedSeconds:z.number().int().min(0).max(43200).optional(),answerStartElapsedSeconds:z.number().int().min(0).max(43200).optional(),answerEndElapsedSeconds:z.number().int().min(0).max(43200).optional(),interviewerAction: z.enum(['ask','clarify','repeat','wait','probe','constraint_change','candidate_question','finish']).optional(), workSample: artifactSchema.optional(), questionWorkSampleReference:workSampleReferenceSchema.nullable().optional(), assessment: assessmentSchema.optional(), assessmentTarget:assessmentTargetSchema.optional(), assessmentEvaluator:assessmentEvaluatorSchema.optional() }).superRefine((turn,context)=>{if(turn.answerStartElapsedSeconds!==undefined&&turn.answerEndElapsedSeconds!==undefined&&turn.answerEndElapsedSeconds<turn.answerStartElapsedSeconds)context.addIssue({code:'custom',path:['answerEndElapsedSeconds'],message:'Answer end time cannot precede its start time.'});if(turn.skipped&&turn.answer===undefined)context.addIssue({code:'custom',path:['answer'],message:'A skipped question needs its explicit skip marker.'});});
 const interviewerSettingsSchema=z.object({stage:z.enum(['screen','technical','behavioral','work_sample']),persona:z.enum(['supportive','neutral','probing']),pressure:z.enum(['relaxed','standard','timeboxed'])}).strict();
 const learningTargetSchema=z.object({competencyId:text(100).min(1),title:text(300),observationId:text(200).min(1),sourceCheckId:text(100).min(1),attemptId:text(200).min(1),difficultyId:text(200).min(1)}).strict();
 const rubricSnapshotSchema=z.object({version:z.literal('anchored-v1'),dimensions:z.array(z.object({id:text(120),label:text(300),anchors:z.array(z.object({level:z.union([z.literal(0),z.literal(1),z.literal(2),z.literal(3)]),description:text(1200)}).strict()).length(4)}).strict()).min(1).max(20)}).strict();
@@ -165,6 +165,7 @@ function visibleInterview(interview: Interview): Interview {
   // Provider-authored unassessed reasons and exercises are feedback too.
   // Keep their complete provenance in the vault for the completed report.
   visible.turns.forEach(turn => {
+    if(turn.interviewerMessage)turn.interviewerMessage={action:turn.interviewerMessage.action,text:neutralConversationText(turn.interviewerMessage.action,turn.question)};
     delete turn.coachingExample;
     delete turn.assessment;
     delete turn.originalAssessment;
@@ -694,8 +695,8 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     const root=source.returnOfTurnId??source.id;
     if(current.returnOfTurnId===root&&!(current.followUpResolved&&current.skipped&&expectedCurrentTurnId===current.id))return {interview:visibleInterview(projectInterview(request.ownerId,interview))};
     if(expectedCurrentTurnId&&current.id!==expectedCurrentTurnId)return reply.code(409).send({error:'The current question changed. Refresh before returning.'});
-    if(!current.followUpResolved||current.answer===undefined||interview.turns.filter(t=>!t.returnOfTurnId).length<interview.textDrill.questionCount)return reply.code(409).send({error:'Resolve all fresh questions before returning to a skip.'});
-    if(interview.turns.some(t=>t.returnOfTurnId===root&&!t.skipped))return reply.code(409).send({error:'This skipped question has already been returned to.'});
+    if(!current.followUpResolved||current.answer===undefined||interview.turns.filter(t=>!t.returnOfTurnId&&!isConversationTurn(t)).length<interview.textDrill.questionCount)return reply.code(409).send({error:'Resolve all fresh questions before returning to a skip.'});
+    if(interview.turns.some(t=>t.returnOfTurnId===root&&!t.skipped&&!isConversationTurn(t)))return reply.code(409).send({error:'This skipped question has already been returned to.'});
     if(interview.turns.length>=1000)return reply.code(409).send({error:'This drill reached its saved-question limit. Complete it and begin another.'});
     interview.turns.push({id:randomUUID(),question:source.question,returnOfTurnId:root,questionSource:source.questionSource,questionWorkSampleReference:source.questionWorkSampleReference,at:new Date().toISOString()});interview.updatedAt=new Date().toISOString();store.put(request.ownerId,'interviews',id,interview);
     return {interview:visibleInterview(projectInterview(request.ownerId,interview))};
@@ -754,7 +755,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       const learnerMemory=(interview.textDrill||interview.targetPacket)&&JSON.stringify(profileFor(request.ownerId))!==JSON.stringify(interview.profileSnapshot)?undefined:currentMemory;
       const panelHandoff=interview.panelId?preparePanelInterview(store,request.ownerId,interview.panelId,interview.profileSnapshot).handoffContext:undefined;
       const recentHistory=recentInterviewHistory(interview.profileSnapshot,evidenceInterviews(request.ownerId),interview.id);
-      const raw = await monitoredGenerate(request.ownerId,'interview-turn',{ targetPacket:interview.targetPacket?{id:interview.targetPacket.packet.id,version:interview.targetPacket.packet.version,contentHash:interview.targetPacket.packet.contentHash}:undefined,textDrill:interview.textDrill?{questionCount:interview.textDrill.questionCount,questionNumber:interview.turns.filter(t=>!t.returnOfTurnId).length,returningToSkipped:Boolean(turn.returnOfTurnId)}:undefined,panelHandoff,recentHistory,provider: interview.provider, model: interview.model, profile: interview.profileSnapshot, round: interview.round, mode: interview.mode,settings:interview.settings,interviewerSettings:interview.settings,timing:{durationMinutes:interview.durationMinutes,elapsedSeconds:interview.elapsedSeconds??0},workSample:interview.workSample,learnerMemory,assessmentContext:turn.questionSource?.kind==='candidate'?undefined:targetContext(interview.profileSnapshot,interview.learningTarget??interview.textDrill,interview.mode,interview.contentSnapshot),skippedTurn:skip===true,turns: interview.turns, signal: controller.signal });
+      const raw = await monitoredGenerate(request.ownerId,'interview-turn',{ targetPacket:interview.targetPacket?{id:interview.targetPacket.packet.id,version:interview.targetPacket.packet.version,contentHash:interview.targetPacket.packet.contentHash}:undefined,textDrill:interview.textDrill?{questionCount:interview.textDrill.questionCount,questionNumber:interview.turns.filter(t=>!t.returnOfTurnId&&!isConversationTurn(t)).length,returningToSkipped:Boolean(turn.returnOfTurnId)}:undefined,panelHandoff,recentHistory,provider: interview.provider, model: interview.model, profile: interview.profileSnapshot, round: interview.round, mode: interview.mode,settings:interview.settings,interviewerSettings:interview.settings,timing:{durationMinutes:interview.durationMinutes,elapsedSeconds:interview.elapsedSeconds??0},workSample:interview.workSample,learnerMemory,assessmentContext:turn.questionSource?.kind==='candidate'?undefined:targetContext(interview.profileSnapshot,interview.learningTarget??interview.textDrill,interview.mode,interview.contentSnapshot),skippedTurn:skip===true,turns: interview.turns, signal: controller.signal });
       if (controller.signal.aborted) throw new ProviderError('CANCELLED', 'Assessment cancelled.');
       if(!interview.targetPacket&&!interview.textDrill&&JSON.stringify(profileFor(request.ownerId))!==JSON.stringify(interview.profileSnapshot)){
         turn.assessment=notAssessed('Target profile changed while this answer was being assessed. The saved answer remains available; restart with the updated profile.');
@@ -777,12 +778,17 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
         if(!anchored)throw new Error('Every anchored assessment dimension must have matching candidate evidence.');
         result.assessment=anchored;
       }else if(!skip&&result.assessment.dimensionScores?.length)throw new Error('Dimension scores require a matching competency rubric.');
-      const selectedQuestion=packetQuestion(interview.targetPacket,interview.turns);
+      const conversation=!skip&&isConversationTurn({interviewerAction:result.interviewerAction});
+      if(conversation&&(result.assessment.status!=='not_assessed'||result.assessment.nextExercise.trim()||result.done||!result.question.trim()))throw new Error('Conversation controls require an unassessed, nonterminal response without a teaching exercise.');
+      // Packet ordering and fresh-question quotas apply only after an actual answer.
+      const selectedQuestion=conversation?undefined:packetQuestion(interview.targetPacket,interview.turns);
       const candidateOnly=interview.targetPacket?.questionMode==='candidate';
-      if(selectedQuestion){result.question=selectedQuestion.text;result.done=false;result.interviewerAction='ask';}
+      const interviewerMessage=conversation&&(turn.questionSource?.kind==='candidate'||turn.returnOfTurnId)?{action:result.interviewerAction as NonNullable<Turn['interviewerMessage']>['action'],text:interview.mode==='exam'?neutralConversationText(result.interviewerAction as NonNullable<Turn['interviewerMessage']>['action'],turn.question):result.question.trim()}:undefined;
+      if(conversation){if(turn.questionSource?.kind==='candidate'||turn.returnOfTurnId)result.question=turn.question;}
+      else if(selectedQuestion){result.question=selectedQuestion.text;result.done=false;result.interviewerAction='ask';}
       else if(candidateOnly){result.question='';result.done=!interview.textDrill;result.interviewerAction=result.done?'finish':'ask';}
-      const drillAtQuota=Boolean(interview.textDrill&&(turn.returnOfTurnId||interview.turns.filter(t=>!t.returnOfTurnId).length>=interview.textDrill.questionCount));
-      if(interview.textDrill){result.done=false;if(drillAtQuota)result.question='';else if(!candidateOnly||selectedQuestion){if(!result.question.trim())throw new ProviderError('INVALID_RESPONSE','A fresh next question is unavailable. Retry this saved answer.');if(!selectedQuestion)assertFreshQuestion(request.ownerId,interview.textDrill.targetVersion,result.question,interview);}if(result.interviewerAction==='finish')result.interviewerAction='ask';}
+      const drillAtQuota=Boolean(interview.textDrill&&(turn.returnOfTurnId||interview.turns.filter(t=>!t.returnOfTurnId&&!isConversationTurn(t)).length>=interview.textDrill.questionCount));
+      if(interview.textDrill&&!conversation){result.done=false;if(drillAtQuota)result.question='';else if(!candidateOnly||selectedQuestion){if(!result.question.trim())throw new ProviderError('INVALID_RESPONSE','A fresh next question is unavailable. Retry this saved answer.');if(!selectedQuestion)assertFreshQuestion(request.ownerId,interview.textDrill.targetVersion,result.question,interview);}if(result.interviewerAction==='finish')result.interviewerAction='ask';}
       if(!interview.textDrill&&((result.done&&result.question.trim())||(!result.done&&!result.question.trim())))throw new Error('The provider returned an inconsistent follow-up.');
       if(result.interviewerAction==='finish'&&!result.done)throw new Error('A finish action must complete the interview.');
       if(result.done&&result.interviewerAction&&result.interviewerAction!=='finish')throw new Error('A completed interview must use the finish action.');
@@ -791,7 +797,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       if(!skip&&result?.assessment?.status==='not_assessed'&&(result.assessment.confidence!==undefined||!result.assessment.reason?.trim()||result.assessment.evidence.length||result.assessment.strengths.length||result.assessment.improvements.length))throw new Error('An unassessed answer cannot contain unsupported feedback.');
       const timeboxExpired=!interview.textDrill&&interview.settings?.pressure==='timeboxed'&&(interview.elapsedSeconds??0)>=interview.durationMinutes*60;
       if(interview.textDrill)turn.followUpResolved=true;
-      if(interview.textDrill&&result.coachingExample?.trim())turn.coachingExample=result.coachingExample.trim();
+      if(interview.textDrill&&!conversation&&result.coachingExample?.trim())turn.coachingExample=result.coachingExample.trim();
       turn.assessment = skip?notAssessed('Candidate marked this question as “I don’t know.” No answer was assessed.'):result.assessment;
       turn.interviewerAction = timeboxExpired && !(result.interviewerAction && ['repeat','wait','clarify','candidate_question'].includes(result.interviewerAction))?'finish':result.interviewerAction;
       interview.assessment = turn.assessment;
@@ -804,7 +810,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       turn.assessmentEvaluator=turn.assessment.status==='assessed'&&evaluator.success?evaluator.data:undefined;
       const answered = substantiveAnswerCount(interview);
       if (!interview.textDrill && (result.done || timeboxExpired || answered >= 20 || !result.question.trim())) interview.status = 'completed';
-      else if(result.question.trim()) interview.turns.push({ id: randomUUID(), question: result.question, questionSource:selectedQuestion?.source??{kind:'adaptive'}, interviewerAction: result.interviewerAction, questionWorkSampleReference:questionWorkSampleReference(interview.workSample), at: new Date().toISOString() });
+      else if(result.question.trim()) interview.turns.push({ id: randomUUID(), question: result.question, interviewerMessage, questionSource:conversation?turn.questionSource:selectedQuestion?.source??{kind:'adaptive'}, ...(conversation&&turn.returnOfTurnId?{returnOfTurnId:turn.returnOfTurnId}:{}), interviewerAction: result.interviewerAction, questionWorkSampleReference:questionWorkSampleReference(interview.workSample), at: new Date().toISOString() });
       interview.updatedAt = new Date().toISOString();
       if (interview.status === 'completed') {
         interview.assessment = summarizeInterview(interview);
@@ -835,7 +841,9 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     if (busy.has(`${request.ownerId}:${id}`)) return reply.code(409).send({ error: 'Wait for the current answer assessment before changing interview controls.' });
     // Conversation controls never call a provider, create an answer, score a
     // request for thinking time, or paraphrase a question into a teaching hint.
-    return { interview: visibleInterview(projectInterview(request.ownerId, interview)), control: { action, question: interview.turns.at(-1)?.question ?? '' } };
+    const visible=visibleInterview(projectInterview(request.ownerId, interview));
+    const current=visible.turns.at(-1);
+    return { interview: visible, control: { action, question: current?interviewerTurnText(current):'' } };
   });
   app.post('/api/interviews/:id/cancel', async (request, reply) => {
     const { id } = request.params as { id: string };

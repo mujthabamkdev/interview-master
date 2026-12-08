@@ -207,3 +207,46 @@ test('stage filtering excludes an observed technical gap from behavioral and scr
     assert.equal(f.inputs.at(-1).assessmentContext?.competencyId,'stage.hr.v1');
   }finally{await f.close();}
 });
+
+
+test('adaptive clarification does not consume the final drill question or store teaching examples',async()=>{
+ let clarify=true;
+ const f=await fixture(async input=>input.turns.length?{question:clarify?'What decision did you make?':'',done:!clarify,interviewerAction:clarify?'clarify':'finish',assessment:unassessed,coachingExample:'Private illustrative feedback.'}:undefined);
+ try{
+  const session=(await f.start({mode:'exam',textDrill:{questionCount:1}})).json();
+  const request={turnId:session.turns[0].id,answer:'Please clarify the question.'};
+  const result=(await f.post(`/api/interviews/${session.id}/turn`,request)).json();assert.equal(result.recoverableError,undefined);
+  assert.equal(result.interview.turns.length,2);assert.equal(result.interview.turns[0].interviewerAction,'clarify');assert.equal(result.interview.turns[0].coachingExample,undefined);
+  assert.equal((await f.post(`/api/interviews/${session.id}/turn`,request)).json().interview.turns.length,2,'Conversation retry is idempotent');
+  clarify=false;
+  const answered=(await f.post(`/api/interviews/${session.id}/turn`,{turnId:result.interview.turns[1].id,answer:'I bounded retry attempts.'})).json();
+  assert.equal(answered.recoverableError,undefined);assert.equal(answered.interview.turns.length,2);
+ }finally{await f.close();}
+});
+
+
+
+
+test('clarification during a skipped return does not block a later substantive return',async()=>{
+ let conversation=false;
+ const f=await fixture(async input=>conversation&&input.turns.length?{question:'Could you explain your own decision?',done:false,interviewerAction:'clarify',assessment:unassessed}:undefined);
+ try{
+  const session=(await f.start({mode:'exam',textDrill:{questionCount:1}})).json(),url=`/api/interviews/${session.id}`,root=session.turns[0];
+  await f.post(url+'/turn',{turnId:root.id,answer:'I do not know.',skip:true});
+  const returned=(await f.post(url+'/return',{turnId:root.id,expectedCurrentTurnId:root.id})).json().interview;
+  conversation=true;
+  const clarified=(await f.post(url+'/turn',{turnId:returned.turns.at(-1).id,answer:'Please clarify the question.'})).json().interview;
+  assert.equal(clarified.turns.at(-2).interviewerAction,'clarify');assert.equal(clarified.turns.at(-2).assessment,undefined);
+  assert.equal(clarified.turns.at(-1).interviewerMessage.text,'Which wording in the question would you like clarified?');
+  assert.equal(clarified.turns.at(-1).question,root.question);
+  conversation=false;
+  const skipped=(await f.post(url+'/turn',{turnId:clarified.turns.at(-1).id,answer:'Still unsure.',skip:true})).json().interview;
+  const request={turnId:root.id,expectedCurrentTurnId:skipped.turns.at(-1).id};
+  const response=await f.post(url+'/return',request);assert.equal(response.statusCode,200,response.body);
+  const second=response.json().interview;assert.equal(second.turns.length,4);assert.equal(second.turns.at(-1).returnOfTurnId,root.id);
+  assert.equal((await f.post(url+'/return',request)).json().interview.turns.length,4,'Retry does not duplicate the return');
+  const answered=(await f.post(url+'/turn',{turnId:second.turns.at(-1).id,answer:'I bounded retries at three.'})).json();
+  assert.equal(answered.recoverableError,undefined);assert.equal(answered.interview.turns.at(-1).followUpResolved,true);
+  const blocked=await f.post(url+'/return',{turnId:root.id,expectedCurrentTurnId:second.turns.at(-1).id});assert.equal(blocked.statusCode,200);assert.equal(blocked.json().interview.turns.length,4,'A completed substantive return stays closed on repeated requests');
+ }finally{await f.close();}
+});

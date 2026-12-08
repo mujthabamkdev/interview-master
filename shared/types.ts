@@ -21,7 +21,9 @@ export interface WorkSampleReference {
   id:string; taskId:string; kind:'code'|'diagram'|'text'; revision:number; contentHash:string;
   checks:{codeHash:string;testVersion:string;environment:'browser-reported'|'restricted-container'}[];
 }
+export type ConversationAction = 'clarify'|'repeat'|'wait'|'candidate_question';
 export interface Turn {
+  interviewerMessage?: {action:ConversationAction;text:string};
   questionSource?: import('./target-packets.js').QuestionSource;
   assessmentTarget?: {competencyId:string;itemId:string;difficultyId:string;assistance:'none'|'unknown'|'hint'|'worked-example'|'solution';exposure:'novel'|'repeated'|'unknown'};
   assessmentEvaluator?: {evaluator:string;modelVersion:string};

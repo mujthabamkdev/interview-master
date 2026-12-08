@@ -5,6 +5,7 @@ import {z} from 'zod';
 import {packetProfileSchema,targetPacketInputSchema,targetPacketSchema,targetPacketStateSchema,type TargetPacket,type TargetPacketSnapshot,type QuestionSource,type TargetReference} from '../shared/target-packets.js';
 import type {Interview,Profile} from '../shared/types.js';
 import type {VaultStore} from './store.js';
+import {isConversationTurn} from '../shared/interview-turns.js';
 import {goalFingerprint} from './learner-identity.js';
 import {recordPacketQuestionExposure} from './question-exposure.js';
 const fail=(message:string,statusCode=409):never=>{throw Object.assign(new Error(message),{statusCode});};
@@ -20,7 +21,7 @@ export function resolvePacket(store:VaultStore,owner:string,id:string,expectedVe
 }
 export function packetQuestion(snapshot:TargetPacketSnapshot|undefined,turns:Interview['turns']):{text:string;source:QuestionSource}|undefined{
  if(!snapshot||snapshot.questionMode==='adaptive')return undefined;
- const used=new Set(turns.map(turn=>turn.questionSource?.questionId));const question=snapshot.packet.questions.find(item=>item.enabled&&!used.has(item.id));
+ const used=new Set(turns.filter(turn=>!isConversationTurn(turn)).map(turn=>turn.questionSource?.questionId));const question=snapshot.packet.questions.find(item=>item.enabled&&!used.has(item.id));
  return question?{text:question.text,source:{kind:'candidate',packetId:snapshot.packet.id,packetVersion:snapshot.packet.version,questionId:question.id}}:undefined;
 }
 export async function registerTargetPacketRoutes(app:FastifyInstance,store:VaultStore){

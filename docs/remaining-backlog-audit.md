@@ -29,6 +29,8 @@ The [guided transcript-review follow-up](guided-transcript-review.md) adds a del
 
 The [native caption playback follow-up](native-caption-playback.md) removes early caption display during PCM buffering, pairs every output frame, and invalidates unheard text on playback clear. Physical synchronization and device acceptance remain open.
 
+The [conversation and correction follow-up](conversation-and-correction-boundaries.md) preserves packet questions across unassessed control exchanges, corrects drill quotas and repeated skipped returns, delivers a separate interviewer response, and clears stale observations immediately after a transcript correction is saved. The [public reference check](role-content-source-check.md) records all 15 source URLs; independent content and rights review remains open.
+
 ## All 25 broader open items
 
 The following items retain their original acceptance conditions. These entries identify the implemented path and the specific missing proof; they do not redefine completion as merely having code.
@@ -53,7 +55,7 @@ The following items retain their original acceptance conditions. These entries i
 - **MC-28:** exact selected reviewer packets, authenticated recipient access, revocation, evidence-backed comments and abuse controls exist. Real authorized reviewer use and consent/scope comprehension remain open. No invitations were sent. Evidence: `server/p2-feedback.ts`, [CR implementation](cr-implementation.md).
 - **MC-29:** content-free bounded operational counters and offline version regression checks exist. Actual rollout monitoring, relevant provider/version comparison, hosted behavior and verified free capacity remain open. No paid service or automatic provisioning is added. Evidence: `server/operations.ts`, [P2 quality](p2-review-and-quality.md).
 - **MC-30:** optional candidate-authored reflection, explicit goal/practice changes and inspect/export/delete exist. Candidate study of journey comprehension and next-step usefulness remains open. Evidence: `server/p2-feedback.ts`, [P2 checkpoint](p2-continuation.md).
-- **CR-05:** versioned original packs/stories and immutable private item contracts exist. Qualified reviewer identities, technical/fairness/anchor checklists, source/license verification and equivalent unseen depth remain open. More prompts alone cannot close this item.
+- **CR-05:** versioned original packs/stories and immutable private item contracts exist. A [December 8 repository check](role-content-source-check.md) verified all 15 source URLs and recorded their identity/version limits. Qualified reviewer identities, technical/fairness/anchor checklists, independent supporting-source/license review and equivalent unseen depth remain open. More prompts alone cannot close this item.
 - **CR-06:** evidence-first correction, current quote validation, saved retry and distinct no-help retest exist. Unaided candidate discovery of evidence/actions and transfer usefulness remain open.
 - **CR-07:** optional corrected-transcript cues and observation definitions do not affect competence. Recognition adequacy, accessibility accommodations and usefulness across intended speakers remain open.
 - **CR-08:** offline benchmark/study metadata gates and predeclared analysis exist. Trained blinded human ratings and a consented candidate comparison remain absent; score/learning marketing claims stay withheld.
