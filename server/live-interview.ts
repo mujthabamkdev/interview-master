@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { practiceLanguagePreflight } from '../shared/practice-language.js';
 import type { WebSocket } from 'ws';
-import { LIVE_VOICE_CONNECT_TIMEOUT_MS, LIVE_VOICE_FRAME_BYTES, LIVE_VOICE_FRAME_MS, LIVE_VOICE_MAX_SECONDS, LIVE_VOICE_PENDING_FRAMES, LIVE_VOICE_RECONNECT_MS, LIVE_VOICE_WIRE_BYTES, type LiveVoiceEvent, type LiveVoiceIdentity, type LiveVoicePhase, type LiveVoicePlaybackFrame } from '../shared/live-voice.js';
+import { DEFAULT_NATIVE_CANDIDATE_PAUSE_MS, LIVE_VOICE_CONNECT_TIMEOUT_MS, LIVE_VOICE_FRAME_BYTES, LIVE_VOICE_FRAME_MS, LIVE_VOICE_MAX_SECONDS, LIVE_VOICE_PENDING_FRAMES, LIVE_VOICE_RECONNECT_MS, LIVE_VOICE_WIRE_BYTES, type LiveVoiceEvent, type LiveVoiceIdentity, type LiveVoicePhase, type LiveVoicePlaybackFrame } from '../shared/live-voice.js';
 import type { Interview, Turn } from '../shared/types.js';
 import type { CandidateCaption, LiveVoiceEngine } from './live-voice-engine.js';
 import { liveInterviewOpening, liveInterviewPrompt, type LiveInterviewContext } from './live-interview-prompt.js';
@@ -218,7 +218,7 @@ export function registerLiveInterview(
         pump();
       },
       failed() { missing = true; fail('Local live voice stopped. Use typing or restart the local companion.'); },
-    }, interview.turns.length ? undefined : liveInterviewOpening(interview.round), voiceId)) {
+    }, interview.turns.length ? undefined : liveInterviewOpening(interview.round), voiceId, interview.nativeCandidatePauseMs ?? DEFAULT_NATIVE_CANDIDATE_PAUSE_MS)) {
       send({ type: 'error', message: 'Local live voice is unavailable or still finishing another call.' });
       socket.close(1013);
       return;

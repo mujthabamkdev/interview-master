@@ -26,11 +26,11 @@ for prompt in ('Interview brief: ' + '中文经验' * 2000, 'Policy\\n' + json.d
     wire = json.dumps(prompt, ensure_ascii=False).encode('utf-8') + b'\\n'
     assert len(wire) > 8192
     stream = io.BytesIO(wire + b'\\x01audio')
-    assert read(stream) == (prompt, None, None)
+    assert read(stream) == (prompt, None, None, 1440)
     assert stream.read() == b'\\x01audio', 'The following audio command must remain intact'
 opening = 'I am Maya. What technical decision did you own?'
 packet = json.dumps(dict(prompt='Synthetic briefing', opening=opening)).encode() + b'\\n'
-assert read(io.BytesIO(packet)) == ('Synthetic briefing', opening, None)
+assert read(io.BytesIO(packet)) == ('Synthetic briefing', opening, None, 1440)
 for wire in (b'"' + b'x' * 65536 + b'"\\n', b'"truncated"', b'{}\\n', b'{"prompt":"brief","opening":true}\\n', json.dumps(dict(prompt='brief', opening='x' * 401)).encode() + b'\\n'):
     try:
         read(io.BytesIO(wire))
@@ -85,10 +85,14 @@ worker = SimpleNamespace(drain_decode=lambda: None, codec_path='offline-codec', 
     text=SimpleNamespace(encode=lambda text: []))
 resets = []
 worker.phrase_guard = SimpleNamespace(reset=lambda: resets.append(True))
-namespace['TurnBoundary'] = lambda: None
-namespace['start'](worker, 'Interview prompt')
-assert resets == [True], 'Each call must retire the previous assistant question history'
-assert len(created) == 1, 'Start one continuous codec, not periodic resets'
+namespace['TurnBoundary'] = lambda **kwargs: SimpleNamespace(**kwargs)
+namespace['start'](worker, 'Interview prompt', None, None, 6000)
+assert worker.turn.candidate_pause_ms == 6000
+worker.turn.held = True
+namespace['start'](worker, 'Next round')
+assert worker.turn.candidate_pause_ms == 1440 and not hasattr(worker.turn, 'held'), 'New rounds reset pause and boundary state'
+assert resets == [True, True], 'Each call must retire the previous assistant question history'
+assert len(created) == 2, 'Start one continuous codec per round, not periodic resets'
 assert created[0].get('max_seq_len', 8192) >= generator.max_steps * 2, 'Codec runs at 25 Hz, twice the voice frame rate; default capacity ends calls near five minutes'
 assert created[0]['num_codebooks'] == 8
 `]);
@@ -829,7 +833,7 @@ source = ast.parse(open('server/live-voice-worker.py').read())
 helper = next(n for n in source.body if isinstance(n, ast.FunctionDef) and n.name == 'retain_voice_prefix')
 voice = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == 'LiveVoice')
 start = next(n for n in voice.body if isinstance(n, ast.FunctionDef) and n.name == 'start')
-ns = dict(bound_interview_prompt=lambda p,t: [1,2], TurnBoundary=lambda: None, mx=SimpleNamespace(eval=lambda _: None),
+ns = dict(bound_interview_prompt=lambda p,t: [1,2], TurnBoundary=lambda **kwargs: None, mx=SimpleNamespace(eval=lambda _: None),
           rustymimi=SimpleNamespace(StreamTokenizer=lambda *a,**kw: object()))
 exec(compile(ast.Module(body=[helper,start], type_ignores=[]), '<prefix>', 'exec'), ns)
 caches = [SimpleNamespace(keep=5, offset=99, max_size=20) for _ in range(3)]
@@ -1036,5 +1040,38 @@ for text in ('We made three changes retrying failed jobs, limiting concurrency, 
              'We made three changes retrying failed jobs that is all'):
     turn = boundary(text)
     assert not turn.incomplete() and not turn.waiting(1520), text
+`]);
+});
+
+test('native pause presets enforce minimum waiting while retaining incomplete and semantic protection', () => {
+  execFileSync('python3', ['-c', `
+import ast, re, io, json
+source = ast.parse(open('server/live-voice-worker.py').read())
+nodes = [n for n in source.body if (isinstance(n, ast.ClassDef) and n.name == 'TurnBoundary') or (isinstance(n, ast.FunctionDef) and n.name == 'read_interview_prompt')]
+ns = dict(re=re, json=json, FRAME_MS=80)
+exec(compile(ast.Module(body=nodes, type_ignores=[]), '<pause>', 'exec'), ns)
+for pause in (1440, 3000, 6000):
+    packet = dict(prompt='brief', nativeCandidatePauseMs=pause)
+    assert ns['read_interview_prompt'](io.BytesIO(json.dumps(packet).encode()+b'\\n'))[3] == pause
+    for text, semantic, expected in [('We shipped successfully.', None, pause), ('We shipped because', None, max(pause,3520)), ('We shipped successfully.', False, max(pause,3520))]:
+        turn = ns['TurnBoundary'](candidate_pause_ms=pause)
+        assert turn.waiting(999999), 'No speech never times out'
+        turn.captions([dict(text=text)])
+        turn.last_speech_end = 80
+        turn.semantic_complete = semantic
+        assert turn.waiting(80+expected-1)
+        assert not turn.waiting(80+expected)
+        turn.held = True
+        assert turn.waiting(999999)
+        turn.held = False
+        turn.response_started = True
+        assert not turn.waiting(81)
+for value in (True, False, 1440.0, 3000.0, 0, 2000, '3000', None, [], {}):
+    try:
+        ns['read_interview_prompt'](io.BytesIO(json.dumps(dict(prompt='brief',nativeCandidatePauseMs=value)).encode()+b'\\n'))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Malformed pause accepted: '+repr(value))
 `]);
 });

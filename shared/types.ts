@@ -45,6 +45,7 @@ export interface Interview { practiceLanguage?:{locale:string;coverageVersion:'e
   id: string; provider: ProviderId; model?: string; round: RoundType; mode: 'learn' | 'exam';
   postCallReview?:PostCallReview; transcriptSaved?:boolean; recordingAvailability?:'unavailable'|'ready';
   liveVoice?: boolean;
+  nativeCandidatePauseMs?: import('./live-voice.js').NativeCandidatePauseMs;
   liveTranscriptMissing?: boolean;
   recap?: InterviewRecap;
   panelId?: string;

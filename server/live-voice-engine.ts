@@ -3,7 +3,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isRemoteDeployment } from './auth.js';
-import { LIVE_VOICE_FRAME_BYTES, type LiveVoiceStatus, type VoiceServiceCapability } from '../shared/live-voice.js';
+import { DEFAULT_NATIVE_CANDIDATE_PAUSE_MS, type NativeCandidatePauseMs, LIVE_VOICE_FRAME_BYTES, type LiveVoiceStatus, type VoiceServiceCapability } from '../shared/live-voice.js';
 
 type CallOutput = {
   ready(): void;
@@ -71,13 +71,13 @@ export class LiveVoiceEngine {
     return typeof voiceId === 'string' && this.voices.some(voice => voice.id === voiceId) ? voiceId : undefined;
   }
 
-  open(prompt: string, output: CallOutput, opening?: string, voiceId?: string): boolean {
+  open(prompt: string, output: CallOutput, opening?: string, voiceId?: string, nativeCandidatePauseMs: NativeCandidatePauseMs = DEFAULT_NATIVE_CANDIDATE_PAUSE_MS): boolean {
     const selectedVoice = this.resolveVoice(voiceId);
     if (!selectedVoice) return false;
     if (!this.process || !this.ready || this.output) return false;
     this.ready = false;
     this.output = output;
-    this.process.stdin.write('\x00' + JSON.stringify({ prompt, opening, voiceId: selectedVoice }) + '\n');
+    this.process.stdin.write('\x00' + JSON.stringify({ prompt, opening, voiceId: selectedVoice, nativeCandidatePauseMs }) + '\n');
     return true;
   }
 

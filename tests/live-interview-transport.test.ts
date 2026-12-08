@@ -36,13 +36,14 @@ async function fixture() {
     status: 'active', durationMinutes: 30, createdAt: at, updatedAt: at, profileSnapshot: structuredClone(defaultProfile), integrity: [], turns: [] };
   let output!: Output;
   let opens = 0, releases = 0;
+  const selectedPauses: (number | undefined)[] = [];
   const selectedVoices: (string | undefined)[] = [];
   let saveFailures = 0, saveAttempts = 0;
   const sent: { start: number; captionsOnly: boolean }[] = [];
   const controls: string[] = [];
   const engine = {
     resolveVoice(id: unknown) { return id === 'NATF1' || id === 'NATM1' ? id : undefined; },
-    open(_prompt: string, callbacks: Output, _opening?: string, voiceId?: string) { output = callbacks; opens++; selectedVoices.push(voiceId); return true; },
+    open(_prompt: string, callbacks: Output, _opening?: string, voiceId?: string, pause?: number) { selectedPauses.push(pause); output = callbacks; opens++; selectedVoices.push(voiceId); return true; },
     send(_input: Buffer, start: number, captionsOnly = false) { sent.push({ start, captionsOnly }); },
     control(action: string) { controls.push(action); return true; },
     async release() { releases++; return true; }, shutdown() {},
@@ -72,7 +73,7 @@ async function fixture() {
     sockets.push(socket);
     return { socket, events, pcm, delivery };
   };
-  return { app, connect, sent, controls, end, selectedVoices,
+  return { app, connect, sent, controls, end, selectedVoices, selectedPauses,
     get output() { return output; }, get stored() { return stored; }, set stored(value: Interview) { stored = value; },
     get opens() { return opens; }, get releases() { return releases; },
     get saveAttempts() { return saveAttempts; }, failNextSave() { saveFailures++; },
@@ -409,4 +410,21 @@ test('worker failure marks the call terminal so reconnect can start a new segmen
     assert.match(error.message, /Local live voice stopped/);
     assert.equal(f.releases, 1);
   } finally { await f.close(); }
+});
+
+test('native pause comes from saved round and remains in the worker across reconnect', async () => {
+  for (const pause of [undefined, 1440, 3000, 6000] as const) {
+    const f = await fixture();
+    try {
+      f.stored.nativeCandidatePauseMs = pause;
+      const callId = randomUUID();
+      const first = await f.connect(callId + '&nativeCandidatePauseMs=6000');
+      f.output.ready(); await tick();
+      assert.deepEqual(f.selectedPauses, [pause ?? 1440]);
+      const closed = once(first.socket, 'close'); first.socket.close(); await closed; await tick();
+      const resumed = await f.connect(callId + '&nativeCandidatePauseMs=3000'); await tick();
+      assert.equal(resumed.events.find(event => event.type === 'ready')?.resumed, true);
+      assert.deepEqual(f.selectedPauses, [pause ?? 1440]);
+    } finally { await f.close(); }
+  }
 });

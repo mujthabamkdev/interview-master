@@ -85,7 +85,8 @@ class SemanticTurn:
 class TurnBoundary:
     """Local caption-informed timing heuristic, not learned semantic EOT."""
 
-    def __init__(self):
+    def __init__(self, candidate_pause_ms=1440):
+        self.candidate_pause_ms = candidate_pause_ms
         self.text = ""
         self.held = False
         self.last_speech_end = None
@@ -276,7 +277,7 @@ class TurnBoundary:
             return True
         if self.response_started:
             return False
-        pause = 3520 if self.incomplete() or self.semantic_complete is False else CANDIDATE_PAUSE_MS
+        pause = max(self.candidate_pause_ms, 3520 if self.incomplete() or self.semantic_complete is False else 0)
         return offset - self.last_speech_end < pause
 
 
@@ -611,7 +612,7 @@ def read_interview_prompt(incoming):
         raise ValueError("Interview prompt exceeds the live wire budget")
     packet = json.loads(wire)
     if isinstance(packet, str):
-        return packet, None, None
+        return packet, None, None, 1440
     if not isinstance(packet, dict) or not isinstance(packet.get("prompt"), str):
         raise ValueError("Interview prompt must be a string")
     opening = packet.get("opening")
@@ -621,7 +622,10 @@ def read_interview_prompt(incoming):
     if voice_id is not None and (not isinstance(voice_id, str) or len(voice_id) != 5
             or voice_id[:4] not in ("NATF", "NATM") or voice_id[4] not in "0123"):
         raise ValueError("Invalid native voice selection")
-    return packet["prompt"], opening, voice_id
+    candidate_pause_ms = packet.get("nativeCandidatePauseMs", 1440)
+    if type(candidate_pause_ms) is not int or candidate_pause_ms not in (1440, 3000, 6000):
+        raise ValueError("Invalid native candidate pause")
+    return packet["prompt"], opening, voice_id, candidate_pause_ms
 
 
 class AssistantPhraseGuard:
@@ -737,7 +741,7 @@ class LiveVoice:
             return await_codec(self.codec.get_decoded)
         return None
 
-    def start(self, prompt, opening=None, voice_id=None):
+    def start(self, prompt, opening=None, voice_id=None, candidate_pause_ms=1440):
         self.drain_decode()
         if getattr(self, "phrase_guard", None) is not None:
             self.phrase_guard.reset()
@@ -756,7 +760,7 @@ class LiveVoice:
         self.opening_tokens = self.text.encode(opening) if opening else []
         self.opening_frame = 0
         self.opening_tail = 0
-        self.turn = TurnBoundary()
+        self.turn = TurnBoundary(candidate_pause_ms=candidate_pause_ms)
         if getattr(self, "semantic", None) is not None:
             self.semantic.reset()
         self.phase = "speaking" if opening else "listening"

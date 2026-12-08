@@ -125,7 +125,7 @@ test('open serializes prompt and optional trusted opening as one intact worker p
     assert.equal(packet.at(-1), '\n');
     assert.equal(packet.slice(1, -1).includes('\n'), false, 'Embedded newlines stay JSON escaped');
     const payload = JSON.parse(packet.slice(1, -1));
-    assert.deepEqual(payload, opening === undefined ? { prompt, voiceId: 'NATF1' } : { prompt, opening, voiceId: 'NATF1' });
+    assert.deepEqual(payload, opening === undefined ? { prompt, voiceId: 'NATF1', nativeCandidatePauseMs: 1440 } : { prompt, opening, voiceId: 'NATF1', nativeCandidatePauseMs: 1440 });
     assert.equal(Object.hasOwn(payload, 'opening'), opening !== undefined);
     assert.equal(engine.open('replacement', callbacks, opening), false, 'An active call cannot overwrite the worker packet');
     assert.equal(writes.length, 1);
@@ -203,3 +203,14 @@ test('capabilities distinguish unsupported, missing, stopped, warming, ready and
   assert.equal(engine.open('brief', output, undefined, 'NATM1'), true);
   assert.equal(JSON.parse(writes[0]!.slice(1)).voiceId, 'NATM1');
  });
+
+ test('open forwards each candidate pause preset to the synthetic worker', t => {
+  for (const pause of [1440, 3000, 6000] as const) {
+    const { engine, state } = fixture(t);
+    const writes: string[] = [];
+    state.process = { kill() {}, stdin: { write(value: string) { writes.push(value); } } } as WorkerState['process'];
+    state.ready = true;
+    assert.equal(engine.open('brief', { ready() {}, frame() {}, failed() {} }, undefined, undefined, pause), true);
+    assert.equal(JSON.parse(writes[0]!.slice(1)).nativeCandidatePauseMs, pause);
+  }
+});

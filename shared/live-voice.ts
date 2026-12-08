@@ -11,6 +11,10 @@ export const LIVE_VOICE_RECONNECT_MS = 10_000;
 export const LIVE_VOICE_PENDING_FRAMES = 25;
 export const LIVE_VOICE_MAX_SECONDS = 120 * 60;
 
+export const NATIVE_CANDIDATE_PAUSE_MS = [1440, 3000, 6000] as const;
+export type NativeCandidatePauseMs = typeof NATIVE_CANDIDATE_PAUSE_MS[number];
+export const DEFAULT_NATIVE_CANDIDATE_PAUSE_MS: NativeCandidatePauseMs = 1440;
+
 export type LiveVoiceStatus = 'warming' | 'ready' | 'unavailable';
 
 /** Service readiness never implies that browser permission or hardware was checked. */
