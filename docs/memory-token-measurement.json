@@ -1,0 +1,76 @@
+{
+  "version": "memory-payload-tokens-v1",
+  "scope": "Synthetic serialized buildLearnerMemory payloads only; not complete prompts, actual provider usage or quality evidence.",
+  "modelLabel": "qwen3:8b",
+  "modelSha256": "a3de86cd1c132c822487ededd47a324c50491393e6565cd14bafa40d0b8e686f",
+  "modelBytes": 5225374496,
+  "tokenizerVersion": "version: 0.6.0 (build 11429, commit d81235049)\nbuilt with AppleClang 21.0.0.21000334 for Darwin arm64",
+  "tokenizerSha256": "ac5d3707866a8b2750aaedb829148b2d65080407ae290f125f7859968ef1c34f",
+  "flags": [
+    "--offline",
+    "-m",
+    "<local-model>",
+    "--stdin",
+    "--no-bos",
+    "--no-parse-special",
+    "--no-escape",
+    "--show-count"
+  ],
+  "results": [
+    {
+      "name": "empty",
+      "inputChecks": 0,
+      "payloadSha256": "8d60fd03f4114b9e4c79225163899a8c7afbdc021bc16d90c6a85da3b0e4882d",
+      "bytes": 222,
+      "utf16Characters": 222,
+      "observations": 0,
+      "omitted": 0,
+      "unresolved": 0,
+      "tokens": 100
+    },
+    {
+      "name": "ordinary",
+      "inputChecks": 6,
+      "payloadSha256": "1b511718e081f70987f1483b9ecb8acdb674b1282389965bce05db54ff3f9a3f",
+      "bytes": 4037,
+      "utf16Characters": 4037,
+      "observations": 6,
+      "omitted": 0,
+      "unresolved": 6,
+      "tokens": 1178
+    },
+    {
+      "name": "prerequisite-heavy",
+      "inputChecks": 400,
+      "payloadSha256": "0cfdd4fe52ba8f7b9bf64f9bf46a0a6c1e1423237a243bd655a9af64e9d47e8c",
+      "bytes": 15530,
+      "utf16Characters": 15530,
+      "observations": 24,
+      "omitted": 376,
+      "unresolved": 24,
+      "tokens": 4610
+    },
+    {
+      "name": "durable-evidence",
+      "inputChecks": 400,
+      "payloadSha256": "d4dae72f9db67bbf51404dabce25629a0effc4a81eceadc2edea5dea6b73c20d",
+      "bytes": 19115,
+      "utf16Characters": 19115,
+      "observations": 24,
+      "omitted": 376,
+      "unresolved": 24,
+      "tokens": 5626
+    },
+    {
+      "name": "Unicode-heavy",
+      "inputChecks": 30,
+      "payloadSha256": "d61bea32de8ac422f4acdceb7f54075d6296efee33b24c3b4e9d0f3eb909bb49",
+      "bytes": 28199,
+      "utf16Characters": 10703,
+      "observations": 4,
+      "omitted": 26,
+      "unresolved": 4,
+      "tokens": 9451
+    }
+  ]
+}
