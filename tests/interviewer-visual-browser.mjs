@@ -120,7 +120,7 @@ try {
     navigator.mediaDevices.getUserMedia = async constraints => {
       if (constraints.video !== false) throw new Error('Camera requests forbidden');
       probe.micRequests++;
-      const track = { kind: 'audio', enabled: true, stopped: false, stop() { this.stopped = true; }, addEventListener() {} };
+      const track = { kind: 'audio', enabled: true, stopped: false, stop() { this.stopped = true; }, addEventListener() {}, removeEventListener() {} };
       probe.micTracks.push(track); return { getTracks: () => [track], getAudioTracks: () => [track] };
     };
     window.SpeechRecognition = window.webkitSpeechRecognition = class { constructor() { throw new Error('Browser recognition forbidden'); } };

@@ -99,7 +99,7 @@ try {
     assert.ok(geometry.content.bottom <= geometry.dock.top + 1, 'Bottom controls never cover the conversation.');
     assert.ok(Math.abs(geometry.heading.left-geometry.dock.left)<1 && Math.abs(geometry.heading.right-geometry.dock.right)<1, 'Heading and footer share aligned edges.');
     assert.ok(Math.abs((geometry.orb.left+geometry.orb.right)-(geometry.conversation.left+geometry.conversation.right))<2, 'Speaker circle stays centered in the conversation.');
-    assert.ok(geometry.dock.bottom <= geometry.height + 1, 'Footer fits inside the viewport.');
+    assert.ok(geometry.dock.bottom <= geometry.height + 1, `Footer fits inside the viewport: ${JSON.stringify(geometry)}`);
     for (const box of geometry.buttons) assert.ok(box.left>=0 && box.right<=geometry.width+1 && box.top>=geometry.dock.top && box.bottom<=geometry.height+1,'Every round control stays visible inside the footer.');
   };
   await page.goto(base);

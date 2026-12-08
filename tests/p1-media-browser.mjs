@@ -238,7 +238,9 @@ try {
   await page.locator('.measurement-settings details > summary').filter({ hasText: 'Add a practice log' }).click();
   await page.getByText(/Estimated active-tab time:\s*1 min\./).waitFor();
   await page.locator('input[name=outcomeCompetency]').fill('timer fixture');
+  const firstOutcomeMeasurements = page.waitForResponse(response => response.url() === base + '/api/practice/measurements' && response.request().method() === 'GET');
   await page.getByRole('button',{name:'Save practice log',exact:true}).click();
+  assert.equal((await firstOutcomeMeasurements).status(), 200);
   await page.getByText('Candidate-reported practice event saved.',{exact:false}).waitFor();
   assert.equal(recordedOutcome.activeMinutes,1,
     'One minute of focused practice, with blur excluded and focus resumed, is used in the saved practice log.');
@@ -246,7 +248,9 @@ try {
   await page.locator('.measurement-settings details > summary').filter({ hasText: 'Add a practice log' }).click();
   await page.locator('input[name=outcomeCompetency]').fill('timer fixture');
   await page.locator('input[name=outcomeMinutes]').fill('7');
+  const secondOutcomeMeasurements = page.waitForResponse(response => response.url() === base + '/api/practice/measurements' && response.request().method() === 'GET');
   await page.getByRole('button',{name:'Save practice log',exact:true}).click();
+  assert.equal((await secondOutcomeMeasurements).status(), 200);
   await page.getByText('Candidate-reported practice event saved.',{exact:false}).waitFor();
   assert.equal(recordedOutcome.activeMinutes,7,'An explicit edit overrides the local estimate in the candidate-selected report.');
   await page.locator('.source-measurements > summary').click();

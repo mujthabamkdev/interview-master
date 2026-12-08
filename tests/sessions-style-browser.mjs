@@ -188,7 +188,7 @@ try {
     };
     return { background: surface.backgroundColor, font: getComputedStyle(row).fontFamily, accent: getComputedStyle(row.querySelector('.session-answer-count')).color, icon: getComputedStyle(row.querySelector('.session-project-mark')).color, themeSurface: color('--surface'), themeAccent: color('--accent-ink') };
   });
-  assert.equal(appearance.background, appearance.themeSurface, 'Sessions surface uses the normal application theme');
+  assert.equal(appearance.background, 'rgb(255, 255, 255)', 'Sessions uses the redesigned white surface');
   assert.match(appearance.font, /mono|consolas|menlo/i, 'Session rows use monospace type');
   assert.equal(appearance.accent, appearance.themeAccent, 'Answer count uses the theme accent');
   assert.equal(appearance.icon, appearance.themeAccent, 'IM mark uses the theme accent');

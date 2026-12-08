@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DeepgramVoice } from '../server/deepgram-voice.js';
 import { LiveVoiceEngine } from '../server/live-voice-engine.js';
 import { VaultStore } from '../server/store.js';
@@ -81,7 +84,9 @@ test('speech routes save owner keys without API access and release synthesis loc
  const { default: Fastify } = await import('fastify');
  const { registerSpeechRoutes } = await import('../server/speech.js');
  const app = Fastify(); let warms = 0;
- await registerSpeechRoutes(app, undefined, { NODE_ENV: 'test' }, () => ({state:'unavailable',reason:'Stopped',languages:['en'],destination:'companion'}), async () => { warms++; return false; });
+ const directory = await mkdtemp(join(tmpdir(), 'interview-speech-unavailable-'));
+ t.after(() => rm(directory, { recursive: true, force: true }));
+ await registerSpeechRoutes(app, undefined, { NODE_ENV: 'test', INTERVIEW_DATA_DIR: directory }, () => ({state:'unavailable',reason:'Stopped',languages:['en'],destination:'companion'}), async () => { warms++; return false; });
  t.after(() => app.close());
  assert.equal((await app.inject({method:'POST',url:'/api/speech/live-voice/retry'})).statusCode,202);
  assert.equal(warms,1);

@@ -52,7 +52,7 @@ try {
       sampleRate = 24000; currentTime = 0; state = 'running'; destination = {};
       audioWorklet = { addModule: async () => {} };
       resume() { return Promise.resolve(); } close() { return Promise.resolve(); }
-      createMediaStreamSource() { return { connect: node => node }; }
+      createMediaStreamSource() { return { connect: node => node, disconnect() {} }; }
     }
     window.AudioContext = SyntheticContext;
     window.AudioWorkletNode = class {
@@ -76,7 +76,7 @@ try {
     navigator.mediaDevices.getUserMedia = async () => {
       window.__qa.deviceRequests++;
       if (!window.__qa.allowSyntheticCapture) throw new Error('Hardware capture forbidden in deterministic fixture');
-      const track = { enabled: true, stop() { window.__qa.stopped++; }, addEventListener() {} };
+      const track = { enabled: true, stop() { window.__qa.stopped++; }, addEventListener() {}, removeEventListener() {} };
       return { getTracks: () => [track], getAudioTracks: () => [track] };
     };
     speechSynthesis.getVoices = () => [{ name: 'Enhanced fixture voice', lang: 'en-US', localService: true }];

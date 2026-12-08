@@ -32,14 +32,14 @@ export class CandidateActivity {
   private timer?: ReturnType<typeof setTimeout>;
   private stopped = false;
 
-  constructor(env: NodeJS.ProcessEnv, private readonly spawnWorker: SpawnWorker = spawn) {
+  constructor(env: NodeJS.ProcessEnv, private readonly spawnWorker: SpawnWorker = spawn, private readonly fileExists: typeof existsSync = existsSync) {
     this.assets = resolve(env.INTERVIEW_DATA_DIR || '.data', 'live-voice');
     this.supported = !isRemoteDeployment(env) && env.NODE_ENV !== 'test' && process.platform === 'darwin' && process.arch === 'arm64';
   }
 
   available(): boolean {
-    return !this.stopped && this.supported && existsSync('/usr/bin/sandbox-exec')
-      && existsSync(resolve(this.assets, 'venv/bin/python')) && existsSync(resolve(this.assets, 'silero_vad.onnx'));
+    return !this.stopped && this.supported && this.fileExists('/usr/bin/sandbox-exec')
+      && this.fileExists(resolve(this.assets, 'venv/bin/python')) && this.fileExists(resolve(this.assets, 'silero_vad.onnx'));
   }
 
   get status(): CandidateActivityStatus {
