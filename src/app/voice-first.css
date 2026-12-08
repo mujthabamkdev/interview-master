@@ -197,6 +197,21 @@
 @media (max-width: 380px) {
   .workspace-session.live-modal .interview-dock { max-height: 60dvh; }
 }
+/* Fit below the actual heading, including rehearsal/target context, without covering its toggle.
+   Browsers without anchor positioning keep the existing absolute panel placement. */
+@media (max-height: 500px) and (orientation: landscape) {
+  @supports (top: anchor(--guided-room-heading bottom)) {
+    .workspace-session.live-modal .live-heading { anchor-name: --guided-room-heading; }
+    .workspace-session.live-modal .live-heading .room-options-panel {
+      position: fixed;
+      inset: anchor(--guided-room-heading bottom) 8px calc(8px + var(--keyboard-inset, 0px)) auto;
+      width: min(400px, calc(100vw - 16px));
+      height: auto;
+      max-height: none;
+      box-sizing: border-box;
+    }
+  }
+}
 @media (prefers-reduced-motion: reduce) { .voice-orb *, .voice-orb.is-speaking .orb-wave i { animation: none !important; } }
 
 /* Text-only interview chat with an editable transcript and explicit send. */

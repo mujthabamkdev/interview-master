@@ -39,6 +39,40 @@ During a round, **Optional local candidate rehearsal** offers explicit camera re
 
 Choose **Work sample discussion** to attach an exact saved code, written or diagram revision. Preview its content, hash and checks before starting, then explicitly save/share edits or select another saved revision during the interview. Unsaved edits stay private. Questions retain their original revision reference, while each answer preserves the saved artifact and checks used for its assessment, including after resume and encrypted restore. Browser reports, stale checks and restricted-container results are labeled separately. See [work sample deep dive](docs/work-sample-deep-dive.md).
 
+## Local model setup
+
+Download or clone this project and install Node.js **22.22.3 or newer in the 22.x series**. Double-click **Start Interview Master.command** on Mac or **Start Interview Master.cmd** on Windows. Linux and terminal users can run:
+
+```sh
+npm run start:local
+```
+
+The launcher installs project dependencies if missing, builds the application, starts its companion on loopback, and opens the browser. Keep its terminal window open while practicing. It uses macOS Keychain for the encrypted vault; on other systems, when no vault key is configured, it creates a private `.data/local-vault.key`. Back up that file securely with the vault; losing the key makes the saved data unreadable. An existing local service is opened as-is; stop it first when you need the new build.
+
+Unlock the local workspace, then open **Settings → AI & voice**. Select your existing **Codex** or **Antigravity** provider for interview questions and keep **Piper** for speech. This path needs no Ollama model or large language-model download. Whisper handles microphone transcription separately. Starting the app does not load Ollama or the experimental native conversational model.
+
+For the optional offline AI path, first install [Ollama](https://ollama.com/download). No Ollama account or API key is needed:
+
+1. Choose **Use an installed model** to reuse a local Ollama model. Refresh after starting an existing Ollama service.
+2. Or select **Download Qwen3 8B** for experimental use. **This model failed the interview-quality evaluation and is not an accepted interview model.** This starts the installed Ollama runtime, checks memory and free disk space, and downloads about **5.2 GB**. Allow at least **12 GB RAM** and about **11 GB free disk space**. The download shows progress and supports cancellation and retry. Ollama verifies the downloaded layers before the app offers the model.
+3. Confirm your profile and start a guided interview. The chosen local model supplies interview questions, answer feedback and tutor replies. Installed availability and assessment quality are separate: model output still passes the app's response and evidence checks, and no downloaded model is automatically certified as accurate.
+
+Ollama runs as a separate process on the service computer, using that machine’s RAM; it does not run inside the browser. The project starts its managed runtime only after an explicit setup action, and stops that owned runtime when the companion closes. Existing independently started Ollama services are left under the user’s control.
+
+The managed runtime has Ollama cloud features disabled and listens only on loopback. Discovery uses fixed local Ollama addresses and excludes cloud-backed models; there is no cloud inference fallback. Downloads require internet access, while local inference runs on this computer. Qwen3 8B is distributed under Apache 2.0; see its [official model page](https://ollama.com/library/qwen3:8b) and Ollama's [local-only configuration](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features).
+
+Microphone input also needs the separately documented [local speech setup](#optional-speech-for-guided-rounds). You can type while those dependencies are unavailable; interviewer readback uses an available local voice. The experimental native conversational voice model is not a substitute for a verified interview model.
+
+A hosted browser page cannot install or use software on a visitor's computer. Its local setup link leads to this launcher workflow; interviews using local models run from the companion's local browser address, not from the hosted workspace.
+
+## Voice provider and voice selection
+
+In **Settings → AI & voice → Interviewer voice**, choose **Piper**, **Browser on-device**, or **Deepgram**, then choose one of that provider’s available voices. This choice is independent of Codex/Antigravity/Ollama question generation. Piper reuses the installed local voice; browser choices depend on the device. Whisper continues to transcribe microphone input.
+
+For Deepgram, enter the API key in the password field in the local or authenticated hosted setup panel. The companion stores it encrypted for the signed-in owner and never returns it to the browser. It is excluded from portable backups. Alternatively, a service owner can configure `DEEPGRAM_API_KEY` privately in the companion environment. Use **Load available voices** to retrieve the current Deepgram TTS catalog. Saving a key or selecting the provider does not synthesize speech.
+
+Deepgram sends the text being read to an external service. Enable the text-sharing consent before playback. Under this project’s no-charge policy, synthesis is disabled by default: the service owner must verify an eligible no-charge allowance, billing state and remaining limits before setting `INTERVIEW_DEEPGRAM_NO_CHARGE_VERIFIED=1` in private configuration. An API key alone does not establish this eligibility. No live Deepgram call is included in automated tests, and setup does not change a provider plan, billing or payment method. See the official [voice catalog API](https://developers.deepgram.com/reference/get-models) and [speech API](https://developers.deepgram.com/reference/text-to-speech-api/speak).
+
 ## Adaptive interview and tutor flow
 
 New workspaces start with an empty profile and learning queue. **Today** begins with a spoken introduction for your name, role, target date and practice time. Review and confirm these details before starting a round. Additional experience, stack and projects can be added in **Settings → Profile** or discussed with the voice tutor. AI profile suggestions remain proposals until you apply, review and save them.

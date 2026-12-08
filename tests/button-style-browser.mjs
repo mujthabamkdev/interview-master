@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -73,14 +74,14 @@ const capture = async name => {
       return element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && r.width && r.height && r.left < innerWidth && r.right > 0 && c.visibility !== 'hidden' && c.display !== 'none' && !element.matches('.navigation-backdrop');
     });
     return { width: innerWidth, scrollWidth: document.documentElement.scrollWidth, controls: visible.map(element => {
-      const r = element.getBoundingClientRect(); return { text: (element.getAttribute('aria-label') || element.textContent.trim()).replace(/\s+/g, ' ').slice(0, 85), className: element.className, width: r.width, height: r.height, dense: element.matches('.im-date-toggle,.im-calendar-grid button,.im-calendar-nav'), call: element.matches('.call-control') };
+      const r = element.getBoundingClientRect(); return { text: (element.getAttribute('aria-label') || element.textContent.trim()).replace(/\s+/g, ' ').slice(0, 85), className: element.className, width: r.width, height: r.height, dense: element.matches('.im-date-toggle,.im-calendar-grid button,.im-calendar-nav'), call: element.matches('.call-control'), iconOnlyCall: element.matches('.call-control') && !element.textContent.trim() };
     }) };
   });
   check(result.scrollWidth <= result.width + 1, name + ': no horizontal page overflow', result);
   for (const control of result.controls) {
     const minimum = control.call ? 52 : control.dense ? 40 : 44;
     check(control.width >= minimum - 1 && control.height >= minimum - 1, name + ': action target meets ' + minimum + 'px minimum', control);
-    if (control.call) check(Math.abs(control.width - 52) <= 1 && Math.abs(control.height - 52) <= 1, name + ': circular call control remains 52px', control);
+    if (control.iconOnlyCall) check(Math.abs(control.width - 52) <= 1 && Math.abs(control.height - 52) <= 1, name + ': circular call control remains 52px', control);
   }
   if (await page.locator('.app-shell').count()) {
     if (result.width >= 1024) {
@@ -117,7 +118,7 @@ const compactSmoke = async () => {
   await page.setViewportSize({ width: 320, height: 844 }); await capture('guest-disabled-320');
   await page.locator('#guest-answer').fill('Synthetic local style evidence.');
   await hover(button('Save answer and continue'), 'Guest enabled primary'); await focus(button('Save answer and continue'), 'Guest primary focus'); await capture('guest-enabled-320');
-  await button('Exit and sign in').click(); await button('Unlock local workspace').click();
+  await button('Exit and sign in').click(); await button('Clear answers and exit').click(); await button('Unlock local workspace').click();
   await page.locator('.sidebar .settings-link').waitFor({ state: 'attached' });
   const profile = await api('/api/profile'); await api('/api/profile', 'PUT', { ...profile, name: 'Button Style Fixture', role: 'Engineer', targetDate: '2027-04-01', weeklyHours: 5, confirmed: true });
   await page.setViewportSize({ width: 1440, height: 1000 }); await go('/today');
@@ -156,7 +157,7 @@ try {
     const url = new URL(route.request().url());
     if (url.origin !== base) { external.push(url.origin); return route.abort('blockedbyclient'); }
     if (url.pathname === '/runtime-config.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.__INTERVIEW_API_BASE__ = "";' });
-    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: false, destination: 'companion', liveVoice: 'unavailable', message: 'Button style fixture: speech unavailable.' } });
+    if (url.pathname === '/api/speech') return route.fulfill({ json: speechReadiness() });
     return route.continue();
   });
   await context.routeWebSocket('**/*', socket => { external.push('websocket:' + socket.url()); socket.close(); });
@@ -196,7 +197,7 @@ try {
   await hover(button('Save answer and continue'), 'Guest enabled answer primary');
   await focus(button('Save answer and continue'), 'Guest enabled answer primary');
   await screens('guest-enabled');
-  await button('Exit and sign in').click(); await button('Unlock local workspace').click();
+  await button('Exit and sign in').click(); await button('Clear answers and exit').click(); await button('Unlock local workspace').click();
   await page.locator('.sidebar .settings-link').waitFor({ state: 'attached' });
   const profile = await api('/api/profile');
   await api('/api/profile', 'PUT', { ...profile, name: 'Button Style Fixture', role: 'Engineer', targetDate: '2027-04-01', weeklyHours: 5, confirmed: true });
@@ -263,23 +264,23 @@ try {
   await page.getByRole('heading', { name: 'Check your setup', exact: true }).waitFor();
   await focus(button('Start interview'), 'Setup primary'); await screens('setup');
   await button('Start interview').click();
-  await button('Voice isn’t working · use typing').waitFor();
-  await focus(button('Voice isn’t working · use typing'), 'Explicit typing recovery');
+  await page.getByLabel('Typing fallback · voice unavailable', { exact: true }).waitFor();
+  await focus(button('Turn microphone on'), 'Guided voice recovery');
   await screens('typing-recovery');
-  await button('Voice isn’t working · use typing').click(); await page.locator('#answer').waitFor();
   await page.locator('#answer').fill('Synthetic style answer: I verified the cancellation boundary.');
-  await focus(button('Send answer'), 'Interview dock primary'); await screens('interview-dock');
-  await button('Send answer').click(); await page.getByText('What failure case would you test first?', { exact: true }).first().waitFor();
+  await focus(button('Send typed answer'), 'Interview dock primary'); await screens('interview-dock');
+  await button('Send typed answer').click(); await page.getByRole('heading', { name: 'What failure case would you test first?', exact: true }).waitFor();
   await page.locator('#answer').fill('I delayed an older response and verified that the newer response won.');
-  await button('Send answer').click(); await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
+  await button('Send typed answer').click(); await page.getByRole('heading', { name: 'Round complete', exact: true }).waitFor();
   await focus(button('View saved report'), 'Report secondary action');
   await screens('report'); await button('View saved report').click();
-  await go('/today');
-  await button('Start an interview').click(); await button('Start interview').click();
-  await button('Voice isn’t working · use typing').waitFor();
-  await button('Voice isn’t working · use typing').click();
+  // Saved explicit typing-recovery rounds retain the legacy call dock.
+  // Seed that supported state honestly; ordinary creation now uses guided voice.
+  const typedRound = await api('/api/interviews', 'POST', { provider: 'codex', round: 'technical', mode: 'learn', durationMinutes: 30, liveVoice: false });
+  assert.equal(typedRound.liveVoice, false);
+  await page.goto(base + '/interview/' + typedRound.id);
   await page.locator('.call-dock').waitFor();
-  await focus(button('End call'), 'Circular call danger action');
+  await focus(button('End call'), 'Labelled call danger action');
   await screens('call-dock');
   await page.locator('summary.call-control').click();
   await hover(button('Pause call'), 'Call options action'); await focus(button('Pause call'), 'Call options action');

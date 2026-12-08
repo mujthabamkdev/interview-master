@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -35,7 +36,7 @@ try {
     const request = route.request(), url = new URL(request.url());
     if (url.origin !== base) { external.push(url.origin); await route.abort(); return; }
     if (url.pathname === '/api/speech') {
-      await route.fulfill({ json: { ready: speechReady, destination: speechDestination, message: 'Deterministic tutor speech fixture.', retention: 'temporary' } });
+      await route.fulfill({ json: speechReadiness({ ready: speechReady, destination: speechDestination, playback: 'browser' }) });
       return;
     }
     if (url.pathname === '/api/speech/transcribe') {
@@ -51,7 +52,7 @@ try {
     window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { fixture.recognitionStarts++; } };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     Object.defineProperty(window, 'speechSynthesis', { value: {
-      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Device fixture voice' }],
+      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Ava (Enhanced)', voiceURI: 'fixture-enhanced-ava' }],
       cancel() { fixture.cancels++; fixture.currentSpeech = null; },
       speak(utterance) { fixture.voices.push(utterance.text); fixture.currentSpeech = utterance; },
     } });

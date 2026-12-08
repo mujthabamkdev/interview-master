@@ -11,16 +11,20 @@ function fixture(deferredPermission = false) {
     Object.defineProperty(globalThis, key, { configurable: true, value });
   };
   let grant!: (value: unknown) => void;
-  let stopped = 0, closed = 0;
-  const track = { enabled: true, stop() { stopped++; }, addEventListener() {} };
+  let stopped = 0, closed = 0, sourceDisconnected = 0, workletDisconnected = 0;
+  const track = Object.assign(new EventTarget(), { enabled: true, muted: false, readyState: 'live', stop() { stopped++; } });
   const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
+  const contexts: Context[] = [];
   class Context {
+    state = 'running';
+    onstatechange: (() => void) | null = null;
+    constructor() { contexts.push(this); }
     sampleRate = LIVE_VOICE_SAMPLE_RATE;
     audioWorklet = { async addModule() {} };
     destination = {};
     async resume() {}
     async close() { closed++; }
-    createMediaStreamSource() { return { connect: (node: unknown) => node }; }
+    createMediaStreamSource() { return { connect: (node: unknown) => node, disconnect() { sourceDisconnected++; } }; }
   }
   const worklets: Worklet[] = [];
   class Worklet {
@@ -28,7 +32,7 @@ function fixture(deferredPermission = false) {
     port = { postMessage: (value: unknown) => this.messages.push(value), onmessage: undefined, close() {} };
     constructor() { worklets.push(this); }
     connect() { return this; }
-    disconnect() {}
+    disconnect() { workletDisconnected++; }
   }
   const sockets: Socket[] = [];
   class Socket {
@@ -55,8 +59,8 @@ function fixture(deferredPermission = false) {
   let state!: LiveCallState;
   const call = new LiveInterviewCall(value => { state = value; });
   return {
-    call, sockets, worklets, track,
-    get state() { return state; }, get stopped() { return stopped; }, get closed() { return closed; },
+    call, sockets, worklets, track, contexts,
+    get state() { return state; }, get stopped() { return stopped; }, get closed() { return closed; }, get sourceDisconnected() { return sourceDisconnected; }, get workletDisconnected() { return workletDisconnected; },
     grant() { grant(stream); },
     restore() {
       call.stop();
@@ -385,5 +389,48 @@ test('thinking controls expose pending acknowledgement and ignore duplicate clic
     socket.message({ type: 'state', phase: 'holding', eventId: 'event-1', callId: socket.callId, turnId: 'turn-1', sequence: 1, speakerId: 'interviewer' });
     assert.equal(f.state.controlPending, false);
     assert.equal(f.state.conversationPhase, 'holding');
+  } finally { f.restore(); }
+});
+
+test('native output interruption ends the call and releases microphone, worklet, socket, and context', async () => {
+  const f = fixture();
+  try {
+    await f.call.start('/api/interviews/synthetic/live-voice', 'fixture-token');
+    f.sockets[0]!.ready();
+    assert.equal(f.state.phase, 'connected');
+    f.contexts[0]!.state = 'interrupted';
+    f.contexts[0]!.onstatechange?.();
+    assert.equal(f.state.phase, 'error');
+    assert.match(f.state.error, /Audio output was interrupted/);
+    assert.equal(f.stopped, 1);
+    assert.equal(f.closed, 1);
+    assert.equal(f.sockets[0]!.readyState, 3);
+    assert.equal(f.worklets[0]!.port.onmessage, null);
+    assert.equal(f.worklets[0]!.onprocessorerror, null);
+    assert.equal(f.sourceDisconnected, 1);
+    assert.equal(f.workletDisconnected, 1);
+    // The old context cannot mutate the failed call after teardown.
+    f.contexts[0]!.onstatechange?.();
+    assert.equal(f.state.phase, 'error');
+  } finally { f.restore(); }
+});
+
+test('native microphone mute interruption ends call and detaches device handlers on teardown', async () => {
+  const f = fixture();
+  try {
+    await f.call.start('/api/interviews/synthetic/live-voice', 'fixture-token');
+    f.sockets[0]!.ready();
+    f.track.dispatchEvent(new Event('mute'));
+    assert.equal(f.state.phase, 'error');
+    assert.match(f.state.error, /microphone disconnected or was interrupted/i);
+    assert.equal(f.stopped, 1);
+    assert.equal(f.closed, 1);
+    assert.equal(f.sockets[0]!.readyState, 3);
+    assert.equal(f.sourceDisconnected, 1);
+    assert.equal(f.workletDisconnected, 1);
+    // A queued device event after cleanup is inert.
+    f.track.dispatchEvent(new Event('mute'));
+    f.track.dispatchEvent(new Event('unmute'));
+    assert.equal(f.state.phase, 'error');
   } finally { f.restore(); }
 });

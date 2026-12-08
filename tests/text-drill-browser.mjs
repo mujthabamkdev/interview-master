@@ -43,7 +43,7 @@ const start = async ({ count, strict = false, targetSession } = {}) => {
   await page.goto(base + '/#/today');
   await button('Start an interview').click();
   const format = page.getByRole('radio', { name: /Quick text drill/ });
-  await keyboardReach(page.getByRole('radio', { name: /Voice interview/ }));
+  await keyboardReach(page.getByRole('radio', { name: /^Guided voice/ }));
   await page.keyboard.press('ArrowRight');
   assert.equal(await format.isChecked(), true, 'Native format radio group supports keyboard arrows.');
   if (await button('Interview options').isVisible()) await button('Interview options').click();
@@ -226,8 +226,16 @@ try {
   assert.deepEqual(saved.profileSnapshot, learned.profileSnapshot);
   assert.ok(saved.turns.filter(turn => turn.assessment?.status === 'assessed').every(turn => turn.assessment.evidence.every(item => turn.answer.includes(item.quote) && !item.quote.includes('FIXTURE EXEMPLAR'))));
   await button('View saved report').click();
-  await page.locator('.history-row').filter({ hasText: 'Quick text drill' }).waitFor();
   await page.locator('.transcript-card').waitFor();
+  assert.equal(new URL(page.url()).pathname, `/interviews/report/${learned.id}`, 'The saved text drill opens its focused report.');
+  assert.equal(await page.locator('.history-row').count(), 0, 'The focused report hides the results list.');
+  await button('Back to results').click();
+  const learnedResult = page.locator(`#history-result-${learned.id}`);
+  await learnedResult.waitFor();
+  assert.match(await learnedResult.innerText(), /Quick text drill/, 'Saved history retains the text drill label.');
+  await learnedResult.click();
+  await page.locator('.transcript-card').waitFor();
+  assert.equal(new URL(page.url()).pathname, `/interviews/report/${learned.id}`, 'The history result reopens the same saved drill.');
   assert.ok((await page.locator('.transcript-card').innerText()).includes(failedAnswer));
   await page.screenshot({ path: `${output}/report-320.png`, fullPage: true });
   const messagesBefore = (await api('/api/learning-plan')).coachMessages.length;

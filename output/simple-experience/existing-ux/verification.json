@@ -19,15 +19,15 @@
       "name": "ai-voice-settings",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1395,
+      "pageHeight": 2472,
       "overflow": false,
-      "visibleControls": 1
+      "visibleControls": 5
     },
     {
       "name": "today-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1054,
+      "pageHeight": 1355,
       "overflow": false,
       "visibleControls": 0
     },
@@ -51,7 +51,7 @@
       "name": "toolkit-390",
       "width": 390,
       "height": 844,
-      "pageHeight": 1253,
+      "pageHeight": 1264,
       "overflow": false,
       "visibleControls": 1
     },
@@ -59,7 +59,7 @@
       "name": "toolkit-320",
       "width": 320,
       "height": 844,
-      "pageHeight": 1389,
+      "pageHeight": 1396,
       "overflow": false,
       "visibleControls": 1
     },
@@ -67,25 +67,25 @@
       "name": "library-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1603,
+      "pageHeight": 3446,
       "overflow": false,
-      "visibleControls": 0
+      "visibleControls": 1
     },
     {
       "name": "setup-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1000,
+      "pageHeight": 3281,
       "overflow": false,
-      "visibleControls": 0
+      "visibleControls": 7
     },
     {
       "name": "setup-mobile",
       "width": 390,
       "height": 844,
-      "pageHeight": 977,
+      "pageHeight": 4372,
       "overflow": false,
-      "visibleControls": 0
+      "visibleControls": 7
     },
     {
       "name": "interview-desktop",
@@ -93,7 +93,7 @@
       "height": 1000,
       "pageHeight": 1000,
       "overflow": false,
-      "visibleControls": 3
+      "visibleControls": 5
     },
     {
       "name": "interview-390",
@@ -101,7 +101,7 @@
       "height": 844,
       "pageHeight": 844,
       "overflow": false,
-      "visibleControls": 3
+      "visibleControls": 5
     },
     {
       "name": "interview-320",
@@ -109,13 +109,13 @@
       "height": 844,
       "pageHeight": 844,
       "overflow": false,
-      "visibleControls": 3
+      "visibleControls": 5
     },
     {
       "name": "report-desktop",
       "width": 1440,
       "height": 1000,
-      "pageHeight": 1526,
+      "pageHeight": 1982,
       "overflow": false,
       "visibleControls": 1
     },
@@ -123,7 +123,7 @@
       "name": "report-320",
       "width": 320,
       "height": 760,
-      "pageHeight": 2491,
+      "pageHeight": 3552,
       "overflow": false,
       "visibleControls": 1
     },
@@ -139,7 +139,7 @@
       "name": "profile-390",
       "width": 390,
       "height": 844,
-      "pageHeight": 953,
+      "pageHeight": 958,
       "overflow": false,
       "visibleControls": 4
     },
@@ -147,7 +147,7 @@
       "name": "profile-320",
       "width": 320,
       "height": 844,
-      "pageHeight": 969,
+      "pageHeight": 997,
       "overflow": false,
       "visibleControls": 4
     }

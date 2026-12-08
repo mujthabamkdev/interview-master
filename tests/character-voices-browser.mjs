@@ -79,7 +79,8 @@ try {
   assert.deepEqual(await picker().locator('option').evaluateAll(options => options.map(option => option.value)), ['lessac', 'joe', 'browser:ava-enhanced']);
   assert.deepEqual(await livePicker().locator('option').evaluateAll(options => options.map(option => option.value)), ['NATF1', 'NATM1']);
   assert.deepEqual(await livePicker().locator('option').allTextContents(), ['Female voice 2', 'Male voice 2'], 'Live choices show simple voice names without engine descriptions');
-  assert.doesNotMatch(await page.locator('body').innerText(), /AI-generated voice|AI interviewer|npm run/i, 'Settings avoid avatar implementation labels and setup commands');
+  // Optional offline-model setup has its own commands; keep voice settings free of implementation labels.
+  assert.doesNotMatch(await page.locator('.settings-voice').innerText(), /AI-generated voice|AI interviewer|npm run/i, 'Voice settings avoid avatar implementation labels and setup commands');
   assert.equal(await livePicker().inputValue(), 'NATM1', 'The non-first native default is honored');
   for (const id of ['lessac', 'joe']) {
     await picker().selectOption(id);

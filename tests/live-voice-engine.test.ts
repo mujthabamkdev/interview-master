@@ -203,3 +203,62 @@ test('capabilities distinguish unsupported, missing, stopped, warming, ready and
   assert.equal(engine.open('brief', output, undefined, 'NATM1'), true);
   assert.equal(JSON.parse(writes[0]!.slice(1)).voiceId, 'NATM1');
  });
+
+function releasingFixture(t: TestContext) {
+  const { engine, state } = fixture(t);
+  const writes: Buffer[] = [];
+  let kills = 0;
+  const child = { kill() { kills++; }, stdin: { write(value: Buffer) { writes.push(value); } } };
+  Object.assign(engine, { process: child, output: { ready() {}, frame() {}, failed() {} }, ready: false });
+  const internal = engine as unknown as { onRelease?: (flushed: boolean) => void };
+  return { engine, state, writes, get kills() { return kills; }, acknowledge() {
+    Object.assign(engine, { output: undefined, ready: true });
+    internal.onRelease?.(true);
+  } };
+}
+
+test('concurrent releases share one flush and every waiter completes on acknowledgment', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = releasingFixture(t);
+  let settled = 0;
+  const first = f.engine.release(), second = f.engine.release();
+  assert.equal(first, second, 'Release exposes one shared completion promise');
+  void first.then(() => settled++); void second.then(() => settled++);
+  f.acknowledge();
+  await Promise.resolve(); await Promise.resolve();
+  assert.equal(f.writes.length, 1, 'Only one flush command may be sent');
+  assert.equal(settled, 2, 'A second release must not orphan the first waiter');
+  assert.deepEqual(await Promise.all([first, second]), [true, true]);
+  assert.equal(f.engine.open('New synthetic interview', { ready() {}, frame() {}, failed() {} }), true);
+  t.mock.timers.tick(5_000);
+  assert.equal(f.kills, 0, 'No stale release timer may shut down a reusable worker');
+});
+
+test('concurrent releases complete together on timeout or shutdown', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const timeout of [false, true]) {
+    const f = releasingFixture(t);
+    let settled = 0;
+    const first = f.engine.release(), second = f.engine.release();
+    void first.then(() => settled++); void second.then(() => settled++);
+    if (timeout) t.mock.timers.tick(5_000); else f.engine.shutdown();
+    await Promise.resolve(); await Promise.resolve();
+    assert.equal(settled, 2, 'Every pending release must resolve even when the worker fails');
+    assert.deepEqual(await Promise.all([first, second]), [false, false]);
+    assert.equal(await f.engine.release(), false);
+  }
+});
+
+
+test('a synchronous flush write failure completes release and clears pending cleanup', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { engine } = fixture(t);
+  let kills = 0;
+  Object.assign(engine, { process: { kill() { kills++; }, stdin: { write() { throw new Error('closed pipe'); } } },
+    output: { ready() {}, frame() {}, failed() {} } });
+  assert.equal(await engine.release(), false);
+  assert.equal(await engine.release(), false);
+  t.mock.timers.tick(5_000);
+  assert.equal(kills, 1);
+  assert.equal(engine.status, 'unavailable');
+});

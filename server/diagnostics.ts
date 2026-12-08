@@ -276,7 +276,7 @@ export async function registerDiagnosticRoutes(app:FastifyInstance,store:VaultSt
   return visible(store.put(owner,'recall-checks',id,check));
  });
  app.post('/api/retrieval/:id/answer',async(request,reply)=>{
-  const input=z.object({provider:z.enum(['codex','claude','opencode','antigravity']),model:text(120).optional(),answer:text(18000).trim().min(1),assistance:z.enum(['none','hint','worked-example','unknown']),transcriptionQuality:z.enum(['clear','uncertain','corrected'])}).strict().parse(request.body),id=(request.params as {id:string}).id,owner=request.ownerId,profile=requireProfile(owner),key=`${owner}:${id}`;
+  const input=z.object({provider:z.enum(['codex','claude','opencode','antigravity','local']),model:text(120).optional(),answer:text(18000).trim().min(1),assistance:z.enum(['none','hint','worked-example','unknown']),transcriptionQuality:z.enum(['clear','uncertain','corrected'])}).strict().parse(request.body),id=(request.params as {id:string}).id,owner=request.ownerId,profile=requireProfile(owner),key=`${owner}:${id}`;
   let check=store.get<RecallCheck>(owner,'recall-checks',id);
   if(!check)return reply.code(404).send({error:'Recall check not found.'});
   if(check.purpose==='practice'){

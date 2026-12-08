@@ -1,3 +1,4 @@
+import { piperVoices, nativeVoices } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -14,7 +15,7 @@ try{
  browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1440,height:1050}});page.setDefaultTimeout(12000);
  const errors=[],outside=[],openings=[],turns=[];let microphonePermissionRequests=0;page.on('pageerror',error=>errors.push(error.message));
  await page.route('**/*',async route=>{if(new URL(route.request().url()).origin!==base){outside.push(route.request().url());return route.abort();}return route.fallback();});
- await page.route('**/api/speech',route=>route.fulfill({json:{ready:true,destination:'companion',playback:'piper',capabilities:{native:{state:'unavailable',reason:'Synthetic'},transcription:{state:'ready',reason:'Synthetic'},playback:{state:'ready',engine:'piper',reason:'Synthetic'}}}}));
+ await page.route('**/api/speech',route=>route.fulfill({json:{ready:true,destination:'companion',playback:'piper',voices:piperVoices,defaultVoiceId:'lessac',capabilities:{native:{state:'unavailable',reason:'Synthetic'},transcription:{state:'ready',reason:'Synthetic'},playback:{state:'ready',engine:'piper',reason:'Synthetic'}}}}));
  await page.route('**/api/interviews',async route=>{if(route.request().method()==='POST')openings.push(route.request().postDataJSON());return route.continue();});
  await page.route('**/api/interviews/*/turn',async route=>{turns.push(route.request().postDataJSON());return route.continue();});
  await page.exposeFunction('recordPanelMicrophonePermissionRequest',()=>{microphonePermissionRequests++;});

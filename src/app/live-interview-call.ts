@@ -49,6 +49,8 @@ export class LiveInterviewCall {
   get hasUnsentAudio(): boolean { return this.pending.size > 0; }
   private context?: AudioContext;
   private stream?: MediaStream;
+  private source?: MediaStreamAudioSourceNode;
+  private deviceListeners: (() => void)[] = [];
   private capture?: AudioWorkletNode;
   private socket?: WebSocket;
   private timer?: ReturnType<typeof setTimeout>;
@@ -84,7 +86,15 @@ export class LiveInterviewCall {
       if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) throw new Error('This browser cannot start live audio.');
       const context = this.context = new AudioContext({ sampleRate: LIVE_VOICE_SAMPLE_RATE, latencyHint: 'interactive' });
       if (context.sampleRate !== LIVE_VOICE_SAMPLE_RATE || !context.audioWorklet) throw new Error('This browser does not support the live audio format.');
-      const resume = context.resume();
+      let outputStarted = false;
+      context.onstatechange = () => {
+        if (outputStarted && context.state !== 'running') fail('Audio output was interrupted. Reconnect or continue by typing.');
+      };
+      const resume = context.resume().then(() => {
+        if (!active()) return;
+        outputStarted = true;
+        if (context.state !== 'running') fail('Audio output is unavailable. Reconnect or continue by typing.');
+      });
       // Observe an audio error even if the device permission prompt is still open.
       void resume.catch(() => fail('Audio output is unavailable. Reconnect or continue by typing.'));
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }, video: false });
@@ -92,7 +102,19 @@ export class LiveInterviewCall {
       this.stream = stream;
       const tracks = stream.getAudioTracks();
       if (!tracks.length) throw new Error('No microphone was found.');
-      for (const track of tracks) track.addEventListener('ended', () => fail('The microphone disconnected. Reconnect or continue by typing.'), { once: true });
+      for (const track of tracks) {
+        const unavailable = () => fail('The microphone disconnected or was interrupted. Reconnect or continue by typing.');
+        track.addEventListener('ended', unavailable);
+        track.addEventListener('mute', unavailable);
+        track.addEventListener('unmute', unavailable);
+        this.deviceListeners.push(() => {
+          track.removeEventListener('ended', unavailable);
+          track.removeEventListener('mute', unavailable);
+          track.removeEventListener('unmute', unavailable);
+        });
+        if (track.muted || track.readyState === 'ended') unavailable();
+        if (!active()) return;
+      }
       this.timer = setTimeout(() => fail('The call took too long to connect. Reconnect or continue by typing.'), LIVE_VOICE_CONNECT_TIMEOUT_MS + 5_000);
       await Promise.all([resume, context.audioWorklet.addModule(new URL('live-voice-worklet.js?v=mc03-1', document.baseURI))]);
       if (!active()) return;
@@ -200,7 +222,8 @@ export class LiveInterviewCall {
                   fail('The audio connection fell behind. Reconnect to continue.');
                 }
               };
-              context.createMediaStreamSource(stream).connect(capture).connect(context.destination);
+              this.source = context.createMediaStreamSource(stream);
+              this.source.connect(capture).connect(context.destination);
             }
             for (const frame of this.pending.values()) socket.send(frame);
           } catch {
@@ -267,6 +290,14 @@ export class LiveInterviewCall {
       this.socket.onmessage = this.socket.onclose = null;
       this.socket.close();
     }
+    this.deviceListeners.splice(0).forEach(remove => remove());
+    if (this.context) this.context.onstatechange = null;
+    if (this.capture) {
+      this.capture.onprocessorerror = null;
+      this.capture.port.onmessage = null;
+    }
+    this.source?.disconnect();
+    this.source = undefined;
     this.capture?.port.close();
     this.capture?.disconnect();
     this.stream?.getTracks().forEach(track => track.stop());

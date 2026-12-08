@@ -150,3 +150,74 @@
 .home-interview-launch > .button.primary { min-height: 50px; padding-inline: 30px; font-size: 18px; }
 .home-interview-launch > .text-link { min-height: 44px; }
 .introduction-text-fallback > h2 { font-size: 18px; font-weight: 500; }
+
+/* Interview workspace refinement. Keep the question and next action prominent. */
+.app-shell .page.interviewer-home { max-width: 1320px; margin-inline: auto; padding: 44px clamp(22px, 4vw, 56px) 56px; }
+.app-shell .interviewer-home .interviewer-welcome { display: block; width: 100%; max-width: none; margin: 0 0 32px; text-align: left; }
+.app-shell .interviewer-home .interviewer-welcome h1 { max-width: 28ch; font-size: clamp(28px, 3vw, 40px); font-weight: 600; letter-spacing: -1.2px; line-height: 1.2; }
+.app-shell .interviewer-home .interviewer-welcome > p { margin: 12px 0 0; max-width: 62ch; font-size: 17px; line-height: 1.65; }
+.app-shell .interviewer-chat { grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; }
+.app-shell .interviewer-chat:not(:has(.home-side)) { grid-template-columns: minmax(0, 1fr); max-width: 800px; margin-inline: 0; }
+.app-shell .home-main { padding: clamp(20px, 3vw, 36px); border: 1px solid var(--border); border-radius: 24px; background: #fff; }
+.app-shell .home-interview-launch { padding-block: 8px; }
+.app-shell .home-interview-launch .today-recommendation { max-width: 52ch; margin: 0 auto 24px; }
+.app-shell .home-interview-launch .today-recommendation p { margin-top: 12px; color: var(--secondary); line-height: 1.7; }
+.app-shell .home-interview-launch > .text-link { display: block; margin: 12px auto 0; }
+.app-shell .home-side { gap: 24px; }
+.app-shell .home-side .interviewer-prompts { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.app-shell .home-side .interviewer-prompts h2 { margin: 0 0 12px; font-size: 17px; font-weight: 600; }
+.app-shell .home-side .interviewer-prompts button { width: 100%; margin: 0; padding: 16px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; text-align: left; color: var(--ink); }
+.app-shell .home-side .interviewer-prompts button:hover { color: var(--accent-ink); background: var(--accent-soft); }
+.app-shell .home-side .interviewer-context { margin-top: 0; padding: 20px; border-radius: 16px; background: var(--surface-soft); box-shadow: none; }
+.app-shell .home-progress { margin-top: 32px; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.app-shell .home-progress-stats { gap: 0; padding-block: 20px; border-block: 1px solid var(--border); }
+.app-shell .home-progress-stats article { padding: 8px 20px; border: 0; border-right: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
+.app-shell .home-progress-stats article:last-child { border-right: 0; }
+.app-shell .home-progress-stats strong { font-size: 32px; letter-spacing: -1px; }
+.session-workspace .staged-setup { max-width: 760px; margin-inline: auto; }
+.session-workspace .staged-setup > h2 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -1px; }
+.session-workspace .staged-setup .choice-grid { gap: 12px; }
+.session-workspace .staged-setup .choice-card { padding: 20px; border-radius: 16px; background: #fff; border: 1px solid var(--border); }
+.session-workspace .staged-setup .choice-card.selected { border-color: var(--accent-border); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-border); }
+.session-workspace .staged-setup .choice-card:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 3px; }
+.session-workspace .staged-setup .choice-card small { display: block; margin-top: 8px; line-height: 1.6; color: var(--secondary); }
+.session-workspace .staged-setup .readiness-summary { padding: 24px; border-radius: 16px; background: var(--surface-soft); }
+.session-workspace.in-live-round .workspace-session.live-modal { max-width: 960px; }
+.session-workspace.in-live-round .live-heading { padding-block: 20px; gap: 16px; }
+.session-workspace.in-live-round .live-heading h2 { font-size: 22px; }
+.session-workspace.in-live-round .session-timer { padding: 7px 14px; border: 1px solid var(--border); border-radius: 999px; background: #fff; font-size: 17px; }
+.session-workspace.in-live-round .full-call-question { width: min(100%, 720px); padding: 24px 28px; border: 1px solid var(--border); border-radius: 20px; background: #fff; margin-block: 24px 0; }
+.session-workspace.in-live-round .full-call-question h3 { margin-bottom: 12px; color: var(--secondary); font-size: 14px; font-weight: 500; }
+.session-workspace.in-live-round .full-call-question p { font-size: clamp(20px, 2.3vw, 27px); line-height: 1.6; letter-spacing: -.3px; }
+.session-workspace.in-live-round .duplex-captions { width: min(100%, 720px); gap: 12px; }
+.session-workspace.in-live-round .call-caption { padding: 16px; border-radius: 12px; grid-template-columns: 54px minmax(0, 1fr); }
+.session-workspace.in-live-round .call-history { width: min(100%, 720px); margin-top: 20px; padding-block: 12px; border-block: 1px solid var(--border); }
+.session-workspace.in-live-round .call-history > summary { min-height: 44px; padding-block: 10px; color: var(--secondary); cursor: pointer; }
+.session-workspace.in-live-round .call-dock { border-top: 1px solid var(--border); background: var(--surface); padding-block: 16px max(16px, env(safe-area-inset-bottom)); }
+.session-workspace.in-live-round .call-controls { gap: 12px; }
+.session-workspace.in-live-round .call-mic, .session-workspace.in-live-round .call-hangup { min-height: 58px; padding: 12px 20px; border-radius: 16px; }
+.session-workspace.in-live-round .call-compose { max-width: 760px; width: 100%; margin-inline: auto; gap: 16px; }
+.session-workspace.in-live-round .live-text-chat { max-width: 760px; margin-inline: auto; }
+.session-workspace.in-live-round .live-text-message { margin-block: 0 24px; padding: 20px 24px; border-radius: 16px; line-height: 1.7; }
+.session-workspace.in-live-round .live-text-message.from-candidate { margin-left: 32px; background: var(--accent-soft); }
+.session-workspace.in-live-round .rehearsal-controls { flex-shrink: 0; margin-block: 8px; }
+@media (max-width: 1100px) {
+  .app-shell .interviewer-chat { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .home-side { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (max-width: 600px) {
+  .app-shell .page.interviewer-home { padding: 28px 16px 36px; }
+  .app-shell .interviewer-home .interviewer-welcome { margin-bottom: 24px; }
+  .app-shell .home-main { padding: 20px 16px; border-radius: 18px; }
+  .app-shell .home-side { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .app-shell .home-progress-stats { row-gap: 16px; }
+  .app-shell .home-progress-stats article { padding: 8px 12px; }
+  .app-shell .home-progress-stats article:nth-child(even) { border-right: 0; }
+  .session-workspace.in-live-round .full-call-question { padding: 20px 16px; border-radius: 16px; }
+  .session-workspace.in-live-round .call-caption { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .session-workspace.in-live-round .call-compose { flex-wrap: wrap; gap: 10px; }
+  .session-workspace.in-live-round .call-compose > .button { margin-left: auto; }
+  .session-workspace.in-live-round .live-text-message { padding: 16px; }
+  .session-workspace.in-live-round .live-text-message.from-candidate { margin-left: 12px; }
+  .session-workspace .staged-setup .readiness-summary { padding: 16px; }
+}
