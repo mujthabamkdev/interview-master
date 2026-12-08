@@ -27,6 +27,8 @@ The [strict-feedback, caption-boundary and replay follow-up](strict-feedback-and
 
 The [guided transcript-review follow-up](guided-transcript-review.md) adds a deliberate review-before-sending option with microphone release, editable drafts, continuation and confirmation that preserves turn/capture timing. It closes a local control gap without claiming physical-device or accessibility acceptance.
 
+The [native caption playback follow-up](native-caption-playback.md) removes early caption display during PCM buffering, pairs every output frame, and invalidates unheard text on playback clear. Physical synchronization and device acceptance remain open.
+
 ## All 25 broader open items
 
 The following items retain their original acceptance conditions. These entries identify the implemented path and the specific missing proof; they do not redefine completion as merely having code.
@@ -34,7 +36,7 @@ The following items retain their original acceptance conditions. These entries i
 - **MC-03:** continuous native transport, stable turn/frame IDs, interruption/reconnect and generated-audio checks exist. Physical microphone/speaker multi-turn behavior, recognition and grounded semantic turn quality remain open. Evidence: `server/live-interview.ts`, `tests/live-interview-transport.test.ts`, [MC-03 checkpoint](mc03-continuous-voice.md).
 - **MC-04:** disclosed fictional SVG visual participant and audio-only choice exist. Actual synchronized visible-interviewer acceptance, recorded device demonstration, reference voice/asset rights and candidate review remain open. Evidence: `src/app/interviewer-visual.component.ts`, [assets](interviewer-assets.md).
 - **MC-05:** encrypted source-linked learner evidence, correction supersession, idempotency, shared practice/interview targeting and backup exist. Real-user usefulness and candidate-facing evidence review remain open. Evidence: `server/learner-evidence.ts`, `tests/learner-evidence.test.ts`.
-- **MC-09:** capability preflight, cleanup/recovery controls, typed participation, captions and bounded tab-local audio/video self-review exist. Physical echo, device/browser/accessibility recovery, wider adjustable timing and caption synchronization remain open. Durable or full-conversation recording is not implied by candidate replay.
+- **MC-09:** capability preflight, cleanup/recovery controls, typed participation, guided transcript review, native captions tied to rendered PCM frames and bounded tab-local audio/video self-review exist. Physical echo, device/browser/accessibility recovery, wider adjustable timing and measured caption synchronization remain open. Durable or full-conversation recording is not implied by candidate replay.
 - **MC-10:** exact current answer quotes, review uncertainty, post-call assessment and linked correction/retest exist. Missing/poor transcription, media alignment, spoken redo/transfer usefulness and candidate review remain open. Evidence: `server/post-call-review.ts`, [Huru core](huru-core-implementation.md).
 - **MC-11:** deterministic fault, ownership, reload and local browser gates exist. Full real-device/browser matrix and authenticated hosted frontend/API flow on the actual release revision remain open. No local result replaces this release gate.
 - **MC-12:** missing-field discovery, grounded review, explicit confirmation, diagnostic launch and bounded CV/JD paths exist. Spoken extraction with a real provider and candidate evaluation remain open. The résumé editor does not substitute for that evaluation.

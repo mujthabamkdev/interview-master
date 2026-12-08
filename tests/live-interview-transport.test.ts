@@ -144,6 +144,7 @@ test('native socket checkpoints stable turns and deduplicates accepted frames ac
     assert.ok(next.events.filter(event => event.eventId).every(event => event.callId === callId && event.turnId && event.speakerId));
     const finished = await f.connect(callId); await tick();
     assert.equal(f.opens, 1, 'A completed call ID cannot create duplicate transcript segments');
+    assert.equal(finished.events.find(event => event.type === 'error')?.terminal, true);
     assert.equal(f.releases, 1);
     finished.socket.terminate();
   } finally { await f.close(); }
@@ -160,7 +161,7 @@ test('native interruption suppresses old in-flight output until the worker ackno
     const before = connection.pcm.length;
     f.output.frame(audio, { interviewer: 'stale reply', phase: 'speaking' }); await tick();
     assert.equal(connection.pcm.length, before, 'Cancelled in-flight audio is not sent');
-    assert.ok(!connection.events.some(event => event.type === 'caption' && event.text === 'stale reply'));
+    assert.ok(!connection.events.some(event => event.type === 'playback-frame'));
     assert.ok(!connection.events.some(event => event.type === 'state' && event.phase === 'speaking'));
     f.output.frame(undefined, { phase: 'listening', interrupted: true }); await tick();
     assert.equal(connection.events.at(-1).phase, 'listening');
@@ -206,12 +207,26 @@ test('disconnect freezes queued inference and replays the one detached PCM frame
     assert.ok(next.delivery.indexOf('candidate-activity:false') < next.delivery.indexOf('pcm'),
       'Recovered activity must arrive before the outstanding audio');
     assert.deepEqual(next.pcm, [audio], 'The outstanding PCM is replayed exactly once');
+    const recoveredFrame = next.events.find(event => event.type === 'playback-frame');
+    assert.equal(recoveredFrame.frameSequence, 0);
+    assert.equal(recoveredFrame.callId, callId);
+    assert.ok(recoveredFrame.sequence > recoveredActivity.sequence, 'Replay identity follows recovery events while preserving its frame sequence');
+    assert.deepEqual(recoveredFrame.caption, { text: 'The outstanding response', utteranceStartMs: 0, sourceStartMs: 0, sourceEndMs: 80 });
+    assert.deepEqual(next.delivery.slice(-2), ['playback-frame', 'pcm']);
+    assert.equal(next.events.some(event => event.type === 'caption'), false);
     assert.equal(f.opens, 1);
     assert.equal(f.sent.length, 2, 'Queued inference resumes after reattachment');
     next.socket.send(frame(1)); await tick();
     assert.equal(f.sent.length, 2, 'Acknowledged queued input is not inferred again');
     f.output.frame(audio, { phase: 'speaking' }); await tick();
     assert.equal(next.pcm.length, 2, 'The next queued response is delivered normally');
+    assert.deepEqual(next.events.filter(event => event.type === 'playback-frame').map(event => event.frameSequence), [0, 1]);
+    const nextServer = [...f.app.websocketServer.clients][0]!;
+    const detached = once(nextServer, 'close');
+    nextServer.terminate(); next.socket.terminate(); await detached; await tick();
+    const third = await f.connect(callId); await tick();
+    assert.equal(third.pcm.length, 0, 'Reattachment consumes the detached pair exactly once');
+    assert.equal(third.events.some(event => event.type === 'caption' || event.type === 'playback-frame'), false);
   } finally { await f.close(); }
 });
 
@@ -339,5 +354,59 @@ test('native selection is forwarded once, rejects invalid voices, and remains fi
     assert.equal(resumed.events.find(event => event.type === 'ready')?.resumed, true);
     assert.equal(f.opens, 1);
     assert.deepEqual(f.selectedVoices, ['NATM1']);
+  } finally { await f.close(); }
+});
+
+
+test('playback descriptors pair captions and captionless PCM after hold and control gates', async () => {
+  const f = await fixture();
+  try {
+    const callId = randomUUID();
+    const connection = await f.connect(callId);
+    f.output.ready(); await tick();
+    connection.socket.send(frame(0)); await tick();
+    f.output.frame(audio, { interviewer: 'Hello', phase: 'speaking' }); await tick();
+    connection.socket.send(frame(1)); await tick();
+    f.output.frame(audio, {}); await tick();
+    let descriptors = connection.events.filter(event => event.type === 'playback-frame');
+    assert.deepEqual(descriptors.map(event => event.frameSequence), [0, 1]);
+    assert.deepEqual(descriptors[0].caption, { text: 'Hello', utteranceStartMs: 0, sourceStartMs: 0, sourceEndMs: 80 });
+    assert.equal(descriptors[1].caption, undefined);
+    assert.ok(descriptors.every(event => event.callId === callId && event.turnId === `${callId}:0` && event.eventId && event.speakerId === 'interviewer'));
+    assert.ok(descriptors[1].sequence > descriptors[0].sequence);
+    assert.equal(connection.events.some(event => event.type === 'caption'), false);
+    for (let i = 0; i < connection.delivery.length; i++) {
+      if (connection.delivery[i] === 'pcm') assert.equal(connection.delivery[i - 1], 'playback-frame');
+      if (connection.delivery[i] === 'playback-frame') assert.equal(connection.delivery[i + 1], 'pcm');
+    }
+    connection.socket.send(frame(2)); await tick();
+    connection.socket.send(JSON.stringify({ type: 'control', action: 'hold' })); await tick();
+    f.output.frame(audio, { interviewer: 'cancelled', phase: 'speaking' }); await tick();
+    f.output.frame(undefined, { phase: 'holding' });
+    connection.socket.send(frame(3)); await tick();
+    f.output.frame(audio, { interviewer: 'held', phase: 'holding' }); await tick();
+    assert.equal(connection.events.filter(event => event.type === 'playback-frame').length, 2);
+    connection.socket.send(JSON.stringify({ type: 'control', action: 'resume' })); await tick();
+    f.output.frame(undefined, { phase: 'listening' });
+    connection.socket.send(frame(4)); await tick();
+    f.output.frame(audio, { interviewer: 'Resumed', phase: 'speaking' }); await tick();
+    descriptors = connection.events.filter(event => event.type === 'playback-frame');
+    assert.deepEqual(descriptors.map(event => event.frameSequence), [0, 1, 2]);
+    await f.end('candidate');
+    assert.match(f.stored.turns[0]!.question, /Hello/);
+  } finally { await f.close(); }
+});
+
+
+test('worker failure marks the call terminal so reconnect can start a new segment', async () => {
+  const f = await fixture();
+  try {
+    const connection = await f.connect(randomUUID());
+    f.output.ready(); await tick();
+    f.output.failed(); await tick();
+    const error = connection.events.find(event => event.type === 'error');
+    assert.equal(error?.terminal, true);
+    assert.match(error.message, /Local live voice stopped/);
+    assert.equal(f.releases, 1);
   } finally { await f.close(); }
 });

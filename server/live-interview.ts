@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { practiceLanguagePreflight } from '../shared/practice-language.js';
 import type { WebSocket } from 'ws';
-import { LIVE_VOICE_CONNECT_TIMEOUT_MS, LIVE_VOICE_FRAME_BYTES, LIVE_VOICE_FRAME_MS, LIVE_VOICE_MAX_SECONDS, LIVE_VOICE_PENDING_FRAMES, LIVE_VOICE_RECONNECT_MS, LIVE_VOICE_WIRE_BYTES, type LiveVoiceEvent, type LiveVoiceIdentity, type LiveVoicePhase } from '../shared/live-voice.js';
+import { LIVE_VOICE_CONNECT_TIMEOUT_MS, LIVE_VOICE_FRAME_BYTES, LIVE_VOICE_FRAME_MS, LIVE_VOICE_MAX_SECONDS, LIVE_VOICE_PENDING_FRAMES, LIVE_VOICE_RECONNECT_MS, LIVE_VOICE_WIRE_BYTES, type LiveVoiceEvent, type LiveVoiceIdentity, type LiveVoicePhase, type LiveVoicePlaybackFrame } from '../shared/live-voice.js';
 import type { Interview, Turn } from '../shared/types.js';
 import type { CandidateCaption, LiveVoiceEngine } from './live-voice-engine.js';
 import { liveInterviewOpening, liveInterviewPrompt, type LiveInterviewContext } from './live-interview-prompt.js';
@@ -86,7 +86,8 @@ export function registerLiveInterview(
     let attached = true;
     let authorize = authorized;
     let awaitingControlPhase: LiveVoicePhase | undefined;
-    let detachedAudio: Buffer | undefined;
+    let playbackSequence = 0;
+    let detachedPlayback: { descriptor: LiveVoicePlaybackFrame; audio: Buffer } | undefined;
     const elapsed = interview.elapsedSeconds ?? 0;
     const existingIds = new Set(interview.turns.map(turn => turn.id));
     const identified = (event: IdentifiedEvent, speakerId: LiveVoiceIdentity['speakerId'], eventTurnId = turnId) => {
@@ -132,7 +133,7 @@ export function registerLiveInterview(
       void done.catch(() => app.log.error('Could not save a live interview transcript'));
       return done;
     };
-    const fail = (message: string) => { send({ type: 'error', message }); end(true); };
+    const fail = (message: string) => { send({ type: 'error', message, terminal: true }); end(true); };
     const checkpoint = () => {
       try { persist(); return true; }
       catch {
@@ -198,12 +199,19 @@ export function registerLiveInterview(
           }
           lastInterviewerToken = start;
           savedTextLength += updates.interviewer.length;
-          identified({ type: 'caption', text: updates.interviewer, startMs: start, endMs: start + LIVE_VOICE_FRAME_MS, utteranceStartMs: captions.at(-1)!.start }, 'interviewer');
         }
         if (!done && socket.bufferedAmount > LIVE_VOICE_FRAME_BYTES * 12) return fail('The audio connection fell behind. Reconnect to continue.');
         if (!done && !awaitingControlPhase && phase !== 'holding') {
-          if (attached && socket.readyState === socket.OPEN) socket.send(audio);
-          else detachedAudio = Buffer.from(audio); // At most the one frame already in inference.
+          const descriptor: LiveVoicePlaybackFrame = {
+            type: 'playback-frame', callId, eventId: `${callId}:event:${++sequence}`, sequence,
+            turnId, speakerId: 'interviewer', frameSequence: playbackSequence++,
+            ...(updates.interviewer ? { caption: { text: updates.interviewer,
+              utteranceStartMs: captions.at(-1)!.start, sourceStartMs: start, sourceEndMs: start + LIVE_VOICE_FRAME_MS } } : {}),
+          };
+          if (attached && socket.readyState === socket.OPEN) {
+            send(descriptor);
+            socket.send(audio);
+          } else detachedPlayback = { descriptor, audio: Buffer.from(audio) }; // One complete in-flight pair.
         }
         inFlight = undefined;
         if (savedTextLength >= 100_000) return fail('This call reached its transcript limit. End the call to review it.');
@@ -276,9 +284,11 @@ export function registerLiveInterview(
           const latest = transcript.at(-1);
           if (latest) identified({ type: 'candidate-caption', text: latest.text, final: true, startMs: latest.start, endMs: latest.end }, 'candidate', latest.turnId);
           if (partial) identified({ type: 'candidate-caption', text: partial.text, final: false, startMs: partial.start, endMs: partial.end }, 'candidate', partial.turnId);
-          const caption = captions.at(-1);
-          if (caption) identified({ type: 'caption', text: caption.text, startMs: caption.start, endMs: lastInterviewerToken + LIVE_VOICE_FRAME_MS, snapshot: true, utteranceStartMs: caption.start }, 'interviewer', caption.turnId);
-          if (detachedAudio) { socket.send(detachedAudio); detachedAudio = undefined; }
+          if (detachedPlayback) {
+            send({ ...detachedPlayback.descriptor, eventId: `${callId}:event:${++sequence}`, sequence });
+            socket.send(detachedPlayback.audio);
+            detachedPlayback = undefined;
+          }
           pump();
         }
         return true;
@@ -315,7 +325,7 @@ export function registerLiveInterview(
       return;
     }
     if (finishedCalls.has(`${request.ownerId}:${callId}`)) {
-      socket.send(JSON.stringify({ type: 'error', message: 'The previous call ended. Join again to start a new segment and review the saved transcript.' }));
+      socket.send(JSON.stringify({ type: 'error', terminal: true, message: 'The previous call ended. Join again to start a new segment and review the saved transcript.' }));
       socket.close(1008);
       return;
     }

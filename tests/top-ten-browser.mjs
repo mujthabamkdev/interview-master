@@ -50,13 +50,27 @@ try {
     window.__qa = { deviceRequests: 0, allowSyntheticCapture: false, sockets: [], stopped: 0, readbacks: [] };
     class SyntheticContext {
       sampleRate = 24000; currentTime = 0; state = 'running'; destination = {};
-      audioWorklet = { addModule: async () => {} };
+      audioWorklet = { addModule: async path => {
+        const source = await (await fetch(path)).text();
+        class SyntheticProcessor {
+          port = { onmessage: null, postMessage: data => queueMicrotask(() => window.__qa.worklet.port.onmessage?.({ data })) };
+        }
+        new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', source)(SyntheticProcessor, (_name, processor) => { window.__qa.Processor = processor; }, 24000);
+      } };
       resume() { return Promise.resolve(); } close() { return Promise.resolve(); }
       createMediaStreamSource() { return { connect: node => node }; }
     }
     window.AudioContext = SyntheticContext;
     window.AudioWorkletNode = class {
-      port = { postMessage() {}, close() {}, onmessage: null };
+      constructor(_context, _name, options) {
+        window.__qa.worklet = this;
+        this.processor = new window.__qa.Processor(options);
+        this.port = { postMessage: data => this.processor.port.onmessage?.({ data }), close() {}, onmessage: null };
+        window.__qa.render = async quanta => {
+          for (let i = 0; i < quanta; i++) this.processor.process([], [[new Float32Array(128)]]);
+          await Promise.resolve();
+        };
+      }
       connect() { return this; } disconnect() {}
     };
     window.WebSocket = class {
@@ -137,12 +151,18 @@ try {
   await button('Start interview').click();
   await wait(async () => assert.equal(await page.evaluate(() => window.__qa.sockets.length), 1));
   const question = 'Beginning of the complete question. ' + 'Describe the decision and its evidence. '.repeat(30) + 'End of the complete question?';
+  const fullQuestion = page.getByRole('region', { name: 'Full interviewer question' });
+  const beforeCaption = await fullQuestion.locator('p').innerText();
   await page.evaluate(text => {
     const socket = window.__qa.sockets[0];
-    socket.message({ type: 'caption', text, eventId: 'caption-1', callId: socket.callId, turnId: 'synthetic-turn', sequence: 1, speakerId: 'interviewer', startMs: 0, endMs: 80, utteranceStartMs: 0 });
-    socket.sequence = 1;
+    for (let frameSequence = 0; frameSequence < 4; frameSequence++) {
+      socket.message({ type: 'playback-frame', callId: socket.callId, turnId: 'synthetic-turn', eventId: 'frame-' + frameSequence, sequence: ++socket.sequence, speakerId: 'interviewer', frameSequence,
+        ...(frameSequence === 0 ? { caption: { text, utteranceStartMs: 0, sourceStartMs: 0, sourceEndMs: 80 } } : {}) });
+      socket.onmessage?.({ data: new ArrayBuffer(3840) });
+    }
   }, question);
-  const fullQuestion = page.getByRole('region', { name: 'Full interviewer question' });
+  assert.equal(await fullQuestion.locator('p').innerText(), beforeCaption, 'queued PCM never reveals unheard caption text');
+  await page.evaluate(() => window.__qa.render(1));
   await wait(async () => assert.equal(await fullQuestion.locator('p').innerText(), question));
   for (const name of ['Captions', 'Repeat question', 'Thinking time', 'Pause call', 'Type instead', 'End call']) {
     assert.ok(await button(name).isVisible(), name + ' stays visible without overflow');

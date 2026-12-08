@@ -1,4 +1,4 @@
-import { LIVE_VOICE_CONNECT_TIMEOUT_MS, LIVE_VOICE_FRAME_BYTES, LIVE_VOICE_INPUT_BYTES, LIVE_VOICE_PENDING_FRAMES, LIVE_VOICE_WIRE_BYTES, LIVE_VOICE_PROTOCOL, LIVE_VOICE_SAMPLE_RATE, type LiveVoiceEvent } from '../../shared/live-voice';
+import { LIVE_VOICE_CONNECT_TIMEOUT_MS, LIVE_VOICE_FRAME_BYTES, LIVE_VOICE_INPUT_BYTES, LIVE_VOICE_PENDING_FRAMES, LIVE_VOICE_WIRE_BYTES, LIVE_VOICE_PROTOCOL, LIVE_VOICE_SAMPLE_RATE, type LiveVoiceEvent, type LiveVoicePlaybackFrame } from '../../shared/live-voice';
 
 export interface LiveCallState {
   phase: 'off' | 'connecting' | 'connected' | 'error';
@@ -22,7 +22,7 @@ export const initialCallState = (): LiveCallState => ({
   fullInterviewerCaption: '', interviewerTurnId: '', controlPending: false, interviewerLevel: 0, candidateCaption: '', finalCandidateCaption: '', interviewerCaption: '', error: '',
 });
 
-function isLiveVoiceEvent(value: unknown): value is LiveVoiceEvent {
+function isLiveVoiceEvent(value: unknown): value is LiveVoiceEvent | PlaybackFrame {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const event = value as Record<string, unknown>;
   const id = (value: unknown) => typeof value === 'string' && value.trim().length > 0 && value.length <= 160;
@@ -30,6 +30,10 @@ function isLiveVoiceEvent(value: unknown): value is LiveVoiceEvent {
   if (!['ready', 'ack', 'error'].includes(String(event.type)) &&
       !(id(event.eventId) && id(event.callId) && id(event.turnId) && sequence(event.sequence) && ['candidate', 'interviewer'].includes(String(event.speakerId)))) return false;
   switch (event.type) {
+    case 'playback-frame': {
+      const caption = event.caption as PlaybackFrame['caption'];
+      return event.speakerId === 'interviewer' && sequence(event.frameSequence) && (caption === undefined || Boolean(caption && typeof caption.text === 'string' && caption.text.length <= 32000 && sequence(caption.utteranceStartMs) && sequence(caption.sourceStartMs) && sequence(caption.sourceEndMs) && caption.sourceStartMs >= caption.utteranceStartMs && caption.sourceEndMs >= caption.sourceStartMs));
+    }
     case 'ready': return id(event.callId) && sequence(event.nextFrameSequence) && typeof event.resumed === 'boolean';
     case 'ack': return sequence(event.nextFrameSequence);
     case 'state': return ['listening', 'thinking', 'speaking', 'holding'].includes(String(event.phase));
@@ -37,10 +41,12 @@ function isLiveVoiceEvent(value: unknown): value is LiveVoiceEvent {
     case 'candidate-activity': return typeof event.speaking === 'boolean';
     case 'caption': return (event.snapshot === undefined || typeof event.snapshot === 'boolean') && (event.utteranceStartMs === undefined || sequence(event.utteranceStartMs)) && typeof event.text === 'string' && sequence(event.startMs) && sequence(event.endMs) && (event.endMs as number) >= (event.startMs as number);
     case 'candidate-caption': return typeof event.text === 'string' && typeof event.final === 'boolean' && sequence(event.startMs) && sequence(event.endMs) && (event.endMs as number) >= (event.startMs as number);
-    case 'error': return typeof event.message === 'string' && Boolean(event.message.trim());
+    case 'error': return (event.terminal === undefined || event.terminal === true) && typeof event.message === 'string' && Boolean(event.message.trim());
     default: return false;
   }
 }
+
+type PlaybackFrame = LiveVoicePlaybackFrame;
 
 export class LiveInterviewCall {
   private state = initialCallState();
@@ -54,6 +60,7 @@ export class LiveInterviewCall {
   private timer?: ReturnType<typeof setTimeout>;
   private generation = 0;
   private reconnectTimer?: ReturnType<typeof setTimeout>;
+  private terminalCall = false;
   private callId = '';
   private nextFrameSequence = 0;
   private lastEventSequence = -1;
@@ -62,12 +69,20 @@ export class LiveInterviewCall {
   private pendingControlAction?: 'hold' | 'resume' | 'interrupt';
   private pending = new Map<number, Uint8Array<ArrayBuffer>>();
   private interviewerUtteranceStart?: number;
-  private resumeCaptionSnapshot = false;
+  private playbackEpoch = 0;
+  private pendingPlayback?: PlaybackFrame;
+  private discardPlaybackPair = false;
+  private lastPlaybackSequence = -1;
+  private lastRenderedSequence = -1;
 
   constructor(private readonly changed: (state: LiveCallState) => void) {}
 
   async start(url: string, token: string): Promise<void> {
-    const resumePending = this.hasUnsentAudio && this.retainedUrl === url && this.retainedToken === token;
+    if (this.terminalCall && this.hasUnsentAudio) {
+      this.update({ phase: 'error', error: 'This call ended with unsent audio. Choose Type instead and explicitly discard that audio before starting a new call.' });
+      return;
+    }
+    const resumePending = !this.terminalCall && Boolean(this.callId) && this.retainedUrl === url && this.retainedToken === token;
     this.stop(resumePending);
     this.retainedUrl = url;
     this.retainedToken = token;
@@ -94,7 +109,7 @@ export class LiveInterviewCall {
       if (!tracks.length) throw new Error('No microphone was found.');
       for (const track of tracks) track.addEventListener('ended', () => fail('The microphone disconnected. Reconnect or continue by typing.'), { once: true });
       this.timer = setTimeout(() => fail('The call took too long to connect. Reconnect or continue by typing.'), LIVE_VOICE_CONNECT_TIMEOUT_MS + 5_000);
-      await Promise.all([resume, context.audioWorklet.addModule(new URL('live-voice-worklet.js?v=mc03-1', document.baseURI))]);
+      await Promise.all([resume, context.audioWorklet.addModule(new URL('live-voice-worklet.js?v=mc03-2', document.baseURI))]);
       if (!active()) return;
 
       const address = new URL(url, window.location.href);
@@ -104,7 +119,8 @@ export class LiveInterviewCall {
       const reconnect = () => {
         if (!active()) return;
         clearTimeout(this.timer);
-        this.capture?.port.postMessage({ type: 'clear-playback' });
+        this.clearPlayback();
+        this.discardPlaybackPair = false;
         this.update({ phase: 'connecting', reconnecting: true, interviewerSpeaking: false });
         if (attempts >= 3) return fail('The live call could not reconnect. Reconnect or continue by typing.');
         this.reconnectTimer = setTimeout(connect, [250, 750, 1500][attempts++]!);
@@ -121,14 +137,30 @@ export class LiveInterviewCall {
         socket.onmessage = ({ data }) => {
           if (!current()) return;
           if (data instanceof ArrayBuffer) {
-            if (this.state.phase === 'connected' && !this.controlPending && this.state.conversationPhase !== 'holding' && data.byteLength === LIVE_VOICE_FRAME_BYTES) this.capture?.port.postMessage(data, [data]);
+            const descriptor = this.pendingPlayback;
+            this.pendingPlayback = undefined;
+            if (this.discardPlaybackPair) { this.discardPlaybackPair = false; return; }
+            if (!descriptor || data.byteLength !== LIVE_VOICE_FRAME_BYTES) return fail('The live voice connection returned an invalid message. Reconnect to continue.');
+            if (this.state.phase === 'connected' && !this.controlPending && this.state.conversationPhase !== 'holding') this.capture?.port.postMessage({ ...descriptor, epoch: this.playbackEpoch, pcm: data }, [data]);
             return;
           }
+          if (this.pendingPlayback || this.discardPlaybackPair) return fail('The live voice connection returned an invalid message. Reconnect to continue.');
           let event: unknown;
           try { event = JSON.parse(data); }
           catch { fail('The live voice connection returned an invalid message. Reconnect to continue.'); return; }
           if (!isLiveVoiceEvent(event)) { fail('The live voice connection returned an invalid message. Reconnect to continue.'); return; }
-          if (event.type === 'error') { fail(event.message); return; }
+          if (event.type === 'playback-frame') {
+            if (event.callId !== this.callId || event.sequence <= this.lastEventSequence || event.frameSequence <= this.lastPlaybackSequence) return fail('The live voice connection returned an invalid message. Reconnect to continue.');
+            this.lastEventSequence = event.sequence;
+            this.lastPlaybackSequence = event.frameSequence;
+            this.pendingPlayback = event;
+            return;
+          }
+          if (event.type === 'error') {
+            this.terminalCall = event.terminal === true;
+            fail(event.message + (this.terminalCall && this.hasUnsentAudio ? ' This call ended with unsent audio. Choose Type instead and explicitly discard that audio before starting a new call.' : ''));
+            return;
+          }
           if (event.type === 'ready' || event.type === 'ack') {
             if (event.nextFrameSequence < this.acknowledgedFrameSequence || event.nextFrameSequence > this.nextFrameSequence || (event.type === 'ready' && event.callId !== this.callId)) return fail('The live voice connection returned an invalid message. Reconnect to continue.');
             this.acknowledgedFrameSequence = event.nextFrameSequence;
@@ -147,27 +179,18 @@ export class LiveInterviewCall {
             if (!this.controlPending) this.update({ conversationPhase: event.phase });
           }
           if (event.type === 'interrupted') {
-            this.capture?.port.postMessage({ type: 'clear-playback' });
+            this.clearPlayback();
             this.update({ interviewerSpeaking: false });
           }
-          if (event.type === 'candidate-activity') this.capture?.port.postMessage({ type: 'candidate-activity', speaking: event.speaking });
-          if (event.type === 'caption') {
-            // Sequence guards above reject replayed events. Snapshots have new
-            // event IDs, so replace their utterance rather than append it again.
-            const sameUtterance = this.state.interviewerTurnId === event.turnId &&
-              (event.utteranceStartMs === undefined || event.utteranceStartMs === this.interviewerUtteranceStart);
-            const snapshot = event.snapshot || this.resumeCaptionSnapshot;
-            const fullInterviewerCaption = (sameUtterance && !snapshot ? this.state.fullInterviewerCaption : '') + event.text;
-            this.resumeCaptionSnapshot = false;
-            this.interviewerUtteranceStart = event.utteranceStartMs;
-            this.update({ fullInterviewerCaption, interviewerTurnId: event.turnId, interviewerCaption: fullInterviewerCaption.slice(-600) });
+          if (event.type === 'candidate-activity') {
+            if (event.speaking) this.clearPlayback();
+            this.capture?.port.postMessage({ type: 'candidate-activity', speaking: event.speaking });
           }
           if (event.type === 'candidate-caption') this.update({ candidateCaption: event.text, ...(event.final && { finalCandidateCaption: event.text }) });
           if (event.type !== 'ready' || this.state.phase !== 'connecting') return;
           clearTimeout(this.timer);
           attempts = 0;
           if (event.resumed) {
-            this.resumeCaptionSnapshot = true;
             // Restore an unacknowledged user control before accepting resumed audio.
             if (this.controlPending) socket.send(JSON.stringify({ type: 'control', action: this.pendingControlAction }));
           }
@@ -178,6 +201,7 @@ export class LiveInterviewCall {
               const capture = this.capture = new AudioWorkletNode(context, 'interview-audio', {
                 outputChannelCount: [1], channelCount: 1, processorOptions: { frameSamples: LIVE_VOICE_FRAME_BYTES / 2 },
               });
+              capture.port.postMessage({ type: 'clear-playback', epoch: this.playbackEpoch });
               capture.onprocessorerror = () => fail('Audio could not continue. Reconnect or continue by typing.');
               capture.port.onmessage = ({ data }) => {
                 if (!active()) return;
@@ -192,6 +216,14 @@ export class LiveInterviewCall {
                   if (this.state.phase === 'connected' && this.socket?.readyState === WebSocket.OPEN) {
                     try { this.socket.send(frame); } catch { this.socket.close(); }
                   }
+                } else if (data.type === 'playback-caption') {
+                  if (data.epoch !== this.playbackEpoch || !Number.isSafeInteger(data.frameSequence) || data.frameSequence <= this.lastRenderedSequence) return;
+                  this.lastRenderedSequence = data.frameSequence;
+                  if (!data.caption) return;
+                  const sameUtterance = this.state.interviewerTurnId === data.turnId && this.interviewerUtteranceStart === data.caption.utteranceStartMs;
+                  const fullInterviewerCaption = (sameUtterance ? this.state.fullInterviewerCaption : '') + data.caption.text;
+                  this.interviewerUtteranceStart = data.caption.utteranceStartMs;
+                  this.update({ fullInterviewerCaption, interviewerTurnId: data.turnId, interviewerCaption: fullInterviewerCaption.slice(-600) });
                 } else if (data.type === 'activity') {
                   this.update({ candidateSpeaking: !this.state.muted && data.candidateSpeaking, interviewerSpeaking: !this.controlPending && this.state.conversationPhase !== 'holding' && data.interviewerSpeaking });
                 } else if (data.type === 'playback-level') {
@@ -235,7 +267,7 @@ export class LiveInterviewCall {
   private control(action: 'hold' | 'resume' | 'interrupt'): void {
     this.pendingControlAction = action;
     this.controlPending = action === 'hold' ? 'holding' : 'listening';
-    if (action !== 'resume') this.capture?.port.postMessage({ type: 'clear-playback' });
+    if (action !== 'resume') this.clearPlayback();
     try { this.socket?.send(JSON.stringify({ type: 'control', action })); }
     catch { this.socket?.close(); }
   }
@@ -250,9 +282,12 @@ export class LiveInterviewCall {
 
   stop(preservePending = false): void {
     this.generation++;
+    this.clearPlayback();
+    this.discardPlaybackPair = false;
     clearTimeout(this.timer);
     clearTimeout(this.reconnectTimer);
     if (!preservePending) {
+      this.terminalCall = false;
       this.pending.clear();
       this.callId = '';
       this.retainedUrl = '';
@@ -260,9 +295,9 @@ export class LiveInterviewCall {
       this.nextFrameSequence = 0;
       this.lastEventSequence = -1;
       this.acknowledgedFrameSequence = 0;
+      this.lastPlaybackSequence = this.lastRenderedSequence = -1;
     }
-    this.controlPending = undefined;
-    this.pendingControlAction = undefined;
+    if (!preservePending) { this.controlPending = undefined; this.pendingControlAction = undefined; }
     if (this.socket) {
       this.socket.onmessage = this.socket.onclose = null;
       this.socket.close();
@@ -272,11 +307,18 @@ export class LiveInterviewCall {
     this.stream?.getTracks().forEach(track => track.stop());
     void this.context?.close().catch(() => {});
     this.socket = this.capture = this.stream = this.context = undefined;
-    this.interviewerUtteranceStart = undefined;
-    this.resumeCaptionSnapshot = false;
+    if (!preservePending) this.interviewerUtteranceStart = undefined;
     if (this.state.phase === 'off') return;
-    this.state = initialCallState();
+    this.state = { ...initialCallState(), ...(preservePending && { conversationPhase: this.state.conversationPhase, fullInterviewerCaption: this.state.fullInterviewerCaption, interviewerCaption: this.state.interviewerCaption, interviewerTurnId: this.state.interviewerTurnId }) };
     this.changed(this.state);
+  }
+
+  private clearPlayback(): void {
+    this.playbackEpoch++;
+    // A clear between descriptor and PCM must consume that PCM without pairing it again.
+    this.discardPlaybackPair ||= Boolean(this.pendingPlayback);
+    this.pendingPlayback = undefined;
+    this.capture?.port.postMessage({ type: 'clear-playback', epoch: this.playbackEpoch });
   }
 
   private update(update: Partial<LiveCallState>): void {

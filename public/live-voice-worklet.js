@@ -7,6 +7,7 @@ class InterviewAudio extends AudioWorkletProcessor {
     this.inputSamples = new Int16Array(this.inputFrame, 0, this.frameSamples);
     this.captureOffset = 0;
     this.playback = [];
+    this.epoch = 0;
     this.playbackOffset = 0;
     this.buffering = true;
     this.muted = false;
@@ -17,14 +18,16 @@ class InterviewAudio extends AudioWorkletProcessor {
     this.levelSamples = 0;
     this.lastOutputLevel = 0;
     this.port.onmessage = ({ data }) => {
-      if (data instanceof ArrayBuffer) {
+      if (data.type === 'playback-frame') {
+        if (data.epoch !== this.epoch || !(data.pcm instanceof ArrayBuffer) || data.pcm.byteLength !== this.frameSamples * 2) return;
         if (this.candidateSpeaking) return;
         if (this.playback.length >= 24) {
           this.port.postMessage({ type: 'playback-overflow' });
           return;
         }
-        this.playback.push(new Int16Array(data));
+        this.playback.push({ ...data, samples: new Int16Array(data.pcm) });
       } else if (data.type === 'clear-playback') {
+        this.epoch = data.epoch;
         this.playback.length = 0;
         this.playbackOffset = 0;
         this.buffering = true;
@@ -71,10 +74,11 @@ class InterviewAudio extends AudioWorkletProcessor {
     let outputEnergy = 0;
     for (let index = 0; !this.buffering && index < speaker.length; index++) {
       const frame = this.playback[0];
-      const sample = frame[this.playbackOffset++] / 32768;
+      if (this.playbackOffset === 0 && frame.caption) this.port.postMessage({ type: 'playback-caption', epoch: frame.epoch, frameSequence: frame.frameSequence, turnId: frame.turnId, caption: frame.caption });
+      const sample = frame.samples[this.playbackOffset++] / 32768;
       speaker[index] = sample;
       outputEnergy += sample * sample;
-      if (this.playbackOffset === frame.length) {
+      if (this.playbackOffset === frame.samples.length) {
         this.playback.shift();
         this.playbackOffset = 0;
         this.buffering = this.playback.length === 0;

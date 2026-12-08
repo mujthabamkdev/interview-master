@@ -12,7 +12,7 @@ Confirmation rejects empty/oversized text, unresolved or failed audio, pending t
 
 Native continuous calls have their existing thinking-time and Type controls; this setting is available only for guided voice. It does not add manual transcript submission to native transport or establish recognition accuracy, acoustic timing, browser/device accessibility or candidate usefulness.
 
-The remaining native caption-sync implementation needs a shared caption/PCM timeline and a rendered-audio playhead. Currently native captions display on receipt while the worklet buffers PCM. Synchronization must clear future/stale captions on interruption and reconnect, with synthetic delayed-audio tests and later physical measurements. This overlaps the separate active MC-04/11 integration and remains explicit follow-up work after that integration.
+The subsequent [native caption playback follow-up](native-caption-playback.md) pairs caption fragments with PCM and reveals them when the audio worklet consumes their frame, with interruption/reconnect invalidation. Its synthetic tests establish frame rendering behavior; physical synchronization measurements remain open. The implementation uses the same media boundary as the separately active MC-04/11 integration.
 
 ## Local verification
 

@@ -44,6 +44,7 @@ function fixture(deferredPermission = false) {
     close() { this.readyState = 3; }
     send(value: unknown) { this.sent.push(value); }
     message(value: unknown) { this.onmessage?.({ data: JSON.stringify(value) }); }
+    binary() { this.onmessage?.({ data: new ArrayBuffer(3840) } as unknown as {data: string}); }
     ready(nextFrameSequence = 0, resumed = false) { this.message({ type: 'ready', callId: this.callId, nextFrameSequence, resumed }); }
   }
   install('window', { AudioContext: Context, location: { href: 'http://127.0.0.1/' } });
@@ -209,13 +210,13 @@ test('reconnect retains microphone and replays only unacknowledged ordered frame
     f.call.toggleThinkingTime();
     assert.equal(f.state.conversationPhase, 'holding');
     assert.equal(f.track.enabled, true);
-    assert.deepEqual(capture.messages.at(-1), { type: 'clear-playback' });
+    assert.deepEqual(capture.messages.at(-1), { type: 'clear-playback', epoch: (capture.messages.at(-1) as any).epoch });
     assert.equal(second.sent.at(-1), JSON.stringify({ type: 'control', action: 'hold' }));
     f.call.toggleThinkingTime(); f.call.interrupt();
     assert.equal(second.sent.at(-1), JSON.stringify({ type: 'control', action: 'interrupt' }));
     const caption = { type: 'caption', text: 'Hello', eventId: 'event-1', callId: first.callId, turnId: 'turn-1', sequence: 1, speakerId: 'interviewer', startMs: 0, endMs: 80 };
     second.message(caption); second.message(caption);
-    assert.equal(f.state.interviewerCaption, 'Hello');
+    assert.equal(f.state.interviewerCaption, '', 'socket captions cannot reveal unheard text');
   } finally { f.restore(); }
 });
 
@@ -234,7 +235,7 @@ test('reconnect buffering is bounded and cancellation prevents retry', async t =
   } finally { f.restore(); }
 });
 
-test('resumed caption snapshots replace previous text and each outage has three retries', async t => {
+test('socket captions remain hidden and each outage has three retries', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const f = fixture();
   try {
@@ -244,7 +245,7 @@ test('resumed caption snapshots replace previous text and each outage has three 
     first.message(caption(1)); first.onclose!();
     t.mock.timers.tick(250);
     const resumed = f.sockets[1]!; resumed.ready(0, true); resumed.message(caption(2));
-    assert.equal(f.state.interviewerCaption, 'Full sentence.');
+    assert.equal(f.state.interviewerCaption, '');
     resumed.onclose!(); t.mock.timers.tick(250);
     assert.equal(f.sockets.length, 3, 'a recovered call resets its retry delay and budget');
     f.sockets[2]!.onclose!(); t.mock.timers.tick(750);
@@ -292,17 +293,18 @@ test('hold and interrupt suppress late audio and stale speaking states until ack
     const capture = f.worklets[0]!;
     let sequence = 0;
     const phase = (value: string) => socket.message({ type: 'state', phase: value, eventId: `event-${++sequence}`, callId: socket.callId, turnId: 'turn-1', sequence, speakerId: 'interviewer' });
-    const audio = () => socket.onmessage!({ data: new ArrayBuffer(3840) } as unknown as { data: string });
+    let frameSequence = 0;
+    const audio = () => { socket.message({ type: 'playback-frame', eventId: `event-${++sequence}`, callId: socket.callId, turnId: 'turn-1', sequence, speakerId: 'interviewer', frameSequence: frameSequence++ }); socket.binary(); };
     f.call.toggleThinkingTime(); phase('speaking'); audio();
     assert.equal(f.state.conversationPhase, 'holding');
-    assert.ok(!capture.messages.some(value => value instanceof ArrayBuffer));
+    assert.ok(!capture.messages.some(value => (value as any).type === 'playback-frame'));
     phase('holding'); audio();
-    assert.ok(!capture.messages.some(value => value instanceof ArrayBuffer));
+    assert.ok(!capture.messages.some(value => (value as any).type === 'playback-frame'));
     f.call.toggleThinkingTime(); phase('listening');
     f.call.interrupt(); phase('speaking'); audio();
-    assert.ok(!capture.messages.some(value => value instanceof ArrayBuffer));
+    assert.ok(!capture.messages.some(value => (value as any).type === 'playback-frame'));
     phase('listening'); audio();
-    assert.ok(capture.messages.some(value => value instanceof ArrayBuffer));
+    assert.ok(capture.messages.some(value => (value as any).type === 'playback-frame'));
     assert.equal(f.track.enabled, true);
   } finally { f.restore(); }
 });
@@ -343,35 +345,53 @@ test('failed call retains unacknowledged audio for explicit retry and discard cl
   } finally { f.restore(); }
 });
 
-test('full interviewer utterance survives long captions and reconnect snapshots without replay duplication', async t => {
+test('rendered captions survive recovery, replace utterances, and ignore cleared callbacks', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const f = fixture();
   try {
-    await f.call.start('/api/interviews/synthetic/live-voice', 'fixture-token');
-    const first = f.sockets[0]!; first.ready();
-    const beginning = 'Beginning: ' + 'Explain your reasoning. '.repeat(40);
-    const ending = ' Finally, describe the outcome?';
-    const caption = (sequence: number, text: string, extra = {}) => ({ type: 'caption', text, eventId: `event-${sequence}`, callId: first.callId, turnId: 'turn-1', sequence, speakerId: 'interviewer', startMs: 0, endMs: 80, utteranceStartMs: 0, ...extra });
-    first.message(caption(1, beginning));
-    t.mock.timers.tick(2000);
-    first.message(caption(2, ending));
-    first.message(caption(2, ending));
-    assert.equal(f.state.fullInterviewerCaption, beginning + ending);
-    assert.equal(f.state.interviewerCaption, (beginning + ending).slice(-600));
-    first.onclose!(); t.mock.timers.tick(250);
-    const resumed = f.sockets[1]!; resumed.ready(0, true);
-    assert.equal(f.state.fullInterviewerCaption, beginning + ending, 'question remains readable during reconnect');
-    resumed.message(caption(3, beginning + ending, { snapshot: true }));
-    resumed.message(caption(4, ' More detail?'));
-    assert.equal(f.state.fullInterviewerCaption, beginning + ending + ' More detail?');
-    resumed.message(caption(5, 'Next utterance.', { utteranceStartMs: 4000, startMs: 4000, endMs: 4080 }));
-    assert.equal(f.state.fullInterviewerCaption, 'Next utterance.');
-    resumed.message(caption(6, 'Next turn.', { turnId: 'turn-2' }));
-    assert.equal(f.state.fullInterviewerCaption, 'Next turn.');
-    assert.equal(f.state.interviewerTurnId, 'turn-2');
-    f.call.stop();
-    assert.equal(f.state.fullInterviewerCaption, '');
+    const url = '/api/interviews/synthetic/live-voice';
+    await f.call.start(url, 'fixture-token');
+    let socket = f.sockets[0]!; socket.ready();
+    const capture = f.worklets[0]!;
+    let sequence = 0;
+    const frame = (text: string, utteranceStartMs = 0, turnId = 'turn-1') => {
+      socket.message({ type: 'playback-frame', eventId: `event-${++sequence}`, sequence, callId: socket.callId, speakerId: 'interviewer', turnId, frameSequence: sequence, caption: {text, utteranceStartMs, sourceStartMs: utteranceStartMs, sourceEndMs: utteranceStartMs + 80} });
+      socket.binary();
+      return capture.messages.at(-1) as any;
+    };
+    const render = (message: any) => (capture.port.onmessage as any)({ data: { ...message, type: 'playback-caption' } });
+    const beginning = 'Beginning ' + 'reasoning '.repeat(90);
+    const first = frame(beginning);
+    assert.equal(f.state.fullInterviewerCaption, ''); render(first);
+    const next = frame('end'); render(next); render(next);
+    assert.equal(f.state.fullInterviewerCaption, beginning + 'end');
+    assert.equal(f.state.interviewerCaption, (beginning + 'end').slice(-600));
+    const unheard = frame('unheard');
+    socket.onclose!(); render(unheard);
+    assert.equal(f.state.fullInterviewerCaption, beginning + 'end');
+    t.mock.timers.tick(250); socket = f.sockets[1]!; socket.ready(0, true);
+    render(frame('new', 4000)); assert.equal(f.state.fullInterviewerCaption, 'new');
+    render(frame('turn', 0, 'turn-2')); assert.equal(f.state.fullInterviewerCaption, 'turn');
+    socket.message({type: 'error', message: 'synthetic'});
+    await f.call.start(url, 'fixture-token');
+    assert.equal(f.sockets[2]!.callId, socket.callId);
+    assert.equal(f.state.fullInterviewerCaption, 'turn');
   } finally { f.restore(); }
+});
+
+ test('unpaired, duplicate, and malformed playback descriptors fail without captions', async () => {
+  for (const mode of ['missing', 'duplicate', 'timing', 'identity']) {
+    const f = fixture();
+    try {
+      await f.call.start('/live', 'fixture-token'); const socket = f.sockets[0]!; socket.ready();
+      const descriptor = { type: 'playback-frame', callId: socket.callId, eventId: 'e-1', turnId: 't-1', sequence: 1, frameSequence: 0, speakerId: 'interviewer', caption: {text: 'unheard', utteranceStartMs: 0, sourceStartMs: 0, sourceEndMs: 80} };
+      if (mode === 'missing') socket.binary();
+      else if (mode === 'duplicate') { socket.message(descriptor); socket.message(descriptor); }
+      else if (mode === 'timing') socket.message({...descriptor, caption: {...descriptor.caption, sourceEndMs: -1}});
+      else socket.message({...descriptor, callId: 'wrong'});
+      assert.equal(f.state.phase, 'error'); assert.equal(f.state.interviewerCaption, '');
+    } finally { f.restore(); }
+  }
 });
 
 test('thinking controls expose pending acknowledgement and ignore duplicate clicks', async () => {
@@ -385,5 +405,65 @@ test('thinking controls expose pending acknowledgement and ignore duplicate clic
     socket.message({ type: 'state', phase: 'holding', eventId: 'event-1', callId: socket.callId, turnId: 'turn-1', sequence: 1, speakerId: 'interviewer' });
     assert.equal(f.state.controlPending, false);
     assert.equal(f.state.conversationPhase, 'holding');
+  } finally { f.restore(); }
+});
+
+
+test('hold between descriptor and PCM discards the pair and survives reconnect', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture();
+  try {
+    await f.call.start('/live', 'fixture-token'); const first = f.sockets[0]!; first.ready();
+    const capture = f.worklets[0]!;
+    first.message({type: 'playback-frame', eventId: 'e1', sequence: 1, callId: first.callId, turnId: 't1', speakerId: 'interviewer', frameSequence: 0});
+    f.call.toggleThinkingTime(); first.binary();
+    assert.equal(f.state.phase, 'connected');
+    assert.equal(capture.messages.filter((m: any) => m.type === 'playback-frame').length, 0);
+    first.onclose!(); t.mock.timers.tick(250);
+    const second = f.sockets[1]!; second.ready(0, true);
+    assert.equal(second.sent[0], JSON.stringify({type: 'control', action: 'hold'}));
+    second.message({type: 'state', phase: 'holding', eventId: 'e2', sequence: 2, callId: first.callId, turnId: 't1', speakerId: 'interviewer'});
+    second.message({type: 'playback-frame', eventId: 'e3', sequence: 3, callId: first.callId, turnId: 't1', speakerId: 'interviewer', frameSequence: 1}); second.binary();
+    assert.equal(f.state.conversationPhase, 'holding');
+    assert.equal(capture.messages.filter((m: any) => m.type === 'playback-frame').length, 0);
+  } finally { f.restore(); }
+});
+
+
+test('terminal call without unsent input starts a fresh call on explicit retry', async () => {
+  const f = fixture();
+  try {
+    await f.call.start('/live', 'fixture-token'); const first = f.sockets[0]!; first.ready();
+    first.message({type: 'error', message: 'Call ended', terminal: true});
+    assert.equal(f.state.phase, 'error');
+    await f.call.start('/live', 'fixture-token');
+    assert.notEqual(f.sockets[1]!.callId, first.callId);
+    f.sockets[1]!.ready(); assert.equal(f.state.phase, 'connected');
+  } finally { f.restore(); }
+});
+
+test('terminal call preserves unsent input until explicit discard and cannot relabel it', async () => {
+  const f = fixture();
+  try {
+    await f.call.start('/live', 'fixture-token'); const first = f.sockets[0]!; first.ready();
+    (f.worklets[0]!.port.onmessage as any)({data: new ArrayBuffer(3841)});
+    first.message({type: 'error', message: 'Call ended', terminal: true});
+    assert.equal(f.call.hasUnsentAudio, true);
+    await f.call.start('/live', 'fixture-token');
+    assert.equal(f.sockets.length, 1); assert.equal(f.call.hasUnsentAudio, true);
+    assert.match(f.state.error, /explicitly discard/);
+    f.call.stop(); assert.equal(f.call.hasUnsentAudio, false);
+    await f.call.start('/live', 'fixture-token');
+    assert.notEqual(f.sockets[1]!.callId, first.callId);
+    f.sockets[1]!.ready(); assert.equal(f.sockets[1]!.sent.length, 0);
+  } finally { f.restore(); }
+});
+
+test('malformed terminal error flags fail validation', async () => {
+  const f = fixture();
+  try {
+    await f.call.start('/live', 'fixture-token'); f.sockets[0]!.ready();
+    f.sockets[0]!.message({type: 'error', message: 'ended', terminal: 'yes'});
+    assert.match(f.state.error, /invalid message/);
   } finally { f.restore(); }
 });

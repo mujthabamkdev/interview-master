@@ -10,7 +10,8 @@ const quantum = 128;
 
 function audioWorklet() {
   const messages: unknown[] = [];
-  const port = { postMessage: (data: unknown) => messages.push(data), onmessage: (_event: { data: ArrayBuffer | { type: string; speaking: boolean } }) => {} };
+  let epoch = 0, sequence = 0;
+  const port = { postMessage: (data: unknown) => messages.push(data), onmessage: (_event: { data: unknown }) => {} };
   const Worklet = runInNewContext(`${source}\nInterviewAudio`, {
     ArrayBuffer, Int16Array, Uint8Array, sampleRate: LIVE_VOICE_SAMPLE_RATE,
     AudioWorkletProcessor: class { port = port; },
@@ -19,9 +20,9 @@ function audioWorklet() {
   const worklet = new Worklet({ processorOptions: { frameSamples } });
   return {
     messages,
-    clear() { port.onmessage({ data: { type: 'clear-playback', speaking: false } }); },
+    clear() { port.onmessage({ data: { type: 'clear-playback', epoch: ++epoch } }); },
     speech(speaking: boolean) { port.onmessage({ data: { type: 'candidate-activity', speaking } }); },
-    queue(value: number) { port.onmessage({ data: new Int16Array(frameSamples).fill(value).buffer }); },
+    queue(value: number, caption?: object) { port.onmessage({ data: { type: 'playback-frame', epoch, frameSequence: sequence++, turnId: 'turn-1', caption, pcm: new Int16Array(frameSamples).fill(value).buffer } }); },
     render(quanta = 1, mic = 0) {
       const heard: number[] = [];
       for (let i = 0; i < quanta; i++) {
@@ -80,4 +81,26 @@ test('explicit playback clear silences queued output while microphone capture co
   const frames = audio.messages.filter(value => value instanceof ArrayBuffer) as ArrayBuffer[];
   assert.ok(frames.length > 0);
   assert.ok(new Int16Array(frames.at(-1)!, 0, frameSamples).some(value => value > 0));
+});
+
+
+test('captions wait for consumed frame starts including silence and underrun cushion', () => {
+  const audio = audioWorklet();
+  const caption = { text: 'Silent source', utteranceStartMs: 0, sourceStartMs: 0, sourceEndMs: 80 };
+  const captions = () => audio.messages.filter((m: any) => m.type === 'playback-caption') as any[];
+  audio.queue(0, caption); audio.queue(1000); audio.queue(2000, { ...caption, text: 'Later' });
+  audio.render(20); assert.equal(captions().length, 0);
+  audio.queue(3000); audio.render(); assert.equal(captions()[0].caption.text, 'Silent source');
+  audio.render(59); assert.deepEqual(captions().map(m => m.frameSequence), [0, 2]);
+  audio.queue(4000, caption); audio.render(20); assert.equal(captions().length, 2);
+  audio.clear(); for (let i = 0; i < 4; i++) audio.queue(5000);
+  audio.render(60); assert.equal(captions().length, 2);
+});
+
+test('overflow caps playback and never renders rejected frame captions', () => {
+  const audio = audioWorklet();
+  for (let i = 0; i < 25; i++) audio.queue(1000, { text: String(i) });
+  assert.equal(audio.messages.filter((m: any) => m.type === 'playback-overflow').length, 1);
+  audio.render(360);
+  assert.equal(audio.messages.filter((m: any) => m.type === 'playback-caption').length, 24);
 });

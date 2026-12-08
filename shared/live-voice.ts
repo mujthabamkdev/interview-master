@@ -39,7 +39,21 @@ export interface LiveVoiceIdentity {
   turnId: string;
   speakerId: 'candidate' | 'interviewer';
 }
+/** Caption timing describes the source frame; visibility begins only on playback. */
+export interface LiveVoicePlaybackCaption {
+  text: string;
+  utteranceStartMs: number;
+  sourceStartMs: number;
+  sourceEndMs: number;
+}
+/** Immediately followed on the socket by exactly one PCM frame, even without a caption. */
+export interface LiveVoicePlaybackFrame extends LiveVoiceIdentity {
+  type: 'playback-frame';
+  frameSequence: number;
+  caption?: LiveVoicePlaybackCaption;
+}
 export type LiveVoiceEvent =
+  | LiveVoicePlaybackFrame
   | { type: 'ready'; callId: string; nextFrameSequence: number; resumed: boolean }
   | { type: 'ack'; nextFrameSequence: number }
   | (LiveVoiceIdentity & (
@@ -49,4 +63,4 @@ export type LiveVoiceEvent =
     | { type: 'state'; phase: LiveVoicePhase }
     | { type: 'interrupted' }
   ))
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string; terminal?: true };
