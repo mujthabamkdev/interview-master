@@ -19,6 +19,11 @@ async function fixture(options: Partial<AppOptions> = {}) {
   const call = (method: 'GET'|'POST'|'PUT'|'DELETE', url: string, payload?: unknown) => app.inject({ method, url, headers, ...(payload === undefined ? {} : { payload }) });
   return { app, store, headers, call, owner: login.json().user.id as string, close: async () => { await app.close(); store.close(); } };
 }
+async function deliveryRequest(f: Awaited<ReturnType<typeof fixture>>, interviewId: string) {
+  const source = await f.call('GET', `/api/practice/delivery/${interviewId}/source`);
+  if (source.statusCode !== 200) return source;
+  return f.call('POST', '/api/practice/delivery', { interviewId, sourceHash: source.json().sourceHash, recognitionQuality: 'adequate', consent: true });
+}
 const artifactInput = { taskId: curriculum[0]!.id, kind: 'code', content: { code: 'return 1;' } };
 const browserVersion = `browser-${createHash('sha256').update(curriculum.find(item=>item.id===artifactInput.taskId)!.tests!).digest('hex').slice(0,20)}`;
 const story = { title: 'Recovery decision', situation: 'The service failed.', action: 'I isolated a dependency.', ownership: 'I owned diagnosis.', tradeoffs: 'Rollback delayed features.', competencies: ['behavioral.ownership.v1'], sourceQuote: 'The service failed. I isolated a dependency. I owned diagnosis. Rollback delayed features.', confirmed: false };
@@ -133,11 +138,11 @@ test('delivery coaching is optional and transcript corrections invalidate prior 
   const f = await fixture();
   try {
     f.store.put(f.owner, 'interviews', 'saved-interview', interview('active'));
-    assert.equal((await f.call('POST', '/api/practice/delivery', { interviewId: 'saved-interview' })).statusCode, 409);
+    assert.equal((await deliveryRequest(f, 'saved-interview')).statusCode, 409);
     assert.equal((await f.call('PUT', '/api/practice/corrections', { interviewId: 'saved-interview', turnId: 'saved-turn', text: 'I restored service.' })).statusCode, 409);
     f.store.put(f.owner, 'interviews', 'saved-interview', interview());
     appendLearnerObservation(f.store, f.owner, { idempotencyKey:'saved-interview-evidence', assessmentGroupId:'saved-interview', identity:{competencyId:'round:behavioral',itemId:'saved-turn-item',difficultyId:'behavioral:applied'}, sourceKind:'candidate-answer', sourceIds:['saved-interview','saved-turn'], candidateResponse:'We restored the service.', candidateQuote:'We restored the service.', assistance:'unknown', uncertainty:'none', evaluation:{status:'assessed',outcome:'demonstrated',evaluator:'codex:fixture',modelVersion:'fixture',rubricVersion:'interview-v1'}, at:'2026-12-01' });
-    const delivery = await f.call('POST', '/api/practice/delivery', { interviewId: 'saved-interview' });
+    const delivery = await deliveryRequest(f, 'saved-interview');
     assert.equal(delivery.statusCode, 200, delivery.body);
     assert.match(delivery.json().note, /accent.*not inferred or graded/);
     assert.match(delivery.json().suggestions[0].observation, /own contribution/);
@@ -161,7 +166,7 @@ test('delivery coaching is optional and transcript corrections invalidate prior 
     const learnerEvidence = (await f.call('GET', '/api/learner-evidence')).json();
     assert.equal(learnerEvidence.state.competencies[0]?.mastery, 'not-established', 'A transcript correction also invalidates durable learner support.');
     assert.ok(learnerEvidence.backup.observations.some((item: any) => item.supersedesObservationIds?.length), 'The correction retains immutable provenance while superseding the old observation.');
-    const revised = await f.call('POST', '/api/practice/delivery', { interviewId: 'saved-interview' });
+    const revised = await deliveryRequest(f, 'saved-interview');
     assert.equal(revised.json().suggestions[0].quote, 'I isolated the failing dependency.');
     const state = (await f.call('GET', '/api/practice')).json();
     assert.equal(state.corrections.length, 1);
@@ -201,7 +206,7 @@ test('delivery cues stay local to each turn, detect first-person case-insensitiv
       {...saved.turns[0]!,id:'lowercase-first-person',answer:'We deployed the fix and i owned the rollback decision.'},
     ];
     f.store.put(f.owner,'interviews',saved.id,saved);
-    const response=await f.call('POST','/api/practice/delivery',{interviewId:saved.id});
+    const response=await deliveryRequest(f, saved.id);
     assert.equal(response.statusCode,200,response.body);
     const suggestions=response.json().suggestions;
     assert.ok(suggestions.some((item:{turnId:string;observation:string})=>item.turnId==='ordinary-answer'&&/review whether the listener/.test(item.observation)), 'A previous turn cue must not suppress this turn’s neutral structure prompt.');
@@ -407,7 +412,7 @@ test('encrypted backup retains practice provenance and requires fresh outcome co
       await source.call('PUT', '/api/practice/consent', { enabled: true }),
       await source.call('POST', '/api/practice/outcomes', outcome),
       await source.call('PUT', '/api/practice/corrections', { interviewId: 'saved-interview', turnId: 'saved-turn', text: 'I isolated the failing dependency.' }),
-      await source.call('POST', '/api/practice/delivery', { interviewId: 'saved-interview' }),
+      await deliveryRequest(source, 'saved-interview'),
     ]) assert.equal(response.statusCode, 200, response.body);
     const passphrase = 'practice backup recovery phrase';
     const exported = await source.call('POST', '/api/export', { passphrase });
@@ -466,4 +471,37 @@ test('practice response exposes current browser versions without adding them to 
     assert.equal(practiceStateSchema.safeParse(encryptedState).success,true);
     assert.equal(practiceStateSchema.safeParse(state).success,false);
   } finally {await f.close();}
+});
+
+test('delivery requires explicit adequate recognition and consent for the exact current source', async () => {
+  const f = await fixture();
+  try {
+    const saved = interview();
+    f.store.put(f.owner, 'interviews', saved.id, saved);
+    const before = f.store.get(f.owner, 'interviews', saved.id);
+    const review = await f.call('GET', `/api/practice/delivery/${saved.id}/source`);
+    assert.equal(review.statusCode, 200, review.body);
+    assert.deepEqual(review.json().sources, [{turnId:'saved-turn', text:'We restored the service.'}]);
+    assert.deepEqual(f.store.list(f.owner, 'delivery'), [], 'Review alone generates nothing.');
+    const valid = {interviewId:saved.id, sourceHash:review.json().sourceHash, recognitionQuality:'adequate', consent:true};
+    for (const payload of [
+      {interviewId:saved.id}, {...valid, recognitionQuality:undefined}, {...valid, recognitionQuality:'uncertain'},
+      {...valid, consent:false}, {...valid, consent:undefined}, {...valid, sourceHash:undefined},
+    ]) assert.equal((await f.call('POST','/api/practice/delivery',payload)).statusCode,400);
+    assert.equal((await f.call('POST','/api/practice/delivery',{...valid,sourceHash:'0'.repeat(64)})).statusCode,409);
+    assert.deepEqual(f.store.list(f.owner, 'delivery'), []);
+    const accepted = await f.call('POST','/api/practice/delivery',valid);
+    assert.equal(accepted.statusCode,200,accepted.body);
+    assert.equal(accepted.json().metrics.sourceHash,valid.sourceHash);
+    assert.equal(accepted.json().metrics.enabled,true);
+    assert.deepEqual(f.store.get(f.owner,'interviews',saved.id),before,'Coaching cannot change assessment scores.');
+    assert.deepEqual(f.store.list(f.owner,'learner-observations'),[],'Coaching cannot establish mastery.');
+    await f.call('PUT','/api/practice/corrections',{interviewId:saved.id,turnId:'saved-turn',text:'I owned the recovery.'});
+    assert.deepEqual(f.store.list(f.owner,'delivery'),[],'Corrections invalidate saved coaching.');
+    assert.equal((await f.call('POST','/api/practice/delivery',valid)).statusCode,409);
+    const updated=(await f.call('GET',`/api/practice/delivery/${saved.id}/source`)).json();
+    assert.notEqual(updated.sourceHash,valid.sourceHash);
+    assert.equal(updated.sources[0].text,'I owned the recovery.');
+    assert.equal((await deliveryRequest(f,saved.id)).statusCode,200);
+  } finally { await f.close(); }
 });

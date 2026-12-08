@@ -145,13 +145,14 @@ test('F07 delivery metrics are ephemeral transcript observations; correction cha
   await f.save({language:'en'});const started=await f.start();assert.equal(started.statusCode,200,started.body);const session=started.json();
   session.status='completed';session.turns[0].answer='Um maybe I persisted the retry key.';session.turns[0].assessment={status:'assessed',score:71,confidence:'high',strengths:['Owned boundary'],improvements:[],evidence:[{quote:'I persisted the retry key',observation:'Owned boundary'}],nextExercise:'Check a failure',rubricVersion:'interview-v1'};
   f.store.put(f.owner,'interviews',session.id,session);const original=structuredClone(session);
-  assert.equal((await other.send('POST','/api/practice/delivery',{interviewId:session.id})).statusCode,404);
-  const first=await f.send('POST','/api/practice/delivery',{interviewId:session.id});assert.equal(first.statusCode,200,first.body);const review=first.json();assert.match(review.metrics.sourceHash,/^[a-f0-9]{64}$/);assert.equal(review.metrics.transcriptStructure.fillers.value,1);
+  assert.equal((await other.get(`/api/practice/delivery/${session.id}/source`)).statusCode,404);
+  const requestDelivery=async()=>{const source=(await f.get(`/api/practice/delivery/${session.id}/source`)).json();return f.send('POST','/api/practice/delivery',{interviewId:session.id,sourceHash:source.sourceHash,recognitionQuality:'adequate',consent:true});};
+  const first=await requestDelivery();assert.equal(first.statusCode,200,first.body);const review=first.json();assert.match(review.metrics.sourceHash,/^[a-f0-9]{64}$/);assert.equal(review.metrics.transcriptStructure.fillers.value,1);
   assert.equal(review.metrics.timingCoverage.status,'unavailable');assert.deepEqual(review.metrics.sourceSegmentIds,[]);
   for(const metric of Object.values(review.metrics.acoustic) as any[])assert.equal(metric.value,null);
   assert.equal(f.store.get<any>(f.owner,'delivery',review.id).metrics,undefined);assert.deepEqual(f.store.get(f.owner,'interviews',session.id),original);
   const corrected=await f.send('PUT','/api/practice/corrections',{interviewId:session.id,turnId:session.turns[0].id,text:'I persisted a unique retry key before applying the effect.'});assert.equal(corrected.statusCode,200,corrected.body);
-  const revised=(await f.send('POST','/api/practice/delivery',{interviewId:session.id})).json();assert.notEqual(revised.metrics.sourceHash,review.metrics.sourceHash);assert.equal(revised.metrics.transcriptStructure.fillers.value,0);
+  const revised=(await requestDelivery()).json();assert.notEqual(revised.metrics.sourceHash,review.metrics.sourceHash);assert.equal(revised.metrics.transcriptStructure.fillers.value,0);
   const storedBefore=structuredClone(f.store.get(f.owner,'interviews',session.id));
   for(const id of [review.id,revised.id])assert.equal((await f.send('DELETE',`/api/practice/delivery/${id}`,{})).statusCode,200);
   assert.equal((await f.get('/api/practice')).json().delivery.length,0);assert.deepEqual(f.store.get(f.owner,'interviews',session.id),storedBefore);assert.equal(f.store.get<any>(f.owner,'interviews',session.id).turns[0].assessment.score,71);

@@ -1533,7 +1533,14 @@
 <details class="delivery-details" *ngIf="session?.source === 'server'"><summary>Optional delivery coaching</summary>
 
 <p>Review observable transcript structure separately from technical knowledge. No emotion, personality, accent or camera score is inferred.</p>
-<button class="button secondary" (click)="requestDelivery(session)" [disabled]="practiceBusy">Review answer structure</button>
+<button class="button secondary" type="button" (click)="prepareDeliveryReview(session)" [disabled]="practiceBusy">Review transcript for structure coaching</button>
+<section *ngIf="deliverySourceReview?.interviewId === session.id" aria-label="Transcript quality review">
+<p>Check the saved wording before enabling structure coaching. If words are missing or wrong, correct the transcript first. Leave coaching off when the wording is uncertain.</p>
+<blockquote *ngFor="let source of deliverySourceReview?.sources"><p>{{ source.text }}</p></blockquote>
+<label><input type="checkbox" [(ngModel)]="deliveryTranscriptConfirmed" [disabled]="practiceBusy"> This transcript accurately represents my answers.</label>
+<button class="button secondary" type="button" (click)="requestDelivery(session)" [disabled]="practiceBusy || !deliveryTranscriptConfirmed">Review answer structure</button>
+<button class="text-link" type="button" (click)="cancelDeliveryReview()" [disabled]="practiceBusy">Leave delivery coaching off</button>
+</section>
 <ng-container *ngIf="deliveryReview?.interviewId === session.id">
 <p>{{ deliveryReview.note }}</p><section *ngIf="deliveryReview.metrics as metrics" aria-label="Delivery observation definitions"><p>{{ metrics.version }} · Source {{ metrics.sourceHash.slice(0,12) }} · Timing coverage: {{ metrics.timingCoverage.status }}</p><p>Transcript words: {{ metrics.transcriptStructure.wordCount.value ?? 'Unavailable' }}. Filler tokens: {{ metrics.transcriptStructure.fillers.value ?? 'Unavailable' }}. Uncertainty tokens: {{ metrics.transcriptStructure.hedges.value ?? 'Unavailable' }}. These are transcript observations, not deficits.</p><details><summary>Definitions and unavailable measurements</summary><p>{{ metrics.transcriptStructure.definitions.words }}</p><p>{{ metrics.transcriptStructure.definitions.fillers }}</p><p>{{ metrics.transcriptStructure.definitions.hedges }}</p><p>Speaking rate: {{ metrics.acoustic.voicedRate.unavailableReason }}</p><p>Pauses: {{ metrics.acoustic.pause.unavailableReason }}</p><p>Overlap: {{ metrics.acoustic.overlap.unavailableReason }}</p><p>{{ metrics.note }}</p></details><button type="button" class="button secondary" (click)="contestDelivery()">Contest these observations</button><button type="button" class="text-link" (click)="disableDelivery()">Hide delivery observations</button></section>
 <blockquote *ngFor="let item of deliveryReview.suggestions">
@@ -1543,8 +1550,8 @@
 <strong>Try:</strong> {{ item.drill }}</p>
 </blockquote>
 </ng-container>
-<p class="error-text" role="alert" *ngIf="practiceError">{{ practiceError }}</p>
 </details>
+<p class="error-text report-practice-error" role="alert" *ngIf="practiceError">{{ practiceError }}</p>
 @defer (on immediate) { <app-round-report-visuals [session]="session" [selectedTurnId]="selectedReportTurnId" (answerSelected)="openReportEvidence(session,$event)"></app-round-report-visuals> }
 <p *ngIf="candidateReplayRequest && sessionStage === 'closed'" role="status">Media unavailable for this saved answer. History keeps the transcript only; temporary audio was cleared when the round closed.</p>
 <p *ngIf="reportRetryError" role="alert">{{ reportRetryError }}</p><section class="retry-comparisons" aria-label="Saved answer revisions"><h3 *ngIf="reportComparisons(session).length">Original → coached retry</h3><article *ngFor="let comparison of reportComparisons(session)"><p>Revised {{ comparison.at | date:'medium' }} · Help: {{ comparison.assistance }} · Exposure: {{ comparison.exposure }}</p><h4>Original evidence</h4><blockquote>{{ comparison.originalQuote }}</blockquote><p>{{ comparison.originalOutcome }}</p><h4>Revised candidate evidence</h4><blockquote>{{ comparison.revisedQuote }}</blockquote><p>{{ comparison.revisedOutcome }}</p><p>{{ comparison.reason }} A coached retry does not establish independent mastery.</p><button *ngIf="comparison.turnId" type="button" class="text-link" (click)="openReportEvidence(session,comparison.turnId)">Open original answer</button></article></section>

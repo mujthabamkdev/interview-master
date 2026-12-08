@@ -12,31 +12,54 @@ function member(path:string, name:string) {
   return (method as ts.MethodDeclaration).body!.getText(source);
 }
 const correction = new Function(ts.transpile(`async function correction(session:any,turn:any) ${member('src/app/app.component.ts','correctTranscript')}`, {target:ts.ScriptTarget.ES2022}) + '; return correction;')();
-function fixture(failure:'save'|'refresh') {
-  return {
-    transcriptCorrection:{turn:'Corrected wording'}, practiceBusy:false, recapBusyId:'', debriefVoiceSessionId:'', practiceError:'',
-    deliveryReview:{id:'old-source'}, learnerEvidence:{id:'old-evidence'}, recapError:'old-error',
-    async request(){if(failure==='save')throw new Error('Save failed');return {};},
-    async refreshLearningAfterCheck(){throw new Error('Refresh failed');},
-    errorText(error:Error){return error.message;},
+const updateReportSession = new Function(`return function(updated) ${member('src/app/app.component.ts','updateReportSession')}`)();
+function fixture(failure:'save'|'refresh'|'report'|'none'='refresh') {
+  const assessed={status:'assessed',score:80,evidence:[{quote:'Original wording'}],strengths:['Old strength'],improvements:['Old gap'],nextExercise:'Old task',rubricVersion:'v1'};
+  const session={id:'interview',assessment:assessed,recap:{quote:'Original wording',gap:'Old recap'},turns:[{id:'turn',question:'Question',answer:'Original wording',assessment:assessed},{id:'other',question:'Other question',answer:'Unaffected answer',assessment:assessed}],transcript:[{role:'candidate',content:'Original wording'}],postCallReview:{status:'complete',groups:[{assessment:assessed}]}};
+  const unrelated={id:'unrelated',assessment:assessed};
+  const calls:string[]=[];
+  const state:any={
+    accessToken:'owner-a',transcriptCorrection:{turn:'Corrected wording'},practiceBusy:false,recapBusyId:'',debriefVoiceSessionId:'',practiceError:'',
+    deliveryReview:{id:'old-source'},learnerEvidence:{id:'old-evidence'},recapError:'old-error',learningPlan:{memory:{observations:['old-assessment']}},diagnosticState:{old:true},practice:{corrections:[]},
+    sessions:[session,unrelated],selectedHistory:session,lastSession:session,
+    async request(path:string){calls.push(path);if(failure==='save')throw new Error('Save failed');if(path==='/api/practice/corrections')return {id:'saved-correction',text:'Corrected wording'};if(failure==='refresh'||failure==='report'&&path.startsWith('/api/interviews/'))throw new Error('Refresh failed');return path==='/api/practice'?{corrections:[{turnId:'turn',text:'Corrected wording'}]}:{...session,recap:undefined,assessment:{status:'not_assessed'},turns:[{...session.turns[0],answer:'Corrected wording',assessment:{status:'not_assessed'}}]};},
+    async refreshLearningAfterCheck(){calls.push('learning');if(failure==='refresh')throw new Error('Refresh failed');state.learningPlan={memory:{observations:[]}};},
+    updateReportSession, mapInterview(value:any){return value;},mapTranscript(value:any){return value.turns.map((turn:any)=>({role:'candidate',content:turn.answer}));},
+    clearSourceMeasurements(){}, notify(){},errorText(error:Error){return error.message;},
   };
+  return {state,session,unrelated,calls};
 }
-test('a saved transcript correction invalidates old observations even when refresh fails', async () => {
-  const state=fixture('refresh');
-  await correction.call(state,{id:'interview'},{id:'turn'});
-  assert.equal(state.deliveryReview,undefined);
-  assert.equal(state.learnerEvidence,undefined);
-  assert.equal(state.recapError,undefined);
-  assert.equal(state.practiceError,'Refresh failed');
-  assert.equal(state.practiceBusy,false);
+test('a saved transcript correction invalidates displayed reports and memory even when every refresh fails', async () => {
+  const {state,session,unrelated,calls}=fixture();
+  await correction.call(state,session,{id:'turn'});
+  assert.equal(state.deliveryReview,undefined);assert.equal(state.learnerEvidence,undefined);assert.equal(state.learningPlan,undefined);assert.equal(state.diagnosticState,undefined);assert.equal(state.practice,undefined);assert.equal(state.recapError,undefined);
+  const updated=state.selectedHistory;
+  assert.equal(updated,state.lastSession);assert.equal(updated,state.sessions[0]);assert.equal(state.sessions[1],unrelated);
+  assert.equal(updated.recap,undefined);assert.equal(updated.assessment.status,'not_assessed');assert.equal(updated.assessment.score,undefined);
+  assert.equal(updated.turns[0].answer,'Corrected wording');assert.equal(updated.turns[0].originalAnswer,'Original wording');assert.equal(updated.turns[0].originalAssessment.score,80);assert.equal(updated.turns[0].assessment.status,'not_assessed');assert.equal(updated.turns[1],session.turns[1]);
+  assert.equal(updated.transcript[0].content,'Corrected wording');assert.equal(updated.postCallReview.status,'superseded');assert.deepEqual(updated.postCallReview.groups,[]);
+  assert.ok(calls.includes('/api/practice'));assert.ok(calls.includes('/api/interviews/interview'));assert.ok(calls.includes('learning'),'all refreshes are independently attempted');
+  assert.match(state.practiceError,/Correction saved.*Refresh failed/);assert.equal(state.practiceBusy,false);
 });
-test('a rejected transcript correction preserves existing observations', async () => {
-  const state=fixture('save');
-  await correction.call(state,{id:'interview'},{id:'turn'});
-  assert.deepEqual(state.deliveryReview,{id:'old-source'});
-  assert.deepEqual(state.learnerEvidence,{id:'old-evidence'});
-  assert.equal(state.recapError,'old-error');
-  assert.equal(state.practiceError,'Save failed');
+test('a rejected transcript correction preserves current report and observations', async () => {
+  const {state,session}=fixture('save');
+  await correction.call(state,session,{id:'turn'});
+  assert.deepEqual(state.deliveryReview,{id:'old-source'});assert.deepEqual(state.learnerEvidence,{id:'old-evidence'});assert.ok(state.learningPlan);assert.equal(state.selectedHistory,session);assert.equal(session.assessment.score,80);
+  assert.equal(state.recapError,'old-error');assert.equal(state.practiceError,'Save failed');assert.equal(state.practiceBusy,false);
+});
+test('report refresh failure preserves the invalidation while independently loading practice and learning', async () => {
+  const {state,session}=fixture('report');await correction.call(state,session,{id:'turn'});
+  assert.equal(state.selectedHistory.turns[0].answer,'Corrected wording');assert.equal(state.selectedHistory.assessment.status,'not_assessed');assert.equal(state.selectedHistory.recap,undefined);
+  assert.deepEqual(state.learningPlan.memory.observations,[]);assert.equal(state.practice.corrections[0].text,'Corrected wording');assert.match(state.practiceError,/Correction saved/);
+});
+test('successful transcript refresh restores authoritative saved report', async () => {
+  const {state,session}=fixture('none');await correction.call(state,session,{id:'turn'});
+  assert.equal(state.selectedHistory.turns[0].answer,'Corrected wording');assert.equal(state.practice.corrections[0].text,'Corrected wording');assert.equal(state.practiceError,'');assert.equal(state.practiceBusy,false);
+});
+test('a correction response cannot repopulate a different signed-in workspace', async () => {
+  const {state,session}=fixture();state.request=async()=>{state.accessToken='owner-b';state.practiceBusy=false;return {id:'saved-correction'};};
+  await correction.call(state,session,{id:'turn'});
+  assert.equal(state.selectedHistory,session);assert.equal(state.practiceError,'');assert.equal(state.practiceBusy,false);
 });
 test('holding visual describes interviewer pause without claiming microphone capture stopped', () => {
   const getter=new Function(`return function() ${member('src/app/interviewer-visual.component.ts','speechState')}`)();

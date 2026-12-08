@@ -231,14 +231,26 @@ export async function registerPracticeRoutes(app: FastifyInstance, store: VaultS
     const target=practiceTarget(request.ownerId,request.query);if(target&&story.targetReference&&!sameTarget(story.targetReference,target))throw Object.assign(new Error('This story belongs to a different target revision. Review its context before reuse.'),{statusCode:409});
     return {storyId:story.id,targetReference:story.targetReference,competencies:story.competencies,prompts:['Describe a decision you made under uncertainty.','Tell me about a trade-off you would reconsider today.','Describe a time your contribution changed a team outcome.'],followups:[`In “${story.title}”, what did you personally do and what did others own?`,...story.missing,'What would you change if the time or reliability constraint changed?'],note:'Recall the real event aloud. These are prompts, not a script or invented achievement.'};
   });
-  app.post('/api/practice/delivery',async request=>{
-    const {interviewId}=z.object({interviewId:bounded(100).min(1)}).strict().parse(request.body),interview=store.get<Interview>(request.ownerId,'interviews',interviewId);
+  const deliverySource = (owner: string, interviewId: string) => {
+    const interview=store.get<Interview>(owner,'interviews',interviewId);
     if(!interview)throw Object.assign(new Error('Interview not found.'),{statusCode:404});
     if(interview.status!=='completed')throw Object.assign(new Error('Complete the interview before requesting delivery coaching.'),{statusCode:409});
-    const result=deliveryFor(interview,store.list<z.infer<typeof correctionSchema>>(request.ownerId,'corrections').filter(item=>item.interviewId===interviewId));
-    const corrected=store.list<z.infer<typeof correctionSchema>>(request.ownerId,'corrections').filter(item=>item.interviewId===interviewId);
-    const sources=interview.turns.filter(turn=>turn.answer?.trim()).map(turn=>({turnId:turn.id,text:corrected.find(item=>item.turnId===turn.id)?.text??turn.answer!,correctionId:corrected.find(item=>item.turnId===turn.id)?.id}));
-    const metrics=buildDeliveryMetrics({consent:true,transcript:sources.map(item=>item.text).join('\n'),sourceHash:hash(sources)});
+    const corrections=store.list<z.infer<typeof correctionSchema>>(owner,'corrections').filter(item=>item.interviewId===interviewId);
+    const sources=interview.turns.filter(turn=>turn.answer?.trim()).map(turn=>({turnId:turn.id,text:corrections.find(item=>item.turnId===turn.id)?.text??turn.answer!,correctionId:corrections.find(item=>item.turnId===turn.id)?.id}));
+    if(!sources.length)throw Object.assign(new Error('No transcript answers are available to review.'),{statusCode:409});
+    return {interview,corrections,sources,sourceHash:hash(sources)};
+  };
+  app.get('/api/practice/delivery/:interviewId/source',async request=>{
+    const {interviewId}=z.object({interviewId:bounded(100).min(1)}).parse(request.params);
+    const {sources,sourceHash}=deliverySource(request.ownerId,interviewId);
+    return {interviewId,sources,sourceHash};
+  });
+  app.post('/api/practice/delivery',async request=>{
+    const input=z.object({interviewId:bounded(100).min(1),sourceHash:z.string().regex(/^[a-f0-9]{64}$/),recognitionQuality:z.literal('adequate'),consent:z.literal(true)}).strict().parse(request.body);
+    const {interview,corrections,sources,sourceHash}=deliverySource(request.ownerId,input.interviewId);
+    if(input.sourceHash!==sourceHash)throw Object.assign(new Error('The transcript changed. Review and confirm the current transcript before requesting delivery coaching.'),{statusCode:409});
+    const result=deliveryFor(interview,corrections);
+    const metrics=buildDeliveryMetrics({consent:input.consent,transcript:sources.map(item=>item.text).join('\n'),sourceHash});
     // Timing has no trusted voiced spans in saved transcripts; never infer acoustics from elapsed call time.
     store.put(request.ownerId,'delivery',result.id,result);
     return {...result,metrics};
@@ -252,6 +264,7 @@ export async function registerPracticeRoutes(app: FastifyInstance, store: VaultS
     const priorEvidence=store.list<any>(request.ownerId,'learner-observations').filter(item=>item.sourceIds.includes(input.turnId)&&!item.sourceIds.includes(correctionId));
     for(const prior of priorEvidence) appendLearnerObservation(store,request.ownerId,{idempotencyKey:`transcript-correction:${correctionId}:${prior.id}:${hash(input.text).slice(0,16)}`,assessmentGroupId:prior.assessmentGroupId,identity:prior.identity,sourceKind:'candidate-answer',sourceIds:[input.interviewId,input.turnId,correctionId],candidateResponse:input.text,candidateQuote:'',assistance:prior.assistance,uncertainty:'high',evaluation:{status:'not-assessed',reason:'Transcript correction invalidated the prior assessment; reassess the corrected answer separately.'},supersedesObservationIds:[prior.id],at:new Date().toISOString()});
     rebuildLearnerState(store,request.ownerId);
+    for(const delivery of store.list<z.infer<typeof deliverySchema>>(request.ownerId,'delivery'))if(delivery.interviewId===input.interviewId)store.delete(request.ownerId,'delivery',delivery.id);
     return store.put(request.ownerId,'corrections',correctionId,{...input,id:correctionId,updatedAt:new Date().toISOString(),invalidatesAssessment:true});
   });
   app.put('/api/practice/consent',async request=>{

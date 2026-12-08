@@ -129,7 +129,7 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
       <section *ngIf="recipientReview as review" class="saved-work">
         <h3>{{review.snapshot.title}}</h3><p>Access expires {{review.expiresAt | date:'medium'}}. Review only this selected material; comments are separate from technical assessment and mastery.</p>
         <div *ngFor="let item of review.snapshot.items" class="evidence-row"><strong>{{item.question}}</strong><blockquote>{{item.answer}}</blockquote></div>
-        <pre *ngIf="review.snapshot.artifact as artifact">{{artifact.content}}</pre>
+        <section *ngIf="review.snapshot.artifact as artifact" aria-label="Shared revision"><p>{{artifact.kind}} · Revision {{artifact.revision}} · Content hash: {{artifact.contentHash}}</p><pre>{{artifact.content}}</pre></section>
         <label>Reviewer display name <input [(ngModel)]="reviewDisplayName" maxlength="120"></label>
         <label>Review dimension <select [(ngModel)]="reviewDimension"><option value="correctness">Correctness</option><option value="reasoning">Reasoning</option><option value="communication">Communication</option><option value="tradeoffs">Tradeoffs</option></select></label>
         <label>Rubric comment <textarea [(ngModel)]="reviewComment" maxlength="4000" rows="3"></textarea></label>
@@ -207,15 +207,26 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
   </ng-container>
 
   <section *ngIf="area === 'report'" class="tool-section">
-    <p>Create a private packet from one answer, then grant reviewer access. Nothing is public. Revoking clears packet content, but cannot recall manually shared copies.</p>
-    <p *ngIf="interviewId" class="source-note">Showing packets for {{sourceTitle(interviewId)}}.</p>
+    <p>Create a private packet from one answer or saved work sample revision, then grant reviewer access. Nothing is public. Revoking clears packet content, but cannot recall manually shared copies.</p>
+    <p *ngIf="interviewId" class="source-note">Showing answer packets for {{sourceTitle(interviewId)}} and saved work sample packets from your workspace.</p>
+    <label>Material to share <select aria-label="Material to share" [(ngModel)]="packetKind" (ngModelChange)="resetPacketSelection()"><option value="report">Interview answer</option><option value="artifact">Saved work sample revision</option></select></label>
+    <ng-container *ngIf="packetKind === 'report'">
     <label>Report <select aria-label="Report" [(ngModel)]="packetSource" (ngModelChange)="resetPacketAnswer()"><option value="">Choose a completed report</option><option *ngFor="let session of reportSessions" [value]="session.id">{{session.title}} — {{session.date}}</option></select></label>
     <label>Answer to include <select aria-label="Answer to include" [(ngModel)]="packetTurn" (ngModelChange)="packetConsent = false; packetExcerpt = ''" [disabled]="!packetSource"><option value="">Choose one answer</option><option *ngFor="let source of packetAnswers" [value]="source.id">{{source.question}}</option></select></label>
     <div *ngIf="selectedPacketAnswer as source" class="evidence-row"><h3>Answer preview</h3><p>{{source.question}}</p><blockquote>{{source.answer}}</blockquote><p class="source-note">The packet saves the reviewed transcript when a report correction exists.</p></div>
     <label>Share only this exact excerpt (optional)<textarea [(ngModel)]="packetExcerpt" (ngModelChange)="packetConsent = false" maxlength="18000" rows="3"></textarea></label>
     <p class="source-note">Leave blank to include the full selected answer. An excerpt must appear exactly in the reviewed answer above.</p>
+    </ng-container>
+    <ng-container *ngIf="packetKind === 'artifact'">
+      <label>Saved revision to include <select aria-label="Saved revision to include" [(ngModel)]="packetArtifactId" (ngModelChange)="packetConsent=false"><option value="">Choose an exact saved revision</option><option *ngFor="let artifact of packetArtifacts" [value]="artifact.id">{{artifact.taskId}} · {{artifact.kind}} · Revision {{artifact.revision}} · {{artifact.contentHash.slice(0,12)}}</option></select></label>
+      <p *ngIf="!packetArtifacts.length" class="source-note">Save a work sample revision in your workbench, then refresh to select it here.</p>
+      <section *ngIf="selectedPacketArtifact as artifact" class="evidence-row" aria-label="Selected revision preview">
+        <h3>Saved revision preview</h3><p>{{artifact.kind}} · Revision {{artifact.revision}}</p><p>Content hash: {{artifact.contentHash}}</p><pre>{{packetArtifactContent(artifact)}}</pre>
+        <p>Shares this saved content, kind, revision and content hash. Test results, checks, task details, other revisions, profile and recordings are excluded. Later edits do not change this packet.</p>
+      </section>
+    </ng-container>
     <label class="consent"><input type="checkbox" [(ngModel)]="packetConsent"> I consent to creating this selected local packet.</label>
-    <button type="button" [disabled]="busy || !packetConsent || !selectedPacketAnswer" (click)="savePacket()">Create selected packet</button>
+    <button type="button" [disabled]="busy || !packetConsent || !selectedPacketMaterial" (click)="savePacket()">Create selected packet</button>
     <p *ngIf="!reportPackets.length" class="source-note">No packets yet. Creating one does not send it.</p>
     <article *ngFor="let packet of reportPackets" class="saved-work">
       <h3>Review packet — {{packet.status}}</h3><p class="source-note">Created {{packet.createdAt | date:'medium'}} · {{packet.kind === 'report' ? sourceTitle(packet.sourceId) : 'Selected work sample revision'}}</p>
@@ -323,6 +334,7 @@ export class ExpansionComponent implements OnInit, OnChanges {
   panelTitle = 'My panel rehearsal'; panelSession = ''; fatigue = 0; timeManagement = '';
   communicationSource = ''; correctedTranscript = ''; vocabulary = ''; clarity = 'unsure';
   deliverySelected=false;recognitionAdequate=false;deliveryKind='organization';deliveryQuote='';deliveryNote='';packetExcerpt='';
+  packetKind: 'report'|'artifact' = 'report'; packetArtifactId = ''; packetArtifacts: any[] = [];
   packetSource = ''; packetTurn = ''; packetConsent = false; reviewer = ''; disclosure = ''; dimension = 'reasoning'; comment = '';
   unexpectedTopics = ''; difficultMoments = ''; goals = ''; reflectionConsent = false; editingReflection = '';
 
@@ -333,7 +345,10 @@ export class ExpansionComponent implements OnInit, OnChanges {
   get reportSessions() { return this.sessions.filter(session => !this.interviewId || session.id === this.interviewId); }
   get packetAnswers() { return (this.reportSessions.find(item => item.id === this.packetSource)?.turns || []).filter((turn: any) => turn.answer); }
   get selectedPacketAnswer() { return this.packetAnswers.find((turn: any) => turn.id === this.packetTurn); }
-  get reportPackets() { return this.feedback.packets.filter(packet => !this.interviewId || (packet.kind === 'report' && packet.sourceId === this.interviewId)); }
+  get selectedPacketArtifact() { return this.packetArtifacts.find(artifact=>artifact.id===this.packetArtifactId); }
+  get selectedPacketMaterial() { return this.packetKind==='artifact'?this.selectedPacketArtifact:this.selectedPacketAnswer; }
+  packetArtifactContent(artifact: {content: unknown}) { return JSON.stringify(artifact.content,null,2); }
+  get reportPackets() { return this.feedback.packets.filter(packet => packet.kind==='artifact' || !this.interviewId || packet.sourceId === this.interviewId); }
   get validFatigue() { return Number.isInteger(this.fatigue) && this.fatigue >= 0 && this.fatigue <= 10; }
   get assessedSessionCount() { return this.sessions.filter(hasInterviewFeedback).length; }
   get completedPanelCount() { return this.panels.filter(panel => panel.status === 'completed').length; }
@@ -355,12 +370,12 @@ export class ExpansionComponent implements OnInit, OnChanges {
       const generation=++this.workspaceGeneration;
       this.busy=false;this.message='';this.panels=[];this.feedback={packets:[],reflections:[]};this.communication=undefined;this.operations=undefined;
       this.goalReview=undefined;this.reviewerCode='';this.reviewReference='';this.clearRecipientReview();this.reviewDisplayName='';this.reviewComment='';this.reviewDimension='reasoning';this.grantForms={};this.packetGrants={};this.packetTool={};
-      this.communicationSource='';this.resetCommunicationDraft();this.deliveryKind='organization';this.packetSource='';this.resetPacketAnswer();this.reviewer='';this.disclosure='';this.comment='';this.newReflection();
+      this.communicationSource='';this.resetCommunicationDraft();this.deliveryKind='organization';this.packetKind='report';this.packetArtifacts=[];this.resetPacketSelection();this.reviewer='';this.disclosure='';this.comment='';this.newReflection();
       this.panelTitle='My panel rehearsal';this.panelSession='';this.fatigue=0;this.timeManagement='';
       if(!changes['sessions'])this.sessions=[];if(!changes['learningPlan'])this.learningPlan=undefined;if(!changes['stories'])this.stories=[];
       if(this.token)void Promise.resolve().then(()=>{if(generation===this.workspaceGeneration)return this.refresh();});
     }
-    if (changes['area'] || changes['interviewId']) { this.packetSource = ''; this.resetPacketAnswer(); this.reviewer = ''; this.disclosure = ''; this.comment = ''; }
+    if (changes['area'] || changes['interviewId']) { this.resetPacketSelection(); this.reviewer = ''; this.disclosure = ''; this.comment = ''; }
   }
   isCompletedSession(id:string){return this.sessions.some(session=>session.id===id);}
   stageName(stage: string) { return ({screen: 'Screening', behavioral: 'Behavioral', technical: 'Technical', work_sample: 'Work sample'} as Record<string, string>)[stage] || stage; }
@@ -370,6 +385,7 @@ export class ExpansionComponent implements OnInit, OnChanges {
   sourceTitles(ids: string[]) { return ids.map(id => this.sourceTitle(id)).join('; '); }
   sourceQuestion(interviewId: string, turnId: string) { return this.sessions.find(item => item.id === interviewId)?.turns?.find((turn: any) => turn.id === turnId)?.question || 'Source answer is not available in this view.'; }
   resetCommunicationDraft() { this.correctedTranscript = ''; this.vocabulary = ''; this.clarity = 'unsure';this.deliverySelected=false;this.recognitionAdequate=false;this.deliveryQuote='';this.deliveryNote=''; }
+  resetPacketSelection() { this.packetSource='';this.packetArtifactId='';this.resetPacketAnswer(); }
   resetPacketAnswer() { this.packetTurn = ''; this.packetConsent = false;this.packetExcerpt=''; }
   artifactPreview(packet: FeedbackPacket) {
     const artifact = packet.snapshot?.artifact;
@@ -395,10 +411,10 @@ export class ExpansionComponent implements OnInit, OnChanges {
     if (this.busy || !this.token) return;
     this.busy = true; const token = this.token,generation=this.workspaceGeneration;
     try {
-      const results = await Promise.all(['/api/panels', '/api/feedback', '/api/communication', '/api/operations'].map(path => this.request(path)));
+      const results = await Promise.all([...['/api/panels', '/api/feedback', '/api/communication', '/api/operations'].map(path => this.request(path)),this.area==='report'?this.request('/api/practice'):Promise.resolve({artifacts:[]})]);
       if (this.token !== token||generation!==this.workspaceGeneration) return;
-      this.panels = results[0].loops; this.feedback = results[1]; this.communication = results[2]; this.operations = results[3]; this.message = 'Saved work refreshed.';
-    } catch (error) { if(generation!==this.workspaceGeneration)return false;this.message = (error as Error).message; } finally { if(generation===this.workspaceGeneration)this.busy = false; }
+      this.panels = results[0].loops; this.feedback = results[1]; this.communication = results[2]; this.operations = results[3];this.packetArtifacts=results[4].artifacts??[];this.packetConsent=false;if(!this.selectedPacketArtifact)this.packetArtifactId=''; this.message = 'Saved work refreshed.';
+    } catch (error) { if(generation!==this.workspaceGeneration)return false;this.packetArtifacts=[];this.packetArtifactId='';this.packetConsent=false;this.message = (error as Error).message; } finally { if(generation===this.workspaceGeneration)this.busy = false; }
   }
   async act(path: string, body?: unknown, method = 'POST') {
     if (this.busy) return false;
@@ -439,8 +455,10 @@ export class ExpansionComponent implements OnInit, OnChanges {
   saveCommunication() { const source = this.selectedAnswer; if(this.deliverySelected&&(!this.recognitionAdequate||!this.deliveryQuote.trim()||!this.correctedTranscript.includes(this.deliveryQuote.trim())||!this.deliveryNote.trim())){this.message='Review recognition and provide an exact transcript quote and actionable note.';return;} if (source && this.correctedTranscript.trim()) void this.act('/api/communication', {consent: true, interviewId: source.interviewId, turnId: source.id, language: 'en', correctedTranscript: this.correctedTranscript, vocabulary: this.vocabulary, clarity: this.clarity,...(this.deliverySelected?{deliveryReview:{recognitionQuality:'adequate',cues:[{kind:this.deliveryKind,quote:this.deliveryQuote.trim(),note:this.deliveryNote.trim()}]}}:{})}); }
   rateFeedback(packetId:string,commentId:string,usefulness:string|undefined,disputed:boolean|undefined){const prior=this.feedback.packets.find(packet=>packet.id===packetId)?.comments.find(comment=>comment.id===commentId)?.candidateFeedback;void this.act('/api/feedback/packets/'+packetId+'/comments/'+commentId+'/feedback',{usefulness:usefulness??prior?.usefulness??'unsure',disputed:disputed??prior?.disputed??false,...(prior?.reason?{reason:prior.reason}:{})},'PUT');}
   async savePacket() {
-    if (!this.packetConsent || !this.selectedPacketAnswer) return;
-    const saved = await this.act('/api/feedback/packets', {consent: true, kind: 'report', sourceId: this.packetSource, turnIds: [this.packetTurn],...(this.packetExcerpt.trim()?{excerpts:[{turnId:this.packetTurn,quote:this.packetExcerpt.trim()}]}:{})});
+    if (!this.packetConsent || !this.selectedPacketMaterial) return;
+    const body=this.packetKind==='artifact'?{consent:true,kind:'artifact',sourceId:this.packetArtifactId}:{consent: true, kind: 'report', sourceId: this.packetSource, turnIds: [this.packetTurn],...(this.packetExcerpt.trim()?{excerpts:[{turnId:this.packetTurn,quote:this.packetExcerpt.trim()}]}:{})};
+    this.packetConsent=false;
+    const saved = await this.act('/api/feedback/packets', body);
     if (saved) this.packetConsent = false;
   }
   async saveReflection() {

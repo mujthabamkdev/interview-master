@@ -1,5 +1,6 @@
 // Disposable remote-auth fixture: no real accounts, provider calls, or persistent vault.
 import {buildApp} from '../server/index.js';
+import {createArtifactRevision,recordArtifactCheck} from '../server/practice.js';
 import {VaultStore} from '../server/store.js';
 import type {Interview,Profile} from '../shared/types.js';
 const store=new VaultStore(':memory:',Buffer.alloc(32,67));
@@ -13,4 +14,5 @@ const secret=store.get<string>('_system','auth','remoteOwnerKey')!;
 const {createHmac}=await import('node:crypto');const owner=createHmac('sha256',Buffer.from(secret,'base64')).update('candidate').digest('hex');
 const profile=store.get<Profile>(owner,'profile','main')!;
 const at=new Date().toISOString();store.put<Interview>(owner,'interviews','fixture-report',{id:'fixture-report',provider:'codex',round:'technical',mode:'learn',durationMinutes:5,createdAt:at,updatedAt:at,status:'completed',elapsedSeconds:60,profileSnapshot:profile,integrity:[],turns:[{id:'selected-answer',question:'Selected retry question',answer:'Selected text <img src=x onerror="window.reviewerInjected=true"> stays literal.',at},{id:'private-answer',question:'PRIVATE OTHER QUESTION',answer:'PRIVATE OTHER ANSWER',at}]});
+for(const code of ['SELECTED ARTIFACT <img src=x onerror=window.reviewerInjected=true>','PRIVATE NEWER REVISION']){const artifact=createArtifactRevision(store,owner,{taskId:'signals',kind:'code',content:{code}});recordArtifactCheck(store,owner,artifact.id,{testVersion:'angular-rxjs-v1:sha256:'+'a'.repeat(64),environment:'restricted-container',results:[{name:'PRIVATE CHECK DETAILS',passed:true}]});}
 await app.listen({host:'127.0.0.1',port:4577});console.log('P2_REVIEWER_READY');process.on('SIGTERM',()=>void app.close().then(()=>{store.close();process.exit();}));

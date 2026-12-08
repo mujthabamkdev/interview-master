@@ -12,7 +12,7 @@ const unassessed = (reason: string): Assessment => ({ status: 'not_assessed', st
 let questionSequence = 0;
 let failedOnce = false;
 const app = await buildApp({
-  store, env: { NODE_ENV: 'test' },
+  store, env: { NODE_ENV: 'test', INTERVIEW_ANTIGRAVITY_MODEL: 'gemini-4-hydrogen' },
   providerStatuses: async () => statuses,
   providerCheck: async id => statuses.find(status => status.id === id)!,
   generate: async input => {
