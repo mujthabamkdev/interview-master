@@ -290,3 +290,6 @@
 .app-shell .learning-page .target-workspace > label { display: grid; gap: 8px; max-width: 640px; margin-block: 20px 12px; }
 .app-shell .learning-page .target-workspace > .button { margin: 0 8px 8px 0; }
 .app-shell .learning-page :is(.role-pack-library, .story-bank) > h2 { margin-bottom: 12px; }
+@media (max-width: 380px) and (max-height: 700px) {
+  .session-workspace.in-live-round .live-heading { padding-block: 10px; }
+}

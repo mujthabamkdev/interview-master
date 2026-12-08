@@ -114,7 +114,16 @@ try {
  // Feature destinations remain visible and support direct URLs, reload and browser history.
  await page.locator('.sidebar nav').getByRole('button',{name:'Interviews',exact:true}).click();
  const interviewNav=page.getByRole('navigation',{name:'Interview sections'});
- const assertInterviewNavRow=async()=>{const boxes=await Promise.all(['Sessions','Practice rounds','Panel interviews'].map(name=>interviewNav.getByRole('button',{name,exact:true}).boundingBox()));assert.ok(boxes.every(box=>box&&Math.abs(box.y-boxes[0].y)<=1),'Interview destinations share one horizontal row at the current width');};
+ const assertInterviewNavRow=async()=>{
+  const boxes=await Promise.all(['Sessions','Practice rounds','Panel interviews'].map(name=>interviewNav.getByRole('button',{name,exact:true}).boundingBox()));
+  const width=page.viewportSize().width;
+  for(const box of boxes)assert.ok(box&&box.width>0&&box.height>=44&&box.x>=0&&box.x+box.width<=width+1,'Interview destinations remain visible, viewport-contained and at least 44px high');
+  for(let index=1;index<boxes.length;index++){
+   const previous=boxes[index-1],current=boxes[index];
+   assert.ok(current.y>=previous.y-1&&(current.y>=previous.y+previous.height-1||current.x>=previous.x+previous.width-1),'Interview destinations keep reading order without overlapping');
+  }
+  if(width>=768)assert.ok(boxes.every(box=>Math.abs(box.y-boxes[0].y)<=1),'Desktop interview destinations share one horizontal row');
+ };
  await assertInterviewNavRow();
  assert.equal(await interviewNav.getByRole('button',{name:'Sessions',exact:true}).getAttribute('aria-current'),'page');
  await page.getByRole('heading',{name:'Previous sessions',exact:true}).waitFor();
@@ -192,6 +201,7 @@ try {
  assert.equal(await page.evaluate(()=>Object.keys(sessionStorage).some(key=>key.startsWith('sb-ui-fixture-auth-token'))),false,'Sign-out clears provider session and verifier keys even when its bundle fails');assert.equal(await page.evaluate(()=>sessionStorage.getItem('unrelated-fixture-preference')),'keep','Other storage is untouched');assert.equal(await token(),null);
  assert.equal(await page.evaluate(()=>window.__mediaRequests),0,'No hardware request was made');assert.deepEqual(external,[],'No external requests');assert.deepEqual(errors,[],'No runtime errors');
  await writeFile('output/simple-experience/existing-ux/verification.json',JSON.stringify({passed:true,viewports:[1440,390,320],timezone:'Asia/Kuala_Lumpur',observations,runtimeErrors:errors,externalRequests:external,scope:'Local synthetic browser evidence; not candidate usability, screen-reader or physical-device conformance.'},null,2));
- console.log('UI/UX browser passed: staged profile, dropdown/calendar keyboard, settings draft recovery, tabs/history/deep links, provider repair and voice-first options, typed fallback, mobile dock, pause/resume/reload, evidence-to-redo-to-report, Progress and privacy.');if(contrastIssues.length)console.log('LOW CONTRAST TEXT',JSON.stringify(contrastIssues,null,2));
+ assert.deepEqual(contrastIssues,[],'Visible text meets the audited size-dependent contrast threshold');
+ console.log('UI/UX browser passed: staged profile, dropdown/calendar keyboard, settings draft recovery, tabs/history/deep links, provider repair and voice-first options, typed fallback, mobile dock, pause/resume/reload, evidence-to-redo-to-report, Progress, privacy and visible-text contrast.');
 } catch(error){console.error(error);console.error('Fixture:',logs.slice(-1800));if(page){console.error((await page.locator('body').innerText().catch(()=>'' )).slice(-6000));await page.screenshot({path:'output/simple-experience/existing-ux/failure.png',fullPage:true}).catch(()=>{});}process.exitCode=1;}
 finally{await browser?.close();server.kill('SIGTERM');await Promise.race([once(server,'exit'),new Promise(resolve=>setTimeout(resolve,2000))]);}
