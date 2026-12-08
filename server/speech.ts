@@ -1,6 +1,6 @@
-import { practiceLanguagePreflight } from '../shared/practice-language.js';
 import { DeepgramVoice, DeepgramVoiceError } from './deepgram-voice.js';
 import type { VaultStore } from './store.js';
+import { practiceLanguagePreflight } from '../shared/practice-language.js';
 import type { FastifyInstance } from 'fastify';
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';

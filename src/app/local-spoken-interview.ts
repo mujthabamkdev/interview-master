@@ -14,6 +14,8 @@ export interface SpokenSnapshot {
   wordLength: number;
   turnId: string;
   sequence: number;
+  /** Actual candidate microphone RMS in [0, 1]. */
+  audioLevel?: number;
   firstAudioMs?: number;
   cancelDispatchMs?: number;
   /** Actual local Audio playback RMS in [0, 1]; browser synthesis remains zero. */
@@ -50,7 +52,30 @@ interface Capture {
   ended: Promise<void>;
   resolve(): void;
 }
-export const initialSpokenSnapshot = (): SpokenSnapshot => ({ active: false, phase: 'off', detail: '', caption: '', speaker: 'interviewer', wordStart: 0, wordLength: 0, turnId: '', sequence: 0, interviewerLevel: 0 });
+export const initialSpokenSnapshot = (): SpokenSnapshot => ({ active: false, phase: 'off', detail: '', caption: '', speaker: 'interviewer', wordStart: 0, wordLength: 0, turnId: '', sequence: 0, audioLevel: 0, interviewerLevel: 0 });
+
+export interface SpokenVoiceOption { name: string; lang: string; }
+
+/** Read markdown prose without speaking its formatting or link destinations. */
+export function formatSpeechForPlayback(text: string): string {
+  return text.replace(/```[\s\S]*?```/g, ' a code snippet ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/https?:\/\/\S+/g, '')
+    .replace(/`([^`]+)`/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/(\*\*|__|\*|_)(.*?)\1/g, '$2').replace(/\s+/g, ' ').trim();
+}
+
+/** Uses the same natural-only eligibility as the current device voice selector. */
+export function listLocalEnglishVoices(): SpokenVoiceOption[] {
+  if (typeof window === 'undefined' || !window.speechSynthesis) return [];
+  const seen = new Set<string>();
+  return window.speechSynthesis.getVoices().filter(voice => {
+    const name = voice.name?.trim();
+    const key = `${voice.lang}:${name}`;
+    if (!name || !voice.localService || !/^en(?:[-_]|$)/i.test(voice.lang) || seen.has(key)) return false;
+    if (/compact|basic|robot|espeak|eloquence|novelty|whisper|trinoids|zarvox|bubbles|bells|bad news|good news|boing|hysterical|wobble|bahh|cellos|jester|organ/i.test(name)) return false;
+    seen.add(key); return true;
+  }).sort((a, b) => a.name.localeCompare(b.name) || a.lang.localeCompare(b.lang)).map(({ name, lang }) => ({ name, lang }));
+}
 
 /** Keep long tutor replies within the synthesis limit without changing the selected voice. */
 export function splitSpeechText(text: string): string[] {
@@ -258,7 +283,7 @@ export class LocalSpokenInterview {
 
   #current(generation: number): boolean { return generation === this.#generation && this.#state.active; }
   #set(patch: Partial<SpokenSnapshot>): void {
-    this.#state = { ...this.#state, ...patch, ...(patch.phase && patch.phase !== 'speaking' ? { interviewerLevel: 0 } : {}), sequence: this.#state.sequence + 1 };
+    this.#state = { ...this.#state, ...patch, ...(patch.phase && patch.phase !== 'speaking' ? { interviewerLevel: 0 } : {}), ...(patch.phase && patch.phase !== 'listening' ? { audioLevel: 0 } : {}), sequence: this.#state.sequence + 1 };
     this.callbacks.change({ ...this.#state });
   }
   #message(error: unknown, fallback: string): string { return error instanceof Error && error.message ? error.message : fallback; }
@@ -326,6 +351,8 @@ export class LocalSpokenInterview {
     try{this.#analyser.getFloatTimeDomainData(this.#samples);}catch{this.#fail('Microphone analysis stopped. Reconnect your device and resume.');return;}
     const rms = Math.sqrt(this.#samples.reduce((sum, sample) => sum + sample * sample, 0) / this.#samples.length);
     const threshold = Math.max(.015, this.#noiseFloor * 3.2);
+    const audioLevel = rms >= threshold ? Math.min(1, Number(((rms - threshold) / .14).toFixed(2))) : 0;
+    if ((audioLevel === 0 && this.#state.audioLevel !== 0) || Math.abs(audioLevel - (this.#state.audioLevel ?? 0)) >= .08) this.#set({ audioLevel });
     if (rms >= threshold) { capture.firstVoiceAt ??= now; capture.voicedMs += delta; capture.segmentVoicedMs += delta; capture.lastVoiceAt = now; }
     else this.#noiseFloor = Math.max(.002, Math.min(.012, this.#noiseFloor * .98 + rms * .02));
     if (capture.voicedMs >= 250 && now - capture.lastVoiceAt >= this.#silenceMs) {
@@ -496,6 +523,11 @@ export class LocalSpokenInterview {
         return;
       }
       this.#failedClips.shift();
+      if (clips.length === 1 && !hold && !this.#hold && /^(?:(?:could|can|would)\s+you\s+(?:please\s+)?)?(?:repeat(?:\s+(?:the|that))?(?:\s+question)?|say\s+that\s+again)(?:\s+please)?[.!?\s]*$/i.test(text)) {
+        if (this.#operation === operation) this.#operation = undefined;
+        await this.repeatQuestion();
+        return;
+      }
       if (/^(?:(?:please[, ]+)?(?:let me think|give me (?:a|one) (?:moment|minute)|i need (?:a|some) (?:moment|time)(?: to think)?|thinking time))[.!?\s]*$/i.test(text)) {
         hold = true;
         this.#failedHold = true;
@@ -579,9 +611,9 @@ export class LocalSpokenInterview {
   #likelyClauseContinuation(text: string): boolean {
     const value = text.trim();
     if (!value) return false;
-    if (/[,;:…]$/u.test(value)) return true;
+    if (/[,;:…—-]$/u.test(value)) return true;
     const withoutSentencePunctuation = value.replace(/[.!?]+$/u, '').trim();
-    return /\b(?:and|but|because|if|when|while|unless|although|which|that|who|whose|where)$/iu.test(withoutSentencePunctuation);
+    return /\b(?:and|but|because|if|when|while|unless|although|which|that|who|whose|where|so|or|to|for|with|as|um|uh)$/iu.test(withoutSentencePunctuation);
   }
 
   async #submit(generation: number): Promise<void> {
@@ -613,8 +645,9 @@ export class LocalSpokenInterview {
     this.#activity?.clear();
     this.#cancelPlayback();
     this.#questionPending = true;
-    this.#set({ phase: 'preparing', caption: text, speaker: 'interviewer', wordStart: 0, wordLength: 0, detail: 'Preparing the interviewer’s voice.' });
-    void this.#playQuestion(text, generation, this.#playback);
+    const spokenText = formatSpeechForPlayback(text) || text;
+    this.#set({ phase: 'preparing', caption: spokenText, speaker: 'interviewer', wordStart: 0, wordLength: 0, detail: 'Preparing the interviewer’s voice.' });
+    void this.#playQuestion(spokenText, generation, this.#playback);
   }
 
   async #playQuestion(text: string, generation: number, playback: number): Promise<void> {

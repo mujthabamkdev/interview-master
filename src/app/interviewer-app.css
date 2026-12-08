@@ -151,6 +151,8 @@
 .home-interview-launch > .text-link { min-height: 44px; }
 .introduction-text-fallback > h2 { font-size: 18px; font-weight: 500; }
 
+.home-voice-coach{width:100%;max-width:660px;text-align:left;margin:20px auto 0}.home-voice-coach>summary{cursor:pointer;font-weight:600}.home-voice-coach .answer-actions{flex-wrap:wrap}.home-voice-coach textarea{width:100%;min-width:0}.home-voice-coach label{display:block;margin-top:12px}.home-voice-coach .transcript-turn{overflow-wrap:anywhere}
+
 /* Interview workspace refinement. Keep the question and next action prominent. */
 .app-shell .page.interviewer-home { max-width: 1320px; margin-inline: auto; padding: 44px clamp(22px, 4vw, 56px) 56px; }
 .app-shell .interviewer-home .interviewer-welcome { display: block; width: 100%; max-width: none; margin: 0 0 32px; text-align: left; }

@@ -4,12 +4,13 @@ select.im-select {
   min-width: 0; min-height: 46px; border: 1px solid var(--border, #d6e0d5);
   border-radius: 10px; background-color: var(--surface, #fff); color: var(--ink, #25382f);
   padding: 11px 44px 11px 14px; font: inherit; text-overflow: ellipsis;
-  appearance: none; cursor: pointer;
+  -webkit-appearance: none !important; appearance: none !important; cursor: pointer;
   /* Page-level background/padding shorthands must not erase or crowd the arrow. */
   padding-inline-end: 44px !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%234f6256' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") !important;
   background-repeat: no-repeat !important; background-position: right 12px center !important; background-size: 20px !important;
 }
+select.im-select::picker-icon { display: none; }
 select.im-select:dir(rtl) { background-position: left 12px center !important; }
 select.im-select:disabled { cursor: not-allowed; opacity: .6; }
 select.im-select[aria-expanded="true"] { border-color: var(--accent, #315f47); }

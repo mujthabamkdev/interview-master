@@ -1,7 +1,7 @@
+import { localModels } from './local-models.js';
 import {resumeRevisionStateSchema} from '../shared/resume-revisions.js';
 import {registerResumeRevisionRoutes,exportResumeRevisions,importResumeRevisions} from './resume-revisions.js';
 import {normalizePracticeLanguage,practiceLanguagePreflight} from '../shared/practice-language.js';
-import { localModels } from './local-models.js';
 import {catalogQuestionViewed} from './question-exposure.js';
 import {isValidTimeZone} from '../shared/practice-time.js';
 import {targetPacketSnapshotSchema,targetPacketStateSchema,questionSourceSchema} from '../shared/target-packets.js';
@@ -30,6 +30,7 @@ import { assessmentDimensionScoresSchema, normalizeAnchoredAssessment } from '..
 import { registerLabRoutes } from './labs.js';
 import { registerNativeLabRoutes } from './native-labs.js';
 import { registerSpeechRoutes, speechStatus } from './speech.js';
+import { registerLiveMediaRoutes } from './live-routes.js';
 import { LiveVoiceEngine } from './live-voice-engine.js';
 import { registerLiveInterview } from './live-interview.js';
 import { CandidateActivity } from './candidate-activity.js';
@@ -268,6 +269,9 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   };
   const busy = new Set<string>();
   const controllers = new Map<string, AbortController>();
+  const liveBridge = registerLiveMediaRoutes(app, store, {
+    cancelInterview: (ownerId, interviewId) => { controllers.get(`${ownerId}:${interviewId}`)?.abort(); },
+  });
   await registerDiagnosticRoutes(app,store,{generate:(input,owner)=>monitoredGenerate(owner,'diagnostic',input),busy,controllers});
   app.addHook('preClose', async () => { controllers.forEach(controller => controller.abort()); });
   const exerciseTasks = (owner: string, interview: Interview,onlyTurnId?:string) => {
@@ -464,6 +468,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       for(const observation of store.list<any>(ownerId,'learner-observations'))if(observation.sourceIds?.includes(id))store.delete(ownerId,'learner-observations',observation.id);
       store.delete(ownerId,'interviews',id);
     });
+    await liveBridge.closeInterviewSession(ownerId, id, 'interview deleted');
     rebuildLearnerState(store,ownerId);return {ok:true};
   };
   app.delete('/api/interviews/:id',async(request,reply)=>discardInterview(request.ownerId,(request.params as {id:string}).id,reply));
@@ -746,6 +751,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     store.put(request.ownerId, 'interviews', id, interview);
     const controller = new AbortController();
     controllers.set(lock, controller);
+    liveBridge.emitTurnPhase(request.ownerId, id, 'thinking', turn.id);
     const timeout = setTimeout(() => controller.abort(), 120000);
     try {
       if(!interview.targetPacket&&!interview.textDrill&&JSON.stringify(profileFor(request.ownerId))!==JSON.stringify(interview.profileSnapshot)){
@@ -824,6 +830,11 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       }
       store.put(request.ownerId, 'interviews', id, interview);
       exerciseTasks(request.ownerId, interview);
+      const nextTurn = interview.turns.at(-1);
+      if (interview.status === 'completed') await liveBridge.closeInterviewSession(request.ownerId, id, 'interview completed');
+      if (interview.status === 'active' && nextTurn && nextTurn.answer === undefined) {
+        liveBridge.emitTurnPhase(request.ownerId, id, 'speaking', nextTurn.id, nextTurn.question);
+      }
       return { interview: visibleInterview(projectInterview(request.ownerId,interview)) };
     } catch (error) {
       const message = controller.signal.aborted ? 'Assessment cancelled. Your answer is saved; retry the same answer when ready.' : error instanceof ProviderError ? `${error.message} Your answer is saved; retry the same answer after resolving this issue.` : 'Your answer is saved. The selected CLI could not return a valid assessment. Check the provider and retry the same answer.';
@@ -831,8 +842,12 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       interview.integrity = getInterview(request.ownerId, id)?.integrity ?? interview.integrity;
       interview.updatedAt = new Date().toISOString();
       store.put(request.ownerId, 'interviews', id, interview);
+      liveBridge.emitTurnPhase(request.ownerId, id, 'listening', turn.id);
       return { interview: visibleInterview(projectInterview(request.ownerId,interview)), recoverableError: message };
-    } finally { clearTimeout(timeout); busy.delete(lock); controllers.delete(lock); }
+    } finally {
+      if (getInterview(request.ownerId, id)?.turns.at(-1)?.id === turn.id) liveBridge.emitTurnPhase(request.ownerId, id, 'listening', turn.id);
+      clearTimeout(timeout); busy.delete(lock); controllers.delete(lock);
+    }
   });
   app.post('/api/interviews/:id/control', async (request, reply) => {
     const { action } = z.object({ action: z.enum(['wait', 'repeat']) }).strict().parse(request.body);
@@ -895,6 +910,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     rebuildLearnerState(store,request.ownerId);
     store.put(request.ownerId, 'interviews', id, interview);
     exerciseTasks(request.ownerId, interview);
+    await liveBridge.closeInterviewSession(request.ownerId, id, 'interview completed');
     return visibleInterview(projectInterview(request.ownerId,interview));
   });
   app.post('/api/interviews/:id/integrity', async (request, reply) => {
@@ -945,6 +961,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       const archive = archiveSchema.parse(decrypted);
       for(const interview of archive.interviews)validatePacketInterview(interview);
       await endLiveCall?.(request.ownerId);
+      await liveBridge.closeOwnerSessions(request.ownerId, 'backup imported');
       tasksFor(request.ownerId);
       store.transaction(() => { store.put(request.ownerId, 'profile', 'main', archive.profile); archive.interviews.forEach(item => store.put(request.ownerId, 'interviews', item.id, item)); archive.tasks.forEach(item => store.put(request.ownerId, 'tasks', item.id, item)); if(archive.coach)store.put(request.ownerId,'coach','main',archive.coach); if(archive.practice)importPracticeState(store,request.ownerId,archive.practice); if(archive.diagnostics)importDiagnosticState(store,request.ownerId,archive.diagnostics); if(archive.learnerEvidence)importLearnerEvidence(store,request.ownerId,archive.learnerEvidence,{transactional:false}); if(archive.coachRequests){const keys=new Set(store.get<string[]>(request.ownerId,'meta','coachRequestKeys')??[]);for(const item of archive.coachRequests){store.put(request.ownerId,'coach-requests',item.id,{fingerprint:item.fingerprint,response:item.response});keys.add(item.id);}const kept=[...keys].slice(-200);for(const id of keys)if(!kept.includes(id))store.delete(request.ownerId,'coach-requests',id);store.put(request.ownerId,'meta','coachRequestKeys',kept);} if(archive.panels)importPanelState(store,request.ownerId,archive.panels);if(archive.feedback)importFeedbackState(store,request.ownerId,archive.feedback);if(archive.communication)importCommunicationState(store,request.ownerId,archive.communication);if(archive.resumeRevisions)importResumeRevisions(store,request.ownerId,archive.resumeRevisions);if(archive.targetPackets)importTargetPackets(store,request.ownerId,archive.targetPackets);store.put(request.ownerId, 'meta', 'tasksInitialized', true); });
       return { ok: true, interviews: archive.interviews.length, tasks: archive.tasks.length };
@@ -954,7 +971,10 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     if ([...busy].some(key => key.startsWith(`${request.ownerId}:`))) return reply.code(409).send({ error: 'Wait for ongoing assessments before deleting data.' });
     const lock = `${request.ownerId}:import`;
     busy.add(lock);
-    try { await endLiveCall?.(request.ownerId, undefined, false); }
+    try {
+      await endLiveCall?.(request.ownerId, undefined, false);
+      await liveBridge.closeOwnerSessions(request.ownerId, 'owner data deleted');
+    }
     finally { busy.delete(lock); }
     operations.clear(request.ownerId);store.deleteOwner(request.ownerId); return { ok: true };
   });

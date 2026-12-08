@@ -1,5 +1,5 @@
-import { practiceLanguagePreflight, PRACTICE_LANGUAGE_PROMPT } from '../shared/practice-language.js';
 import { localModels } from './local-models.js';
+import { practiceLanguagePreflight, PRACTICE_LANGUAGE_PROMPT } from '../shared/practice-language.js';
 import { artifactCheckFreshness } from './practice.js';
 import { spawn } from 'node:child_process';
 import { constants } from 'node:fs';
