@@ -17,6 +17,7 @@ try {
  assert.equal((await page.request.put(base+'/api/profile',{headers,data:{...profile,name:'Packet candidate',role:'Backend Engineer',confirmed:true,targetDate:'2027-06-01',weeklyHours:5}})).status(),200);
  await page.reload();await page.getByRole('button',{name:'Start an interview',exact:true}).click();
  await page.getByRole('radio',{name:/Quick text drill/}).check();
+ await page.locator('.setup-target > summary').click();
  await page.getByRole('button',{name:'Create packet',exact:true}).click();await page.getByLabel('Packet name',{exact:true}).fill('Reusable candidate target');
  await page.getByRole('button',{name:'Add question',exact:true}).click();await page.getByLabel('Question 1',{exact:true}).fill('How do you protect a cancellation boundary?');
  await page.getByLabel('I reviewed this target context, stages and questions.',{exact:true}).check();

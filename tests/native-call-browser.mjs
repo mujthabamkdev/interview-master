@@ -381,12 +381,18 @@ try {
   await api('/api/profile', 'PUT', { ...profile, name: 'Synthetic Native Candidate', role: 'Backend Engineer', experience: 'Four years',
     confirmed: true, targetDate: '2027-06-01', weeklyHours: 5, stack: ['TypeScript'], goal: 'Explain reliable backend decisions',
     projects: [], gaps: [], resumeText: '', jobDescription: '' });
-  await wait(async () => (await api('/api/speech')).capabilities?.native?.state === 'ready',
-    90_000, 'Installed native model did not finish warming');
+  // Starting from setup also verifies cold-start readiness without any CLI.
+  await page.reload();
+  await button('Start an interview').click();
+  await page.getByRole('radio', { name: /^Live voice/ }).check();
+  const [created] = await Promise.all([
+    page.waitForResponse(response => response.url() === base + '/api/interviews' && response.request().method() === 'POST', { timeout: 90_000 }),
+    button('Start interview').click(),
+  ]);
+  assert.equal(created.status(), 200, await created.text());
+  assert.equal(created.request().postDataJSON().liveVoice, true);
   report.installedWarmReadyAt = Date.now();
-  const interview = await api('/api/interviews', 'POST', { provider: 'codex', round: 'technical', mode: 'learn', durationMinutes: 5, liveVoice: true });
-  sessionId = interview.id;
-  await page.goto(`${base}/#/interview/${encodeURIComponent(sessionId)}`);
+  sessionId = (await created.json()).id;
   await page.getByRole('region', { name: 'Voice interview', exact: true }).waitFor();
   // Route restoration can auto-start, or render the enabled Join call later.
   await ensureCallJoined();

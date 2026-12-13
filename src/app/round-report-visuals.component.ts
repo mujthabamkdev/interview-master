@@ -10,9 +10,11 @@ import { reportVisualData, type ReportRetryComparison, type ReportVisualSession 
   styleUrl: './round-report-visuals.component.css',
 })
 export class RoundReportVisualsComponent {
-  @Input({ required: true }) session!: ReportVisualSession;
+  data?: ReturnType<typeof reportVisualData>;
+  @Input({ required: true }) set session(value: ReportVisualSession) {
+    this.data = reportVisualData(value);
+  }
   @Input() selectedTurnId?: string;
   @Input() retryComparison?: ReportRetryComparison;
   @Output() answerSelected = new EventEmitter<string>();
-  get data() { return reportVisualData(this.session); }
 }

@@ -129,6 +129,8 @@ try {
   checks.push('Setup summary is visible before capture.');
 
   const setup = page.getByRole('region', { name: 'Selected interview setup' });
+  await page.getByRole('radio', { name: /^Live voice/ }).check();
+  await setup.locator('summary').click();
   assert.match(await setup.innerText(), /Target role[\s\S]*Backend Engineer/);
   assert.match(await setup.innerText(), /Company[\s\S]*Not supplied/);
   assert.match(await setup.innerText(), /Skill focus/);

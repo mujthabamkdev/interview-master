@@ -6,15 +6,28 @@ import { LiveVoiceEngine } from '../server/live-voice-engine.js';
 import { VaultStore } from '../server/store.js';
 import type { Interview } from '../shared/types.js';
 
-test('native voice requires an explicit live choice and ready eligibility', () => {
+test('native voice requires an explicit live choice and a startable model', () => {
   const source = readFileSync('src/app/app.component.ts', 'utf8');
   const body = source.match(/get useNativeVoice\(\): boolean \{([\s\S]*?)\n  \}/)![1]!;
   const native = new Function(body);
   for (const participationMode of ['live', 'guided', 'text']) {
-    for (const nativeVoiceEligible of [false, true]) {
-      const state = { participationMode, nativeVoiceEligible, quickTextDrill: false };
-      assert.equal(native.call(state), participationMode === 'live' && nativeVoiceEligible);
+    for (const canStartNative of [false, true]) {
+      const state = { participationMode, canStartNative, quickTextDrill: false };
+      assert.equal(native.call(state), participationMode === 'live' && canStartNative);
       assert.equal(native.call({ ...state, quickTextDrill: true }), false);
+    }
+  }
+});
+
+test('live voice starts ready or idle models, but requires a supported format, device and voice', () => {
+  const source = readFileSync('src/app/app.component.ts', 'utf8');
+  const body = source.match(/get canStartNative\(\): boolean \{([\s\S]*?)\n  \}/)![1]!;
+  const canStart = new Function(body);
+  for (const state of ['ready', 'warming', 'unavailable', 'unsupported', 'assets_missing', 'busy', undefined]) {
+    const model = { supportsNativeAudio: true, nativeFormatSupported: true, selectedLiveVoice: { id: 'NATF1' }, voiceCapabilities: { native: { state } } };
+    assert.equal(canStart.call(model), ['ready', 'warming', 'unavailable'].includes(state || ''), state);
+    for (const key of ['supportsNativeAudio', 'nativeFormatSupported', 'selectedLiveVoice']) {
+      assert.equal(canStart.call({ ...model, [key]: false }), false, key);
     }
   }
 });
@@ -50,8 +63,9 @@ test('returning to voice saves the draft first and leaves typing intact on failu
   assert.equal(unavailable.answer, state.answer);
   assert.equal(unavailable.sessionError, 'Voice unavailable');
   calls.length = 0;
+  Object.assign(state, { voiceCapabilities: { native: { state: 'unavailable' } }, async warmForReconnect() { calls.push('warm'); } });
   await resume.call(state);
-  assert.deepEqual(calls, ['save:Keep this draft', '/api/interviews/same-round/live-voice', 'progress', 'timer', 'microphone']);
+  assert.deepEqual(calls, ['save:Keep this draft', 'warm', '/api/interviews/same-round/live-voice', 'progress', 'timer', 'microphone']);
   assert.equal(state.sessionLiveVoice, true);
   assert.equal(state.answerMode, 'speak');
   assert.equal(state.answer, 'Keep this draft');

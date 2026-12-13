@@ -114,7 +114,7 @@ try {
     health.release();
     await config.seen;
     await pending(page, 'Connecting to your workspace');
-    assert.match(await page.locator('.auth-spinner').evaluate(element => getComputedStyle(element).animationName), /(?:^|_)auth-spin$/);
+    assert.match(await page.locator('.auth-spinner').evaluate(element => getComputedStyle(element).animationName), /(?:^|_)im-spin$/);
     await page.screenshot({ path: 'output/qa/auth-loading-desktop.png', fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     await pending(page, 'Connecting to your workspace');

@@ -180,11 +180,12 @@ try {
   await heading('Ready for your next interview?').waitFor();
   await settings('AI & voice');
   await heading('AI & voice').waitFor();
+  await page.locator('[data-provider=claude]').waitFor();
   const provider = page.getByLabel('Choose your provider', { exact: true });
   assert.equal(await page.locator('#settings-provider').count(), 1);
   assert.equal(await provider.locator('option').count(), 4);
   assert.equal(await page.locator('.provider-card,#coach-provider,.harness-select').count(), 0);
-  await provider.selectOption('claude');
+  await page.locator('[data-provider=claude]').click();
   assert.equal(await page.evaluate(() => sessionStorage.getItem('im-provider')), 'claude');
   const check = page.waitForResponse(response => response.url() === base + '/api/providers/claude/check');
   await button('Check selected AI').click();
@@ -192,7 +193,7 @@ try {
   await page.locator('.provider-result').getByText('Claude Code · Needs setup', { exact: true }).waitFor();
   await mobile('ai-settings');
   await page.reload();
-  await provider.waitFor();
+  await provider.waitFor({state:'attached'});
   assert.equal(await provider.inputValue(), 'claude', 'Selected provider survives reload');
   await page.locator('.sidebar nav').getByRole('button', { name: 'Learning', exact: true }).click();
   await button('Ask tutor').click();
@@ -202,8 +203,9 @@ try {
   await page.locator('.sidebar nav').getByRole('button', { name: 'Today', exact: true }).click();
   await button('Start an interview').click();
   await heading('Check your setup').waitFor();
-  assert.equal(await button('Start interview').isDisabled(), true, 'Guided practice requires a ready question provider');
-  await page.locator('.start-blocker').getByText('Select a ready AI provider.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('radio', { name: /^Guided voice/ }).isChecked(), true, 'An explicitly selected AI stays selected even when the local call model is installed');
+  assert.equal(await button('Start interview').count(), 0, 'Guided practice requires a ready question provider');
+  await page.locator('.start-blocker').filter({hasText:/Claude Code needs setup/}).waitFor();
   assert.equal(await button('Voice isn’t working · use typing').count(), 0, 'Guided setup does not expose legacy native-call recovery');
   assert.equal((await api('/api/interviews')).length, 0, 'Blocked setup creates no interview');
   await button('Interview options').click();
@@ -214,7 +216,7 @@ try {
   await button('Continue').click();
   await button('AI settings').click();
   await heading('AI & voice').waitFor();
-  await provider.selectOption('codex');
+  await page.locator('[data-provider=codex]').click();
   const repaired = page.waitForResponse(response => response.url() === base + '/api/providers/codex/check');
   await button('Check selected AI').click();
   assert.equal((await repaired).status(), 200);
@@ -228,7 +230,7 @@ try {
   await page.getByRole('radio', { name: /Guided practice/ }).check();
   await button('Continue').click();
   await mobile('private-setup');
-  completed.push('Private sign-in/profile, one provider selector in settings, fixture checks and persistence, no selector in tutor/setup, setup repair retains round and mode');
+  completed.push('Private sign-in/profile, AI buttons in settings and interview setup, fixture checks and persistence, no selector in tutor, setup repair retains round and mode');
 
   const microphonesBeforeRecovery = await page.evaluate(() => window.__mediaRequests);
   const createdResponse = page.waitForResponse(response => response.url() === base + '/api/interviews' && response.request().method() === 'POST');
@@ -245,8 +247,8 @@ try {
   await button('Pause interview').click();
   assert.equal((await paused).status(), 200);
   await page.goto(base + '/settings/connections');
-  await provider.waitFor();
-  await provider.selectOption('claude');
+  await provider.waitFor({state:'attached'});
+  await page.locator('[data-provider=claude]').click();
   await page.goto(base + '/interview/' + id);
   await page.locator('#answer').waitFor();
   assert.equal(await page.evaluate(() => sessionStorage.getItem('im-provider')), 'claude', 'Resuming the Codex round preserves the chosen default Claude provider');

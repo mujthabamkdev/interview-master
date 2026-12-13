@@ -103,7 +103,7 @@ try {
   await page.getByRole('heading', { name: 'Ready for your next interview?', exact: true }).waitFor();
   await page.locator('.sidebar .settings-link').click();
   await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'AI & voice', exact: true }).click();
-  await page.getByText('Voice setup details', { exact: true }).click();
+  await page.getByRole('button', { name: 'Guided voice', exact: true }).click();
   await page.getByText('Test local speech status.', { exact: true }).waitFor();
   const checksBefore = speechChecks;
   await page.getByRole('button', { name: 'Today', exact: true }).click();
@@ -126,7 +126,8 @@ try {
   const refreshedSpeech = page.waitForResponse(response => response.url() === base + '/api/speech');
   await page.getByRole('button', { name: 'Check connection', exact: true }).click();
   await refreshedSpeech;
-  await page.getByText('Voice input is ready.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Guided voice', exact: true }).click();
+  await page.getByText('Voice input is ready', { exact: true }).waitFor();
   assert.ok(speechChecks > checksBefore, 'Connection refresh reads local speech readiness after setup.');
   await page.getByRole('button', { name: 'Learning', exact: true }).click();
   await page.getByRole('button', { name: 'Ask tutor', exact: true }).click();

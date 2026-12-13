@@ -11,7 +11,7 @@
       <p class="coverage-total"><strong>{{ report.answered }}</strong> / {{ report.total }} answered</p>
       <svg class="coverage-bar" viewBox="0 0 100 5" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="5" rx="2.5" class="bar-track"/><rect [attr.width]="report.total ? report.answered / report.total * 100 : 0" height="5" rx="2.5" class="bar-value"/></svg>
       <p>{{ report.scored }} scored<span *ngIf="report.skipped"> · {{ report.skipped }} skipped</span><span *ngIf="report.corrected"> · {{ report.corrected }} corrected</span></p>
-      <p class="note">Conversation turns are excluded. Coverage is activity, not performance.</p>
+      <p class="note">Coverage counts interview questions and excludes conversation turns.</p>
     </div>
   </div>
   <section class="skill-chart" *ngIf="report.skills.length" aria-label="Saved competency rubric levels">
@@ -26,12 +26,12 @@
     <h3>Answer by answer</h3>
     <ol><li *ngFor="let item of report.answers"><button type="button" [attr.aria-label]="item.accessibleName" [attr.aria-pressed]="selectedTurnId === item.turnId" (click)="answerSelected.emit(item.turnId)"><span class="answer-number">{{ item.number }}</span><div class="answer-result"><strong class="question-excerpt">{{ item.questionExcerpt || 'Question unavailable' }}</strong><span>{{ item.label }}</span><svg *ngIf="item.score !== undefined" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="4" rx="2" class="bar-track"/><rect [attr.width]="item.score" height="4" rx="2" class="bar-value"/></svg></div></button></li></ol>
   </section>
-  <p class="note">Scores use the saved rubric. Aggregation weights are not available in this report; no new average is calculated. Missing or unsupported dimensions are excluded.</p>
+  <p class="note">Scores and rubric levels come from saved assessments. Missing dimensions are excluded.</p>
   <section class="retry-comparison" *ngIf="retryComparison as comparison" aria-label="Original and revised answer evidence">
     <h3>Original → revised attempt</h3>
     <p>Original · {{ comparison.originalOutcome }}</p><blockquote *ngIf="comparison.originalQuote">{{ comparison.originalQuote }}</blockquote>
     <p>Revised · {{ comparison.revisedOutcome }}</p><blockquote *ngIf="comparison.revisedQuote">{{ comparison.revisedQuote }}</blockquote>
     <p class="note">{{ comparison.reason }}</p><p class="note">Help: {{ comparison.assistance }} · Exposure: {{ comparison.exposure }}. A coached or repeated answer does not establish independent mastery.</p>
   </section>
-  <p class="note">Coaching feedback only; not a hiring prediction or proof of lasting mastery.</p>
+  <p class="note">Use these results for practice. They cannot predict a hiring decision or establish mastery.</p>
 </section>

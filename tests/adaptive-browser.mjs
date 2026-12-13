@@ -74,7 +74,8 @@ try {
   const startRound = page.locator('.round-card').first().locator('.round-card-footer button');
   assert.equal((await startRound.innerText()).trim(), 'Start round', 'The available practice card opens its setup flow.');
   await startRound.click();
-  assert.equal(await page.getByRole('button', { name: 'Start interview', exact: true }).isDisabled(), true, 'Unconfirmed profiles cannot begin an interview.');
+  await page.getByRole('button', { name: 'Review profile', exact: true }).waitFor();
+  assert.equal(await page.locator('#start-interview').count(), 0, 'Unconfirmed profiles cannot begin an interview.');
   assert.equal(await page.getByRole('button', { name: 'Begin browser practice', exact: true }).count(), 0, 'Fixed sample practice is unavailable.');
   await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();
 

@@ -34,7 +34,7 @@ try {
   await page.goto(base);await button('Unlock local workspace').click();await button('Start an interview').waitFor();
   if(width===320)await page.addStyleTag({content:'html { font-size: 125%; }'});
   await capture('today');await button('Start an interview').click();await page.locator('.interview-modal').waitFor();await capture('setup');
-  await button('Type instead · Quick text drill').click();if(await button('Continue').isVisible())await button('Continue').click();await button('Start text drill').click();await page.locator('#answer').waitFor();await capture('live');await button('Finish text drill').click();await page.getByRole('heading',{name:'Round complete',exact:true}).waitFor();
+  await page.getByRole('radio',{ name: /^Quick text drill/ }).check();if(await button('Continue').isVisible())await button('Continue').click();await button('Start text drill').click();await page.locator('#answer').waitFor();await capture('live');await button('Finish text drill').click();await page.getByRole('heading',{name:'Round complete',exact:true}).waitFor();
   await page.goto(base+'/#/interviews/report/huru-native');await page.getByRole('region',{name:'Saved call review'}).waitFor();await capture('report');
   const combo=page.getByRole('combobox',{name:'Review focus',exact:true});await combo.click();await capture('dropdown');await page.keyboard.press('Escape');
   await page.goto(base+'/#/settings');await page.getByRole('button',{name:'Open calendar',exact:true}).first().click();await page.getByRole('dialog').waitFor();await capture('calendar-dialog');await page.keyboard.press('Escape');

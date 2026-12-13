@@ -133,7 +133,7 @@ const compactSmoke = async () => {
     await focus(button('Close navigation'), 'Drawer close ' + width); await capture('navigation-' + width);
     await button('Close navigation').click(); await capture('home-' + width);
   }
-  await page.setViewportSize({ width: 1440, height: 1000 }); await go('/settings/connections'); await page.locator('#settings-provider').waitFor();
+  await page.setViewportSize({ width: 1440, height: 1000 }); await go('/settings/connections'); await page.locator('[data-provider=codex]').waitFor();
   await selected(page.locator('.settings-tabs button.active'), page.locator('.settings-tabs button').first(), 'Settings tabs');
   await hover(button('Check selected AI'), 'Settings primary'); await focus(button('Check selected AI'), 'Settings primary'); await screens('settings');
   await go('/settings/profile'); await page.locator('input[name=target]').waitFor();
@@ -242,7 +242,7 @@ try {
     await calendar.waitFor({ state: 'detached' });
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await go('/settings/connections'); await page.locator('#settings-provider').waitFor();
+  await go('/settings/connections'); await page.locator('[data-provider=codex]').waitFor();
   await hover(button('Check selected AI'), 'Provider check primary');
   await focus(button('Check selected AI'), 'Provider check primary'); await screens('settings');
   await go('/settings/privacy'); await button('Delete my data and sign out').waitFor();

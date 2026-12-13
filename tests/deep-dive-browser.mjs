@@ -17,7 +17,10 @@ server.stderr.on('data', c => logs += c);
 const wait = async fn => { let error; for (let i = 0; i < 150; i++) { try { return await fn(); } catch (e) { error = e; await new Promise(r => setTimeout(r, 100)); } } throw error; };
 const button = name => page.getByRole('button', { name, exact: true });
 const api = async (path, method = 'GET', data) => { const r = await page.request.fetch(base + path, { method, headers, data }); assert.equal(r.status(), 200, await r.text()); return r.json(); };
-const overflow = async label => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${label}: no page overflow`);
+const overflow = async label => {
+  const { viewport, width } = await page.evaluate(() => ({ viewport: innerWidth, width: document.documentElement.scrollWidth }));
+  assert.ok(width <= viewport + 1, label + ' exceeds viewport (' + width + 'px vs ' + viewport + 'px)');
+};
 const samplePanel = () => page.locator('.attached-work-sample');
 const revealSample = async () => { await samplePanel().waitFor(); return samplePanel(); };
 const start = async (artifact, { strict = false, count = 2 } = {}) => {
