@@ -93,14 +93,21 @@ const installRoutes = async (target, origin, remote = false) => {
   });
 };
 const button = name => page.getByRole('button', { name, exact: true });
+const chooseLocal = async target => {
+  const options = target.locator('.alternative-providers');
+  await options.waitFor();
+  if (!(await options.evaluate(element => element.open))) await options.locator('summary').click();
+  await target.locator('#settings-provider').selectOption('local');
+};
 const settings = async () => {
   await page.locator('.sidebar .settings-link').click();
   await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'AI & voice', exact: true }).click();
+  await chooseLocal(page);
   await page.getByLabel('Use an installed model', { exact: true }).waitFor();
 };
 const startInterview = async (model, blocked = false) => {
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Today', exact: true }).click();
-  await button('Technical interview').click();
+  await button('Start an interview').click();
   await button('Interview options').click();
   await page.locator('.advanced-setup > summary').click();
   await page.locator('.interviewer-settings select').first().selectOption('work_sample');
@@ -113,8 +120,8 @@ const startInterview = async (model, blocked = false) => {
     return;
   }
   if (blocked) {
-    await page.getByText('Choose an installed local model in AI settings.', { exact: true }).waitFor();
-    assert.equal(await button('Start interview').isDisabled(), true);
+    await page.getByText('Choose an installed local model.', { exact: true }).waitFor();
+    assert.equal(await button('Start interview').count(), 0); assert.ok(await button('AI settings').isEnabled());
     assert.equal(starts.length, 0, 'An absent or stale local model selection never starts inference.');
     await button('Back to workspace').click();
     return;
@@ -163,13 +170,16 @@ try {
   await provider.selectOption('codex');
   await button('Check selected AI').click();
   await wait(() => assert.equal(typeof releaseProviderCheck, 'function', 'Hold the actual availability request before testing overlap.'));
-  assert.equal(await select.isDisabled(), true, 'Installed model selection stays disabled while another provider is being checked.');
-  await assert.rejects(select.selectOption(installed.id, { timeout: 300 }), { name: 'TimeoutError' }, 'An attempted selection cannot overlap the held provider check.');
+  assert.equal(await select.count(), 0, 'Installed models are hidden when another provider is selected.');
+  await page.locator('.alternative-providers summary').click();
+  assert.ok(await provider.isDisabled(), 'A provider check locks the model source.');
+  await assert.rejects(provider.selectOption('local', { timeout: 300 }), { name: 'TimeoutError' }, 'An attempted selection cannot overlap the held provider check.');
   assert.equal(await provider.inputValue(), 'codex');
   assert.deepEqual(providerChecks, ['codex'], 'A blocked model selection sends no alternate provider check.');
   assert.equal(starts.length, 0, 'Checking availability never starts inference.');
   releaseProviderCheck();
-  await wait(async () => assert.equal(await select.isEnabled(), true, 'Model selection becomes available after the provider check finishes.'));
+  await chooseLocal(page);
+  assert.ok(await select.isEnabled(), 'Model selection becomes available after the provider check finishes.');
   await select.selectOption({ label: 'Existing personal model · installed' });
   await wait(() => assert.deepEqual(providerChecks, ['codex', 'local'], 'Selecting a model after the held check completes checks the local provider.'));
   await wait(async () => assert.equal(await page.getByLabel('Choose your provider', { exact: true }).inputValue(), 'local'));
@@ -225,6 +235,7 @@ try {
   await installRoutes(hosted, 'https://hosted.fixture.test', true);
   await hosted.addInitScript(token => { sessionStorage.setItem('im-access-token', token); }, token);
   await hosted.goto('https://hosted.fixture.test/settings/connections');
+  await chooseLocal(hosted);
   await hosted.getByRole('heading', { name: 'Optional offline AI', exact: true }).waitFor();
   await hosted.getByText('This hosted page cannot access models on your computer.', { exact: false }).waitFor();
   const instructions = hosted.getByRole('link', { name: 'Local setup instructions and project download', exact: true });

@@ -27,7 +27,7 @@ Choose **Continue as guest** on the sign-in screen to try five fixed interview q
 
 Choose **Unlock local workspace** to open this computer’s private workspace, or **Sign in with GitHub** when configured. Review and confirm your profile before starting a personalized interview. **Sign out** in the header locks the workspace while retaining its encrypted vault. Local owner access has no password; this mode is for a trusted, single-owner OS account. Sessions last 12 hours and are lost when the companion restarts.
 
-AI setup lives only in **Settings → AI & voice**: choose your provider, sign in with its CLI on the service computer, then select **Check selected AI**. That choice applies to the tutor and new interviews and is kept for the current browser tab. Resumed interviews retain their original provider.
+Choose Codex, Antigravity (agy) or Claude Code during interview setup or in **Settings → AI & voice → Interview AI**. Sign in with the CLI on the service computer, then select **Check selected AI**. Open **More AI options** for OpenCode or local models. That choice applies to the tutor and new interviews and is kept for the current browser tab. Resumed interviews retain their original provider.
 
 Completed rounds show a visual summary of saved scores, answer coverage and rubric levels when available. Examples, assessment evidence and transcript corrections remain available in expandable sections. Unscored answers are labeled rather than assigned a score.
 
@@ -67,7 +67,7 @@ A hosted browser page cannot install or use software on a visitor's computer. It
 
 ## Voice provider and voice selection
 
-In **Settings → AI & voice → Interviewer voice**, choose **Piper**, **Browser on-device**, or **Deepgram**, then choose one of that provider’s available voices. This choice is independent of Codex/Antigravity/Ollama question generation. Piper reuses the installed local voice; browser choices depend on the device. Whisper continues to transcribe microphone input.
+In **Settings → AI & voice → Guided voice**, choose **Piper**, **Browser on-device**, or **Deepgram**, then choose one of that provider’s available voices. This choice is independent of Codex/Antigravity/Ollama question generation. Piper reuses the installed local voice; browser choices depend on the device. Whisper continues to transcribe microphone input.
 
 For Deepgram, enter the API key in the password field in the local or authenticated hosted setup panel. The companion stores it encrypted for the signed-in owner and never returns it to the browser. It is excluded from portable backups. Alternatively, a service owner can configure `DEEPGRAM_API_KEY` privately in the companion environment. Use **Load available voices** to retrieve the current Deepgram TTS catalog. Saving a key or selecting the provider does not synthesize speech.
 
@@ -181,7 +181,7 @@ With `uv` and Python 3.12 installed on Apple Silicon, run `npm run setup:live-vo
 
 Existing installations must rerun setup for the local Smart Turn v3.2 end-of-turn detector (an additional 8.7 MB); incomplete or older installations stay unavailable until updated. The detector and caption rules allow extra time for unfinished thoughts. **Thinking time** holds the interviewer until you resume speaking or choose **Keep going**. See [continuous-call behavior and measured limits](docs/mc03-continuous-voice.md).
 
-Interview setup offers **Live voice**, **Guided voice** and **Quick text drill** using separate service and browser readiness checks. Microphone permission, an optional camera check and your speaker-tone confirmation are shown independently. Text drills request no media. Unsupported hardware, missing assets, warming and busy services have distinct recovery states.
+Choose **Guided voice** to practise with your selected AI, **Live voice** for an interruptible local call on a supported Mac, or **Quick text drill** to type. Choose the local call voice under **Settings → AI & voice → Live voice**. **Start interview** wakes the installed local model on demand. If setup is incomplete, the button takes you to the missing step. Expand **Test microphone, speakers or camera** for optional device checks. Text drills request no media. Unsupported hardware, missing assets, warming and busy services have distinct recovery states.
 
 After a native call, the saved report offers an explicit **Review saved transcript** action with status, cancellation and safe retry. Supported feedback cites exact saved answers and opens source-linked correction practice. Recording availability is labelled separately. Transcript corrections supersede prior assessment while preserving saved work. See [the core implementation, tests and remaining device/calibration limits](docs/huru-core-implementation.md).
 

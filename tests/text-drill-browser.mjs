@@ -45,6 +45,8 @@ const start = async ({ count, strict = false, targetSession } = {}) => {
   const format = page.getByRole('radio', { name: /Quick text drill/ });
   await keyboardReach(page.getByRole('radio', { name: /^Guided voice/ }));
   await page.keyboard.press('ArrowRight');
+  assert.ok(await page.getByRole('radio', { name: /^Live voice/ }).isChecked());
+  await page.keyboard.press('ArrowRight');
   assert.equal(await format.isChecked(), true, 'Native format radio group supports keyboard arrows.');
   if (await button('Interview options').isVisible()) await button('Interview options').click();
   const target = page.getByRole('combobox', { name: 'Target packet (saved snapshot)', exact: true });

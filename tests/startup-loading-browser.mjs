@@ -61,7 +61,7 @@ try {
   const saved = await page.request.put(base + '/api/profile', { headers, data: { ...profile, name: 'Startup Fixture', role: 'Backend engineer', targetDate: '2027-04-01', weeklyHours: 5, confirmed: true } });
   assert.equal(saved.status(), 200);
   await page.reload();
-  await button('Technical interview').click();
+  await button('Start an interview').click();
   await page.getByRole('heading', { name: 'Check your setup', exact: true }).waitFor();
   // Guided work-sample rounds still generate an opening question before capture.
   // Native rounds now have a separate local warm-up status and explicit recovery.
@@ -75,7 +75,7 @@ try {
   assert.equal(await button('Starting interview…').isDisabled(), true);
   assert.match(await progress.getByRole('status').innerText(), /Preparing your opening question/i);
   assert.equal(await progress.locator('.auth-spinner').isVisible(), true);
-  assert.match(await progress.locator('.auth-spinner').evaluate(el => getComputedStyle(el).animationName), /auth-spin/);
+  assert.match(await progress.locator('.auth-spinner').evaluate(el => getComputedStyle(el).animationName), /im-spin/);
   await page.waitForTimeout(16000);
   assert.match(await progress.getByRole('status').innerText(), /Still preparing your interview/);
   await page.waitForTimeout(30000);
@@ -102,7 +102,7 @@ try {
   assert.equal(starts, 2);
   assert.equal(transcriptionRequests, 0);
   assert.equal(await page.evaluate(() => window.__microphoneRequests), 0, 'Pending, cancelled and failed startup never requests a microphone.');
-  await page.locator('.setup-footer').getByRole('button', { name: 'AI settings', exact: true }).click();
+  await button('AI settings').click();
   await page.getByRole('heading', { name: 'AI & voice', exact: true }).waitFor();
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);

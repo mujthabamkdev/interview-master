@@ -172,8 +172,9 @@ try {
   assert.equal(stored.status(), 200);
   assert.deepEqual(await stored.json(), saves[0], 'Confirmation reaches the fixture vault, not only local UI state.');
   noAI();
-  assert.equal(await button('Start interview').isDisabled(), true, 'Unavailable Guided voice cannot start without ready transcription and playback.');
-  await button('Edit selected setup').click();
+  assert.ok(await button('Set up guided voice').isEnabled());
+  assert.equal(await button('Start interview').count(), 0, 'Unavailable Guided voice cannot start without ready transcription and playback.');
+  await button('Interview options').click();
   await page.locator('input[name=interview-format][value=text]').check();
   await page.getByRole('spinbutton', { name: 'Number of questions', exact: true }).fill('2');
   await button('Continue').click();

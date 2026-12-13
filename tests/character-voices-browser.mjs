@@ -69,6 +69,7 @@ try {
   const settings = async () => {
     await page.locator('.sidebar .settings-link').click();
     await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'AI & voice', exact: true }).click();
+  await button('Guided voice').click();
     await page.getByRole('combobox', { name: 'Interviewer and tutor voice', exact: true }).waitFor();
   };
   const picker = () => page.getByRole('combobox', { name: 'Interviewer and tutor voice', exact: true });
@@ -76,12 +77,14 @@ try {
   await page.goto(base); await button('Unlock local workspace').click(); await settings();
   await page.waitForFunction(() => [...document.querySelectorAll('select[aria-label="Interviewer and tutor voice"] option')].some(option => option.value === 'joe'));
   assert.equal(await picker().inputValue(), 'joe', 'The server default wins even when another voice is listed first');
-  assert.deepEqual(await picker().locator('option').evaluateAll(options => options.map(option => option.value)), ['lessac', 'joe', 'browser:ava-enhanced']);
+  assert.deepEqual(await picker().locator('option').evaluateAll(options => options.map(option => option.value)), ['lessac', 'joe']);
+  await button('Live voice').click();
   assert.deepEqual(await livePicker().locator('option').evaluateAll(options => options.map(option => option.value)), ['NATF1', 'NATM1']);
   assert.deepEqual(await livePicker().locator('option').allTextContents(), ['Female voice 2', 'Male voice 2'], 'Live choices show simple voice names without engine descriptions');
   // Optional offline-model setup has its own commands; keep voice settings free of implementation labels.
   assert.doesNotMatch(await page.locator('.settings-voice').innerText(), /AI-generated voice|AI interviewer|npm run/i, 'Voice settings avoid avatar implementation labels and setup commands');
   assert.equal(await livePicker().inputValue(), 'NATM1', 'The non-first native default is honored');
+  await button('Guided voice').click();
   for (const id of ['lessac', 'joe']) {
     await picker().selectOption(id);
     const playedBefore = await page.evaluate(() => window.characterFixture.played);
@@ -92,19 +95,21 @@ try {
     await button('Stop voice preview').click();
   }
   assert.ok(await page.evaluate(() => window.characterFixture.paused >= 2), 'Stop preview cancels audio');
+  await button('Live voice').click();
   await livePicker().selectOption('NATM1');
   assert.deepEqual(await page.evaluate(() => [localStorage.getItem('im-character-voice'), localStorage.getItem('im-live-character-voice')]), ['joe', 'NATM1']);
   await page.reload(); await settings();
-  assert.equal(await picker().inputValue(), 'joe'); assert.equal(await livePicker().inputValue(), 'NATM1');
+  assert.equal(await picker().inputValue(), 'joe'); await button('Live voice').click();assert.equal(await livePicker().inputValue(), 'NATM1');await button('Guided voice').click();
   await page.screenshot({ path: `${output}/settings-desktop.png`, fullPage: true });
   synthesisFails = true; await button('Preview voice').click();
   await page.getByRole('alert').filter({ hasText: /selected natural voice is unavailable/i }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.characterFixture.spoken), [], 'Companion failure cannot fall back to enhanced browser voice');
   synthesisFails = false;
+  await page.locator('#voice-provider').selectOption('browser');
   await picker().selectOption('browser:ava-enhanced'); await button('Preview voice').click();
   await page.waitForFunction(() => window.characterFixture.spoken.length === 1);
   assert.deepEqual(await page.evaluate(() => window.characterFixture.spoken), ['ava-enhanced']);
-  await button('Stop voice preview').click(); await picker().selectOption('joe');
+  await button('Stop voice preview').click();await page.locator('#voice-provider').selectOption('piper');await picker().selectOption('joe');
   await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Your profile', exact: true }).click();
   for (const [name, value] of Object.entries({ name: 'Voice QA', role: 'Backend engineer', target: '2027-04-01', hours: '5' })) await page.locator(`input[name=${name}]`).fill(value);
   await button('Save profile').click();
@@ -112,21 +117,26 @@ try {
   await button('Start an interview').click();
   await page.getByRole('heading', { name: 'Check your setup', exact: true }).waitFor();
   await page.getByRole('radio', { name: /^Live voice/ }).check();
+  await button('Change voice').click();
   assert.equal(await livePicker().inputValue(), 'NATM1', 'Live setup uses the saved live choice');
   assert.deepEqual(await livePicker().locator('option').allTextContents(), ['Female voice 2', 'Male voice 2']);
   assert.doesNotMatch(await page.locator('body').innerText(), /AI-generated voice|AI interviewer|npm run/i, 'Live setup stays focused on voice selection');
+  await button('Return to interview setup').click();
   await page.getByRole('radio', { name: /^Guided voice/ }).check();
+  await button('Change voice').click();
   assert.equal(await picker().inputValue(), 'joe', 'Guided setup uses the saved tutor/interviewer choice');
+  await button('Return to interview setup').click();
   await page.screenshot({ path: `${output}/setup-desktop.png`, fullPage: true });
   await button('Back to workspace').click(); await settings();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${output}/settings-mobile.png`, fullPage: true });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
   available = false; await page.setViewportSize({ width: 1440, height: 1000 }); await page.reload(); await settings();
-  assert.equal(await picker().inputValue(), 'joe', 'A missing selection stays explicit');
-  assert.match(await picker().locator('option:checked').innerText(), /Selected voice unavailable/);
-  assert.equal(await button('Preview voice').isDisabled(), true);
-  assert.equal(await livePicker().inputValue(), 'NATM1');
+  assert.equal(await picker().inputValue(), 'browser:ava-enhanced', 'Missing saved voice resolves to an available local device voice');
+  assert.equal(await page.locator('#voice-provider').inputValue(), 'browser');
+  assert.equal(await button('Preview voice').isEnabled(), true);
+  await button('Live voice').click();assert.equal(await livePicker().count(), 0);
+  await button('Guided voice').click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${output}/unavailable-mobile.png`, fullPage: true });
   await page.evaluate(() => { sessionStorage.setItem('fixture-no-natural', 'true'); localStorage.removeItem('im-character-voice'); });

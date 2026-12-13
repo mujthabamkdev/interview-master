@@ -65,18 +65,18 @@ try {
  for(const state of ['unsupported','warming','busy','ready']){
   nativeState=state;await button('Refresh service readiness').click();
   await choose('live');
-  assert.equal(await button('Start interview').isEnabled(),state==='ready',state+' native eligibility');
+  assert.equal(await button('Start interview').isVisible(),['warming','ready'].includes(state),state+' native eligibility');
   await button('Interview options').click();
-  assert.match(await page.locator('label').filter({has:page.locator('input[value="live"]')}).innerText(),state==='ready'?/Ready/:new RegExp(state));
+  assert.match(await page.locator('label').filter({has:page.locator('input[value="live"]')}).innerText(),({ready:/Ready/,warming:/Warming/,unsupported:/supported Mac/,busy:/another call/})[state]);
   await button('Continue').click();
  }
- capabilities=false;await button('Refresh service readiness').click();await wait(async()=>assert.equal(await button('Start interview').isEnabled(),false));capabilities=true;
- nativeState='unsupported';transcription='unavailable';await button('Refresh service readiness').click();await choose('guided');assert.equal(await button('Start interview').isEnabled(),false);
- transcription='ready';playback='unavailable';await button('Refresh service readiness').click();assert.equal(await button('Start interview').isEnabled(),false);
+ capabilities=false;await button('Refresh service readiness').click();await wait(async()=>assert.equal(await button('Start interview').isVisible(),false));capabilities=true;
+ nativeState='unsupported';transcription='unavailable';await button('Refresh service readiness').click();await choose('guided');assert.equal(await button('Start interview').isVisible(),false);
+ transcription='ready';playback='unavailable';await button('Refresh service readiness').click();assert.equal(await button('Start interview').isVisible(),false);
  playback='ready';await button('Refresh service readiness').click();await wait(async()=>assert.equal(await button('Start interview').isEnabled(),true));
  assert.deepEqual(await page.evaluate(()=>window.__qa.requests),[],'Service checks never request devices');
  assert.equal(await button('Check camera').count(),0,'Camera requires explicit selection');
- await button('Check microphone').focus();await page.keyboard.press('Enter');
+ await page.locator('.device-checks summary').click();await button('Check microphone').focus();await page.keyboard.press('Enter');
  await wait(async()=>assert.match(await body(),/Microphone permission granted/));
  assert.ok(await page.evaluate(()=>window.__qa.tracks.every(t=>t.stopped)),'Preflight stops microphone tracks');
  await page.evaluate(()=>window.__qa.denied=true);await button('Check microphone').click();await wait(async()=>assert.match(await body(),/Chrome\/Edge.*Firefox.*Safari/));await page.evaluate(()=>window.__qa.denied=false);

@@ -25,19 +25,19 @@ type FrameTrack = MediaStreamTrack & { requestFrame?: () => void };
       </figcaption>
     </figure>`,
   styles: [`
-    :host{display:block;width:min(320px,100%);min-width:0;margin-inline:auto}
-    .participant{margin:0;overflow:hidden;border:1px solid #d8e2e9;border-radius:16px;background:#fff;color:#263e50;box-shadow:0 4px 18px #18384e08}
-    .portrait{position:relative;aspect-ratio:32/17;overflow:hidden;background:#e9f1f3}
+    :host{display:block;width:min(280px,100%);min-width:0;margin-inline:auto}
+    .participant{margin:0;overflow:hidden;border:1px solid var(--border,#e2e8f0);border-radius:16px;background:var(--surface,#ffffff);color:var(--ink,#0f172a);box-shadow:var(--card-shadow,0 1px 3px rgb(15 23 42 / 5%))}
+    .portrait{position:relative;aspect-ratio:32/17;overflow:hidden;background:#eef2ff}
     canvas,video{display:block;width:100%;height:100%;object-fit:cover}
     .surface-hidden{position:absolute;visibility:hidden;pointer-events:none;inset:0}
-    .name{position:absolute;left:12px;bottom:9px;background:#ffffffed;padding:4px 8px;border-radius:7px;font-size:14px;font-weight:700}
-    .name span{font-weight:400;font-size:14px;margin-left:5px}
-    .disclosure{width:100%;color:#526878}
-    figcaption{display:flex;flex-wrap:wrap;gap:3px 8px;padding:7px 10px;font-size:14px;line-height:1.35}
-    .speech{font-weight:600}.notice{color:#526878}
-    button{font:inherit;color:#1d5872;background:#edf5f7;border:1px solid #b8d1db;border-radius:5px;padding:3px 6px;cursor:pointer}
-    button:focus-visible{outline:2px solid #246b90;outline-offset:2px}
-    @media(max-width:600px){:host{width:min(200px,100%)}.name{left:7px;bottom:6px;padding:3px 6px;font-size:14px}figcaption{font-size:14px;padding:5px 7px}}
+    .name{position:absolute;left:10px;bottom:8px;background:rgb(255 255 255 / 94%);padding:4px 9px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;font-weight:700;color:#0f172a}
+    .name span{font-weight:500;font-size:14px;color:#475569;margin-left:5px}
+    .disclosure{width:100%;color:var(--secondary,#475569)}
+    figcaption{display:flex;flex-wrap:wrap;gap:4px 8px;padding:8px 12px;font-size:14px;line-height:1.4}
+    .speech{font-weight:600;color:var(--accent-ink,#4338ca)}.notice{color:var(--secondary,#475569)}
+    button{font:inherit;min-height:44px;color:var(--accent-ink,#4338ca);background:var(--accent-soft,#eef2ff);border:1px solid #c7d2fe;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600}
+    button:focus-visible{outline:3px solid var(--accent-ink,#4338ca);outline-offset:2px}
+    @media(max-width:600px){:host{width:min(190px,100%)}.name{left:6px;bottom:6px;padding:3px 7px;font-size:14px}figcaption{font-size:14px;padding:6px 8px}}
   `]
 })
 export class InterviewerVisualComponent implements AfterViewInit, OnChanges, OnDestroy {
@@ -146,13 +146,13 @@ export class InterviewerVisualComponent implements AfterViewInit, OnChanges, OnD
     if (!c) return;
     this.lastMouth = this.state === 'unavailable' ? 0 : this.mouthLevel;
     c.clearRect(0, 0, 640, 340);
-    c.fillStyle = '#e9f1f3'; c.fillRect(0, 0, 640, 340);
+    c.fillStyle = '#eef2ff'; c.fillRect(0, 0, 640, 340);
     const ellipse = (x: number, y: number, rx: number, ry: number, color: string) => {
       c.fillStyle = color; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill();
     };
-    ellipse(320, 178, 142, 142, '#d5e6e8');
-    ellipse(320, 125, 83, 100, '#283c4a');
-    ellipse(320, 346, 143, 116, '#396677');
+    ellipse(320, 178, 142, 142, '#e0e7ff');
+    ellipse(320, 125, 83, 100, '#1e293b');
+    ellipse(320, 346, 143, 116, '#4338ca');
     c.fillStyle = '#c78f70'; c.fillRect(295, 205, 50, 59);
     ellipse(320, 250, 25, 13, '#c78f70');
     ellipse(320, 145, 67, 85, '#dba888');

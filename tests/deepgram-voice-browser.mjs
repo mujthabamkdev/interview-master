@@ -43,7 +43,7 @@ const button = name => page.getByRole('button', { name, exact: true });
 const settings = async () => {
   await page.locator('.sidebar .settings-link').click();
   await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'AI & voice', exact: true }).click();
-  await page.locator('#voice-provider').waitFor();
+  await button('Guided voice').click();await page.locator('#voice-provider').waitFor();
 };
 try {
   await mkdir(output, { recursive: true });
@@ -180,7 +180,7 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Voice settings fit mobile width.');
   await page.screenshot({ path: `${output}/piper-mobile.png`, fullPage: true });
   await page.reload();
-  await page.locator('#voice-provider').waitFor();
+  await button('Guided voice').click();await page.locator('#voice-provider').waitFor();
   assert.equal(await provider.inputValue(), 'piper', 'A new page defaults back to local Piper rather than restoring cloud preferences.');
   await provider.selectOption('deepgram');
   assert.equal(await key.inputValue(), '', 'No secret is restored into the form after reload.');

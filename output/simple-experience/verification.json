@@ -2,7 +2,7 @@
   "passed": true,
   "completed": [
     "Disconnected guest: three details, five fixed questions, completion-only review, mobile, restart/exit/reload, no API calls or persisted private data",
-    "Private sign-in/profile, one provider selector in settings, fixture checks and persistence, no selector in tutor/setup, setup repair retains round and mode",
+    "Private sign-in/profile, AI buttons in settings and interview setup, fixture checks and persistence, no selector in tutor, setup repair retains round and mode",
     "Synthetic round resume preserves default provider, completion, graphical saved scores and coverage, explicit synthetic zero-score/rubric fixture, accessible chart sections, keyboard example disclosure, report reload, 320/390 widths, sign-out"
   ],
   "observations": [
