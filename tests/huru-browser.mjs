@@ -31,7 +31,7 @@ try {
   if(u.pathname==='/runtime-config.js')return route.fulfill({contentType:'text/javascript',body:'window.__INTERVIEW_API_BASE__ = "";'});
   if(u.pathname==='/api/speech'&&route.request().method()==='GET') {
    const service=state=>({state,reason:`Synthetic service ${state}`,destination:'companion',languages:['en']});
-   return route.fulfill({json:{ready:transcription==='ready',destination:'companion',playback:'browser',liveVoice:nativeState==='ready'?'ready':nativeState==='warming'?'warming':'unavailable',message:'Synthetic local readiness',...(capabilities?{capabilities:{version:'voice-capabilities-v1',native:service(nativeState),transcription:service(transcription),playback:{...service(playback),engine:'browser'}}}:{})}});
+   return route.fulfill({json:{ready:transcription==='ready',destination:'companion',playback:'browser',liveVoice:nativeState==='ready'?'ready':nativeState==='warming'?'warming':'unavailable',message:'Synthetic local readiness',...(capabilities?{capabilities:{version:'voice-capabilities-v1',native:{...service(nativeState),...(nativeState==='ready'?{voices:[{id:'NATM1',name:'Male voice 2',description:'Natural male voice',engine:'personaplex'}],defaultVoiceId:'NATM1'}:{})},transcription:service(transcription),playback:{...service(playback),engine:'browser'}}}:{})}});
   }
   if(u.pathname==='/api/native-labs')return route.fulfill({json:{ready:false,exercises:{},message:'No runner in fixture'}});
   if(u.pathname.includes('live-voice')){native.push(u.pathname);return route.abort();}
@@ -52,7 +52,7 @@ try {
   window.MediaRecorder=class {constructor(stream){this.stream=stream;} static isTypeSupported(){return true;}};
   window.AudioContext=class {state='running';currentTime=0;destination={};resume(){return Promise.resolve();}close(){return Promise.resolve();}createGain(){return {gain:{value:0},connect(){}};}createOscillator(){return {frequency:{value:0},connect(){},start(){window.__qa.tones++;},stop(){this.onended?.();}};}};
   window.AudioWorkletNode=class {};
-  speechSynthesis.getVoices=()=>[{name:'Synthetic voice',lang:'en-US',localService:true}];
+  speechSynthesis.getVoices=()=>[{name:'Natural synthetic voice',lang:'en-US',localService:true}];
   speechSynthesis.speak=()=>{window.__qa.spoken++;throw new Error('Unrequested synthesis');};
   window.SpeechRecognition=window.webkitSpeechRecognition=class {constructor(){throw new Error('Browser recognition forbidden');}};
  });
@@ -92,9 +92,9 @@ try {
  await page.locator('#answer').fill('I use a stable retry key and verify duplicate requests.');await button('Send answer').click();await button('Finish text drill').click();await page.getByRole('heading',{name:'Round complete',exact:true}).waitFor();
  assert.deepEqual(native,[],'Unsupported capabilities never enter native startup');assert.deepEqual(audio,[],'Text and preflight never send audio');
  // Real server review routes over a saved native transcript. Transport/audio capture is explicitly synthetic.
- await page.goto(base+'/#/interviews/report/huru-strict');await review().waitFor();await page.getByRole('combobox',{name:'Review focus',exact:true}).selectOption('backend.idempotency.v1');await button('Review saved transcript').click();await wait(async()=>assert.equal((await api('/api/interviews/huru-strict/review')).postCallReview.status,'pending'));await button('Cancel assessment').click();await wait(async()=>assert.match(await review().innerText(),/Assessment: cancelled/));await api('/qa/control','POST',{release:true});
+ await page.goto(base+'/#/interviews/report/huru-strict');await review().waitFor();await page.getByRole('group',{name:'Review focus',exact:true}).getByRole('button',{name:'Retry and idempotency',exact:true}).click();await button('Review saved transcript').click();await wait(async()=>assert.equal((await api('/api/interviews/huru-strict/review')).postCallReview.status,'pending'));await button('Cancel assessment').click();await wait(async()=>assert.match(await review().innerText(),/Assessment: cancelled/));await api('/qa/control','POST',{release:true});
  await page.goto(base+'/#/interviews/report/huru-native');await review().waitFor();assert.match(await review().innerText(),/no recording saved/);
- await page.getByRole('combobox',{name:'Review focus',exact:true}).selectOption('backend.idempotency.v1');await button('Review saved transcript').click();await wait(async()=>assert.equal((await api('/api/interviews/huru-native/review')).postCallReview.status,'pending'));
+ await page.getByRole('group',{name:'Review focus',exact:true}).getByRole('button',{name:'Retry and idempotency',exact:true}).click();await button('Review saved transcript').click();await wait(async()=>assert.equal((await api('/api/interviews/huru-native/review')).postCallReview.status,'pending'));
  await button('Refresh review status').click();await wait(async()=>assert.match(await review().innerText(),/Assessment: pending/));
  await page.screenshot({path:output+'/review-pending-320.png',fullPage:true});
  await api('/qa/control','POST',{mode:'fail',release:true});await wait(async()=>assert.equal((await api('/api/interviews/huru-native/review')).postCallReview.status,'failed'));await button('Refresh review status').click();await wait(async()=>assert.match(await review().innerText(),/Assessment: failed/));assert.match(await review().innerText(),/SYNTHETIC_REVIEW_OUTAGE/);

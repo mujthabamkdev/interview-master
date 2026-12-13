@@ -14,7 +14,7 @@ try{
  browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1440,height:1050}});page.setDefaultTimeout(12000);
  const errors=[],outside=[],openings=[],turns=[];let microphonePermissionRequests=0;page.on('pageerror',error=>errors.push(error.message));
  await page.route('**/*',async route=>{if(new URL(route.request().url()).origin!==base){outside.push(route.request().url());return route.abort();}return route.fallback();});
- await page.route('**/api/speech',route=>route.fulfill({json:{ready:true,destination:'companion',playback:'piper',capabilities:{native:{state:'unavailable',reason:'Synthetic'},transcription:{state:'ready',reason:'Synthetic'},playback:{state:'ready',engine:'piper',reason:'Synthetic'}}}}));
+ await page.route('**/api/speech',route=>route.fulfill({json:{ready:true,destination:'companion',playback:'piper',voices:[{id:'joe',name:'Joe',description:'Natural voice',engine:'piper'}],defaultVoiceId:'joe',capabilities:{native:{state:'unavailable',reason:'Synthetic'},transcription:{state:'ready',reason:'Synthetic'},playback:{state:'ready',engine:'piper',reason:'Synthetic'}}}}));
  await page.route('**/api/interviews',async route=>{if(route.request().method()==='POST')openings.push(route.request().postDataJSON());return route.continue();});
  await page.route('**/api/interviews/*/turn',async route=>{turns.push(route.request().postDataJSON());return route.continue();});
  await page.exposeFunction('recordPanelMicrophonePermissionRequest',()=>{microphonePermissionRequests++;});
@@ -34,9 +34,9 @@ try{
   assert.equal(await page.getByRole('button',{name:'Start interview',exact:true}).isDisabled(),false,'Panel interview can start before microphone permission is requested.');
   if(checkOptions){
    await page.getByRole('button',{name:'Interview options',exact:true}).click();await page.getByRole('heading',{name:'Choose your practice',exact:true}).waitFor();
-   assert.equal(await page.locator('.interviewer-settings select').first().inputValue(),stage==='Screening'?'screen':stage==='Behavioral'?'behavioral':stage==='Technical'?'technical':'work_sample','Panel stage is preselected in Interview options.');
-   assert.equal(await page.getByRole('group',{name:'Practice mode',exact:true}).locator('input[type=radio]').count(),2,'Only guided and strict practice choices are exposed.');
    await page.locator('.advanced-setup > summary').click();
+   assert.equal(await page.locator('.interviewer-settings').getByRole('group',{name:'Interview stage',exact:true}).getByRole('button',{name:stage==='Screening'?'Recruiter screen':stage==='Behavioral'?'Behavioral':stage==='Technical'?'Technical':'Work sample discussion',exact:true}).getAttribute('aria-pressed'),'true','Panel stage is preselected in Interview options.');
+   assert.equal(await page.getByRole('group',{name:'Practice mode',exact:true}).locator('input[type=radio]').count(),2,'Only guided and strict practice choices are exposed.');
    await page.getByRole('button',{name:'Continue',exact:true}).click();await page.getByRole('heading',{name:'Check your setup',exact:true}).waitFor();
   }
   const microphoneRequestsBeforeStart=microphonePermissionRequests;
@@ -56,8 +56,8 @@ try{
   assert.equal((await get('/api/interviews/'+id)).status,'completed');
  };
  const handoff=async(id,count)=>{
-  await nav();await panel.getByRole('combobox',{name:'Completed session',exact:true}).selectOption(id);
-  await panel.getByLabel('Fatigue (your report, 0–10)',{exact:true}).fill(count===1?'8':'2');await panel.getByLabel('Time management reflection',{exact:true}).fill('I reserved time for stage '+count+'.');
+  await nav();await panel.getByRole('group',{name:'Completed session',exact:true}).locator('button.select-card-btn').first().click();
+  await panel.getByRole('group',{name:'Fatigue (your report, 0–10)',exact:true}).getByRole('button',{name:count===1?'8':'2',exact:true}).click();await panel.getByLabel('Time management reflection',{exact:true}).fill('I reserved time for stage '+count+'.');
   await panel.getByRole('button',{name:'Save handoff',exact:true}).click();
   if(count<4)await panel.getByText('Completed '+count+' / 4 stages',{exact:true}).waitFor();
   const current=await get('/api/panels/'+panelId);assert.equal(current.completedStages.length,count);assert.equal(current.activeSessionId,undefined);assert.equal(current.completedStages[count-1].sessionId,id);return current;

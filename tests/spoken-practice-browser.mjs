@@ -30,7 +30,7 @@ try {
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
     if (url.origin !== base) { external.push(url.origin); await route.abort(); return; }
-    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: true, destination: speechDestination, retention: 'temporary', message: 'Synthetic speech fixture.' } });
+    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: true, destination: speechDestination, capabilities: { native: { state: 'unavailable', reason: 'Synthetic' }, transcription: { state: 'ready', reason: 'Synthetic' }, playback: { state: 'ready', engine: 'browser', reason: 'Synthetic' } }, voices: [], retention: 'temporary', message: 'Synthetic speech fixture.' } });
     if (url.pathname === '/api/speech/transcribe') {
       clips.push(request.postDataJSON());
       return route.fulfill(failTranscription ? { status: 503, json: { error: 'Synthetic transcription failure' } } : { json: { text: transcript } });
@@ -57,7 +57,7 @@ try {
     window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { fixture.recognitionStarts++; } };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     Object.defineProperty(window, 'speechSynthesis', { value: {
-      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Device fixture voice' }],
+      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Natural device fixture voice' }],
       cancel() { fixture.cancels++; fixture.currentSpeech = null; },
       speak(utterance) { fixture.voices.push(utterance.text); fixture.currentSpeech = utterance; },
     } });
@@ -148,7 +148,7 @@ try {
   await openCheck();
   await noComposer();
   assert.equal(await microphoneRequests(), 0, 'Opening the diagnostic never starts a device.');
-  assert.equal(await recall.locator('select[name=recallAssistance]').inputValue(), 'unknown');
+  assert.equal(await recall.getByRole('group', { name: 'Help received', exact: true }).getByRole('button', { name: 'Not established', exact: true }).getAttribute('aria-pressed'), 'true');
   await start();
   await voiceSample();
   await readback(transcript);
@@ -188,8 +188,9 @@ try {
 
   requiresIndependent = true;
   await openCheck();
-  assert.equal(await recall.locator('select[name=recallAssistance]').inputValue(), 'none');
-  assert.equal(await recall.locator('select[name=recallAssistance]').isDisabled(), true);
+  const helpNone = recall.getByRole('group', { name: 'Help received', exact: true }).getByRole('button', { name: 'No help reported', exact: true });
+  assert.equal(await helpNone.getAttribute('aria-pressed'), 'true');
+  assert.equal(await helpNone.isDisabled(), true);
   await start();
   transcript = 'The transcript might have missed my qualifier.';
   await voiceSample();

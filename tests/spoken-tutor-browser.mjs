@@ -35,7 +35,7 @@ try {
     const request = route.request(), url = new URL(request.url());
     if (url.origin !== base) { external.push(url.origin); await route.abort(); return; }
     if (url.pathname === '/api/speech') {
-      await route.fulfill({ json: { ready: speechReady, destination: speechDestination, message: 'Deterministic tutor speech fixture.', retention: 'temporary' } });
+      await route.fulfill({ json: { ready: speechReady, destination: speechDestination, ...(speechReady ? { capabilities: { native: { state: 'unavailable', reason: 'Synthetic' }, transcription: { state: 'ready', reason: 'Synthetic' }, playback: { state: 'ready', engine: 'browser', reason: 'Synthetic' } }, voices: [] } : {}), message: 'Deterministic tutor speech fixture.', retention: 'temporary' } });
       return;
     }
     if (url.pathname === '/api/speech/transcribe') {
@@ -51,7 +51,7 @@ try {
     window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { fixture.recognitionStarts++; } };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     Object.defineProperty(window, 'speechSynthesis', { value: {
-      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Device fixture voice' }],
+      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Natural device fixture voice' }],
       cancel() { fixture.cancels++; fixture.currentSpeech = null; },
       speak(utterance) { fixture.voices.push(utterance.text); fixture.currentSpeech = utterance; },
     } });

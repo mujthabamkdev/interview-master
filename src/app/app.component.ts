@@ -7,7 +7,7 @@ import { hasInterviewFeedback } from '../../shared/interview-feedback';
 import {ExpansionComponent} from './expansion.component';
 import { GuestPracticeComponent } from './guest-practice.component';
 import { RoundReportVisualsComponent } from './round-report-visuals.component';
-import { ModernSelectDirective, ModernDateDirective } from './ui-controls';
+import { ModernDateDirective } from './ui-controls';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, inject, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -26,7 +26,7 @@ interface Round { id: string; title: string; category: string; duration: number;
 interface Turn { role: 'interviewer' | 'candidate'; content: string; conversational?: boolean; questionWorkSampleReference?: any; workSample?: any; }
 interface Session { reviewStage?: string; targetPacket?: any; postCallReview?: any; transcriptSaved?: boolean; recordingAvailability?: string; targetSummary?: string; textDrill?: { questionCount: number; targetVersion: string };  id: string; title: string; date: string; minutes: number; answers: number; strict: boolean; transcript: Turn[]; assessment?: any; source: 'server'; round?: string; turns?: InterviewTurn[]; liveTranscriptMissing?: boolean; recap?: InterviewRecap; contentSnapshot?:RoleContentSnapshot;learningTarget?: {competencyId:string;observationId:string;sourceCheckId:string}; }
 
-@Component({ selector: 'app-root', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, imports: [CommonModule, FormsModule, InterviewerVisualComponent, ExpansionComponent, GuestPracticeComponent, RoundReportVisualsComponent, ModernSelectDirective, ModernDateDirective], templateUrl: './app.component.html', styleUrls: ['./app.component.css', './workspace-theme.css', './spoken-interview.css', './redesign.css', './voice-first.css', './interviewer-app.css', './reference-theme.css', './studio-theme.css', './simple-workspace.css', './button-theme.css'] })
+@Component({ selector: 'app-root', standalone: true, changeDetection: ChangeDetectionStrategy.Eager, imports: [CommonModule, FormsModule, InterviewerVisualComponent, ExpansionComponent, GuestPracticeComponent, RoundReportVisualsComponent, ModernDateDirective], templateUrl: './app.component.html', styleUrls: ['./app.component.css', './workspace-theme.css', './spoken-interview.css', './redesign.css', './voice-first.css', './interviewer-app.css', './reference-theme.css', './studio-theme.css', './simple-workspace.css', './modern-ui.css', './button-theme.css'] })
 export class AppComponent implements OnInit, OnDestroy {
   @ViewChild('cameraPreview') cameraPreview?: ElementRef<HTMLVideoElement>;
   readonly api = typeof window !== 'undefined' ? String((window as any).__INTERVIEW_API_BASE__ || '').replace(/\/$/, '') : '';
@@ -2364,6 +2364,98 @@ export class AppComponent implements OnInit, OnDestroy {
   }
   async exportBackup():Promise<void>{if(this.backupPassphrase.length<12){this.backupError='Use a passphrase of at least 12 characters.';return;}this.backupBusy=true;this.backupError='';try{const backup=await this.request('/api/export',{method:'POST',body:JSON.stringify({passphrase:this.backupPassphrase})});const url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='interview-master-backup.encrypted.json';a.click();URL.revokeObjectURL(url);this.backupPassphrase='';this.notify('Encrypted backup downloaded. Keep the passphrase separately.');}catch(error){this.backupError=this.errorText(error);}finally{this.backupBusy=false;}}
   async importBackup(event:Event):Promise<void>{const file=(event.target as HTMLInputElement).files?.[0];if(!file)return;if(this.backupPassphrase.length<12){this.backupError='Enter your backup passphrase first.';return;}this.backupBusy=true;this.backupError='';try{const backup=JSON.parse(await file.text());await this.request('/api/import',{method:'POST',body:JSON.stringify({passphrase:this.backupPassphrase,backup})});await this.loadRemote();this.backupPassphrase='';this.notify('Backup restored to your local workspace.');}catch(error){this.backupError=this.errorText(error);}finally{this.backupBusy=false;}}
+  readonly companyTypeOptions: { value: string | undefined; label: string; icon: string }[] = [
+    { value: undefined, label: 'Not specified', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-3 9h6' },
+    { value: 'mnc', label: 'Multinational company', icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-9 10h18M12 2a14 14 0 0 1 0 20M12 2a14 14 0 0 0 0 20' },
+    { value: 'product', label: 'Product company', icon: 'M12 2 3 7l9 5 9-5-9-5ZM3 12l9 5 9-5M3 17l9 5 9-5' },
+    { value: 'startup', label: 'Startup', icon: 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z' },
+    { value: 'bank', label: 'Bank', icon: 'M3 10h18M5 10v8M10 10v8M14 10v8M19 10v8M2 20h20M12 3 3 8h18l-9-5Z' }
+  ];
+  readonly workSampleFormatOptions: { value: 'text' | 'code' | 'diagram'; label: string; hint: string; icon: string }[] = [
+    { value: 'text', label: 'Written answer', hint: 'Structured prose & trade-offs', icon: 'M6 3h9l5 5v13H6z M14 3v5h5 M9 13h6 M9 17h4' },
+    { value: 'code', label: 'Code', hint: 'Implementation snippet', icon: 'm8 9-4 3 4 3M16 9l4 3-4 3M13 7l-2 10' },
+    { value: 'diagram', label: 'System sketch', hint: 'Components & flow links', icon: 'M4 5h6v5H4z M14 5h6v5h-6z M9 15h6v5H9z M7 10v2h10v-2 M12 12v3' }
+  ];
+  readonly assistanceOptions: { value: string; label: string; icon: string }[] = [
+    { value: 'unknown', label: 'Not established', icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-2 7a2 2 0 1 1 3 1.7c-.8.4-1 1-1 1.8m0 3.5h.01' },
+    { value: 'none', label: 'No help reported', icon: 'M20 6 9 17l-5-5' },
+    { value: 'hint', label: 'Hint', icon: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3 11.2V16h6v-1.8A6 6 0 0 0 12 3Z' },
+    { value: 'worked-example', label: 'Worked example', icon: 'M4 5h7v14H4z M13 5h7v14h-7z' }
+  ];
+  readonly transcriptionOptions: { value: string; label: string; icon: string }[] = [
+    { value: 'clear', label: 'Reviewed and clear', icon: 'M20 6 9 17l-5-5' },
+    { value: 'uncertain', label: 'Uncertain — do not infer a gap', icon: 'M12 9v4m0 4h.01M10.3 3.9 2.6 17.5a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z' },
+    { value: 'corrected', label: 'Corrected', icon: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }
+  ];
+  readonly outcomePhaseOptions: { value: string; label: string }[] = [
+    { value: 'baseline', label: 'Starting check' },
+    { value: 'practice', label: 'Practice' },
+    { value: 'novel-check', label: 'New question' },
+    { value: 'delayed-check', label: 'Later review' }
+  ];
+  readonly outcomeAssistanceOptions: { value: string; label: string }[] = [
+    { value: 'unknown', label: 'Not sure' },
+    { value: 'none', label: 'No help reported' },
+    { value: 'hint', label: 'Hint' },
+    { value: 'worked-example', label: 'Worked example' }
+  ];
+  readonly questionModeOptions: { value: 'adaptive' | 'mixed' | 'candidate'; label: string; hint: string }[] = [
+    { value: 'adaptive', label: 'Adaptive interviewer questions', hint: 'Dynamic AI follow-ups' },
+    { value: 'mixed', label: 'Mix enabled candidate and adaptive questions', hint: 'Blend your list with AI prompts' },
+    { value: 'candidate', label: 'Enabled candidate questions in saved order', hint: 'Exact order from packet' }
+  ];
+  readonly packetStageOptions: { value: 'screen' | 'technical' | 'behavioral' | 'work_sample'; label: string }[] = [
+    { value: 'screen', label: 'Screen' },
+    { value: 'technical', label: 'Technical' },
+    { value: 'behavioral', label: 'Behavioral' },
+    { value: 'work_sample', label: 'Work sample' }
+  ];
+  readonly interviewStageOptions: { value: 'screen' | 'technical' | 'behavioral' | 'work_sample'; label: string; icon: string }[] = [
+    { value: 'screen', label: 'Recruiter screen', icon: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z' },
+    { value: 'technical', label: 'Technical', icon: 'm8 9-4 3 4 3M16 9l4 3-4 3M13 7l-2 10' },
+    { value: 'behavioral', label: 'Behavioral', icon: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M23 21v-2a4 4 0 0 0-3-3.9 M16 3.1a4 4 0 0 1 0 7.8' },
+    { value: 'work_sample', label: 'Work sample discussion', icon: 'M4 5h16v14H4z M8 9h8 M8 13h5' }
+  ];
+  readonly interviewerStyleOptions: { value: 'supportive' | 'neutral' | 'probing'; label: string; icon: string }[] = [
+    { value: 'supportive', label: 'Supportive', icon: 'M12 21s-7-4.4-9-8.5C1.5 9.3 3.6 5.5 7 5.5c2 0 3.5 1 5 2.7 1.5-1.7 3-2.7 5-2.7 3.4 0 5.5 3.8 4 7-2 4.1-9 8.5-9 8.5Z' },
+    { value: 'neutral', label: 'Neutral', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-3 8h.01M15 11h.01M9 15h6' },
+    { value: 'probing', label: 'Probing', icon: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.3-4.3' }
+  ];
+  readonly timePressureOptions: { value: 'relaxed' | 'standard' | 'timeboxed'; label: string; icon: string }[] = [
+    { value: 'relaxed', label: 'Relaxed', icon: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm-4-9 3 3 5-6' },
+    { value: 'standard', label: 'Standard', icon: 'M12 6v6l4 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z' },
+    { value: 'timeboxed', label: 'Timeboxed', icon: 'M10 2h4M12 14l3-3M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z' }
+  ];
+  readonly silenceDurationOptions: { value: number; label: string }[] = [
+    { value: 1500, label: '1.5 seconds' },
+    { value: 3000, label: '3 seconds' },
+    { value: 6000, label: '6 seconds' }
+  ];
+  togglePacketStage(stage: 'screen' | 'technical' | 'behavioral' | 'work_sample'): void {
+    if (!this.packetDraft) return;
+    const stages = this.packetDraft.stages || [];
+    this.packetDraft.stages = stages.includes(stage) ? stages.filter((item: string) => item !== stage) : [...stages, stage];
+    this.packetReviewed = false;
+  }
+  adjustTextDrillQuestions(delta: number): void {
+    const next = Math.max(1, Math.min(10, (Number(this.textDrillQuestionCount) || 5) + delta));
+    this.textDrillQuestionCount = next;
+  }
+  roundCategoryIcon(category: string): string {
+    const key = (category || '').toLowerCase();
+    if (key.includes('system')) return 'M4 5h6v5H4z M14 5h6v5h-6z M9 15h6v5H9z M7 10v2h10v-2 M12 12v3';
+    if (key.includes('behav')) return 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8';
+    if (key.includes('comm')) return 'M6 3h9l5 5v13H6z M14 3v5h5 M9 13h6 M9 17h4';
+    if (key.includes('exp')) return 'M3 7h18v13H3z M8 7V4h8v3';
+    if (key.includes('car')) return 'M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm-4-1-1 8 5-3 5 3-1-8';
+    return 'm8 9-4 3 4 3M16 9l4 3-4 3M13 7l-2 10';
+  }
+  providerIcon(id: string): string {
+    if (id === 'claude') return 'M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8';
+    if (id === 'antigravity') return 'M12 3 4 20l8-4 8 4L12 3Z';
+    if (id === 'opencode') return 'm7 8-4 4 4 4M17 8l4 4-4 4M14 5l-4 14';
+    return 'M4 6h16v12H4z M8 10l3 2-3 2 M13 14h3';
+  }
   sessionTimeAgo(date: string): string {
     const timestamp = new Date(date).getTime();
     if (!Number.isFinite(timestamp)) return '—';

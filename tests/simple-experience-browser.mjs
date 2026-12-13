@@ -53,7 +53,7 @@ const newPage = async ({ disconnected = false } = {}) => {
     if (url.origin !== base) { external.push(url.origin); return route.abort('blockedbyclient'); }
     if (disconnected && url.pathname.startsWith('/api/')) return route.abort('failed');
     if (url.pathname === '/runtime-config.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.__INTERVIEW_API_BASE__ = "";' });
-    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: false, destination: 'companion', liveVoice: 'unavailable', message: 'Synthetic fixture: voice unavailable, use typing.' } });
+    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: false, destination: 'companion', liveVoice: 'ready', capabilities: { native: { state: 'ready', reason: 'Synthetic live voice ready.', voices: [{ id: 'NATF1', name: 'Female voice 2', description: 'Natural female voice', engine: 'personaplex' }], defaultVoiceId: 'NATF1' }, transcription: { state: 'unavailable', reason: 'Synthetic fixture' }, playback: { state: 'unavailable', engine: 'piper', reason: 'Synthetic fixture' } }, voices: [], message: 'Synthetic fixture: voice unavailable, use typing.' } });
     return route.continue();
   });
   await context.routeWebSocket('**/*', socket => { external.push('websocket:' + socket.url()); socket.close(); });
@@ -70,12 +70,13 @@ const startGuest = async () => {
   await button('Continue as guest').click();
   await heading('Try a default interview').waitFor();
   await assertGuestBoundary();
-  assert.equal(await page.locator('.details-form input,.details-form select,.details-form textarea').count(), 3);
+  assert.equal(await page.locator('.details-form input,.details-form select,.details-form textarea').count(), 2);
+  assert.equal(await page.locator('.details-form .experience-tile').count(), 4);
 };
 const fillGuest = async () => {
   await page.getByLabel('Name', { exact: true }).fill('Guest Synthetic');
   await page.getByLabel('Target role', { exact: true }).fill('Software engineer');
-  await page.getByLabel('Experience', { exact: true }).selectOption({ label: 'Early career (0–2 years)' });
+  await page.getByRole('button', { name: 'Early career (0–2 years)', exact: true }).click();
   await button('Start default interview').click();
   await page.getByLabel('Your answer', { exact: true }).waitFor();
 };
@@ -175,11 +176,11 @@ try {
   await heading('Ready for your next interview?').waitFor();
   await settings('AI & voice');
   await heading('AI & voice').waitFor();
-  const provider = page.getByLabel('Choose your provider', { exact: true });
-  assert.equal(await page.locator('#settings-provider').count(), 1);
-  assert.equal(await provider.locator('option').count(), 4);
+  const provider = page.locator('#settings-provider');
+  assert.equal(await provider.count(), 1);
+  assert.equal(await provider.locator('.provider-tile').count(), 4);
   assert.equal(await page.locator('.provider-card,#coach-provider,.harness-select').count(), 0);
-  await provider.selectOption('claude');
+  await provider.getByRole('button', { name: /Claude Code/ }).click();
   assert.equal(await page.evaluate(() => sessionStorage.getItem('im-provider')), 'claude');
   const check = page.waitForResponse(response => response.url() === base + '/api/providers/claude/check');
   await button('Check selected AI').click();
@@ -188,7 +189,7 @@ try {
   await mobile('ai-settings');
   await page.reload();
   await provider.waitFor();
-  assert.equal(await provider.inputValue(), 'claude', 'Selected provider survives reload');
+  assert.equal(await provider.getByRole('button', { name: /Claude Code/ }).getAttribute('aria-pressed'), 'true', 'Selected provider survives reload');
   await page.locator('.sidebar nav').getByRole('button', { name: 'Learning', exact: true }).click();
   await button('Ask tutor').click();
   await page.locator('#coach-message').waitFor();
@@ -199,18 +200,18 @@ try {
   assert.equal(await button('Start interview').isDisabled(), false, 'Local live voice does not depend on CLI provider readiness');
   assert.equal(await button('Voice isn’t working · use typing').count(), 0, 'Typing recovery is hidden before voice fails');
   await button('Start interview').click();
-  await page.getByRole('alert').getByText('Live voice could not start on this Mac.', { exact: true }).waitFor();
+  await page.getByRole('alert').getByText(/Live voice requires the local companion|Live voice could not start/).waitFor();
   assert.equal(await button('Voice isn’t working · use typing').isDisabled(), true, 'Typing recovery requires a ready AI provider');
   assert.equal((await api('/api/interviews')).length, 0, 'Failed voice startup creates no silent substitute');
   await button('Interview options').click();
-  const round = page.locator('.round-select select');
-  await round.selectOption({ label: 'Leading an engineering team · 30 min' });
+  const round = page.locator('.round-select');
+  await round.getByRole('button', { name: /Leading an engineering team/ }).click();
   await page.getByRole('radio', { name: /Strict mock/ }).check();
   assert.equal(await page.locator('#settings-provider,#coach-provider,.harness-select,.provider-card').count(), 0, 'Setup has no provider chooser');
   await button('Continue').click();
   await button('AI settings').click();
   await heading('AI & voice').waitFor();
-  await provider.selectOption('codex');
+  await provider.getByRole('button', { name: /Codex/ }).click();
   const repaired = page.waitForResponse(response => response.url() === base + '/api/providers/codex/check');
   await button('Check selected AI').click();
   assert.equal((await repaired).status(), 200);
@@ -219,7 +220,7 @@ try {
   await heading('Check your setup').waitFor();
   assert.equal(await button('Start interview').isDisabled(), false);
   await button('Interview options').click();
-  assert.match(await round.locator('option:checked').innerText(), /Leading an engineering team/);
+  assert.equal(await round.getByRole('button', { name: /Leading an engineering team/ }).getAttribute('aria-pressed'), 'true');
   assert.equal(await page.getByRole('radio', { name: /Strict mock/ }).isChecked(), true);
   await page.getByRole('radio', { name: /Guided practice/ }).check();
   await button('Continue').click();
@@ -227,7 +228,7 @@ try {
   completed.push('Private sign-in/profile, one provider selector in settings, fixture checks and persistence, no selector in tutor/setup, setup repair retains round and mode');
 
   await button('Start interview').click();
-  await page.getByRole('alert').getByText('Live voice could not start on this Mac.', { exact: true }).waitFor();
+  await page.getByRole('alert').getByText(/Live voice requires the local companion|Live voice could not start/).waitFor();
   assert.equal(await button('Voice isn’t working · use typing').isDisabled(), false);
   const microphonesBeforeRecovery = await page.evaluate(() => window.__mediaRequests);
   await button('Voice isn’t working · use typing').click();
@@ -243,7 +244,7 @@ try {
   assert.equal((await paused).status(), 200);
   await page.goto(base + '/settings/connections');
   await provider.waitFor();
-  await provider.selectOption('claude');
+  await provider.getByRole('button', { name: /Claude Code/ }).click();
   await page.goto(base + '/interview/' + id);
   await page.locator('#answer').waitFor();
   assert.equal(await page.evaluate(() => sessionStorage.getItem('im-provider')), 'claude', 'Resuming the Codex round preserves the chosen default Claude provider');
@@ -307,7 +308,7 @@ try {
   await capture('synthetic-round-score-desktop');
   await mobile('synthetic-round-score');
   await settings('AI & voice');
-  assert.equal(await provider.inputValue(), 'claude', 'Completing and reviewing the resumed round preserves the default provider');
+  assert.equal(await provider.getByRole('button', { name: /Claude Code/ }).getAttribute('aria-pressed'), 'true', 'Completing and reviewing the resumed round preserves the default provider');
   await button('Sign out of local workspace').click();
   await button('Continue as guest').waitFor();
   assert.equal(await page.locator('.sidebar,.history-row').count(), 0);

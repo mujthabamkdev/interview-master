@@ -161,6 +161,9 @@
   .workspace-session .staged-setup:has(.readiness-summary) .setup-footer { position: fixed; z-index: 12; inset: auto 0 0; max-height: 40dvh; margin: 0; padding: 14px max(16px, calc((100vw - 700px) / 2)) max(14px, env(safe-area-inset-bottom)); overflow: auto; border-top: 1px solid var(--border); background: var(--surface); box-shadow: 0 -4px 16px #202b4912; }
 }
 @media (max-height: 700px) {
+  .session-workspace.in-live-round .modal-header { min-height: 48px; padding-block: 6px; }
+  .workspace-session.live-modal .live-heading { padding-block: 10px; }
+  .workspace-session.live-modal .room-options-panel { max-height: calc(100dvh - 165px - var(--keyboard-inset, 0px)); }
   .voice-stage .voice-orb { width: 124px; height: 124px; margin-bottom: 12px; }
   .voice-stage .orb-core { width: 88px; height: 88px; }
   .voice-stage .current-question { margin-top: 12px; font-size: 25px; }

@@ -43,21 +43,22 @@ const start = async ({ count, strict = false, targetSession } = {}) => {
   await page.goto(base + '/#/today');
   await button('Start an interview').click();
   const format = page.getByRole('radio', { name: /Quick text drill/ });
-  await keyboardReach(page.getByRole('radio', { name: /Voice interview/ }));
+  await keyboardReach(page.getByRole('radio', { name: /Guided voice/ }));
   await page.keyboard.press('ArrowRight');
   assert.equal(await format.isChecked(), true, 'Native format radio group supports keyboard arrows.');
   if (await button('Interview options').isVisible()) await button('Interview options').click();
-  const target = page.getByRole('combobox', { name: 'Target packet (saved snapshot)', exact: true });
-  assert.equal(await target.inputValue(), '', 'New drills default to the current confirmed profile.');
+  const target = page.getByRole('group', { name: 'Target packet (saved snapshot)', exact: true });
+  assert.equal(await target.getByRole('button', { name: /Current confirmed profile/ }).getAttribute('aria-pressed'), 'true', 'New drills default to the current confirmed profile.');
   if (targetSession) {
-    await keyboardReach(target);
-    await target.selectOption(targetSession.id);
+    const savedTargetButton = target.locator('button.select-card-btn').filter({ hasText: targetSession.textDrill.targetVersion.slice(0, 8) });
+    await keyboardReach(savedTargetButton);
+    await savedTargetButton.click();
     await page.locator('.text-drill-setup details > summary').click();
     const preview = await page.locator('.text-drill-setup details').innerText();
     assert.ok(preview.includes(targetSession.profileSnapshot.role));
     assert.ok(preview.includes(targetSession.profileSnapshot.jobDescription));
     assert.equal(preview.includes('CHANGED_TARGET_FIXTURE'), false, 'Saved target preview does not use the changed profile.');
-    assert.match(await page.getByRole('combobox', { name: 'Interview round', exact: true }).locator('option:checked').innerText(), /Technical interview/, 'Saved target restores a visible selected round.');
+    assert.equal(await page.getByRole('group', { name: 'Interview round', exact: true }).getByRole('button', { name: /Technical interview/ }).getAttribute('aria-pressed'), 'true', 'Saved target restores a visible selected round.');
     await page.screenshot({ path: `${output}/saved-target-320.png`, fullPage: true });
   }
   const countInput = page.getByRole('spinbutton', { name: 'Number of questions', exact: true });

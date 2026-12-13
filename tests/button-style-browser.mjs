@@ -111,7 +111,7 @@ const compactSmoke = async () => {
   await button('Continue as guest').click(); await page.locator('#guest-name').waitFor();
   await page.getByLabel('Name', { exact: true }).fill('Synthetic style guest');
   await page.getByLabel('Target role', { exact: true }).fill('Engineer');
-  await page.getByLabel('Experience', { exact: true }).selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Early career (0–2 years)', exact: true }).click();
   await button('Start default interview').click(); await page.locator('#guest-answer').waitFor();
   await disabled(button('Save answer and continue'), 'Guest disabled primary');
   await page.setViewportSize({ width: 320, height: 844 }); await capture('guest-disabled-320');
@@ -156,7 +156,7 @@ try {
     const url = new URL(route.request().url());
     if (url.origin !== base) { external.push(url.origin); return route.abort('blockedbyclient'); }
     if (url.pathname === '/runtime-config.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.__INTERVIEW_API_BASE__ = "";' });
-    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: false, destination: 'companion', liveVoice: 'unavailable', message: 'Button style fixture: speech unavailable.' } });
+    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: true, destination: 'companion', playback: 'piper', liveVoice: 'ready', voices: [{ id: 'joe', name: 'Joe', description: 'Natural voice', engine: 'piper' }], defaultVoiceId: 'joe', capabilities: { native: { state: 'ready', reason: 'Fixture', voices: [{ id: 'NATM1', name: 'Male voice 2', description: 'Natural male voice', engine: 'personaplex' }], defaultVoiceId: 'NATM1' }, transcription: { state: 'ready', reason: 'Fixture' }, playback: { state: 'ready', engine: 'piper', reason: 'Fixture' } }, message: 'Button style fixture: speech ready.' } });
     return route.continue();
   });
   await context.routeWebSocket('**/*', socket => { external.push('websocket:' + socket.url()); socket.close(); });
@@ -188,7 +188,7 @@ try {
   await screens('guest-details');
   await page.getByLabel('Name', { exact: true }).fill('Synthetic style guest');
   await page.getByLabel('Target role', { exact: true }).fill('Engineer');
-  await page.getByLabel('Experience', { exact: true }).selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Early career (0–2 years)', exact: true }).click();
   await button('Start default interview').click(); await page.locator('#guest-answer').waitFor();
   await disabled(button('Save answer and continue'), 'Guest empty-answer disabled primary');
   await screens('guest-disabled');

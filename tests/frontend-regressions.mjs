@@ -170,9 +170,9 @@ try {
   await page.getByRole('heading', { name: 'Choose your practice', exact: true }).waitFor();
   await page.getByRole('radio', { name: 'Strict mock', exact: false }).check();
   await page.locator('.advanced-setup > summary').click();
-  await page.getByLabel('Interview stage').selectOption('behavioral');
-  await page.getByLabel('Interviewer style').selectOption('probing');
-  await page.getByLabel('Time pressure').selectOption('timeboxed');
+  await page.locator('.interviewer-settings').getByRole('group', { name: 'Interview stage', exact: true }).getByRole('button', { name: 'Behavioral', exact: true }).click();
+  await page.locator('.interviewer-settings').getByRole('group', { name: 'Interviewer style', exact: true }).getByRole('button', { name: 'Probing', exact: true }).click();
+  await page.locator('.interviewer-settings').getByRole('group', { name: 'Time pressure', exact: true }).getByRole('button', { name: 'Timeboxed', exact: true }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('heading', { name: 'Check your setup', exact: true }).waitFor();
   await page.getByText('Strict mock · feedback after the round', { exact: true }).waitFor();
@@ -224,8 +224,9 @@ try {
   await page.getByRole('heading', { name: 'How would you reconcile an unknown retry outcome?', exact: true }).waitFor();
   assert.equal(selectedTarget.targetObservationId, sourceCheck.learnerObservationId);
   assert.equal(selectedTarget.competencyId, sourceCheck.competencyId);
-  assert.equal(await page.locator('select[name=recallAssistance]').inputValue(), 'none');
-  assert.equal(await page.locator('select[name=recallAssistance]').isDisabled(), true);
+  const helpGroup = page.getByRole('group', { name: 'Help received', exact: true });
+  assert.equal(await helpGroup.getByRole('button', { name: 'No help reported', exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await helpGroup.getByRole('button', { name: 'No help reported', exact: true }).isDisabled(), true);
   // An authoritative empty tutor result removes old suggestions and their citations.
   await page.unroute(learningRoute);
   let learningRevision = 0;
@@ -334,7 +335,6 @@ try {
   // Discovery suggestions require confirmation before the explicit diagnostic handoff.
   await page.getByRole('button', { name: 'Learning', exact: true }).click();
   await learningTab('Ask tutor');
-  await page.locator('details.compact-details').filter({ has: page.locator('.coach-quick-actions') }).locator('summary').click();
   await page.getByRole('button', { name: 'Discover missing profile details', exact: true }).click();
   await page.getByRole('heading', { name: 'Your AI tutor', exact: true }).waitFor();
   await page.locator('#coach-message').waitFor();
@@ -363,8 +363,6 @@ try {
     return route.fulfill({ json: { checks: [discoveryCheck], sessions: [], due: [] } });
   });
   assert.equal(diagnosticStarts, 0, 'Discovery and confirmation do not automatically invoke a diagnostic.');
-  const shortcuts = page.locator('details.compact-details').filter({ has: page.locator('.coach-quick-actions') });
-  if (await shortcuts.getAttribute('open') === null) await shortcuts.locator('summary').click();
   await page.getByRole('button', { name: 'Check where to start', exact: true }).click();
   await page.getByRole('heading', { name: discoveryCheck.question, exact: true }).waitFor();
   assert.equal(diagnosticStarts, 1, 'The handoff starts the real diagnostic endpoint.');

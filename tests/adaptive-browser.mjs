@@ -157,7 +157,7 @@ try {
   await page.screenshot({ path: 'output/qa/adaptive-tutor-desktop.png', fullPage: true });
 
   await nav('Today');
-  await page.getByRole('button', { name: 'Start an interview', exact: true }).click();await page.route('**/api/speech',r=>r.fulfill({json:{ready:true,destination:'companion',playback:'piper',capabilities:{native:{state:'unavailable',reason:'Synthetic'},transcription:{state:'ready',reason:'Synthetic'},playback:{state:'ready',engine:'piper',reason:'Synthetic'}}}}));await page.getByRole('button',{name:'Refresh service readiness',exact:true}).click();
+  await page.getByRole('button', { name: 'Start an interview', exact: true }).click();await page.route('**/api/speech',r=>r.fulfill({json:{ready:true,destination:'companion',playback:'piper',voices:[{id:'joe',name:'Joe',description:'Natural voice',engine:'piper'}],defaultVoiceId:'joe',capabilities:{native:{state:'unavailable',reason:'Synthetic'},transcription:{state:'ready',reason:'Synthetic'},playback:{state:'ready',engine:'piper',reason:'Synthetic'}}}}));await page.getByRole('button',{name:'Refresh service readiness',exact:true}).click();
   await page.getByRole('button', { name: 'Interview options', exact: true }).click();
   await page.getByRole('radio', { name: 'Strict mock', exact: false }).check();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -175,6 +175,7 @@ try {
   await page.getByRole('region',{name:'Round results at a glance',exact:true}).getByText('No round score',{exact:true}).waitFor();
   assert.equal((await privateGet('/api/interviews/'+new URL(page.url()).pathname.split('/').at(-1))).assessment?.score,undefined,'Unrelated answers receive no aggregate score.');
   assert.equal(await page.locator('.answer-feedback').count(), 2);
+  await page.getByText('Full interview transcript', { exact: true }).click();
   await page.locator('.answer-feedback').first().getByRole('heading', { name: /Deterministic fixture:/ }).waitFor();
   assert.equal(await page.locator('.answer-feedback').first().locator(':scope > summary').count(), 0, 'Per-question feedback is directly visible.');
   assert.equal(await page.locator('.answer-feedback').first().locator('.feedback-answer').innerText(), firstAnswer);
@@ -187,6 +188,7 @@ try {
   const messagesBeforeRedo = (await privateGet('/api/learning-plan')).coachMessages.length;
   await page.getByRole('button', { name: 'Practise this correction', exact: true }).click();
   await page.getByRole('heading', { name: 'Your learning plan', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Voice isn’t working', exact: true }).click();
   const redoDraft = await page.locator('#coach-message').inputValue();
   assert.match(redoDraft, /one spoken correction exercise/i);
   assert.match(redoDraft, /retry the answer aloud in my own words/i);

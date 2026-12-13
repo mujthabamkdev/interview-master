@@ -175,7 +175,7 @@ try {
     return { background: surface.backgroundColor, font: getComputedStyle(row).fontFamily, accent: getComputedStyle(row.querySelector('.session-answer-count')).color, icon: getComputedStyle(row.querySelector('.session-project-mark')).color, themeSurface: color('--surface'), themeAccent: color('--accent-ink'), themeSelection: color('--accent-soft') };
   });
   assert.equal(appearance.background, appearance.themeSurface, 'Sessions surface uses the normal application theme');
-  assert.match(appearance.font, /mono|consolas|menlo/i, 'Session rows use monospace type');
+  assert.match(appearance.font, /avenir|sans-serif/i, 'Session rows use clean studio sans type');
   assert.equal(appearance.accent, appearance.themeAccent, 'Answer count uses the theme accent');
   assert.equal(appearance.icon, appearance.themeAccent, 'IM mark uses the theme accent');
   await fits(1440); await capture('desktop');

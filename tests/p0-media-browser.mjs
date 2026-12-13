@@ -45,7 +45,7 @@ try {
     'I need time to verify the captured draft.',
   ];
   await page.route('**/api/speech', route => route.fulfill({ json: {
-    ready: true, destination, message: 'Deterministic loopback speech fixture.', retention: 'temporary',
+    ready: true, destination, capabilities: { native: { state: 'unavailable', reason: 'Synthetic' }, transcription: { state: 'ready', reason: 'Synthetic' }, playback: { state: 'ready', engine: 'browser', reason: 'Synthetic' } }, voices: [], message: 'Deterministic loopback speech fixture.', retention: 'temporary',
   } }));
   await page.route('**/api/speech/transcribe', async route => {
     const body = route.request().postDataJSON();
@@ -71,7 +71,7 @@ try {
     window.SpeechRecognition = class { start() { fixture.browserRecognition++; } };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     Object.defineProperty(window, 'speechSynthesis', { value: {
-      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Fixture voice' }],
+      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Natural device fixture voice' }],
       cancel() { fixture.cancels++; fixture.currentSpeech = null; },
       speak(utterance) {
         fixture.voices.push(utterance.text);
@@ -147,6 +147,8 @@ try {
     returnHashBeforeInterview = await routeToken();
     await button('Start an interview').click();
     await button('Start interview').click();
+    await page.locator('.voice-stage').waitFor();
+    if (await button('Use audio only').isVisible()) await button('Use audio only').click();
     await playbackStarted();
     assert.equal(await page.locator('#answer').count(), 0,
       'A working voice interview does not expose the typing fallback.');
@@ -185,7 +187,7 @@ try {
   assert.equal(await page.locator('.voice-transcript').getAttribute('open'), null,
     'Captions and transcript remain available on demand.');
   await page.locator('.room-options > summary').click();
-  assert.equal(await page.locator('.voice-settings select').isDisabled(), true, 'Quiet-pause settings cannot change silently during an active call.');
+  assert.equal(await page.locator('.voice-settings button').first().isDisabled(), true, 'Quiet-pause settings cannot change silently during an active call.');
   await page.locator('.voice-transcript summary').click();
   await playbackEnded();
 
