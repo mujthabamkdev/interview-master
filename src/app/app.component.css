@@ -1148,10 +1148,11 @@ blockquote {
 .huru-report { display: grid; gap: 20px; min-width: 0; }
 .huru-report .report-section-nav {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   gap: 6px;
   padding: 6px;
-  overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface-soft);
@@ -1185,6 +1186,8 @@ blockquote {
   display: grid;
   gap: 10px;
   justify-items: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 18px;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -1200,6 +1203,8 @@ blockquote {
 .quick-debrief {
   display: grid;
   gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 20px;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -1210,11 +1215,16 @@ blockquote {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
 }
 .debrief-point {
   display: grid;
   gap: 8px;
   align-content: start;
+  min-width: 0;
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -2240,6 +2250,8 @@ blockquote {
 .call-options > summary.call-control { list-style: none; }
 .call-options > summary.call-control::after { display: none; }
 .call-options .room-options-panel {
+  left: 0;
+  right: auto;
   top: auto;
   bottom: calc(100% + 8px);
 }
@@ -2399,6 +2411,10 @@ blockquote {
   .quick-debrief-points,
   .metric-grid,
   .introduction-review dl { grid-template-columns: 1fr; }
+  .transcript-card { padding: 16px; }
+  .quick-debrief { padding: 14px; }
+  .debrief-point { padding: 12px; }
+  .debrief-point .button { white-space: normal; width: 100%; }
   .selected-setup dl > div,
   .readiness-summary dl > div { grid-template-columns: 1fr; gap: 3px; }
   .task-detail { padding-left: 0; }

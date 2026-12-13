@@ -41,4 +41,13 @@ h4 { margin: 12px 0 6px; }
 li { padding: 4px; overflow-wrap: anywhere; }
 .proposal { padding: 12px 0; border-top: 1px solid var(--border, #e2e8f0); margin-top: 14px; }
 .error { color: var(--danger-ink, #b91c1c); }
+.selector-block { display: grid; gap: 8px; margin: 12px 0; }
+.selector-label { font-weight: 650; font-size: 15px; }
+.select-card-list { display: grid; gap: 8px; max-height: 220px; overflow-y: auto; }
+.select-card-btn { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 10px 14px; text-align: left; }
+.select-card-btn[aria-pressed="true"] { background: var(--accent-soft, #e9f0ff); border-color: var(--accent-border, #3b6ce8); color: var(--accent-ink, #1c44ae); }
+.select-card-main { display: grid; gap: 2px; min-width: 0; }
+.select-card-main small { font-size: 14px; color: var(--secondary, #4d5870); font-weight: 400; }
+.tile-check { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border, #dce2ee); background: #fff; color: transparent; font-size: 14px; flex-shrink: 0; }
+.select-card-btn[aria-pressed="true"] .tile-check { background: var(--accent, #2557d6); border-color: var(--accent, #2557d6); color: #fff; }
 @media (max-width: 640px) { .comparison { grid-template-columns: 1fr; } }

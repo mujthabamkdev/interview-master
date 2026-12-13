@@ -74,11 +74,12 @@ try {
   await load([primary,other],[],emptyDiagnostic(),'/interviews');
   assert.equal(await page.locator('.history-row').count(),2);
   await label('Search saved interviews').fill('Frozen target');
-  await label('Saved role').selectOption('Frozen Backend Engineer');
-  await label('Saved target').selectOption('Frozen Company · Frozen target');
-  await label('Round').selectOption('technical');
+  await page.getByRole('group', { name: 'Saved role', exact: true }).getByRole('button', { name: 'Frozen Backend Engineer', exact: true }).click();
+  await page.getByRole('group', { name: 'Saved target', exact: true }).getByRole('button', { name: 'Frozen Company · Frozen target', exact: true }).click();
+  await page.getByRole('group', { name: 'Round', exact: true }).getByRole('button', { name: 'Technical interview', exact: true }).click();
   await label('From date (UTC)').fill('2026-12-01'); await label('Through date (UTC)').fill('2026-12-01');
-  await label('Participation').selectOption('guided'); await label('Assessment state').selectOption('assessed');
+  await page.getByRole('group', { name: 'Participation', exact: true }).getByRole('button', { name: 'Guided voice', exact: true }).click();
+  await page.getByRole('group', { name: 'Assessment state', exact: true }).getByRole('button', { name: 'Assessed', exact: true }).click();
   assert.equal(await page.locator('.history-row').count(),1); assert.match(await page.locator('.history-row').innerText(),/Frozen Backend Engineer/);
   assert.match(page.url(),/hq=Frozen/); assert.match(page.url(),/hassessment=assessed/);
   await page.locator('.history-row').focus(); await page.locator('.history-row').evaluate(el=>el.scrollIntoView({block:'center'}));
@@ -97,14 +98,15 @@ try {
   assert.ok(Math.abs(await page.evaluate(()=>scrollY)-scroll)<10,'Back to results restores scroll');
   await page.locator('.history-row').click(); await button('Back to results').waitFor(); await page.goBack();
   await wait(async()=>assert.equal(await page.evaluate(()=>document.activeElement?.id),'history-result-history-primary'));
-  assert.equal(await label('Saved role').inputValue(),'Frozen Backend Engineer');
+  assert.equal(await page.getByRole('group',{name:'Saved role',exact:true}).getByRole('button',{name:'Frozen Backend Engineer',exact:true}).getAttribute('aria-pressed'),'true');
   assert.equal(mutations.length,mutationCount,'navigation/reload must not assess or create tasks');
   await label('Search saved interviews').fill('No such frozen target');
   await page.getByRole('heading',{name:'No matching saved rounds',exact:true}).waitFor();
   assert.equal(await page.getByRole('heading',{name:'No sessions yet',exact:true}).count(),0);
   await button('Clear filters').click(); assert.equal(await page.locator('.history-row').count(),2);
   await page.goto(base+'/#/interviews?hfrom=2026-02-30&hto=broken&hmode=malformed&hassessment=bad');
-  await label('Participation').waitFor(); assert.equal(await label('Participation').inputValue(),''); assert.equal(await label('From date (UTC)').inputValue(),'');
+  const participation=page.getByRole('group',{name:'Participation',exact:true});
+  await participation.waitFor(); assert.equal(await participation.getByRole('button',{name:'All participation',exact:true}).getAttribute('aria-pressed'),'true'); assert.equal(await label('From date (UTC)').inputValue(),'');
   assert.equal(await page.locator('.history-row').count(),2);
   for(const width of [320,390]) { await page.setViewportSize({width,height:900}); await page.addStyleTag({content:'html { font-size:200% !important; }'});await noOverflow('history '+width);await page.screenshot({path:`${output}/history-${width}.png`,fullPage:true}); }
   checks.push('U07 combined frozen snapshot filters; no results/clear/malformed URL; focused report hides results; answer reload; Back and Back to results preserve filters/focus/scroll; navigation is read-only; 320/390px with 200% root text.');

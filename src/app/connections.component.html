@@ -9,13 +9,18 @@
 <section *ngIf="setup.connectionPanel === 'ai'" class="ai-provider-setup" aria-labelledby="provider-setup-heading">
   <h2 id="provider-setup-heading">Choose your interview AI</h2>
   <p>It asks questions and gives feedback in Guided voice and text drills.</p>
-  <ng-container *ngTemplateOutlet="providerButtons"></ng-container>
-  <details class="alternative-providers" [open]="!setup.primaryProviderIds.includes(setup.harness)"><summary>More AI options</summary>
-<label for="settings-provider">Choose your provider</label>
-<select id="settings-provider" [ngModel]="setup.harness" (ngModelChange)="setup.selectProvider($event)" [disabled]="!setup.providers.length || !!setup.checkingProvider || setup.coachBusy || setup.sessionBusy">
-<option *ngFor="let provider of setup.providers" [value]="provider.id">{{ provider.name }}</option>
-</select>
-  </details>
+  <div class="selector-block" role="group" aria-label="Choose your provider">
+    <span class="selector-label">Choose your provider</span>
+    <div id="settings-provider" class="provider-card-grid">
+      <button type="button" class="provider-tile" *ngFor="let provider of setup.providers" [attr.data-provider]="provider.id" (click)="setup.selectProvider(provider.id)" [attr.aria-pressed]="setup.harness === provider.id" [class.selected]="setup.harness === provider.id" [disabled]="!setup.providers.length || !!setup.checkingProvider || setup.coachBusy || setup.sessionBusy">
+        <span class="graphic-icon-badge" [class.mint]="provider.ready" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="setup.providerIcon(provider.id)"/></svg></span>
+        <span class="provider-tile-meta">
+          <strong>{{ provider.name }}</strong>
+          <span class="status-chip" [class.mint]="provider.ready" [class.amber]="!provider.ready">{{ provider.ready ? 'Ready' : 'Needs setup' }}</span>
+        </span>
+      </button>
+    </div>
+  </div>
   <div class="connection-actions">
 <span class="provider-chip provider-result" role="status" [class.ready]="setup.selectedProvider?.ready">{{ setup.providerName }} · {{ setup.selectedProvider?.ready ? (setup.harness === 'local' ? 'Runtime available' : 'CLI available') : 'Needs setup' }}</span>
 <button class="button" [class.primary]="!setup.selectedProviderReady" [class.secondary]="setup.selectedProviderReady" (click)="setup.checkProvider(setup.harness)" [disabled]="!setup.accessToken || !setup.providers.length || !!setup.checkingProvider">{{ setup.checkingProvider ? 'Checking…' : 'Check selected AI' }}</button>
@@ -42,10 +47,15 @@
 <button class="button secondary" type="button" (click)="setup.refreshLocalModels()" [disabled]="setup.localSetupBusy">{{ setup.localSetupBusy ? 'Checking…' : 'Refresh installed models' }}</button>
 <p role="status" *ngIf="setup.localModels">{{ setup.localModels.message }}</p>
 <p *ngIf="setup.localModels?.runtime === 'missing'">First <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">install Ollama</a>, then refresh here.</p>
-<label for="installed-local-model">Use an installed model</label>
-<select id="installed-local-model" [ngModel]="setup.localModelId" (ngModelChange)="setup.selectLocalModel($event)" [disabled]="setup.localSetupBusy || !!setup.checkingProvider || setup.coachBusy || setup.sessionBusy || !setup.localModels?.models?.length || setup.localSetupActive">
-<option value="">Choose a model</option><option *ngFor="let model of setup.localModels?.models" [value]="model.id">{{ model.name }} · installed{{ model.quality === 'failed' ? ' · experimental, quality checks failed' : '' }}</option>
-</select>
+<div class="selector-block" role="group" aria-label="Use an installed model">
+  <span class="selector-label">Use an installed model</span>
+  <div id="installed-local-model" class="select-card-list">
+    <button type="button" class="select-card-btn" *ngFor="let model of setup.localModels?.models" [attr.data-model-id]="model.id" (click)="setup.selectLocalModel(model.id)" [attr.aria-pressed]="setup.localModelId === model.id" [disabled]="setup.localSetupBusy || !!setup.checkingProvider || setup.coachBusy || setup.sessionBusy || !setup.localModels?.models?.length || setup.localSetupActive">
+      <span class="select-card-main"><strong>{{ model.name }}</strong><small>Installed{{ model.quality === 'failed' ? ' · experimental, quality checks failed' : '' }}</small></span>
+      <span class="tile-check" aria-hidden="true">{{ setup.localModelId === model.id ? '✓' : '' }}</span>
+    </button>
+  </div>
+</div>
 <p class="field-note" role="status" *ngIf="setup.localModelSelectionMissing">Choose an installed local model to enable interviews and tutor replies.</p>
 <p class="field-note" *ngIf="setup.localModels && !setup.localModels.models.length">No installed models found.</p>
 <div *ngFor="let item of setup.localModels?.catalog" class="local-model-download">
@@ -93,16 +103,25 @@
 <details class="connection-panel service-connection-details"><summary>Interview service</summary><div class="connection-panel-header"><span class="connection-status" [class.online]="setup.backend === 'online' && !setup.connectionBusy">{{ setup.connectionBusy ? 'Checking' : setup.backend === 'online' ? 'Connected' : 'Offline' }}</span><button class="button secondary" (click)="setup.checkConnection()" [disabled]="setup.connectionBusy || setup.authBusy">{{ setup.connectionBusy ? 'Checking…' : 'Check connection' }}</button></div><p>{{ setup.backendMessage }}</p><div class="endpoint-row"><span>Service address</span><code>{{ setup.serviceAddress }}</code></div></details>
 <ng-template #characterVoicePicker>
 
-<label for="voice-provider">Voice provider</label>
-<select id="voice-provider" [ngModel]="setup.voiceProvider" (ngModelChange)="setup.selectVoiceProvider($event)" [disabled]="setup.speechVoicesBusy || setup.characterVoiceLocked">
-<option value="piper">Piper · local</option><option value="browser">Browser · local English voices</option><option value="deepgram">Deepgram · cloud</option>
-</select>
+<div class="selector-block" role="group" aria-label="Voice provider">
+  <span class="selector-label">Voice provider</span>
+  <div id="voice-provider" class="pill-choice-group">
+    <button type="button" class="pill-choice" data-voice-provider="piper" (click)="setup.selectVoiceProvider('piper')" [attr.aria-pressed]="setup.voiceProvider === 'piper'" [disabled]="setup.speechVoicesBusy || setup.characterVoiceLocked">Piper · local</button>
+    <button type="button" class="pill-choice" data-voice-provider="browser" (click)="setup.selectVoiceProvider('browser')" [attr.aria-pressed]="setup.voiceProvider === 'browser'" [disabled]="setup.speechVoicesBusy || setup.characterVoiceLocked">Browser · local English voices</button>
+    <button type="button" class="pill-choice" data-voice-provider="deepgram" (click)="setup.selectVoiceProvider('deepgram')" [attr.aria-pressed]="setup.voiceProvider === 'deepgram'" [disabled]="setup.speechVoicesBusy || setup.characterVoiceLocked">Deepgram · cloud</button>
+  </div>
+</div>
 <ng-container *ngIf="setup.voiceProvider === 'deepgram'">
-<label for="speech-voice">Voice</label>
-<select id="speech-voice" [ngModel]="setup.speechVoice" (ngModelChange)="setup.selectSpeechVoice($event)" [disabled]="setup.speechVoicesBusy || !setup.availableSpeechVoices.length">
-<option value="" *ngIf="!setup.availableSpeechVoices.length">No available voices</option>
-<option *ngFor="let voice of setup.availableSpeechVoices" [value]="voice.id">{{ voice.name }}{{ voice.language ? ' · ' + voice.language : '' }}</option>
-</select>
+<div class="selector-block" role="group" aria-label="Voice">
+  <span class="selector-label">Voice</span>
+  <div id="speech-voice" class="select-card-list" *ngIf="setup.availableSpeechVoices.length; else noSpeechVoices">
+    <button type="button" class="select-card-btn" *ngFor="let voice of setup.availableSpeechVoices" [attr.data-voice-id]="voice.id" (click)="setup.selectSpeechVoice(voice.id)" [attr.aria-pressed]="setup.speechVoice === voice.id" [disabled]="setup.speechVoicesBusy">
+      <span class="select-card-main"><strong>{{ voice.name }}</strong><small *ngIf="voice.language">{{ voice.language }}</small></span>
+      <span class="tile-check" aria-hidden="true">{{ setup.speechVoice === voice.id ? '✓' : '' }}</span>
+    </button>
+  </div>
+  <ng-template #noSpeechVoices><p id="speech-voice" class="field-note">No available voices</p></ng-template>
+</div>
 </ng-container>
 <p role="status" *ngIf="setup.voiceProvider === 'deepgram' && setup.selectedSpeechProvider">{{ setup.selectedSpeechProvider.message }}</p>
 <div *ngIf="setup.voiceProvider === 'deepgram'">
@@ -121,10 +140,18 @@
 <p class="error-text" role="alert" *ngIf="setup.speechVoiceError">{{ setup.speechVoiceError }}</p>
 
 <div class="character-voice-picker" *ngIf="setup.voiceProvider !== 'deepgram'">
-<label>Interviewer & tutor voice<select aria-label="Interviewer and tutor voice" [ngModel]="setup.characterVoiceId" (ngModelChange)="setup.selectCharacterVoice($event)" [disabled]="setup.characterVoiceLocked || !setup.characterVoices.length">
-<option *ngIf="!setup.selectedCharacterVoice" [value]="setup.characterVoiceId">{{ setup.characterVoiceId ? 'Selected voice unavailable — choose another' : 'No natural voices available' }}</option>
-<option *ngFor="let voice of setup.characterVoices" [value]="voice.id">{{ voice.name }} · {{ voice.description }}</option>
-</select></label>
+<div class="selector-block" role="group" aria-label="Interviewer and tutor voice">
+  <span class="selector-label">Interviewer &amp; tutor voice</span>
+  <div class="tile-choice-grid" *ngIf="setup.characterVoices.length; else noConnCharacterVoices">
+    <button type="button" class="tile-choice-card" *ngFor="let voice of setup.characterVoices" [attr.data-voice-id]="voice.id" (click)="setup.selectCharacterVoice(voice.id)" [attr.aria-pressed]="setup.characterVoiceId === voice.id" [class.selected]="setup.characterVoiceId === voice.id" [disabled]="setup.characterVoiceLocked">
+      <span class="tile-choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v2a7 7 0 0 0 14 0v-2"/></svg></span>
+      <span class="tile-choice-text"><strong>{{ voice.name }}</strong><small>{{ voice.description }}</small></span>
+      <span class="tile-check" aria-hidden="true">{{ setup.characterVoiceId === voice.id ? '✓' : '' }}</span>
+    </button>
+  </div>
+  <p *ngIf="setup.characterVoices.length && !setup.selectedCharacterVoice && setup.characterVoiceId" class="field-note">Selected voice unavailable — choose another.</p>
+  <ng-template #noConnCharacterVoices><p class="field-note">{{ setup.characterVoiceId ? 'Selected voice unavailable — choose another' : 'No natural voices available' }}</p></ng-template>
+</div>
 <p class="field-note">Your voice choice is remembered on this device.</p>
 <button type="button" class="button secondary" (click)="setup.previewCharacterVoice()" [disabled]="setup.characterVoiceLocked || !setup.selectedCharacterVoice">{{ setup.voicePreviewState.active && setup.voicePreviewState.phase !== 'error' ? 'Stop voice preview' : 'Preview voice' }}</button>
 <p *ngIf="setup.voicePreviewState.phase === 'preparing'" role="status">Preparing voice preview…</p>
@@ -136,10 +163,17 @@
 </ng-template>
 <ng-template #liveCharacterVoicePicker>
 <div class="character-voice-picker">
-<label>Live call voice<select aria-label="Live call voice" [ngModel]="setup.liveCharacterVoiceId" (ngModelChange)="setup.selectCharacterVoice($event, true)" [disabled]="setup.characterVoiceLocked || !setup.liveCharacterVoices.length">
-<option *ngIf="!setup.selectedLiveVoice" [value]="setup.liveCharacterVoiceId">{{ setup.liveCharacterVoiceId ? 'Selected voice unavailable — choose another' : 'No natural live voices available' }}</option>
-<option *ngFor="let voice of setup.liveCharacterVoices" [value]="voice.id">{{ voice.name }}</option>
-</select></label>
+<div class="selector-block" role="group" aria-label="Live call voice">
+  <span class="selector-label">Live call voice</span>
+  <div class="tile-choice-grid" *ngIf="setup.liveCharacterVoices.length; else noConnLiveVoices">
+    <button type="button" class="tile-choice-card" *ngFor="let voice of setup.liveCharacterVoices" (click)="setup.selectCharacterVoice(voice.id, true)" [attr.aria-pressed]="setup.liveCharacterVoiceId === voice.id" [class.selected]="setup.liveCharacterVoiceId === voice.id" [disabled]="setup.characterVoiceLocked">
+      <span class="tile-choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg></span>
+      <span class="tile-choice-text"><strong>{{ voice.name }}</strong><small>Natural live call voice</small></span>
+      <span class="tile-check" aria-hidden="true">{{ setup.liveCharacterVoiceId === voice.id ? '✓' : '' }}</span>
+    </button>
+  </div>
+  <ng-template #noConnLiveVoices><p class="field-note">{{ setup.liveCharacterVoiceId ? 'Selected voice unavailable — choose another' : 'No natural live voices available' }}</p></ng-template>
+</div>
 <p class="field-note">Start interview loads the voice automatically. You can interrupt the interviewer at any time.</p>
 <p *ngIf="!setup.liveCharacterVoices.length" class="field-note">Live voices become available after local live-voice setup on a supported Mac.</p>
 </div>

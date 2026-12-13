@@ -188,8 +188,8 @@ try {
     };
     return { background: surface.backgroundColor, font: getComputedStyle(row).fontFamily, accent: getComputedStyle(row.querySelector('.session-answer-count')).color, icon: getComputedStyle(row.querySelector('.session-project-mark')).color, themeSurface: color('--surface'), themeAccent: color('--accent-ink') };
   });
-  assert.equal(appearance.background, 'rgb(255, 255, 255)', 'Sessions uses the redesigned white surface');
-  assert.match(appearance.font, /mono|consolas|menlo/i, 'Session rows use monospace type');
+  assert.equal(appearance.background, appearance.themeSurface, 'Sessions surface uses the normal application theme');
+  assert.match(appearance.font, /avenir|sans-serif/i, 'Session rows use clean studio sans type');
   assert.equal(appearance.accent, appearance.themeAccent, 'Answer count uses the theme accent');
   assert.equal(appearance.icon, appearance.themeAccent, 'IM mark uses the theme accent');
   await fits(1440); await capture('desktop');
@@ -199,16 +199,26 @@ try {
   const heading = page.locator('#previous-sessions-heading');
   await heading.focus();
   const filters = page.getByRole('form', { name: 'Filter saved interviews', exact: true });
-  const filterControl = name => ({ name, control: ['Saved role', 'Saved target', 'Round', 'Participation', 'Assessment state'].includes(name) ? filters.getByRole('combobox', { name: new RegExp(`^${name}(?:\\s|$)`) }) : filters.getByLabel(name, { exact: true }) });
+  const groupStops = async name => {
+    const buttons = filters.getByRole('group', { name, exact: true }).getByRole('button');
+    const count = await buttons.count();
+    return Array.from({ length: count }, (_, idx) => ({ name: `${name} option ${idx + 1}`, control: buttons.nth(idx) }));
+  };
+  const filterControl = name => ({ name, control: filters.getByLabel(name, { exact: true }) });
   const calendarToggle = index => filters.getByRole('button', { name: 'Open calendar', exact: true }).nth(index);
   assert.equal(await calendarToggle(0).getAttribute('title'), 'Open calendar for From date (UTC)');
   assert.equal(await calendarToggle(1).getAttribute('title'), 'Open calendar for Through date (UTC)');
   const tabOrder = [
-    ...['Search saved interviews', 'Saved role', 'Saved target', 'Round', 'From date (UTC)'].map(filterControl),
+    filterControl('Search saved interviews'),
+    ...(await groupStops('Saved role')),
+    ...(await groupStops('Saved target')),
+    ...(await groupStops('Round')),
+    filterControl('From date (UTC)'),
     { name: 'From date calendar', control: calendarToggle(0) },
     filterControl('Through date (UTC)'),
     { name: 'Through date calendar', control: calendarToggle(1) },
-    ...['Participation', 'Assessment state'].map(filterControl),
+    ...(await groupStops('Participation')),
+    ...(await groupStops('Assessment state')),
     { name: 'Clear filters', control: filters.getByRole('button', { name: 'Clear filters', exact: true }) },
     { name: 'First saved result', control: rows().first() },
   ];

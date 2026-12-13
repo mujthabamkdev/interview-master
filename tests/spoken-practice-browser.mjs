@@ -149,7 +149,7 @@ try {
   await openCheck();
   await noComposer();
   assert.equal(await microphoneRequests(), 0, 'Opening the diagnostic never starts a device.');
-  assert.equal(await recall.locator('select[name=recallAssistance]').inputValue(), 'unknown');
+  assert.equal(await recall.getByRole('group', { name: 'Help received', exact: true }).getByRole('button', { name: 'Not established', exact: true }).getAttribute('aria-pressed'), 'true');
   await start();
   await voiceSample();
   await readback(transcript);
@@ -189,8 +189,9 @@ try {
 
   requiresIndependent = true;
   await openCheck();
-  assert.equal(await recall.locator('select[name=recallAssistance]').inputValue(), 'none');
-  assert.equal(await recall.locator('select[name=recallAssistance]').isDisabled(), true);
+  const helpNone = recall.getByRole('group', { name: 'Help received', exact: true }).getByRole('button', { name: 'No help reported', exact: true });
+  assert.equal(await helpNone.getAttribute('aria-pressed'), 'true');
+  assert.equal(await helpNone.isDisabled(), true);
   await start();
   transcript = 'The transcript might have missed my qualifier.';
   await voiceSample();
@@ -345,7 +346,7 @@ try {
   await page.getByRole('button', { name: 'Start an interview', exact: true }).click();
   await page.getByRole('button', { name: 'Interview options', exact: true }).click();
   await page.locator('.advanced-setup > summary').click();
-  await page.getByLabel('Interview stage', { exact: false }).selectOption('work_sample');
+  await page.getByRole('group', { name: 'Interview stage', exact: true }).getByRole('button', { name: 'Work sample discussion', exact: true }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('button', { name: 'Start interview', exact: true }).click();
   await beginPlayback('explain a request boundary you owned');

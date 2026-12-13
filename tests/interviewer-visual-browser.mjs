@@ -304,12 +304,12 @@ try {
   await page.locator('.sidebar .settings-link').click();
   await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'AI & voice', exact: true }).click();
   await button('Guided voice').click();
-  const voicePicker = page.getByRole('combobox', { name: 'Interviewer and tutor voice', exact: true });
+  const voicePicker = page.getByRole('group', { name: 'Interviewer and tutor voice', exact: true });
   const voiceSource = page.locator('#voice-provider');
-  const companionSource = await voiceSource.inputValue();
-  const companionVoice = await voicePicker.inputValue();
-  await voiceSource.selectOption('browser');
-  await voicePicker.selectOption('browser:visual-enhanced');
+  const companionSource = await voiceSource.locator('[aria-pressed="true"]').getAttribute('data-voice-provider');
+  const companionVoice = await voicePicker.locator('[aria-pressed="true"]').getAttribute('data-voice-id');
+  await voiceSource.locator('[data-voice-provider="browser"]').click();
+  await voicePicker.locator('[data-voice-id="browser:visual-enhanced"]').click();
   const browserSynthesisRequests = synthesisRequests;
   await page.goto(base + '/#/today'); await button('Start an interview').click();
   await page.getByRole('radio', { name: /^Guided voice/ }).check();
@@ -329,8 +329,8 @@ try {
   await page.locator('.sidebar .settings-link').click();
   await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'AI & voice', exact: true }).click();
   await button('Guided voice').click();
-  await voiceSource.selectOption(companionSource);
-  await voicePicker.selectOption(companionVoice);
+  await voiceSource.locator(`[data-voice-provider="${companionSource}"]`).click();
+  await voicePicker.locator(`[data-voice-id="${companionVoice}"]`).click();
   // Separately exercise an explicitly saved legacy native interview. It is not a
   // normal create response, and its API fixtures never load a model or use a socket.
   let savedNative = { ...guided, id: 'saved-native-visual', liveVoice: true, status: 'active', turns: [], elapsedSeconds: 0, draft: '' };

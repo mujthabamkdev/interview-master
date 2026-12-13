@@ -91,7 +91,7 @@ try {
   await api('/qa/control', 'POST', { mode: 'complete' });
   await page.goto(base + '/#/interviews/report/huru-native');
   const review = page.getByRole('region', { name: 'Saved call review' }); await review.waitFor();
-  await page.getByRole('combobox', { name: 'Review focus', exact: true }).selectOption('backend.idempotency.v1');
+  await page.getByRole('group', { name: 'Review focus', exact: true }).locator('[data-competency-id="backend.idempotency.v1"]').click();
   await button('Review saved transcript').click();
   await wait(async () => assert.match(await review.innerText(), /assessment complete/));
   const before = await api('/qa/counts');
@@ -192,8 +192,8 @@ try {
   await page.getByLabel('Company', { exact: true }).fill('Fixture Company');
   const catalog = page.getByRole('region', { name: 'Practice question catalog' });
   await page.getByLabel('Search questions, roles and skills').fill('software');
-  await page.getByLabel('Filter stage').selectOption('technical');
-  await page.getByLabel('Attempt history').selectOption('unattempted');
+  await page.getByRole('group', { name: 'Filter stage', exact: true }).getByRole('button', { name: 'Technical', exact: true }).click();
+  await page.getByRole('group', { name: 'Attempt history', exact: true }).getByRole('button', { name: 'No saved attempt (may have been viewed)', exact: true }).click();
   assert.equal(await catalog.locator('article').count(), 0);
   await button('Show matching questions').click();
   await wait(async () => assert.ok(await catalog.locator('article').count() > 0));
@@ -221,7 +221,7 @@ try {
   await page.goto(base + '/#/learning/library');
   await page.getByText('Archived targets', { exact: true }).click();
   await button('Restore Fixture saved software target').click();
-  await page.getByLabel('Plan target').selectOption(savedPacket.id);
+  await page.getByRole('group', { name: 'Plan target', exact: true }).getByRole('button', { name: /Fixture saved software target/ }).click();
   await button('Preview plan for target').click();
   const plan = page.getByRole('region', { name: 'Target plan preview' });
   await plan.waitFor();
@@ -234,7 +234,7 @@ try {
   });
   await button('Preview plan for target').click();
   await wait(async () => assert.equal(typeof releasePlan, 'function'));
-  await page.getByLabel('Plan target').selectOption('');
+  await page.getByRole('group', { name: 'Plan target', exact: true }).getByRole('button', { name: 'General practice', exact: true }).click();
   releasePlan();
   await button('Preview plan for target').waitFor();
   assert.equal(await plan.count(), 0, 'late plan response cannot replace the newly selected target');

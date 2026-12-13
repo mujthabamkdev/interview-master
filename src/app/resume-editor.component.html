@@ -8,12 +8,21 @@
   @if(error){<p role="alert" class="error">{{error}} Your line selection is preserved; review the current target before retrying.</p>}
   @if(message){<p role="status">{{message}}</p>}
   @if(busy){<p role="status">Saving or loading résumé library…</p>}
-  <label>Original résumé base
-    <select [ngModel]="baseId" (ngModelChange)="chooseBase($event)" [ngModelOptions]="{standalone:true}" [disabled]="busy">
-      <option value="">Choose a saved base</option>
-      @for(item of bases;track item.id){<option [value]="item.id">{{item.createdAt}} · {{item.sourceHash.slice(0,8)}}</option>}
-    </select>
-  </label>
+  <div class="selector-block" role="group" aria-label="Original résumé base">
+    <span class="selector-label">Original résumé base</span>
+    <div class="select-card-list">
+      <button type="button" class="select-card-btn" [attr.aria-pressed]="baseId === ''" [disabled]="busy" (click)="chooseBase('')">
+        <span class="select-card-main"><strong>Choose a saved base</strong></span>
+        <span class="tile-check" aria-hidden="true">{{ baseId === '' ? '✓' : '' }}</span>
+      </button>
+      @for(item of bases;track item.id){
+        <button type="button" class="select-card-btn" [attr.aria-pressed]="baseId === item.id" [disabled]="busy" (click)="chooseBase(item.id)">
+          <span class="select-card-main"><strong>{{item.createdAt}}</strong><small>{{item.sourceHash.slice(0,8)}}</small></span>
+          <span class="tile-check" aria-hidden="true">{{ baseId === item.id ? '✓' : '' }}</span>
+        </button>
+      }
+    </div>
+  </div>
   @if(base){
     <fieldset [disabled]="busy"><legend>Choose complete original lines (up to 100)</legend>
       <div class="source-lines">@for(line of lines;track line.start){<label class="line"><input type="checkbox" [checked]="isSelected(line)" [disabled]="!isSelected(line) && selected.length >= 100" (change)="toggle(line)"><span>{{line.number}}. {{line.text}}</span></label>}</div>

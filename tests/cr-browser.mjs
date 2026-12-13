@@ -22,12 +22,12 @@ try {
  await page.getByRole('button',{name:'Add question',exact:true}).click();await page.getByLabel('Question 1',{exact:true}).fill('How do you protect a cancellation boundary?');
  await page.getByLabel('I reviewed this target context, stages and questions.',{exact:true}).check();
  const saved=page.waitForResponse(r=>r.url().endsWith('/api/target-packets')&&r.request().method()==='POST');await page.getByRole('button',{name:'Save reviewed packet',exact:true}).click();const response=await saved;assert.equal(response.status(),200,await response.text());
- const packet=await response.json();assert.equal(packet.version,1);assert.equal(await page.locator('.packet-setup select').first().inputValue(),packet.id);
+ const packet=await response.json();assert.equal(packet.version,1);assert.equal(await page.getByRole('group',{name:'Named target packet',exact:true}).getByRole('button',{name:/Reusable candidate target/}).getAttribute('aria-pressed'),'true');
  await page.getByRole('button',{name:'Review / edit packet',exact:true}).click();await page.getByLabel('Packet name',{exact:true}).fill('Reviewed second version');await page.getByLabel('I reviewed this target context, stages and questions.',{exact:true}).check();
  const updated=page.waitForResponse(r=>r.url().endsWith('/api/target-packets/'+packet.id)&&r.request().method()==='PUT');await page.getByRole('button',{name:'Save reviewed packet',exact:true}).click();assert.equal((await updated).status(),200);
  assert.equal(await page.evaluate(()=>window.__capture),0,'Packet review never requests capture');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Mobile setup fits viewport');
- await page.locator('.packet-setup select').nth(1).selectOption('candidate');await page.getByLabel('Number of questions',{exact:true}).fill('1');
+ await page.getByRole('group',{name:'Question source',exact:true}).getByRole('button',{name:'Enabled candidate questions in saved order',exact:true}).click();await page.getByLabel('Number of questions',{exact:true}).fill('1');
  const opening=page.waitForResponse(r=>r.url().endsWith('/api/interviews')&&r.request().method()==='POST');
  await page.getByRole('button',{name:'Start text drill',exact:true}).click();const started=await (await opening).json();assert.equal(started.targetPacket.packet.id,packet.id);assert.equal(started.targetPacket.packet.version,2);assert.equal(started.targetPacket.questionMode,'candidate');assert.equal(started.turns[0].question,'How do you protect a cancellation boundary?');await page.locator('#answer').waitFor();
  await page.getByRole('button',{name:'Local camera rehearsal',exact:true}).click();assert.equal(await page.evaluate(()=>window.__capture),0);

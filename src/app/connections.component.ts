@@ -1,16 +1,15 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, TemplateRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ModernSelectDirective } from './ui-controls';
 import type { AppComponent } from './app.component';
 
 @Component({
   selector: 'app-connections',
   standalone: true,
-  imports: [CommonModule, FormsModule, ModernSelectDirective],
+  imports: [CommonModule, FormsModule],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './connections.component.html',
-  styleUrls: ['./connections.component.css', './button-theme.css'],
+  styleUrls: ['./connections.component.css', './modern-ui.css', './button-theme.css'],
 })
 export class ConnectionsComponent {
   @Input({ required: true }) setup!: AppComponent;

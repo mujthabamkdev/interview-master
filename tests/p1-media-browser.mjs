@@ -268,8 +268,8 @@ try {
   await button('Start an interview').click();
   await button('Interview options').click();
   await page.locator('.advanced-setup > summary').click();
-  await page.locator('.advanced-setup .interviewer-settings label').filter({ hasText: 'Interview stage' }).locator('select').selectOption('work_sample');
-  await page.getByLabel('Attach saved work sample').selectOption(sample.id);
+  await page.locator('.advanced-setup').getByRole('group', { name: 'Interview stage', exact: true }).getByRole('button', { name: 'Work sample discussion', exact: true }).click();
+  await page.getByRole('group', { name: 'Attach saved work sample', exact: true }).locator('button.select-card-btn').filter({ hasText: sample.taskId }).first().click();
   await button('Continue').click();
   assert.equal(await page.evaluate(() => window.mediaFixture.microphoneRequests), 0,
     'Setup attachment never requests microphone access.');

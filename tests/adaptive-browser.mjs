@@ -177,7 +177,7 @@ try {
   await page.getByRole('region',{name:'Round results at a glance',exact:true}).getByText('No round score',{exact:true}).waitFor();
   assert.equal((await privateGet('/api/interviews/'+new URL(page.url()).pathname.split('/').at(-1))).assessment?.score,undefined,'Unrelated answers receive no aggregate score.');
   assert.equal(await page.locator('.answer-feedback').count(), 2);
-  await page.locator('.report-transcript > summary').click();
+  await page.getByText('Full interview transcript', { exact: true }).click();
   await page.locator('.answer-feedback').first().getByRole('heading', { name: /Deterministic fixture:/ }).waitFor();
   assert.equal(await page.locator('.answer-feedback').first().locator(':scope > summary').count(), 0, 'Per-question transcript remains readable inside its report disclosure.');
   assert.equal(await page.locator('.answer-feedback').first().locator('.feedback-answer').innerText(), firstAnswer);

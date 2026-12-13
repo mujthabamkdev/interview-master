@@ -4,7 +4,6 @@ import {ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, OnIn
 import {FormsModule} from '@angular/forms';
 import type {CandidateReflection, FeedbackPacket, FeedbackState} from '../../shared/feedback-contract';
 import type {PanelLoop} from '../../shared/panel-contract';
-import {ModernSelectDirective} from './ui-controls';
 
 export type LearningTool = 'overview' | 'shared' | 'communication' | 'reflection';
 export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics';
@@ -13,7 +12,7 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-expansion',
   standalone: true,
-  imports: [CommonModule, FormsModule, ModernSelectDirective],
+  imports: [CommonModule, FormsModule],
   template: `
 <section class="expansion" [attr.data-area]="area" [attr.aria-labelledby]="titleId">
   <header class="expansion-header">
@@ -41,8 +40,22 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
       <div *ngIf="panel.status !== 'completed'">
         <button type="button" [disabled]="busy" (click)="prepare.emit({panelId:panel.id,stage:panel.stages[panel.completedStages.length],sessionId:panel.activeSessionId})">{{panel.activeSessionId ? (isCompletedSession(panel.activeSessionId) ? 'Open completed' : 'Resume') : 'Prepare'}} {{stageName(panel.stages[panel.completedStages.length])}}</button>
         <p *ngIf="panel.activeSessionId" class="source-note">Stage session: {{panel.activeSessionId}}. Open it before saving the handoff.</p>
-        <label>Completed session <select [(ngModel)]="panelSession"><option value="">Choose a session</option><option *ngFor="let session of sessions" [value]="session.id">{{session.title}} — {{session.date}}</option></select></label>
-        <label>Fatigue (your report, 0–10) <input type="number" min="0" max="10" [(ngModel)]="fatigue"></label>
+        <div class="selector-block" role="group" aria-label="Completed session">
+          <span class="selector-label">Completed session</span>
+          <div class="select-card-list" *ngIf="sessions.length; else noPanelSessions">
+            <button type="button" class="select-card-btn" *ngFor="let session of sessions" (click)="panelSession = session.id" [attr.aria-pressed]="panelSession === session.id">
+              <span class="select-card-main"><strong>{{session.title}}</strong><small>{{session.date}}</small></span>
+              <span class="tile-check" aria-hidden="true">{{ panelSession === session.id ? '✓' : '' }}</span>
+            </button>
+          </div>
+          <ng-template #noPanelSessions><p class="source-note">No completed sessions yet.</p></ng-template>
+        </div>
+        <div class="selector-block" role="group" aria-label="Fatigue (your report, 0–10)">
+          <span class="selector-label">Fatigue (your report, 0–10)</span>
+          <div class="fatigue-scale">
+            <button type="button" class="fatigue-pill" *ngFor="let level of fatigueLevels" (click)="fatigue = level" [attr.aria-pressed]="fatigue === level">{{ level }}</button>
+          </div>
+        </div>
         <label>Time management reflection <input [(ngModel)]="timeManagement" maxlength="1000"></label>
         <button type="button" [disabled]="busy || !panelSession || !timeManagement.trim() || !validFatigue" (click)="act('/api/panels/'+panel.id+'/advance',{sessionId:panelSession,fatigue:fatigue,timeManagement:timeManagement})">Save handoff</button>
       </div>
@@ -131,7 +144,12 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
         <div *ngFor="let item of review.snapshot.items" class="evidence-row"><strong>{{item.question}}</strong><blockquote>{{item.answer}}</blockquote></div>
         <pre *ngIf="review.snapshot.artifact as artifact">{{artifact.content}}</pre>
         <label>Reviewer display name <input [(ngModel)]="reviewDisplayName" maxlength="120"></label>
-        <label>Review dimension <select [(ngModel)]="reviewDimension"><option value="correctness">Correctness</option><option value="reasoning">Reasoning</option><option value="communication">Communication</option><option value="tradeoffs">Tradeoffs</option></select></label>
+        <div class="selector-block" role="group" aria-label="Review dimension">
+          <span class="selector-label">Review dimension</span>
+          <div class="pill-choice-group">
+            <button type="button" class="pill-choice" *ngFor="let dim of dimensionOptions" (click)="reviewDimension = dim.value" [attr.aria-pressed]="reviewDimension === dim.value">{{ dim.label }}</button>
+          </div>
+        </div>
         <label>Rubric comment <textarea [(ngModel)]="reviewComment" maxlength="4000" rows="3"></textarea></label>
         <label>Exact quote supporting your comment <textarea [(ngModel)]="reviewQuote" maxlength="2000" rows="2"></textarea></label>
         <p class="source-note">Quote only the selected answer or artifact. Leave blank for an opinion without quoted evidence.</p>
@@ -150,16 +168,35 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
         <div><dt>Review limits</dt><dd>{{language.evaluation}}</dd></div>
       </dl>
       </details>
-      <label>Answered turn <select aria-label="Answered turn" [(ngModel)]="communicationSource" (ngModelChange)="resetCommunicationDraft()"><option value="">Choose a completed answer</option><option *ngFor="let source of answeredTurns" [value]="source.key">{{sourceTitle(source.interviewId)}} — {{source.question}}</option></select></label>
+      <div class="selector-block" role="group" aria-label="Answered turn">
+        <span class="selector-label">Answered turn</span>
+        <div class="select-card-list" *ngIf="answeredTurns.length; else noAnsweredTurns">
+          <button type="button" class="select-card-btn" *ngFor="let source of answeredTurns" (click)="communicationSource = source.key; resetCommunicationDraft()" [attr.aria-pressed]="communicationSource === source.key">
+            <span class="select-card-main"><strong>{{source.question}}</strong><small>{{sourceTitle(source.interviewId)}}</small></span>
+            <span class="tile-check" aria-hidden="true">{{ communicationSource === source.key ? '✓' : '' }}</span>
+          </button>
+        </div>
+        <ng-template #noAnsweredTurns><p class="source-note">Complete an interview answer to review it here.</p></ng-template>
+      </div>
       <div *ngIf="selectedAnswer as source" class="evidence-row"><p class="source-note">Original transcript from {{sourceTitle(source.interviewId)}}</p><blockquote>{{source.answer}}</blockquote></div>
       <label>Reviewed transcript <textarea [(ngModel)]="correctedTranscript" maxlength="18000" rows="4"></textarea></label>
       <label>Technical vocabulary and code-switch notes <textarea [(ngModel)]="vocabulary" maxlength="2000" rows="2"></textarea></label>
-      <label>Your communication comfort <select [(ngModel)]="clarity"><option value="unsure">Unsure</option><option value="needs-practice">Needs practice</option><option value="comfortable">Comfortable</option></select></label>
+      <div class="selector-block" role="group" aria-label="Your communication comfort">
+        <span class="selector-label">Your communication comfort</span>
+        <div class="pill-choice-group">
+          <button type="button" class="pill-choice" *ngFor="let opt of comfortOptions" (click)="clarity = opt.value" [attr.aria-pressed]="clarity === opt.value">{{ opt.label }}</button>
+        </div>
+      </div>
       <label class="consent"><input type="checkbox" [(ngModel)]="deliverySelected"> Add my own delivery note</label>
       <ng-container *ngIf="deliverySelected">
         <p>{{communication?.coverage?.delivery}}</p>
         <label class="consent"><input type="checkbox" [(ngModel)]="recognitionAdequate"> I reviewed the transcript and its recognition is adequate for this note.</label>
-        <label>Delivery focus <select [(ngModel)]="deliveryKind"><option value="organization">Answer organization</option><option value="self-reported-interruption">My reported interruption</option><option value="playback-request">Passage I want to revisit</option></select></label>
+        <div class="selector-block" role="group" aria-label="Delivery focus">
+          <span class="selector-label">Delivery focus</span>
+          <div class="pill-choice-group">
+            <button type="button" class="pill-choice" *ngFor="let opt of deliveryKindOptions" (click)="deliveryKind = opt.value" [attr.aria-pressed]="deliveryKind === opt.value">{{ opt.label }}</button>
+          </div>
+        </div>
         <label>Exact transcript quote <textarea [(ngModel)]="deliveryQuote" maxlength="2000" rows="2"></textarea></label>
         <label>My actionable note <textarea [(ngModel)]="deliveryNote" maxlength="2000" rows="2"></textarea></label>
       </ng-container>
@@ -209,8 +246,26 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
   <section *ngIf="area === 'report'" class="tool-section">
     <p>Create a private packet from one answer, then grant reviewer access. Nothing is public. Revoking clears packet content, but cannot recall manually shared copies.</p>
     <p *ngIf="interviewId" class="source-note">Showing packets for {{sourceTitle(interviewId)}}.</p>
-    <label>Report <select aria-label="Report" [(ngModel)]="packetSource" (ngModelChange)="resetPacketAnswer()"><option value="">Choose a completed report</option><option *ngFor="let session of reportSessions" [value]="session.id">{{session.title}} — {{session.date}}</option></select></label>
-    <label>Answer to include <select aria-label="Answer to include" [(ngModel)]="packetTurn" (ngModelChange)="packetConsent = false; packetExcerpt = ''" [disabled]="!packetSource"><option value="">Choose one answer</option><option *ngFor="let source of packetAnswers" [value]="source.id">{{source.question}}</option></select></label>
+    <div class="selector-block" role="group" aria-label="Report">
+      <span class="selector-label">Report</span>
+      <div class="select-card-list" *ngIf="reportSessions.length; else noPacketReports">
+        <button type="button" class="select-card-btn" *ngFor="let session of reportSessions" (click)="packetSource = session.id; resetPacketAnswer()" [attr.aria-pressed]="packetSource === session.id">
+          <span class="select-card-main"><strong>{{session.title}}</strong><small>{{session.date}}</small></span>
+          <span class="tile-check" aria-hidden="true">{{ packetSource === session.id ? '✓' : '' }}</span>
+        </button>
+      </div>
+      <ng-template #noPacketReports><p class="source-note">No completed reports yet.</p></ng-template>
+    </div>
+    <div class="selector-block" *ngIf="packetSource" role="group" aria-label="Answer to include">
+      <span class="selector-label">Answer to include</span>
+      <div class="select-card-list" *ngIf="packetAnswers.length; else noPacketAnswers">
+        <button type="button" class="select-card-btn" *ngFor="let source of packetAnswers" (click)="packetTurn = source.id; packetConsent = false; packetExcerpt = ''" [attr.aria-pressed]="packetTurn === source.id">
+          <span class="select-card-main"><strong>{{source.question}}</strong><small>{{source.answer?.slice(0, 90)}}</small></span>
+          <span class="tile-check" aria-hidden="true">{{ packetTurn === source.id ? '✓' : '' }}</span>
+        </button>
+      </div>
+      <ng-template #noPacketAnswers><p class="source-note">No submitted answers in this report.</p></ng-template>
+    </div>
     <div *ngIf="selectedPacketAnswer as source" class="evidence-row"><h3>Answer preview</h3><p>{{source.question}}</p><blockquote>{{source.answer}}</blockquote><p class="source-note">The packet saves the reviewed transcript when a report correction exists.</p></div>
     <label>Share only this exact excerpt (optional)<textarea [(ngModel)]="packetExcerpt" (ngModelChange)="packetConsent = false" maxlength="18000" rows="3"></textarea></label>
     <p class="source-note">Leave blank to include the full selected answer. An excerpt must appear exactly in the reviewed answer above.</p>
@@ -250,7 +305,12 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
         <h4>Add feedback received elsewhere</h4><p>Name the reviewer and how you received their comment. Imported feedback does not change technical assessment.</p>
         <label>Reviewer attribution <input [(ngModel)]="reviewer" maxlength="120"></label>
         <label>How feedback was obtained <input [(ngModel)]="disclosure" maxlength="500"></label>
-        <label>Dimension <select [(ngModel)]="dimension"><option value="correctness">Correctness</option><option value="reasoning">Reasoning</option><option value="communication">Communication</option><option value="tradeoffs">Tradeoffs</option></select></label>
+        <div class="selector-block" role="group" aria-label="Dimension">
+          <span class="selector-label">Dimension</span>
+          <div class="pill-choice-group">
+            <button type="button" class="pill-choice" *ngFor="let dim of dimensionOptions" (click)="dimension = dim.value" [attr.aria-pressed]="dimension === dim.value">{{ dim.label }}</button>
+          </div>
+        </div>
         <label>Imported comment <textarea [(ngModel)]="comment" maxlength="4000" rows="3"></textarea></label>
         <button type="button" [disabled]="busy || !reviewer.trim() || !disclosure.trim() || !comment.trim()" (click)="act('/api/feedback/packets/'+packet.id+'/comments',{consent:true,source:reviewer,disclosure:disclosure,dimension:dimension,comment:comment})">Save attributed feedback with consent</button>
         </section>
@@ -285,78 +345,10 @@ export type ExpansionArea = 'interviews' | 'learning' | 'report' | 'diagnostics'
   </section>
 </section>`,
   styles: [`
-    :host{display:block;min-width:0}
-    .expansion{margin:20px 0;padding:clamp(18px,3vw,24px);border:1px solid var(--border,#e2e8f0);border-radius:16px;background:var(--surface,#ffffff);color:var(--ink,#0f172a);box-shadow:var(--card-shadow,0 1px 3px rgb(15 23 42 / 5%));min-width:0}
-    .expansion-header{display:flex;align-items:center;justify-content:space-between;gap:16px}
-    .expansion-header h2{margin:0;font-size:20px;font-weight:650;color:var(--ink,#0f172a)}
-    .expansion-header p{margin:8px 0}
-    .expansion>p[role=status]{font-size:14px;color:var(--secondary,#475569)}
-    .expansion-header button{flex-shrink:0}
-    details{padding:14px 0;border-bottom:1px solid var(--border,#e2e8f0)}
-    details:last-child{border-bottom:0}
-    summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:16px;list-style:none}
-    summary::-webkit-details-marker{display:none}
-    summary::after{content:'';flex:0 0 8px;width:8px;height:8px;margin-right:4px;border-right:2px solid var(--secondary,#475569);border-bottom:2px solid var(--secondary,#475569);transform:rotate(45deg)}
-    details[open]>summary::after{transform:rotate(225deg)}
-    .tool-nav{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0;padding-bottom:16px;border-bottom:1px solid var(--border,#e2e8f0)}
-    .tool-nav button{margin:0;color:var(--secondary,#475569);font-size:14px}
-    .tool-nav button[aria-current=page]{background:var(--accent-soft,#eef2ff);border-color:#c7d2fe;color:var(--accent-ink,#4338ca)}
-    .tool-section>h3{margin-top:18px}
-    .packet-tool{padding:4px 0 12px}
-    label{display:block;margin:14px 0;font-weight:600;font-size:15px}
-    input,select,textarea{display:block;box-sizing:border-box;max-width:100%;width:100%;min-height:44px;margin-top:6px;padding:10px 13px;border:1px solid var(--border-strong,#cbd5e1);border-radius:10px;background:#ffffff;color:var(--ink,#0f172a);font:inherit;font-size:15px}
-    textarea{resize:vertical}
-    .consent{display:flex;align-items:flex-start;gap:10px;line-height:1.5;font-weight:500}
-    input[type=checkbox]{display:inline;flex:0 0 auto;width:18px;min-height:18px;margin:3px 0 0;accent-color:var(--accent,#4f46e5)}
-    button{min-height:44px;padding:10px 16px;margin:4px 8px 4px 0;border:1px solid var(--border-strong,#cbd5e1);border-radius:10px;background:#ffffff;color:var(--ink,#0f172a);cursor:pointer;font:inherit;font-size:15px;font-weight:600}
-    button:hover:not(:disabled){background:var(--surface-soft,#f1f5f9)}
-    button:disabled{cursor:not-allowed;opacity:.52}
-    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--accent-ink,#4338ca);outline-offset:2px}
-    p,li,dd{line-height:1.6}
-    p{max-width:78ch}
-    h3{font-size:17px}
-    h4{font-size:16px}
-    .saved-work{padding:18px 0;border-top:1px solid var(--border,#e2e8f0);margin-top:16px}
-    .handoff,.panel-debrief{margin-top:18px}
-    .source-note{font-size:14px;color:var(--secondary,#475569)}
-    .limitations{padding:12px 16px;border-left:3px solid var(--accent,#4f46e5);border-radius:0 10px 10px 0;background:var(--surface-soft,#f1f5f9);font-size:14px}
-    .evidence-row{margin:14px 0;padding:0 0 0 16px;border-left:3px solid #c7d2fe;overflow-wrap:anywhere}
-    .evidence-row p{margin:8px 0}
-    blockquote{margin:10px 0;padding:10px 14px;border-left:3px solid var(--accent,#4f46e5);border-radius:0 10px 10px 0;background:var(--canvas,#f8fafc);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
-    .evidence-facts{margin:14px 0}
-    .evidence-facts>div{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--border,#e2e8f0)}
-    dt{font-weight:600;line-height:1.6}
-    dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-    .stage-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0;list-style:none;counter-reset:stage}
-    .stage-list li{padding:10px 12px;border:1px solid var(--border,#e2e8f0);background:var(--canvas,#f8fafc);border-radius:10px;counter-increment:stage}
-    .stage-list strong:before{content:counter(stage) '. '}
-    .stage-list span{display:block;font-size:14px;color:var(--secondary,#475569)}
-    .stage-list .stage-complete{background:var(--accent-soft,#eef2ff);border-color:#c7d2fe}
-    .stage-list .stage-complete span{color:var(--accent-ink,#4338ca)}
-    pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;line-height:1.5;padding:12px;border:1px solid var(--border,#e2e8f0);border-radius:10px;background:var(--canvas,#f8fafc)}
-    .technical-details{margin-top:16px}
-    .artifact-content{font:inherit}
-    ul{padding-left:24px}
-    .toolkit-overview{display:grid;gap:16px}
-    .toolkit-coach-bridge{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:18px;border:1px solid #c7d2fe;border-radius:14px;background:var(--accent-soft,#eef2ff)}
-    .toolkit-coach-bridge p{margin:4px 0 0;color:var(--secondary,#475569);font-size:15px}
-    .toolkit-snapshot{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-    .toolkit-snapshot article{display:grid;gap:4px;padding:14px 16px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:var(--canvas,#f8fafc)}
-    .toolkit-snapshot span,.toolkit-snapshot small{font-size:14px;color:var(--secondary,#475569)}
-    .toolkit-snapshot strong{font-size:26px;font-weight:700;color:var(--ink,#0f172a)}
-    .toolkit-insight-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
-    .toolkit-chart,.toolkit-signals,.toolkit-area-list{display:grid;gap:12px;padding:18px;border:1px solid var(--border,#e2e8f0);border-radius:14px;background:var(--canvas,#f8fafc)}
-    .toolkit-section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
-    .toolkit-section-heading span{font-size:14px;color:var(--secondary,#475569)}
-    .toolkit-activity-bars{list-style:none;padding:0;margin:0;display:grid;gap:8px}
-    .toolkit-activity-bars li{display:grid;grid-template-columns:46px minmax(0,1fr) 28px;align-items:center;gap:10px;font-size:14px}
-    .toolkit-bar-track,.toolkit-score-track{height:8px;border-radius:999px;background:var(--border,#e2e8f0);overflow:hidden}
-    .toolkit-bar-track>span,.toolkit-score-track>span{display:block;height:100%;border-radius:inherit;background:var(--accent,#4f46e5)}
-    .toolkit-signal-row{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--border,#e2e8f0)}
-    .toolkit-signal-row:first-of-type{border-top:0;padding-top:0}
-    .toolkit-signal-row small,.toolkit-note{font-size:14px;color:var(--secondary,#475569)}
-    .toolkit-area-list>div{display:flex;justify-content:space-between;gap:10px;font-size:15px}
-    @media(max-width:600px){.expansion-header{gap:8px}.expansion-header>div{min-width:0}.expansion-header h2{font-size:19px}.expansion-header button{margin:0;padding:8px 12px;font-size:14px}.stage-list{grid-template-columns:repeat(2,minmax(0,1fr))}.evidence-facts>div{grid-template-columns:1fr;gap:4px}.expansion{border-radius:14px}.evidence-row{padding-left:12px}}
+    :host{display:block;min-width:0}.expansion{margin:24px 0;padding:clamp(16px,3vw,24px);border:1.5px solid var(--border,#dce2ee);border-radius:18px;background:#fff;color:var(--ink,#131b2e);min-width:0}.expansion-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.expansion-header h2{margin:0;font-size:22px}.expansion-header p{margin:8px 0}.expansion>p[role=status]{font-size:14px;color:var(--secondary,#4d5870)}.expansion-header button{flex-shrink:0}details{padding:16px 0;border-bottom:1px solid var(--border,#dce2ee)}details:last-child{border-bottom:0}summary{cursor:pointer;font-weight:650;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:16px;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:'';flex:0 0 7px;width:7px;height:7px;margin-right:4px;border-right:2px solid var(--secondary,#4d5870);border-bottom:2px solid var(--secondary,#4d5870);transform:rotate(45deg)}details[open]>summary::after{transform:rotate(225deg)}.tool-nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0;padding-bottom:16px;border-bottom:1px solid var(--border,#dce2ee)}.tool-nav button{margin:0;color:var(--secondary,#4d5870);font-size:14px}.tool-nav button[aria-current=page]{background:var(--accent-soft,#e9f0ff);border-color:var(--accent-border,#3b6ce8);color:var(--accent-ink,#1c44ae)}.tool-section>h3{margin-top:20px}.packet-tool{padding:4px 0 12px}label{display:block;margin:16px 0;font-weight:550}input,select,textarea{display:block;box-sizing:border-box;max-width:100%;width:100%;min-height:44px;margin-top:6px;padding:10px 12px;border:1.5px solid var(--border,#dce2ee);border-radius:10px;background:#fff;color:inherit;font:inherit}textarea{resize:vertical}.consent{display:flex;align-items:flex-start;gap:10px;line-height:1.5}input[type=checkbox]{display:inline;flex:0 0 auto;width:20px;min-height:20px;margin:2px 0}button{min-height:44px;padding:10px 14px;margin:4px 8px 4px 0;border:1.5px solid var(--border,#dce2ee);border-radius:11px;background:#fff;color:var(--accent-ink,#1c44ae);cursor:pointer;font:inherit;font-weight:600}button:disabled{cursor:not-allowed;opacity:.55}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--accent-ink,#1c44ae);outline-offset:3px}p,li,dd{line-height:1.6}p{max-width:78ch}h3{font-size:18px}h4{font-size:16px}.saved-work{padding:20px 0;border-top:1px solid var(--border,#dce2ee);margin-top:16px}.handoff,.panel-debrief{margin-top:20px}.source-note{font-size:14px;color:var(--secondary,#4d5870)}.limitations{padding:12px 16px;border-left:3px solid var(--border,#dce2ee);background:var(--surface-soft,#eef2f8);border-radius:0 10px 10px 0}.evidence-row{margin:16px 0;padding:0 0 0 16px;border-left:3px solid var(--accent-border,#3b6ce8);overflow-wrap:anywhere}.evidence-row p{margin:8px 0}blockquote{margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.evidence-facts{margin:16px 0}.evidence-facts>div{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--border,#dce2ee)}dt{font-weight:650;line-height:1.6}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.stage-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0;list-style:none;counter-reset:stage}.stage-list li{padding:12px;background:var(--surface-soft,#eef2f8);border:1px solid var(--border,#dce2ee);border-radius:12px;counter-increment:stage}.stage-list strong:before{content:counter(stage) '. '}.stage-list span{display:block;font-size:14px;color:var(--secondary,#4d5870)}.stage-list .stage-complete{background:var(--signal-mint-soft,#e3f6f0);border-color:rgb(12 111 86 / 28%)}.stage-list .stage-complete span{color:var(--signal-mint,#0c6f56);font-weight:600}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;line-height:1.5}.technical-details{margin-top:16px}.artifact-content{font:inherit}ul{padding-left:24px}
+    .toolkit-overview{display:grid;gap:16px}.toolkit-coach-bridge{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:18px;border:1.5px solid var(--accent-border,#3b6ce8);border-radius:14px;background:var(--accent-soft,#e9f0ff)}.toolkit-coach-bridge p{margin:4px 0 0;color:var(--secondary,#4d5870);font-size:15px}.toolkit-snapshot{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.toolkit-snapshot article{display:grid;gap:4px;padding:14px 16px;border:1px solid var(--border,#dce2ee);border-radius:12px;background:var(--surface-soft,#eef2f8)}.toolkit-snapshot span,.toolkit-snapshot small{font-size:14px;color:var(--secondary,#4d5870)}.toolkit-snapshot strong{font-size:26px;font-weight:700;color:var(--ink,#131b2e)}.toolkit-insight-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.toolkit-chart,.toolkit-signals,.toolkit-area-list{display:grid;gap:12px;padding:18px;border:1px solid var(--border,#dce2ee);border-radius:14px;background:var(--surface-soft,#eef2f8)}.toolkit-section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.toolkit-section-heading span{font-size:14px;color:var(--secondary,#4d5870)}.toolkit-activity-bars{list-style:none;padding:0;margin:0;display:grid;gap:8px}.toolkit-activity-bars li{display:grid;grid-template-columns:46px minmax(0,1fr) 28px;align-items:center;gap:10px;font-size:14px}.toolkit-bar-track,.toolkit-score-track{height:8px;border-radius:999px;background:var(--border,#dce2ee);overflow:hidden}.toolkit-bar-track>span,.toolkit-score-track>span{display:block;height:100%;border-radius:inherit;background:var(--accent,#2557d6)}.toolkit-signal-row{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--border,#dce2ee)}.toolkit-signal-row:first-of-type{border-top:0;padding-top:0}.toolkit-signal-row small,.toolkit-note{font-size:14px;color:var(--secondary,#4d5870)}.toolkit-area-list>div{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+    .selector-block{display:grid;gap:8px;margin:16px 0}.selector-label{font-weight:650;font-size:15px;color:var(--ink,#131b2e)}.pill-choice-group{display:flex;flex-wrap:wrap;gap:8px}.pill-choice{margin:0;min-height:44px;padding:9px 14px;border:1.5px solid var(--border,#dce2ee);border-radius:11px;background:#fff;color:var(--ink,#131b2e);font-size:15px;font-weight:600}.pill-choice:hover:not(:disabled){background:var(--surface-soft,#eef2f8);border-color:#9bb0db}.pill-choice[aria-pressed=true]{background:var(--accent-soft,#e9f0ff);border-color:var(--accent-border,#3b6ce8);color:var(--accent-ink,#1c44ae)}.select-card-list{display:grid;gap:8px;max-height:240px;overflow-y:auto}.select-card-btn{margin:0;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;padding:10px 14px;text-align:left;color:var(--ink,#131b2e)}.select-card-btn:hover:not(:disabled){background:var(--surface-soft,#eef2f8)}.select-card-btn[aria-pressed=true]{background:var(--accent-soft,#e9f0ff);border-color:var(--accent-border,#3b6ce8);color:var(--accent-ink,#1c44ae)}.select-card-main{display:grid;gap:2px;min-width:0}.select-card-main strong{font-size:15px}.select-card-main small{font-size:14px;color:var(--secondary,#4d5870);font-weight:450;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tile-check{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--border,#dce2ee);background:#fff;color:transparent;font-size:14px;flex-shrink:0}.select-card-btn[aria-pressed=true] .tile-check{background:var(--accent,#2557d6);border-color:var(--accent,#2557d6);color:#fff}.fatigue-scale{display:flex;flex-wrap:wrap;gap:6px}.fatigue-pill{margin:0;min-width:44px;min-height:44px;padding:8px;border-radius:10px;text-align:center;color:var(--ink,#131b2e);font-variant-numeric:tabular-nums}.fatigue-pill[aria-pressed=true]{background:var(--accent-soft,#e9f0ff);border-color:var(--accent-border,#3b6ce8);color:var(--accent-ink,#1c44ae)}
+    @media(max-width:600px){.expansion-header{gap:8px}.expansion-header>div{min-width:0}.expansion-header h2{font-size:20px}.expansion-header button{margin:0;padding:8px 12px;font-size:14px}.stage-list{grid-template-columns:repeat(2,minmax(0,1fr))}.evidence-facts>div{grid-template-columns:1fr;gap:4px}.expansion{border-radius:14px}.evidence-row{padding-left:12px}}
   `]
 })
 export class ExpansionComponent implements OnInit, OnChanges {
@@ -372,6 +364,23 @@ export class ExpansionComponent implements OnInit, OnChanges {
   @Input() learningPlan?: any;
   @Input() stories: any[] = [];
   selectedLearningTool: LearningTool = 'communication';
+  readonly fatigueLevels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  readonly dimensionOptions = [
+    { value: 'correctness', label: 'Correctness' },
+    { value: 'reasoning', label: 'Reasoning' },
+    { value: 'communication', label: 'Communication' },
+    { value: 'tradeoffs', label: 'Tradeoffs' }
+  ];
+  readonly comfortOptions = [
+    { value: 'unsure', label: 'Unsure' },
+    { value: 'needs-practice', label: 'Needs practice' },
+    { value: 'comfortable', label: 'Comfortable' }
+  ];
+  readonly deliveryKindOptions = [
+    { value: 'organization', label: 'Answer organization' },
+    { value: 'self-reported-interruption', label: 'My reported interruption' },
+    { value: 'playback-request', label: 'Passage I want to revisit' }
+  ];
   readonly learningTools: {id: LearningTool; label: string}[] = [
     {id: 'overview', label: 'Progress overview'},
     {id: 'communication', label: 'English communication rehearsal'},

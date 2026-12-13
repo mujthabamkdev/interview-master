@@ -44,7 +44,7 @@ try{
  const packet=await api('POST','/api/target-packets',{name:'Retained reviewed target',reviewed:true,overrides:{role:'Backend Engineer',company:'Private Company',jobDescription:'ORIGINAL REVIEWED JOB',resumeText:'PRIVATE RETAINED CV'},stages:['technical'],questions:[],source:{kind:'manual',label:'Reviewed original'}});
  for(const width of [1280,320]){
   await page.setViewportSize({width,height:900});await page.goto(base+'/#/learning/library');await button('Build a question set / target packet').click();await button('Cancel packet edit').click();
-  await page.locator('label').filter({hasText:/^Named target packet/}).locator('select').selectOption(packet.id);await button('Review / edit packet').click();
+  await page.getByRole('group',{name:'Named target packet',exact:true}).getByRole('button',{name:/Retained reviewed target/}).click();await button('Review / edit packet').click();
   const job=page.getByLabel('Job description',{exact:true}),reviewed=page.getByRole('checkbox',{name:'I reviewed this target context, stages and questions.',exact:true});
   await reviewed.check();const before=mutations.length;
   await button('Paste selected job text').click();await page.getByLabel('Selected job text',{exact:true}).fill('CANCEL THIS REPLACEMENT');await button('Cancel job preview').click();
@@ -82,7 +82,7 @@ try{
  checks.push('F10 actual ICS downloads: all-day dates, private generic summaries, no sensitive text, reminders default off and explicit opt-in; no writes.');
  // F11 uses the real root component and editor; API seeds only the reviewed source profile.
  const resume='I built a queue.\nI owned recovery.\nI measured retry outcomes.',expectedResume='I owned recovery.\nI built a queue.';
- await api('PUT','/api/profile',{...profile,language:'en',resumeText:resume});await page.goto(base+'/#/learning/library');await page.reload();await button('Build a question set / target packet').click();await button('Cancel packet edit').click();await page.locator('label').filter({hasText:/^Named target packet/}).locator('select').selectOption(packet.id);await button('Review / edit packet').click();
+ await api('PUT','/api/profile',{...profile,language:'en',resumeText:resume});await page.goto(base+'/#/learning/library');await page.reload();await button('Build a question set / target packet').click();await button('Cancel packet edit').click();await page.getByRole('group',{name:'Named target packet',exact:true}).getByRole('button',{name:/Retained reviewed target/}).click();await button('Review / edit packet').click();
  const editor=page.locator('app-resume-editor');await editor.locator('summary').filter({hasText:'Résumé revisions for this target'}).click();
  await button('Save immutable résumé base').click();await editor.locator('.source-lines input').first().waitFor();await editor.locator('.source-lines input').nth(0).check();await editor.locator('.source-lines input').nth(1).check();await page.getByRole('button',{name:'Move source line 2 up',exact:true}).click();
  assert.equal(await editor.locator('.comparison pre').nth(0).innerText(),resume);assert.equal(await editor.locator('.comparison pre').nth(1).innerText(),expectedResume);

@@ -147,11 +147,11 @@ try {
     await button('Start an interview').click();
     await page.getByRole('button', { name: 'Interview options', exact: true }).click();
     await page.locator('.advanced-setup > summary').click();
-    await page.getByLabel('Interview stage', { exact: false }).selectOption('work_sample');
+    await page.getByRole('group', { name: 'Interview stage', exact: true }).getByRole('button', { name: 'Work sample discussion', exact: true }).click();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await button('Start interview').click();
-  await page.locator('.voice-stage').waitFor();
-  if (await button('Use audio only').isVisible()) await button('Use audio only').click();
+    await page.locator('.voice-stage').waitFor();
+    if (await button('Use audio only').isVisible()) await button('Use audio only').click();
     await playbackStarted();
     assert.equal(await page.locator('#answer').count(), 0,
       'A working voice interview does not expose the typing fallback.');
@@ -190,7 +190,7 @@ try {
   assert.equal(await page.locator('.voice-transcript').getAttribute('open'), null,
     'Captions and transcript remain available on demand.');
   await page.locator('.room-options > summary').click();
-  assert.equal(await page.locator('.voice-settings select').isDisabled(), true, 'Quiet-pause settings cannot change silently during an active call.');
+  assert.equal(await page.locator('.voice-settings button').first().isDisabled(), true, 'Quiet-pause settings cannot change silently during an active call.');
   await page.locator('.voice-transcript summary').click();
   await playbackEnded();
 
@@ -273,7 +273,7 @@ try {
   await button('Start an interview').click();
   await page.getByRole('button', { name: 'Interview options', exact: true }).click();
   await page.locator('.advanced-setup > summary').click();
-  await page.getByLabel('Interview stage', { exact: false }).selectOption('work_sample');
+  await page.getByRole('group', { name: 'Interview stage', exact: true }).getByRole('button', { name: 'Work sample discussion', exact: true }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await button('Start interview').click();
   await page.locator('.voice-stage').waitFor();

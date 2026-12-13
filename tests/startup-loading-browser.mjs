@@ -67,7 +67,7 @@ try {
   // Native rounds now have a separate local warm-up status and explicit recovery.
   await button('Interview options').click();
   await page.locator('.advanced-setup > summary').click();
-  await page.locator('.interviewer-settings select').first().selectOption('work_sample');
+  await page.locator('.interviewer-settings').getByRole('group', { name: 'Interview stage', exact: true }).getByRole('button', { name: 'Work sample discussion', exact: true }).click();
   await button('Continue').click();
   await button('Start interview').click();
   const progress = page.locator('.session-start-progress');

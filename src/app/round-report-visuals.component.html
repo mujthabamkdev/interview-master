@@ -5,7 +5,7 @@
       <div class="score-value"><strong>{{ report.score }}</strong><span>/100</span></div>
       <p>Saved round score</p>
     </div>
-    <ng-template #unscored><div class="unscored"><span aria-hidden="true">—</span><strong>No round score</strong><p>{{ report.scored ? 'Answer feedback is available below.' : 'This round is unscored.' }}</p></div></ng-template>
+    <ng-template #unscored><div class="unscored"><span class="unscored-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 12h6M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/></svg></span><strong>No round score</strong><p>{{ report.scored ? 'Answer feedback is available below.' : 'This round is unscored.' }}</p></div></ng-template>
     <div class="coverage">
       <h3>Answer coverage</h3>
       <p class="coverage-total"><strong>{{ report.answered }}</strong> / {{ report.total }} answered</p>

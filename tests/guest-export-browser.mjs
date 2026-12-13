@@ -36,7 +36,7 @@ try {
   await page.getByRole('button', { name: 'Continue as guest', exact: true }).click();
   await page.getByLabel('Name', {exact:true}).fill('Sam');
   await page.getByLabel('Target role').fill('Engineer');
-  await page.getByLabel('Experience', {exact:true}).selectOption({index:1});
+  await page.getByRole('group', { name: 'Experience level', exact: true }).getByRole('button').first().click();
   await page.getByRole('button', {name:'Start default interview',exact:true}).click();
   const first = '  Exact candidate answer\nwith line breaks  ';
   await page.getByLabel('Your answer', {exact:true}).fill(first);
@@ -83,7 +83,7 @@ try {
   assert.equal(await page.getByLabel('Name', {exact:true}).inputValue(),'');
   await page.getByLabel('Name', {exact:true}).fill('Sam');
   await page.getByLabel('Target role').fill('Engineer');
-  await page.getByLabel('Experience', {exact:true}).selectOption({index:1});
+  await page.getByRole('group', { name: 'Experience level', exact: true }).getByRole('button').first().click();
   await page.getByRole('button', {name:'Start default interview',exact:true}).click();
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {configurable:true,value:{writeText:async text => { window.copied = text; }}}));
   for (let i=0;i<5;i++) {

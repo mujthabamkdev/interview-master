@@ -31,10 +31,10 @@ const start = async (artifact, { strict = false, count = 2 } = {}) => {
   await page.getByRole('spinbutton', { name: 'Number of questions', exact: true }).fill(String(count));
   if (strict) await page.getByRole('radio', { name: /Strict mock/ }).check();
   await page.locator('.advanced-setup > summary').click();
-  await page.getByRole('combobox', { name: 'Interview stage', exact: true }).selectOption('work_sample');
-  const select = page.getByRole('combobox', { name: 'Attach saved work sample', exact: true });
-  assert.equal(await select.inputValue(), '', 'Nothing shared by default');
-  await select.selectOption(artifact.id);
+  await page.locator('.advanced-setup').getByRole('group', { name: 'Interview stage', exact: true }).getByRole('button', { name: 'Work sample discussion', exact: true }).click();
+  const sampleGroup = page.getByRole('group', { name: 'Attach saved work sample', exact: true });
+  assert.equal(await sampleGroup.getByRole('button', { name: 'No saved work sample', exact: true }).getAttribute('aria-pressed'), 'true', 'Nothing shared by default');
+  await sampleGroup.locator('button.select-card-btn').filter({ hasText: `${artifact.taskId} · ${artifact.kind}` }).filter({ hasText: `Revision ${artifact.revision}` }).first().click();
   const preview = page.locator('.setup-work-sample-preview');
   await preview.waitFor();
   assert.ok((await preview.innerText()).includes(artifact.contentHash));
@@ -125,9 +125,9 @@ try {
   const savedThird = await api('/api/practice/artifacts', 'POST', { taskId: code.taskId, kind: 'code', content: { code: revisedCode + '\n// CANDIDATE_CODE_V3 saved separately' } });
   assert.equal((await api(`/api/interviews/${learned.id}`)).workSample.id, revised.id, 'Separately saved artifact does not attach itself');
   await panel.getByRole('button', { name: 'Refresh saved revisions', exact: true }).click();
-  const savedSelect = panel.getByRole('combobox', { name: 'Saved revision to share', exact: true });
-  await wait(async () => assert.ok((await savedSelect.locator('option').allTextContents()).some(t => t.includes('revision 3'))));
-  await savedSelect.selectOption(savedThird.id);
+  const savedGroup = panel.getByRole('group', { name: 'Saved revision to share', exact: true });
+  await wait(async () => assert.ok((await savedGroup.locator('button.select-card-btn').allTextContents()).some(t => /Revision 3/i.test(t))));
+  await savedGroup.locator('button.select-card-btn').filter({ hasText: /Revision 3/i }).first().click();
   assert.equal((await api(`/api/interviews/${learned.id}`)).workSample.id, revised.id, 'Selecting saved revision is only a preview');
   await panel.getByRole('button', { name: 'Share selected revision', exact: true }).click();
   await wait(async () => { revised = (await api(`/api/interviews/${learned.id}`)).workSample; assert.equal(revised.id, savedThird.id); });

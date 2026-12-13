@@ -44,8 +44,8 @@ try {
   await page.getByRole('button', { name: 'Start an interview', exact: true }).click();
   await page.getByRole('button', { name: 'Interview options', exact: true }).click();
   await page.locator('.advanced-setup > summary').click();
-  await page.getByLabel('Interview stage', { exact: false }).selectOption('work_sample');
-  await page.getByLabel('Time pressure', { exact: false }).selectOption('timeboxed');
+  await page.getByRole('group', { name: 'Interview stage', exact: true }).getByRole('button', { name: 'Work sample discussion', exact: true }).click();
+  await page.getByRole('group', { name: 'Time pressure', exact: true }).getByRole('button', { name: 'Timeboxed', exact: true }).click();
   await page.getByText(/timebox ends after your current answer is submitted and assessed/).waitFor();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('heading', { name: 'Check your setup', exact: true }).waitFor();

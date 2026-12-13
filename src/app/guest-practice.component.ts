@@ -16,8 +16,15 @@ export class GuestPracticeComponent {
   @ViewChild('stepHeading') stepHeading?: ElementRef<HTMLElement>;
   readonly questions = GUEST_QUESTIONS;
   readonly experienceLevels = GUEST_EXPERIENCE_LEVELS;
+  readonly experienceIcons: Record<string, string> = {
+    'Student / new graduate': 'M12 3 2 8l10 5 10-5-10-5Zm-6 7.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-5.5',
+    'Early career (0–2 years)': 'M12 20v-8m0 0c-3 0-5-2-5-5 3 0 5 2 5 5Zm0 0c3 0 5-2 5-5-3 0-5 2-5 5Z',
+    'Experienced (3–7 years)': 'M12 2 3 7l9 5 9-5-9-5ZM3 12l9 5 9-5M3 17l9 5 9-5',
+    'Senior (8+ years)': 'm12 2 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17l-5.9 3 1.2-6.5L2.5 8.9 9.1 8 12 2Z',
+  };
   readonly answerLimit = GUEST_ANSWER_LIMIT;
   details: GuestDetails = { name: '', role: '', experience: '' };
+  selfReviewChecks = [false, false, false];
   stage: 'details' | 'interview' | 'review' = 'details';
   questionIndex = 0;
   answers: string[] = [];
@@ -121,6 +128,7 @@ export class GuestPracticeComponent {
     this.questionIndex = 0;
     this.stage = 'details';
     this.error = '';
+    this.selfReviewChecks = [false, false, false];
   }
   private focusHeading(): void {
     setTimeout(() => this.stepHeading?.nativeElement.focus(), 0);

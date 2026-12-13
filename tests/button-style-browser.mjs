@@ -112,7 +112,7 @@ const compactSmoke = async () => {
   await button('Continue as guest').click(); await page.locator('#guest-name').waitFor();
   await page.getByLabel('Name', { exact: true }).fill('Synthetic style guest');
   await page.getByLabel('Target role', { exact: true }).fill('Engineer');
-  await page.getByLabel('Experience', { exact: true }).selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Early career (0–2 years)', exact: true }).click();
   await button('Start default interview').click(); await page.locator('#guest-answer').waitFor();
   await disabled(button('Save answer and continue'), 'Guest disabled primary');
   await page.setViewportSize({ width: 320, height: 844 }); await capture('guest-disabled-320');
@@ -189,7 +189,7 @@ try {
   await screens('guest-details');
   await page.getByLabel('Name', { exact: true }).fill('Synthetic style guest');
   await page.getByLabel('Target role', { exact: true }).fill('Engineer');
-  await page.getByLabel('Experience', { exact: true }).selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Early career (0–2 years)', exact: true }).click();
   await button('Start default interview').click(); await page.locator('#guest-answer').waitFor();
   await disabled(button('Save answer and continue'), 'Guest empty-answer disabled primary');
   await screens('guest-disabled');

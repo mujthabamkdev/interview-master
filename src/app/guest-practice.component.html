@@ -1,14 +1,43 @@
 <main class="guest-practice" aria-labelledby="guest-title">
   <header class="guest-header">
-    <strong id="guest-title">Guest practice</strong>
-    <button type="button" class="button secondary" (click)="leave()">Exit and sign in</button>
+    <div class="guest-brand">
+      <span class="guest-badge-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg>
+      </span>
+      <div>
+        <strong id="guest-title">Guest practice</strong>
+        <span>Private session in this browser tab</span>
+      </div>
+    </div>
+    <button type="button" class="button secondary" (click)="leave()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+      Exit and sign in
+    </button>
   </header>
-  <div class="guest-content">
-    <p class="privacy-note">Your details and answers stay only in this tab and are cleared on exit or reload. No account or AI provider is needed.</p>
 
-    <section *ngIf="pendingAction" aria-labelledby="clear-title">
+  <nav class="guest-stepper" aria-label="Guest practice steps">
+    <div class="guest-step" [class.active]="stage === 'details'" [class.done]="stage !== 'details'">
+      <span>1</span><strong>Role &amp; level</strong>
+    </div>
+    <div class="guest-step" [class.active]="stage === 'interview'" [class.done]="stage === 'review'">
+      <span>2</span><strong>5 questions</strong>
+    </div>
+    <div class="guest-step" [class.active]="stage === 'review'">
+      <span>3</span><strong>Self-review</strong>
+    </div>
+  </nav>
+
+  <div class="guest-content">
+    <div class="privacy-banner">
+      <span class="privacy-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 5 3.4 9.5 8 10.9 4.6-1.4 8-5.9 8-10.9V7l-8-4Zm-2.5 9.5 2 2 4-4"/></svg>
+      </span>
+      <p class="privacy-note">Your details and answers stay only in this tab and are cleared on exit or reload. No account or AI provider is needed.</p>
+    </div>
+
+    <section *ngIf="pendingAction" class="guest-card" aria-labelledby="clear-title">
       <h1 id="clear-title" #stepHeading tabindex="-1">Keep a copy before {{pendingAction === 'exit' ? 'exiting' : 'restarting'}}</h1>
-      <p>Exiting or restarting permanently clears your guest details, saved answers and current draft from this tab. You can copy or download your answers first. Your name and personal details are excluded.</p>
+      <p class="intro">Exiting or restarting permanently clears your guest details, saved answers and current draft from this tab. You can copy or download your answers first. Your name and personal details are excluded.</p>
       <div class="review-actions">
         <button type="button" class="button secondary" (click)="cancelAction()">Keep practising</button>
         <button type="button" class="button primary" (click)="confirmClear()">{{pendingAction === 'exit' ? 'Clear answers and exit' : 'Clear answers and restart'}}</button>
@@ -25,27 +54,61 @@
       <textarea *ngIf="showExport" id="guest-export" readonly rows="10" [value]="exportText" (focus)="$any($event.target).select()"></textarea>
     </section>
 
-    <section *ngIf="!pendingAction && stage === 'details'" aria-labelledby="details-title">
-      <h1 id="details-title" #stepHeading tabindex="-1">Try a default interview</h1>
-      <p class="intro">Five questions about your background, projects and teamwork. Add a few basic details, then practise at your own pace.</p>
+    <section *ngIf="!pendingAction && stage === 'details'" class="guest-card" aria-labelledby="details-title">
+      <div class="guest-hero-row">
+        <div>
+          <h1 id="details-title" #stepHeading tabindex="-1">Try a default interview</h1>
+          <p class="intro">Five questions about your background, projects and teamwork. Choose your level and practise at your own pace.</p>
+        </div>
+        <svg class="guest-hero-svg" viewBox="0 0 120 96" aria-hidden="true">
+          <rect x="8" y="10" width="104" height="76" rx="16" fill="#e9f0ff" stroke="#3b6ce8" stroke-width="2"/>
+          <rect x="22" y="26" width="44" height="10" rx="5" fill="#2557d6"/>
+          <rect x="22" y="44" width="76" height="8" rx="4" fill="#93b4ff"/>
+          <rect x="22" y="58" width="58" height="8" rx="4" fill="#b8cdfa"/>
+          <circle cx="88" cy="29" r="9" fill="#0c6f56"/>
+          <path d="M84.5 29l2.3 2.3 4.7-4.7" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
       <form ngNativeValidate (ngSubmit)="start()" class="details-form">
-        <label for="guest-name">Name</label>
-        <input id="guest-name" name="guestName" [(ngModel)]="details.name" required maxlength="80" autocomplete="given-name" placeholder="What should we call you?">
-        <label for="guest-role">Target role</label>
-        <input id="guest-role" name="guestRole" [(ngModel)]="details.role" required minlength="2" maxlength="100" placeholder="For example, software engineer">
-        <label for="guest-experience">Experience</label>
-        <select id="guest-experience" name="guestExperience" [(ngModel)]="details.experience" required>
-          <option value="" disabled>Select your experience</option>
-          <option *ngFor="let level of experienceLevels" [value]="level">{{level}}</option>
-        </select>
+        <div class="guest-field-grid">
+          <div>
+            <label for="guest-name">Name</label>
+            <input id="guest-name" name="guestName" [(ngModel)]="details.name" required maxlength="80" autocomplete="given-name" placeholder="What should we call you?">
+          </div>
+          <div>
+            <label for="guest-role">Target role</label>
+            <input id="guest-role" name="guestRole" [(ngModel)]="details.role" required minlength="2" maxlength="100" placeholder="For example, software engineer">
+          </div>
+        </div>
+        <div class="experience-selector" role="group" aria-labelledby="guest-experience-label">
+          <span id="guest-experience-label" class="selector-heading">Experience level</span>
+          <div class="experience-grid">
+            <button type="button" class="experience-tile" *ngFor="let level of experienceLevels" (click)="details.experience = level" [attr.aria-pressed]="details.experience === level" [class.selected]="details.experience === level">
+              <span class="tile-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path [attr.d]="experienceIcons[level] || 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z'"/></svg>
+              </span>
+              <span class="tile-label">{{ level }}</span>
+              <span class="tile-check" aria-hidden="true">{{ details.experience === level ? '✓' : '' }}</span>
+            </button>
+          </div>
+        </div>
         <p *ngIf="error" class="error" role="alert">{{error}}</p>
-        <button type="submit" class="button primary">Start default interview</button>
+        <button type="submit" class="button primary">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8V4Z"/></svg>
+          Start default interview
+        </button>
       </form>
       <p class="scope-note">Guest access includes this default interview only. Sign in separately to use your private workspace.</p>
     </section>
 
-    <section *ngIf="!pendingAction && stage === 'interview'" aria-labelledby="question-title">
-      <div class="interview-context"><strong>Default interview</strong><span>{{details.name}} · {{details.role}} · {{details.experience}}</span></div>
+    <section *ngIf="!pendingAction && stage === 'interview'" class="guest-card" aria-labelledby="question-title">
+      <div class="interview-context">
+        <span class="context-pill">Default interview</span>
+        <span>{{details.name}} · {{details.role}} · {{details.experience}}</span>
+      </div>
+      <div class="question-dots" aria-hidden="true">
+        <span *ngFor="let item of questions; let i = index" class="q-dot" [class.done]="i < questionIndex" [class.current]="i === questionIndex">{{ i + 1 }}</span>
+      </div>
       <p class="progress-label" aria-live="polite">{{coverage.answered}} of {{coverage.total}} questions answered</p>
       <progress [value]="coverage.answered" [max]="coverage.total" aria-label="Questions answered"></progress>
       <p class="question-number">Question {{questionIndex + 1}} of {{questions.length}} · {{question.title}}</p>
@@ -53,32 +116,64 @@
       <p id="guest-answer-hint" class="intro">{{question.hint}}</p>
       <form ngNativeValidate (ngSubmit)="submitAnswer()" class="answer-form">
         <label for="guest-answer">Your answer</label>
-        <textarea id="guest-answer" name="guestAnswer" [(ngModel)]="draft" required [maxlength]="answerLimit" rows="8" aria-describedby="guest-answer-hint guest-answer-count" placeholder="Type your answer here…"></textarea>
+        <textarea id="guest-answer" name="guestAnswer" [(ngModel)]="draft" required [maxlength]="answerLimit" rows="7" aria-describedby="guest-answer-hint guest-answer-count" placeholder="Type your answer here…"></textarea>
         <p id="guest-answer-count" class="character-count">{{draft.length}} / {{answerLimit}} characters</p>
         <p *ngIf="error" class="error" role="alert">{{error}}</p>
-        <button type="submit" class="button primary" [disabled]="!canAnswer">{{questionIndex === questions.length - 1 ? 'Finish interview' : 'Save answer and continue'}}</button>
+        <button type="submit" class="button primary" [disabled]="!canAnswer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          {{questionIndex === questions.length - 1 ? 'Finish interview' : 'Save answer and continue'}}
+        </button>
       </form>
     </section>
 
-    <section *ngIf="!pendingAction && stage === 'review'" aria-labelledby="review-title">
-      <h1 id="review-title" #stepHeading tabindex="-1">Default interview complete</h1>
-      <p class="intro">Well done, {{details.name}}. You practised for your {{details.role}} role.</p>
-      <div class="coverage" role="status"><strong>{{coverage.answered}} / {{coverage.total}}</strong><span>questions answered · {{coverage.percent}}% complete</span></div>
+    <section *ngIf="!pendingAction && stage === 'review'" class="guest-card" aria-labelledby="review-title">
+      <div class="review-hero">
+        <svg class="completion-ring" viewBox="0 0 110 110" aria-hidden="true">
+          <circle class="ring-track" cx="55" cy="55" r="46"/>
+          <circle class="ring-value" cx="55" cy="55" r="46" pathLength="100" [attr.stroke-dasharray]="coverage.percent + ' 100'"/>
+          <text x="55" y="55">{{ coverage.percent }}%</text>
+        </svg>
+        <div>
+          <h1 id="review-title" #stepHeading tabindex="-1">Default interview complete</h1>
+          <p class="intro">Well done, {{details.name}}. You practised for your {{details.role}} role.</p>
+          <div class="coverage" role="status"><strong>{{coverage.answered}} / {{coverage.total}}</strong><span>questions answered · {{coverage.percent}}% complete</span></div>
+        </div>
+      </div>
       <progress [value]="coverage.answered" [max]="coverage.total" aria-label="Completed questions"></progress>
       <p class="scope-note">This shows completion only. Your answers have not been assessed by AI.</p>
       <fieldset class="self-review">
         <legend>Self-review checklist</legend>
-        <label><input type="checkbox"> I used specific examples and explained my own contribution.</label>
-        <label><input type="checkbox"> I described outcomes and what I learned.</label>
-        <label><input type="checkbox"> I connected my experience to my target role.</label>
+        <button type="button" class="check-tile" [attr.aria-pressed]="selfReviewChecks[0]" [class.checked]="selfReviewChecks[0]" (click)="selfReviewChecks[0] = !selfReviewChecks[0]">
+          <span class="check-box" aria-hidden="true">{{ selfReviewChecks[0] ? '✓' : '' }}</span>
+          <span>I used specific examples and explained my own contribution.</span>
+        </button>
+        <button type="button" class="check-tile" [attr.aria-pressed]="selfReviewChecks[1]" [class.checked]="selfReviewChecks[1]" (click)="selfReviewChecks[1] = !selfReviewChecks[1]">
+          <span class="check-box" aria-hidden="true">{{ selfReviewChecks[1] ? '✓' : '' }}</span>
+          <span>I described outcomes and what I learned.</span>
+        </button>
+        <button type="button" class="check-tile" [attr.aria-pressed]="selfReviewChecks[2]" [class.checked]="selfReviewChecks[2]" (click)="selfReviewChecks[2] = !selfReviewChecks[2]">
+          <span class="check-box" aria-hidden="true">{{ selfReviewChecks[2] ? '✓' : '' }}</span>
+          <span>I connected my experience to my target role.</span>
+        </button>
       </fieldset>
       <h2>Review your answers</h2>
-      <details *ngFor="let item of questions; let i = index" class="saved-answer">
-        <summary>{{i + 1}}. {{item.title}}</summary>
-        <p class="review-question">{{item.prompt}}</p>
-        <p class="answer-text">{{answers[i]}}</p>
-      </details>
-      <div class="review-actions"><button type="button" class="button primary" (click)="restart()">Restart guest practice</button><button type="button" class="button secondary" (click)="leave()">Exit and sign in</button></div>
+      <div class="saved-answers-grid">
+        <details *ngFor="let item of questions; let i = index" class="saved-answer">
+          <summary><span class="answer-num">{{ i + 1 }}</span>{{item.title}}</summary>
+          <p class="review-question">{{item.prompt}}</p>
+          <p class="answer-text">{{answers[i]}}</p>
+        </details>
+      </div>
+      <div class="review-actions">
+        <button type="button" class="button primary" (click)="restart()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>
+          Restart guest practice
+        </button>
+        <button type="button" class="button secondary" (click)="leave()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+          Exit and sign in
+        </button>
+      </div>
       <p class="scope-note">Restarting or exiting clears these answers. Guest practice is not saved to history.</p>
     </section>
   </div>

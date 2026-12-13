@@ -124,7 +124,7 @@ try {
   // Ordinary rounds now use the separate native duplex call, not this fixture.
   await button('Interview options').click();
   await page.locator('.advanced-setup > summary').click();
-  await page.locator('.interviewer-settings select').first().selectOption('work_sample');
+  await page.locator('.interviewer-settings').getByRole('group', { name: 'Interview stage', exact: true }).getByRole('button', { name: 'Work sample discussion', exact: true }).click();
   await button('Continue').click();
   const microphoneRequestsAtSetup = await page.evaluate(() => window.mediaFixture.microphoneRequests);
   await button('Start interview').click();
@@ -160,7 +160,7 @@ try {
   assert.ok(optionsBounds.x >= 0 && optionsBounds.y >= 0 && optionsBounds.x + optionsBounds.width <= 845 && optionsBounds.y + optionsBounds.height <= 391, 'Options stay within a short landscape viewport.');
   await page.locator('.room-options > summary').click();
   await page.setViewportSize({ width: 1440, height: 1000 });
-  assert.equal(await page.locator('.voice-settings select').isDisabled(), true, 'Pause detection settings cannot silently change during a running call.');
+  assert.equal(await page.locator('.voice-settings button').first().isDisabled(), true, 'Pause detection settings cannot silently change during a running call.');
   await startPlayback();
   assert.equal(await page.evaluate(() => window.mediaFixture.recorders.filter(recorder => recorder.state === 'recording').length), 0, 'Interviewer playback never records a candidate answer.');
   await page.screenshot({ path: 'output/voice-first/speaking.png', fullPage: true });
@@ -242,7 +242,7 @@ try {
   await button('Start an interview').click();
   await button('Interview options').click();
   await page.locator('.advanced-setup > summary').click();
-  await page.locator('.interviewer-settings select').first().selectOption('work_sample');
+  await page.locator('.interviewer-settings').getByRole('group', { name: 'Interview stage', exact: true }).getByRole('button', { name: 'Work sample discussion', exact: true }).click();
   await button('Continue').click();
   const beforeHosted = await page.evaluate(() => window.mediaFixture.microphoneRequests);
   await button('Start interview').click();

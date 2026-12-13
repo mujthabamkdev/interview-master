@@ -97,8 +97,9 @@ try {
   assert.equal(retest.targetObservationId, originalTask.targetObservationId); assert.equal(retest.retestOfAttemptId, practice.learnerAttemptId);
   assert.equal(retest.requiresIndependent, true); assert.equal(retest.exposure, 'unseen-bank-item'); assert.notEqual(retest.itemId, practice.itemId);
   const recall = page.locator('#recall-check'); await recall.getByRole('heading', { name: retest.question, exact: true }).waitFor();
-  assert.equal(await recall.locator('select[name=recallAssistance]').inputValue(), 'none');
-  assert.equal(await recall.locator('select[name=recallAssistance]').isDisabled(), true);
+  const helpNone = recall.getByRole('group', { name: 'Help received', exact: true }).getByRole('button', { name: 'No help reported', exact: true });
+  assert.equal(await helpNone.getAttribute('aria-pressed'), 'true');
+  assert.equal(await helpNone.isDisabled(), true);
   assert.equal(await recall.getByRole('button', { name: 'Show explanation after my attempt', exact: true }).count(), 0);
   assert.equal(await workbench.count(), 0, 'Correction content closes for independent check.');
   await page.reload(); await nav('Learning'); await button('My practice').click();
