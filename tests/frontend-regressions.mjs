@@ -175,7 +175,7 @@ try {
   await page.locator('.interviewer-settings').getByRole('group', { name: 'Time pressure', exact: true }).getByRole('button', { name: 'Timeboxed', exact: true }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('heading', { name: 'Check your setup', exact: true }).waitFor();
-  await page.getByText(/^Strict mock · feedback after the round · /).waitFor();
+  await page.getByText('Strict mock · feedback after the round', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.__microphoneCalls()), 0, 'Interview options and readiness review do not request microphone permission.');
   assert.equal(await page.getByRole('button', { name: 'Enable camera preview', exact: true }).count(), 0, 'The setup flow has no camera preview control.');
   await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();

@@ -182,6 +182,7 @@ try {
   await settings('AI & voice');
   await heading('AI & voice').waitFor();
   const provider = page.locator('#settings-provider');
+  await provider.waitFor();
   assert.equal(await provider.count(), 1);
   assert.equal(await provider.locator('.provider-tile').count(), 4);
   assert.equal(await page.locator('.provider-card,#coach-provider,.harness-select').count(), 0);

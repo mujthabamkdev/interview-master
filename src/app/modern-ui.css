@@ -1066,15 +1066,15 @@
 .setup-stepper {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 .setup-step-pill {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 48px;
-  padding: 10px 14px;
+  min-height: 44px;
+  padding: 8px 12px;
   border: 1.5px solid var(--border);
   border-radius: 13px;
   background: var(--surface);
@@ -1178,21 +1178,32 @@
 .readiness-summary > p { margin-top: 10px; }
 .readiness-card-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 12px 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
 }
 .readiness-tile {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 14px;
+  gap: 8px;
+  padding: 10px 12px;
   border: 1.5px solid var(--border);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--canvas);
+  min-width: 0;
 }
-.readiness-tile strong { display: block; font-size: 14px; color: var(--secondary); font-weight: 600; }
-.readiness-tile span { display: block; font-size: 15px; color: var(--ink); font-weight: 650; margin-top: 2px; }
+.readiness-tile strong { display: block; font-size: 13px; color: var(--secondary); font-weight: 600; }
+.readiness-tile span { display: block; font-size: 14px; color: var(--ink); font-weight: 650; margin-top: 2px; overflow-wrap: anywhere; }
+.staged-setup .setup-check { gap: 10px; }
+.staged-setup .setup-summary-details > h3 { margin: 0 0 6px; font-size: 16px; }
+.staged-setup .setup-summary-details .readiness-summary { padding: 10px 14px; margin-bottom: 0; }
+.staged-setup .setup-summary-details .readiness-summary h3 { font-size: 15px; margin: 0 0 4px; }
+.staged-setup .ai-choices button { padding: 9px 10px; }
+.staged-setup.prepare-content { gap: 10px; }
+.workspace-session:has(.staged-setup) .modal-header { padding-bottom: 10px; margin-bottom: 12px; }
+.session-workspace:not(.in-live-round):not(.in-debrief):has(.staged-setup) { padding-top: 16px; padding-bottom: 32px; }
+.session-workspace:not(.in-live-round):not(.in-debrief):has(.staged-setup) .workspace-session { padding: 18px 24px 22px; }
+.workspace-session .staged-setup:has(.readiness-summary) .setup-footer { margin-top: 2px; padding: 8px 0 2px; }
 
 /* Call control preservation */
 .workspace-session.live-modal .call-control {
@@ -1252,8 +1263,8 @@
   .readiness-card-grid,
   .setup-stepper { grid-template-columns: 1fr; }
   .home-progress-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .app-shell .interview-navigation { flex-wrap: nowrap; overflow-x: auto; gap: 4px; padding: 4px; }
-  .app-shell .interview-navigation button { flex: 1 0 auto; min-height: 44px; padding: 8px 10px; font-size: 14px; gap: 5px; }
+  .app-shell .interview-navigation { flex-wrap: wrap; overflow: visible; gap: 6px; padding: 6px; }
+  .app-shell .interview-navigation button { flex: 0 1 auto; min-height: 44px; padding: 8px 10px; font-size: 14px; gap: 5px; }
   .app-shell .interview-navigation button svg { display: none; }
 }
 

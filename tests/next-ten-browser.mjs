@@ -98,14 +98,15 @@ try {
   assert.ok(Math.abs(await page.evaluate(()=>scrollY)-scroll)<10,'Back to results restores scroll');
   await page.locator('.history-row').click(); await button('Back to results').waitFor(); await page.goBack();
   await wait(async()=>assert.equal(await page.evaluate(()=>document.activeElement?.id),'history-result-history-primary'));
-  assert.equal(await label('Saved role').inputValue(),'Frozen Backend Engineer');
+  assert.equal(await page.getByRole('group',{name:'Saved role',exact:true}).getByRole('button',{name:'Frozen Backend Engineer',exact:true}).getAttribute('aria-pressed'),'true');
   assert.equal(mutations.length,mutationCount,'navigation/reload must not assess or create tasks');
   await label('Search saved interviews').fill('No such frozen target');
   await page.getByRole('heading',{name:'No matching saved rounds',exact:true}).waitFor();
   assert.equal(await page.getByRole('heading',{name:'No sessions yet',exact:true}).count(),0);
   await button('Clear filters').click(); assert.equal(await page.locator('.history-row').count(),2);
   await page.goto(base+'/#/interviews?hfrom=2026-02-30&hto=broken&hmode=malformed&hassessment=bad');
-  await label('Participation').waitFor(); assert.equal(await label('Participation').inputValue(),''); assert.equal(await label('From date (UTC)').inputValue(),'');
+  const participation=page.getByRole('group',{name:'Participation',exact:true});
+  await participation.waitFor(); assert.equal(await participation.getByRole('button',{name:'All participation',exact:true}).getAttribute('aria-pressed'),'true'); assert.equal(await label('From date (UTC)').inputValue(),'');
   assert.equal(await page.locator('.history-row').count(),2);
   for(const width of [320,390]) { await page.setViewportSize({width,height:900}); await page.addStyleTag({content:'html { font-size:200% !important; }'});await noOverflow('history '+width);await page.screenshot({path:`${output}/history-${width}.png`,fullPage:true}); }
   checks.push('U07 combined frozen snapshot filters; no results/clear/malformed URL; focused report hides results; answer reload; Back and Back to results preserve filters/focus/scroll; navigation is read-only; 320/390px with 200% root text.');

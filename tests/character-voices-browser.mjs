@@ -108,7 +108,7 @@ try {
   assert.deepEqual(await page.evaluate(() => window.characterFixture.spoken), [], 'Companion failure cannot fall back to enhanced browser voice');
   synthesisFails = false;
   await page.locator('#voice-provider').getByRole('button', { name: /Browser/ }).click();
-  await picker().getByRole('button', { name: /Ava \(Enhanced\)/ }).click(); await button('Preview voice').click();
+  await picker().getByRole('button', { name: /Ava Enhanced/ }).click(); await button('Preview voice').click();
   await page.waitForFunction(() => window.characterFixture.spoken.length === 1);
   assert.deepEqual(await page.evaluate(() => window.characterFixture.spoken), ['ava-enhanced']);
   await button('Stop voice preview').click(); await page.locator('#voice-provider').getByRole('button', { name: /Piper/ }).click(); await picker().getByRole('button', { name: /Joe/ }).click();
@@ -134,7 +134,7 @@ try {
   await page.screenshot({ path: `${output}/settings-mobile.png`, fullPage: true });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
   available = false; await page.setViewportSize({ width: 1440, height: 1000 }); await page.reload(); await settings();
-  assert.equal(await picker().getByRole('button', { name: /Ava \(Enhanced\)/ }).getAttribute('aria-pressed'), 'true', 'Missing saved voice resolves to an available local device voice');
+  assert.equal(await picker().getByRole('button', { name: /Ava Enhanced/ }).getAttribute('aria-pressed'), 'true', 'Missing saved voice resolves to an available local device voice');
   assert.equal(await page.locator('#voice-provider').getByRole('button', { name: /Browser/ }).getAttribute('aria-pressed'), 'true');
   assert.equal(await button('Preview voice').isEnabled(), true);
   await button('Live voice').click(); assert.equal(await livePicker().count(), 0);

@@ -175,7 +175,7 @@ try {
  assert.equal(warmRequests,2);assert.equal(attempts,1);assert.equal(await page.evaluate(()=>window.__mediaRequests),0);
  await page.unroute(base+'/api/speech',localSpeech);await page.unroute(base+'/api/speech/live-voice/retry',warm);await page.unroute(base+'/api/interviews',nativeStart);
  await button('Switch to guided voice').click();await button('Change voice').click();await page.locator('#voice-provider').waitFor();await button('Return to interview setup').click();
- await page.locator('#settings-provider').getByRole('button',{name:/Claude Code/}).click();await page.locator('.setup-footer').getByRole('button',{name:'AI settings'}).waitFor();await page.locator('#settings-provider').getByRole('button',{name:/Codex/}).click();
+ await page.locator('[data-provider=claude]').click();await page.locator('.setup-footer').getByRole('button',{name:'AI settings'}).waitFor();await page.locator('[data-provider=codex]').click();
  const target=page.locator('.setup-target');
  assert.equal(await target.evaluate(el=>el.open),false,'Optional target settings start collapsed');
  await target.locator(':scope > summary').click();
