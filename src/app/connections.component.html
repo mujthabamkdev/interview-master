@@ -1,0 +1,180 @@
+<div class="connection-switch" role="group" aria-label="AI and voice setup">
+  <button type="button" [attr.aria-pressed]="setup.connectionPanel === 'ai'" (click)="setup.showConnectionPanel('ai')">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H9l-5 4zM8 10h8m-8 3h5"/></svg>Interview AI</button>
+  <button type="button" [attr.aria-pressed]="setup.connectionPanel === 'guided'" (click)="setup.showConnectionPanel('guided')">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg>Guided voice</button>
+  <button type="button" [attr.aria-pressed]="setup.connectionPanel === 'live'" (click)="setup.showConnectionPanel('live')">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13v-2a7 7 0 1 1 14 0v2M5 12H3v6h4v-6zM19 12h2v6h-4v-6zM19 18q0 3-6 3"/></svg>Live voice</button>
+</div>
+<section *ngIf="setup.connectionPanel === 'ai'" class="ai-provider-setup" aria-labelledby="provider-setup-heading">
+  <h2 id="provider-setup-heading">Choose your interview AI</h2>
+  <p>It asks questions and gives feedback in Guided voice and text drills.</p>
+  <div class="selector-block" role="group" aria-label="Choose your provider">
+    <span class="selector-label">Choose your provider</span>
+    <div id="settings-provider" class="provider-card-grid">
+      <button type="button" class="provider-tile" *ngFor="let provider of setup.providers" [attr.data-provider]="provider.id" (click)="setup.selectProvider(provider.id)" [attr.aria-pressed]="setup.harness === provider.id" [class.selected]="setup.harness === provider.id" [disabled]="!setup.providers.length || !!setup.checkingProvider || setup.coachBusy || setup.sessionBusy">
+        <span class="graphic-icon-badge" [class.mint]="provider.ready" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="setup.providerIcon(provider.id)"/></svg></span>
+        <span class="provider-tile-meta">
+          <strong>{{ provider.name }}</strong>
+          <span class="status-chip" [class.mint]="provider.ready" [class.amber]="!provider.ready">{{ provider.ready ? 'Ready' : 'Needs setup' }}</span>
+        </span>
+      </button>
+    </div>
+  </div>
+  <div class="connection-actions">
+<span class="provider-chip provider-result" role="status" [class.ready]="setup.selectedProvider?.ready">{{ setup.providerName }} · {{ setup.selectedProvider?.ready ? (setup.harness === 'local' ? 'Runtime available' : 'CLI available') : 'Needs setup' }}</span>
+<button class="button" [class.primary]="!setup.selectedProviderReady" [class.secondary]="setup.selectedProviderReady" (click)="setup.checkProvider(setup.harness)" [disabled]="!setup.accessToken || !setup.providers.length || !!setup.checkingProvider">{{ setup.checkingProvider ? 'Checking…' : 'Check selected AI' }}</button>
+  </div>
+  <p *ngIf="setup.harness !== 'local' && !setup.selectedProvider?.ready" class="setup-help">{{ setup.selectedProvider?.installed ? 'Sign in' : 'Install ' + setup.providerName + ', then sign in' }} on the computer running Interview Master. Open Terminal, run <code>{{ setup.providerLoginCommand }}</code> and follow the prompts. Then check again here.
+    <button type="button" class="text-link" (click)="copyCommand(setup.providerLoginCommand)">Copy sign-in command</button></p>
+  <p *ngIf="setup.harness === 'antigravity' && setup.selectedProvider?.ready" class="field-note">Run <code>agy</code> in Terminal to confirm sign-in. The check only detects installation.</p>
+  <details *ngIf="setup.harness !== 'local'" class="compact-details provider-setup"><summary>Sign-in and connection help</summary>
+    <p>{{ setup.selectedProvider?.message }}</p><p>Run <code class="provider-command">{{ setup.providerLoginCommand }}</code> to sign in. {{ setup.providerLoginHint }}</p>
+    <p *ngIf="setup.authConfig?.deployment === 'remote'">Ask the service owner to sign in on the hosted computer.</p>
+    <p>Antigravity IDE sign-in is separate from Codex CLI sign-in. This check does not send a model request or validate credentials, model access, or quota. Interviews may use your account’s quota.</p>
+  </details>
+  <ng-container *ngIf="setup.harness === 'local'">
+<section class="local-model-alternative" aria-labelledby="local-model-heading">
+<h3 id="local-model-heading">Optional offline AI</h3>
+<p>Ollama runs on the service computer. Choose a model to download or start it.</p>
+<ng-container *ngIf="setup.authConfig?.deployment === 'remote'; else localModelControls">
+<p>Download or clone the project, then double-click <strong>Start Interview Master.command</strong> (Mac) or <strong>Start Interview Master.cmd</strong> (Windows). From a checked-out project you can also run <code>npm run start:local</code>. Open the local address and sign in as local owner to set up a model. This hosted page cannot access models on your computer.</p>
+<a href="https://github.com/mujthabamkdev/interview-master/tree/codex/mc04-11-visible-interviewer#local-model-setup" target="_blank" rel="noopener noreferrer">Local setup instructions and project download</a>
+</ng-container>
+<ng-template #localModelControls>
+<p *ngIf="!setup.accessToken">Sign in as local owner to set up models on this computer.</p>
+<ng-container *ngIf="setup.accessToken">
+<button class="button secondary" type="button" (click)="setup.refreshLocalModels()" [disabled]="setup.localSetupBusy">{{ setup.localSetupBusy ? 'Checking…' : 'Refresh installed models' }}</button>
+<p role="status" *ngIf="setup.localModels">{{ setup.localModels.message }}</p>
+<p *ngIf="setup.localModels?.runtime === 'missing'">First <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">install Ollama</a>, then refresh here.</p>
+<div class="selector-block" role="group" aria-label="Use an installed model">
+  <span class="selector-label">Use an installed model</span>
+  <div id="installed-local-model" class="select-card-list">
+    <button type="button" class="select-card-btn" *ngFor="let model of setup.localModels?.models" [attr.data-model-id]="model.id" (click)="setup.selectLocalModel(model.id)" [attr.aria-pressed]="setup.localModelId === model.id" [disabled]="setup.localSetupBusy || !!setup.checkingProvider || setup.coachBusy || setup.sessionBusy || !setup.localModels?.models?.length || setup.localSetupActive">
+      <span class="select-card-main"><strong>{{ model.name }}</strong><small>Installed{{ model.quality === 'failed' ? ' · experimental, quality checks failed' : '' }}</small></span>
+      <span class="tile-check" aria-hidden="true">{{ setup.localModelId === model.id ? '✓' : '' }}</span>
+    </button>
+  </div>
+</div>
+<p class="field-note" role="status" *ngIf="setup.localModelSelectionMissing">Choose an installed local model to enable interviews and tutor replies.</p>
+<p class="field-note" *ngIf="setup.localModels && !setup.localModels.models.length">No installed models found.</p>
+<div *ngFor="let item of setup.localModels?.catalog" class="local-model-download">
+<p>{{ item.name }} · {{ item.installed ? 'Installed' : 'About ' + setup.localGB(item.downloadBytes) + ' GB download' }} · at least {{ setup.localGB(item.minimumMemoryBytes) }} GB memory</p>
+<p *ngIf="item.message" class="field-note">{{ item.message }}</p>
+<button class="button primary" type="button" (click)="setup.refreshLocalModels('POST', item.id)" [disabled]="setup.localSetupBusy || !!setup.checkingProvider || setup.localSetupActive || setup.coachBusy || setup.sessionBusy || setup.localModels?.runtime === 'missing' || setup.localModels?.runtime === 'unsupported'">{{ item.installed ? 'Start and use ' : setup.localModels?.job?.state === 'failed' ? 'Retry download ' : 'Download ' }}{{ item.name }}</button>
+</div>
+<div *ngIf="setup.localModels?.job as job" aria-live="polite"><p>{{ job.state }} · {{ job.message }}</p>
+<progress *ngIf="setup.localSetupActive" aria-label="Model download progress" [attr.value]="job.totalBytes ? job.completedBytes || 0 : null" [attr.max]="job.totalBytes || 1"></progress>
+<p *ngIf="job.totalBytes">{{ setup.localGB(job.completedBytes || 0) }} / {{ setup.localGB(job.totalBytes) }} GB</p>
+<button *ngIf="setup.localSetupActive" class="button secondary" type="button" (click)="setup.refreshLocalModels('DELETE')" [disabled]="setup.localSetupBusy">Cancel setup</button></div>
+<p *ngIf="setup.localSetupError" class="error-text" role="alert">{{ setup.localSetupError }} <button class="text-link" type="button" (click)="setup.refreshLocalModels()" [disabled]="setup.localSetupBusy">Retry</button></p>
+<p class="field-note">Installed means available on this machine. Check each model’s quality status above; setup does not establish scoring accuracy or equivalence to other models.</p>
+</ng-container></ng-template></section>
+  </ng-container>
+  <div class="connection-actions"><button type="button" class="button" [class.primary]="setup.selectedProviderReady" [class.secondary]="!setup.selectedProviderReady" (click)="setup.showConnectionPanel('guided')">Choose a voice →</button></div>
+</section>
+<section class="settings-voice" *ngIf="setup.accessToken && setup.connectionPanel !== 'ai'">
+  <ng-container *ngIf="setup.connectionPanel === 'guided'; else liveSetup">
+    <h2>Guided voice</h2>
+    <p>{{ setup.providerName }} asks the questions. Pause after speaking to send your answer. This voice also reads tutor replies.</p>
+    <ng-container *ngTemplateOutlet="characterVoicePicker"></ng-container>
+    <div class="voice-input-status"><strong>{{ setup.localSpeechReady ? 'Voice input is ready' : 'Set up voice input' }}</strong>
+      <p *ngIf="!setup.localSpeechReady">Install whisper.cpp and ffmpeg on the service computer. In the project folder, run <code>npm run setup:speech</code>, then check again.
+      <button type="button" class="text-link" (click)="copyCommand('npm run setup:speech')">Copy setup command</button></p>
+      <p *ngIf="setup.speechDestinationLabel">{{ setup.speechDestinationLabel }}</p>
+      <p class="field-note" *ngIf="!setup.localSpeechReady">{{ setup.localSpeechMessage }}</p>
+    </div>
+  </ng-container>
+  <ng-template #liveSetup>
+    <h2>Live voice</h2>
+    <p>Talk and interrupt naturally. A separate model on your Mac runs the conversation without an AI provider.</p>
+    <strong role="status">{{ setup.nativeStatusLabel }}</strong>
+    <ng-container *ngIf="setup.liveCharacterVoices.length" [ngTemplateOutlet]="liveCharacterVoicePicker"></ng-container>
+    <p *ngIf="setup.voiceCapabilities?.native?.state === 'assets_missing'" class="setup-help">Open Terminal in the project folder on your Apple silicon Mac. Run <code>npm run setup:live-voice</code>, then check again.
+      <button type="button" class="text-link" (click)="copyCommand('npm run setup:live-voice')">Copy setup command</button></p>
+    <p *ngIf="setup.voiceCapabilities?.native?.state === 'unsupported' || !setup.supportsNativeAudio">Open the local app on an Apple silicon Mac in a browser with microphone support, or choose Guided voice.</p>
+    <p *ngIf="setup.voiceCapabilities?.native?.state === 'busy'">Finish the other call and check again.</p>
+  </ng-template>
+  <div class="connection-actions">
+    <button type="button" class="button secondary" (click)="setup.refreshVoiceReadiness()" [disabled]="setup.voiceReadinessBusy">{{ setup.voiceReadinessBusy ? 'Checking…' : 'Check voice setup' }}</button>
+    <button type="button" class="button primary" *ngIf="!setup.setupPending" (click)="setup.prepareWithVoice()">{{ setup.backendProfile?.confirmed ? 'Set up interview' : 'Review profile' }}</button>
+  </div>
+</section>
+<details class="connection-panel service-connection-details"><summary>Interview service</summary><div class="connection-panel-header"><span class="connection-status" [class.online]="setup.backend === 'online' && !setup.connectionBusy">{{ setup.connectionBusy ? 'Checking' : setup.backend === 'online' ? 'Connected' : 'Offline' }}</span><button class="button secondary" (click)="setup.checkConnection()" [disabled]="setup.connectionBusy || setup.authBusy">{{ setup.connectionBusy ? 'Checking…' : 'Check connection' }}</button></div><p>{{ setup.backendMessage }}</p><div class="endpoint-row"><span>Service address</span><code>{{ setup.serviceAddress }}</code></div></details>
+<ng-template #characterVoicePicker>
+
+<div class="selector-block" role="group" aria-label="Voice provider">
+  <span class="selector-label">Voice provider</span>
+  <div id="voice-provider" class="pill-choice-group">
+    <button type="button" class="pill-choice" data-voice-provider="piper" (click)="setup.selectVoiceProvider('piper')" [attr.aria-pressed]="setup.voiceProvider === 'piper'" [disabled]="setup.speechVoicesBusy || setup.characterVoiceLocked">Piper · local</button>
+    <button type="button" class="pill-choice" data-voice-provider="browser" (click)="setup.selectVoiceProvider('browser')" [attr.aria-pressed]="setup.voiceProvider === 'browser'" [disabled]="setup.speechVoicesBusy || setup.characterVoiceLocked">Browser · local English voices</button>
+    <button type="button" class="pill-choice" data-voice-provider="deepgram" (click)="setup.selectVoiceProvider('deepgram')" [attr.aria-pressed]="setup.voiceProvider === 'deepgram'" [disabled]="setup.speechVoicesBusy || setup.characterVoiceLocked">Deepgram · cloud</button>
+  </div>
+</div>
+<ng-container *ngIf="setup.voiceProvider === 'deepgram'">
+<div class="selector-block" role="group" aria-label="Voice">
+  <span class="selector-label">Voice</span>
+  <div id="speech-voice" class="select-card-list" *ngIf="setup.availableSpeechVoices.length; else noSpeechVoices">
+    <button type="button" class="select-card-btn" *ngFor="let voice of setup.availableSpeechVoices" [attr.data-voice-id]="voice.id" (click)="setup.selectSpeechVoice(voice.id)" [attr.aria-pressed]="setup.speechVoice === voice.id" [disabled]="setup.speechVoicesBusy">
+      <span class="select-card-main"><strong>{{ voice.name }}</strong><small *ngIf="voice.language">{{ voice.language }}</small></span>
+      <span class="tile-check" aria-hidden="true">{{ setup.speechVoice === voice.id ? '✓' : '' }}</span>
+    </button>
+  </div>
+  <ng-template #noSpeechVoices><p id="speech-voice" class="field-note">No available voices</p></ng-template>
+</div>
+</ng-container>
+<p role="status" *ngIf="setup.voiceProvider === 'deepgram' && setup.selectedSpeechProvider">{{ setup.selectedSpeechProvider.message }}</p>
+<div *ngIf="setup.voiceProvider === 'deepgram'">
+<label for="deepgram-api-key">Deepgram API key</label>
+<input id="deepgram-api-key" type="password" [(ngModel)]="setup.deepgramApiKey" autocomplete="off" spellcheck="false" [disabled]="setup.speechVoicesBusy">
+<p class="field-note">Saved encrypted for your account on the interview service. Saving does not validate credentials or fetch voices. Cloud speech stays disabled until no-charge eligibility is verified on the service.</p>
+<button class="button secondary" type="button" (click)="setup.configureDeepgram('save')" [disabled]="setup.speechVoicesBusy || !setup.deepgramApiKey.trim()">Save Deepgram key</button>
+<button class="button secondary" type="button" (click)="setup.configureDeepgram('remove')" [disabled]="setup.speechVoicesBusy || !setup.selectedSpeechProvider?.configured">Remove Deepgram key</button>
+<button class="button secondary" type="button" (click)="setup.configureDeepgram('voices')" [disabled]="setup.speechVoicesBusy || !setup.selectedSpeechProvider?.configured">Load available voices</button>
+<p class="field-note">Load available voices contacts Deepgram for voice metadata; it does not generate audio.</p>
+<label><input id="deepgram-cloud-consent" type="checkbox" [ngModel]="setup.deepgramCloudConsent" (ngModelChange)="setup.setCloudVoiceConsent($event)"> Allow interviewer text to be sent to Deepgram for speech. Microphone audio remains with Whisper.</label>
+</div>
+<button *ngIf="setup.voiceProvider === 'deepgram'" type="button" class="button secondary" (click)="setup.previewCharacterVoice()" [disabled]="setup.characterVoiceLocked || !setup.selectedSpeechProvider?.ready || !setup.deepgramCloudConsent || !setup.speechVoice">{{ setup.voicePreviewState.active && setup.voicePreviewState.phase !== 'error' ? 'Stop voice preview' : 'Preview voice' }}</button>
+<p *ngIf="setup.voiceProvider === 'deepgram' && setup.voicePreviewState.phase === 'error'" class="error-text" role="alert">{{ setup.voicePreviewState.detail }}</p>
+<p role="status" *ngIf="setup.speechVoicesBusy">Updating voice settings…</p>
+<p class="error-text" role="alert" *ngIf="setup.speechVoiceError">{{ setup.speechVoiceError }}</p>
+
+<div class="character-voice-picker" *ngIf="setup.voiceProvider !== 'deepgram'">
+<div class="selector-block" role="group" aria-label="Interviewer and tutor voice">
+  <span class="selector-label">Interviewer &amp; tutor voice</span>
+  <div class="tile-choice-grid" *ngIf="setup.characterVoices.length; else noConnCharacterVoices">
+    <button type="button" class="tile-choice-card" *ngFor="let voice of setup.characterVoices" [attr.data-voice-id]="voice.id" (click)="setup.selectCharacterVoice(voice.id)" [attr.aria-pressed]="setup.characterVoiceId === voice.id" [class.selected]="setup.characterVoiceId === voice.id" [disabled]="setup.characterVoiceLocked">
+      <span class="tile-choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v2a7 7 0 0 0 14 0v-2"/></svg></span>
+      <span class="tile-choice-text"><strong>{{ voice.name }}</strong><small>{{ voice.description }}</small></span>
+      <span class="tile-check" aria-hidden="true">{{ setup.characterVoiceId === voice.id ? '✓' : '' }}</span>
+    </button>
+  </div>
+  <p *ngIf="setup.characterVoices.length && !setup.selectedCharacterVoice && setup.characterVoiceId" class="field-note">Selected voice unavailable — choose another.</p>
+  <ng-template #noConnCharacterVoices><p class="field-note">{{ setup.characterVoiceId ? 'Selected voice unavailable — choose another' : 'No natural voices available' }}</p></ng-template>
+</div>
+<p class="field-note">Your voice choice is remembered on this device.</p>
+<button type="button" class="button secondary" (click)="setup.previewCharacterVoice()" [disabled]="setup.characterVoiceLocked || !setup.selectedCharacterVoice">{{ setup.voicePreviewState.active && setup.voicePreviewState.phase !== 'error' ? 'Stop voice preview' : 'Preview voice' }}</button>
+<p *ngIf="setup.voicePreviewState.phase === 'preparing'" role="status">Preparing voice preview…</p>
+<p *ngIf="setup.voicePreviewState.phase === 'error'" class="error-text" role="alert">{{ setup.voicePreviewState.detail }}</p>
+<p *ngIf="!setup.characterVoices.length" class="field-note">{{ setup.voiceProvider === 'browser' ? 'No enhanced English device voices found. Try Piper.' : 'Install Piper and run npm run setup:voice from the project folder, then check again. Or choose Browser.' }}</p>
+<button *ngIf="!setup.characterVoices.length && setup.voiceProvider === 'piper'" type="button" class="text-link" (click)="copyCommand('npm run setup:voice')">Copy Piper setup command</button>
+<p *ngIf="setup.characterVoiceLocked" class="field-note">End the current voice session to change voices.</p>
+</div>
+</ng-template>
+<ng-template #liveCharacterVoicePicker>
+<div class="character-voice-picker">
+<div class="selector-block" role="group" aria-label="Live call voice">
+  <span class="selector-label">Live call voice</span>
+  <div class="tile-choice-grid" *ngIf="setup.liveCharacterVoices.length; else noConnLiveVoices">
+    <button type="button" class="tile-choice-card" *ngFor="let voice of setup.liveCharacterVoices" (click)="setup.selectCharacterVoice(voice.id, true)" [attr.aria-pressed]="setup.liveCharacterVoiceId === voice.id" [class.selected]="setup.liveCharacterVoiceId === voice.id" [disabled]="setup.characterVoiceLocked">
+      <span class="tile-choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg></span>
+      <span class="tile-choice-text"><strong>{{ voice.name }}</strong><small>Natural live call voice</small></span>
+      <span class="tile-check" aria-hidden="true">{{ setup.liveCharacterVoiceId === voice.id ? '✓' : '' }}</span>
+    </button>
+  </div>
+  <ng-template #noConnLiveVoices><p class="field-note">{{ setup.liveCharacterVoiceId ? 'Selected voice unavailable — choose another' : 'No natural live voices available' }}</p></ng-template>
+</div>
+<p class="field-note">Start interview loads the voice automatically. You can interrupt the interviewer at any time.</p>
+<p *ngIf="!setup.liveCharacterVoices.length" class="field-note">Live voices become available after local live-voice setup on a supported Mac.</p>
+</div>
+</ng-template>

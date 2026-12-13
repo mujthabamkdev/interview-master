@@ -105,6 +105,9 @@ blockquote p { color:var(--secondary); margin-top:8px; }
 .choice-card strong { display:block; font-size:20px; margin-bottom:7px; }
 .choice-card small { display:block; font-size:17px; line-height:1.5; color:var(--secondary); }
 .advanced-setup, .optional-checks { border-block:1px solid var(--border); padding:16px 0; margin:24px 0; }
+.setup-target { border-block:1px solid var(--border); padding:8px 0; margin:20px 0; }
+.setup-target > summary { color:var(--secondary); font-weight:600; }
+.setup-target[open] > summary { margin-bottom:12px; }
 summary { min-height:44px; padding-block:10px; cursor:pointer; }
 .advanced-setup .harness-select { display:grid; gap:8px; margin:20px 0; }
 .readiness-summary { background:var(--surface); padding:24px; border:1px solid var(--border); border-radius:12px; }

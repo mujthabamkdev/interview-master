@@ -1,0 +1,330 @@
+[
+  {
+    "file": "tests/adaptive-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:28:04.174Z",
+    "finishedAt": "2026-12-08T23:28:20.507Z",
+    "seconds": 16
+  },
+  {
+    "file": "tests/auth-loading.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:28:20.509Z",
+    "finishedAt": "2026-12-08T23:28:25.046Z",
+    "seconds": 5
+  },
+  {
+    "file": "tests/browser-smoke.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:28:25.047Z",
+    "finishedAt": "2026-12-08T23:28:42.023Z",
+    "seconds": 17
+  },
+  {
+    "file": "tests/button-style-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:28:42.025Z",
+    "finishedAt": "2026-12-08T23:29:36.377Z",
+    "seconds": 54
+  },
+  {
+    "file": "tests/character-voices-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:29:36.378Z",
+    "finishedAt": "2026-12-08T23:29:40.815Z",
+    "seconds": 4
+  },
+  {
+    "file": "tests/cr-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:29:40.816Z",
+    "finishedAt": "2026-12-08T23:29:46.913Z",
+    "seconds": 6
+  },
+  {
+    "file": "tests/deep-dive-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:29:46.914Z",
+    "finishedAt": "2026-12-08T23:30:05.494Z",
+    "seconds": 19
+  },
+  {
+    "file": "tests/deepgram-voice-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:30:05.496Z",
+    "finishedAt": "2026-12-08T23:30:11.982Z",
+    "seconds": 6
+  },
+  {
+    "file": "tests/frontend-regressions.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:30:11.983Z",
+    "finishedAt": "2026-12-08T23:30:36.956Z",
+    "seconds": 25
+  },
+  {
+    "file": "tests/guest-export-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:30:36.960Z",
+    "finishedAt": "2026-12-08T23:30:38.414Z",
+    "seconds": 1
+  },
+  {
+    "file": "tests/guided-webm-interruption-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:30:38.414Z",
+    "finishedAt": "2026-12-08T23:30:49.413Z",
+    "seconds": 11
+  },
+  {
+    "file": "tests/hosted-recovery-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:30:49.415Z",
+    "finishedAt": "2026-12-08T23:30:54.942Z",
+    "seconds": 6
+  },
+  {
+    "file": "tests/huru-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:30:54.944Z",
+    "finishedAt": "2026-12-08T23:31:11.111Z",
+    "seconds": 16
+  },
+  {
+    "file": "tests/interviewer-home-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:31:11.112Z",
+    "finishedAt": "2026-12-08T23:31:24.668Z",
+    "seconds": 14
+  },
+  {
+    "file": "tests/interviewer-visual-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:31:24.670Z",
+    "finishedAt": "2026-12-08T23:31:44.206Z",
+    "seconds": 20
+  },
+  {
+    "file": "tests/local-models-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:31:44.208Z",
+    "finishedAt": "2026-12-08T23:32:04.968Z",
+    "seconds": 21
+  },
+  {
+    "file": "tests/mc06-07-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:32:04.969Z",
+    "finishedAt": "2026-12-08T23:32:13.999Z",
+    "seconds": 9
+  },
+  {
+    "file": "tests/mc08-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:32:14.000Z",
+    "finishedAt": "2026-12-08T23:32:27.436Z",
+    "seconds": 13
+  },
+  {
+    "file": "tests/next-ten-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:32:27.438Z",
+    "finishedAt": "2026-12-08T23:32:39.108Z",
+    "seconds": 12
+  },
+  {
+    "file": "tests/p0-media-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:32:39.110Z",
+    "finishedAt": "2026-12-08T23:33:09.475Z",
+    "seconds": 30
+  },
+  {
+    "file": "tests/p1-media-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:33:09.476Z",
+    "finishedAt": "2026-12-08T23:33:29.971Z",
+    "seconds": 20
+  },
+  {
+    "file": "tests/p1-timing-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:33:29.973Z",
+    "finishedAt": "2026-12-08T23:33:40.534Z",
+    "seconds": 11
+  },
+  {
+    "file": "tests/p1-workbench-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:33:40.535Z",
+    "finishedAt": "2026-12-08T23:33:45.711Z",
+    "seconds": 5
+  },
+  {
+    "file": "tests/p2-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:33:45.713Z",
+    "finishedAt": "2026-12-08T23:33:48.531Z",
+    "seconds": 3
+  },
+  {
+    "file": "tests/p2-panel-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:33:48.532Z",
+    "finishedAt": "2026-12-08T23:33:54.154Z",
+    "seconds": 6
+  },
+  {
+    "file": "tests/p2-reviewer-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:33:54.156Z",
+    "finishedAt": "2026-12-08T23:33:57.043Z",
+    "seconds": 3
+  },
+  {
+    "file": "tests/remaining-todo-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:33:57.043Z",
+    "finishedAt": "2026-12-08T23:34:24.739Z",
+    "seconds": 28
+  },
+  {
+    "file": "tests/report-retry-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:34:24.742Z",
+    "finishedAt": "2026-12-08T23:34:32.246Z",
+    "seconds": 8
+  },
+  {
+    "file": "tests/sessions-style-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:34:32.248Z",
+    "finishedAt": "2026-12-08T23:34:42.856Z",
+    "seconds": 11
+  },
+  {
+    "file": "tests/simple-experience-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:34:42.857Z",
+    "finishedAt": "2026-12-08T23:35:03.329Z",
+    "seconds": 20
+  },
+  {
+    "file": "tests/speech-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:35:03.330Z",
+    "finishedAt": "2026-12-08T23:35:18.853Z",
+    "seconds": 16
+  },
+  {
+    "file": "tests/spoken-practice-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:35:18.855Z",
+    "finishedAt": "2026-12-08T23:35:55.155Z",
+    "seconds": 36
+  },
+  {
+    "file": "tests/spoken-tutor-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:35:55.157Z",
+    "finishedAt": "2026-12-08T23:36:10.748Z",
+    "seconds": 16
+  },
+  {
+    "file": "tests/startup-loading-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:36:10.750Z",
+    "finishedAt": "2026-12-08T23:37:06.077Z",
+    "seconds": 55
+  },
+  {
+    "file": "tests/static-preview.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:37:06.078Z",
+    "finishedAt": "2026-12-08T23:37:06.857Z",
+    "seconds": 1
+  },
+  {
+    "file": "tests/text-drill-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:37:06.858Z",
+    "finishedAt": "2026-12-08T23:37:19.809Z",
+    "seconds": 13
+  },
+  {
+    "file": "tests/top-ten-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:37:19.812Z",
+    "finishedAt": "2026-12-08T23:37:32.617Z",
+    "seconds": 13
+  },
+  {
+    "file": "tests/ui-ux-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:37:32.620Z",
+    "finishedAt": "2026-12-08T23:38:05.078Z",
+    "seconds": 32
+  },
+  {
+    "file": "tests/voice-coach-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:38:05.080Z",
+    "finishedAt": "2026-12-08T23:38:25.458Z",
+    "seconds": 20
+  },
+  {
+    "file": "tests/voice-first-browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:38:25.460Z",
+    "finishedAt": "2026-12-08T23:38:45.637Z",
+    "seconds": 20
+  },
+  {
+    "file": "src/app/ui-controls/controls.browser.mjs",
+    "code": 0,
+    "timedOut": false,
+    "startedAt": "2026-12-08T23:38:45.638Z",
+    "finishedAt": "2026-12-08T23:38:49.161Z",
+    "seconds": 4
+  }
+]

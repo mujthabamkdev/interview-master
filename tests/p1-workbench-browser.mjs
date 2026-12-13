@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -22,9 +23,7 @@ try {
     if (new URL(route.request().url()).origin !== base) { outside.push(route.request().url()); await route.abort(); return; }
     await route.fallback();
   });
-  await page.route('**/api/speech', route => route.fulfill({ json: {
-    ready: true, destination: 'companion', playback: 'piper', voices: [{ id: 'joe', name: 'Joe', description: 'Natural voice', engine: 'piper' }], defaultVoiceId: 'joe', capabilities: { native: { state: 'unavailable', reason: 'Synthetic' }, transcription: { state: 'ready', reason: 'Synthetic' }, playback: { state: 'ready', engine: 'piper', reason: 'Synthetic' } }, message: 'Local speech is ready in this browser fixture; headless mic denied.', retention: 'temporary',
-  } }));
+  await page.route('**/api/speech', route => route.fulfill({ json: speechReadiness() }));
   await page.route('**/api/native-labs', route => route.fulfill({ json: { ready: false, exercises: {}, message: 'No runner in this fixture.' } }));
   await page.route('**/api/practice/artifacts/*/review', async route => { reviews.push(route.request().postDataJSON()); await route.continue(); });
   const nav = name => page.locator('.sidebar nav').getByRole('button', { name, exact: true }).click();
@@ -147,7 +146,7 @@ try {
   await page.locator('#answer').waitFor();
   await page.locator('.speech-error[role="alert"]').waitFor();
   const sample = page.locator('.attached-work-sample');
-  await sample.waitFor();
+  await sample.getByRole('heading', { name: /Attached work sample/ }).waitFor();
   await sample.getByText(revised.content.note, { exact: false }).first().waitFor();
   assert.ok((await sample.innerText()).includes('Client → Queue'));
   assert.ok((await sample.innerText()).includes(revised.contentHash));

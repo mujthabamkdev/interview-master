@@ -1,4 +1,4 @@
-/* Shared action hierarchy. Keep card, navigation and live-call layouts intact. */
+/* Shared action hierarchy, focus rings, disabled states, and interactive surfaces. */
 :host {
   --button-radius: 11px;
   --button-border: #c5cedf;
@@ -6,8 +6,14 @@
   --button-shadow: 0 1px 2px rgb(19 27 46 / 6%);
 }
 
-button:not(.navigation-backdrop), .button { touch-action: manipulation; }
-button:not(.navigation-backdrop) { min-height: 44px; }
+button:not(.navigation-backdrop),
+.button {
+  touch-action: manipulation;
+}
+
+button:not(.navigation-backdrop) {
+  min-height: 44px;
+}
 
 .button,
 :is(.app-shell, .workspace-session, .login-card, .guest-practice) .button {
@@ -22,14 +28,15 @@ button:not(.navigation-backdrop) { min-height: 44px; }
   border-radius: var(--button-radius);
   font-size: 15px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.35;
   text-align: center;
   text-decoration: none;
   box-shadow: var(--button-shadow);
   transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, color .15s ease;
 }
+
 .button svg { flex-shrink: 0; }
-.app-shell .interview-rounds .round-card .button { min-height: 44px; }
+
 .button.primary,
 :is(.app-shell, .workspace-session, .login-card, .guest-practice) .button.primary {
   color: var(--on-accent);
@@ -43,6 +50,7 @@ button:not(.navigation-backdrop) { min-height: 44px; }
   box-shadow: 0 4px 12px rgb(37 87 214 / 24%);
   transform: none;
 }
+
 .button.secondary,
 :is(.app-shell, .workspace-session, .login-card, .guest-practice) .button.secondary {
   color: var(--ink);
@@ -57,23 +65,24 @@ button:not(.navigation-backdrop) { min-height: 44px; }
   box-shadow: 0 2px 6px rgb(37 87 214 / 12%);
   transform: none;
 }
+
 :is(.app-shell, .workspace-session) :is(.button.danger, .discard-round, .destructive) {
   color: var(--danger-ink);
   background: var(--danger-soft);
-  border-color: color-mix(in srgb, var(--danger-ink) 38%, var(--surface));
+  border-color: #fecaca;
 }
 :is(.app-shell, .workspace-session) :is(.button.danger, .discard-round, .destructive):hover:not(:disabled) {
-  color: #fff;
+  color: #ffffff;
   background: var(--danger-ink);
   border-color: var(--danger-ink);
-  transform: none;
 }
+
 :is(.app-shell, .workspace-session, .login-card) :is(.text-link, .cancel-assessment),
 .text-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
   min-height: 44px;
   padding: 9px 14px;
   border: 1.5px solid var(--border);
@@ -94,76 +103,124 @@ button:not(.navigation-backdrop) { min-height: 44px; }
   background: var(--accent-soft);
   border-color: var(--accent-border);
 }
+
 :is(.app-shell, .workspace-session) :is(.close-button, .expand-button, .notice-dismiss),
-.mobile-menu, .mobile-nav-close, .toast button {
+.mobile-menu,
+.mobile-nav-close,
+.toast button {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   min-width: 44px;
   min-height: 44px;
-  padding: 9px;
+  padding: 8px 12px;
   border: 1px solid var(--button-border);
   border-radius: var(--button-radius);
   color: var(--ink);
   background: var(--surface);
+  font-size: 15px;
+  font-weight: 600;
   box-shadow: var(--button-shadow);
+  transition: background-color .15s ease, border-color .15s ease;
 }
-:is(.app-shell, .workspace-session) :is(.close-button, .expand-button, .notice-dismiss), .toast button { display: inline-flex; }
-:is(.close-button, .expand-button, .notice-dismiss, .mobile-menu):hover:not(:disabled) { background: var(--surface-soft); }
-.mobile-nav-close, .toast button { color: var(--nav-text); border-color: rgb(255 255 255 / 25%); background: transparent; }
-:is(.mobile-nav-close, .toast button):hover { background: rgb(255 255 255 / 12%); }
-.small-avatar { min-width: 44px; width: 44px; height: 44px; border-radius: 50%; }
-.sidebar :is(nav button, .settings-link) { min-height: 46px; border: 1px solid transparent; box-shadow: none; }
-.sidebar :is(nav button, .settings-link).active { border-color: var(--accent-border); box-shadow: none; }
-
-@media (max-width: 900px) {
-  .sidebar.mobile-open nav, .sidebar.mobile-open nav button { height: auto; }
+:is(.app-shell, .workspace-session) :is(.close-button, .expand-button, .notice-dismiss),
+.toast button {
+  display: inline-flex;
+}
+:is(.close-button, .expand-button, .notice-dismiss, .mobile-menu, .mobile-nav-close):hover:not(:disabled) {
+  background: var(--surface-soft);
+  border-color: var(--button-hover-border);
 }
 
+.toast button {
+  color: #ffffff;
+  border-color: rgb(255 255 255 / 24%);
+  background: transparent;
+  box-shadow: none;
+}
+.toast button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 14%);
+  border-color: rgb(255 255 255 / 35%);
+}
+
+.small-avatar {
+  min-width: 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+/* Segmented Tabs & Nav Pills */
 :is(.section-tabs, .interview-navigation, .answer-mode-tabs, .day-choices) button {
   min-height: 44px;
   border: 1px solid transparent;
   border-radius: 9px;
+  color: var(--secondary);
+  font-size: 15px;
   font-weight: 600;
   box-shadow: none;
-  transition: background-color .15s ease, border-color .15s ease;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
 }
-:is(.section-tabs, .interview-navigation) button { padding: 10px 14px; }
-:is(.section-tabs, .interview-navigation, .answer-mode-tabs, .day-choices) button:hover:not(:disabled) { color: var(--ink); background: var(--surface-soft); }
+:is(.section-tabs, .interview-navigation) button {
+  padding: 9px 15px;
+}
+:is(.section-tabs, .interview-navigation, .answer-mode-tabs, .day-choices) button:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--surface);
+}
 :is(.section-tabs, .interview-navigation) button.active,
-.answer-mode-tabs button[aria-pressed="true"], .day-choices button.selected {
+.answer-mode-tabs button[aria-pressed="true"],
+.day-choices button.selected {
   color: var(--accent-ink);
+  background: var(--surface);
+  border-color: #c7d2fe;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 7%);
+}
+.day-choices button {
+  border-color: var(--border);
+  background: var(--surface);
+}
+.day-choices button.selected {
   background: var(--accent-soft);
-  border-color: var(--accent-border);
-  box-shadow: none;
+  border-color: var(--accent);
 }
-/* These tab strips have older page-specific rules; keep their states consistent. */
-.app-shell .settings-tabs.section-tabs button,
-.app-shell .learning-page > .section-tabs button,
-.app-shell .interview-navigation button {
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid transparent;
-  border-radius: var(--button-radius);
-  font-weight: 600;
-  box-shadow: none;
-}
-.app-shell .settings-tabs.section-tabs button.active,
-.app-shell .learning-page > .section-tabs button.active,
-.app-shell .interview-navigation button.active {
-  color: var(--accent-ink);
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-  box-shadow: none;
-}
-.app-shell .details-toggle { padding: 12px 14px; border: 1px solid var(--button-border); border-radius: var(--button-radius); background: var(--surface-soft); }
-.app-shell .details-toggle:hover { background: var(--accent-soft); border-color: var(--accent-border); }
-.app-shell :is(.history-row, .curriculum-card, .task-check, .toolkit-navigation button, .recommended-exercises button, .interviewer-prompts button) { transition: background-color .15s ease, border-color .15s ease; }
-.app-shell :is(.history-row, .curriculum-card, .task-check, .toolkit-navigation button, .recommended-exercises button, .interviewer-prompts button):hover:not(:disabled) { background-color: var(--accent-soft); border-color: var(--accent-border); }
-.service-notice button, .call-options .room-options-panel > button { min-height: 44px; border-radius: var(--button-radius); }
-.workspace-session.live-modal :is(.answer-actions, .dock-actions) .button { min-height: 44px; font-size: 15px; padding: 10px 14px; }
 
-/* Embedded tools have their own Angular scope, so style this existing seam. */
+.app-shell .details-toggle {
+  padding: 12px 16px;
+  border: 1px solid var(--button-border);
+  border-radius: var(--button-radius);
+  background: var(--surface-soft);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.app-shell .details-toggle:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: #c7d2fe;
+  color: var(--accent-ink);
+}
+
+.app-shell :is(.history-row, .curriculum-card, .task-check, .toolkit-navigation button, .recommended-exercises button, .interviewer-prompts button) {
+  transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.app-shell :is(.history-row, .curriculum-card, .task-check, .toolkit-navigation button, .recommended-exercises button, .interviewer-prompts button):hover:not(:disabled) {
+  background-color: var(--accent-soft);
+  border-color: #c7d2fe;
+}
+
+.service-notice button,
+.call-options .room-options-panel > button {
+  min-height: 44px;
+  border-radius: var(--button-radius);
+}
+
+.workspace-session.live-modal :is(.answer-actions, .dock-actions) .button {
+  min-height: 44px;
+  font-size: 15px;
+  padding: 10px 16px;
+}
+
+/* Embedded Expansion Component Controls */
 :host ::ng-deep .expansion button {
   min-height: 44px;
   padding: 10px 16px;
@@ -172,9 +229,39 @@ button:not(.navigation-backdrop) { min-height: 44px; }
   color: var(--ink);
   background: var(--surface);
   font-size: 15px;
+  font-weight: 600;
   line-height: 1.4;
   box-shadow: var(--button-shadow);
-  transition: background-color .15s ease, border-color .15s ease;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+:host ::ng-deep .expansion button:hover:not(:disabled) {
+  background: var(--surface-soft);
+  border-color: var(--button-hover-border);
+}
+:host ::ng-deep .expansion .tool-nav button[aria-current="page"] {
+  background: var(--accent-soft);
+  border-color: #c7d2fe;
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+:host ::ng-deep .expansion .toolkit-coach-bridge button {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+:host ::ng-deep .expansion .toolkit-coach-bridge button:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+:host ::ng-deep .expansion button.destructive {
+  color: var(--danger-ink);
+  background: var(--danger-soft);
+  border-color: #fecaca;
+}
+:host ::ng-deep .expansion button.destructive:hover:not(:disabled) {
+  color: #ffffff;
+  background: var(--danger-ink);
+  border-color: var(--danger-ink);
 }
 :host ::ng-deep .expansion button:hover:not(:disabled) { background: var(--surface-soft); border-color: var(--button-hover-border); }
 :host ::ng-deep .expansion .tool-nav button[aria-current="page"],
@@ -191,34 +278,33 @@ button:not(.navigation-backdrop) { min-height: 44px; }
 :host ::ng-deep .expansion button.destructive { color: var(--danger-ink); background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger-ink) 38%, var(--surface)); }
 :host ::ng-deep .expansion button.destructive:hover:not(:disabled) { color: #fff; background: var(--danger-ink); border-color: var(--danger-ink); }
 
-/* A two-tone ring remains visible on both pale surfaces and the dark sidebar. */
+/* Focus rings */
 :is(button, .button, .call-control):focus-visible,
 .import-button:focus-within {
   outline: 3px solid var(--accent-ink);
-  outline-offset: 3px;
+  outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--surface);
 }
 .sidebar :is(button, .button):focus-visible, .toast button:focus-visible { outline-color: #93b4ff; box-shadow: 0 0 0 2px var(--nav-ink); }
 :host ::ng-deep .expansion button:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 3px; }
 :is(.app-shell, .workspace-session, .login-card, .guest-practice) .button:active:not(:disabled) { box-shadow: inset 0 1px 3px rgb(39 37 54 / 18%); transform: none; }
 :is(.app-shell, .workspace-session, .login-card, .guest-practice) .button:disabled,
-button:disabled, :host ::ng-deep .expansion button:disabled {
+button:disabled,
+:host ::ng-deep .expansion button:disabled {
   cursor: not-allowed;
-  opacity: .5;
+  opacity: .52;
   box-shadow: none;
-  transform: none;
 }
-.button:disabled, :is(.app-shell, .workspace-session, .login-card, .guest-practice) .button:disabled { background: var(--surface-soft); border-color: var(--button-border); color: var(--secondary); }
-@media (max-width: 600px) {
-  :is(.app-shell, .workspace-session, .login-card, .guest-practice) .button { padding-inline: 14px; font-size: 15px; }
-  :is(.section-tabs, .interview-navigation) button { padding-inline: 10px; }
-  .home-progress-heading .text-link { padding-inline: 5px; }
-}
+
 @media (prefers-reduced-motion: reduce) {
-  button, .button, :host ::ng-deep .expansion button { transition: none; }
+  .button, .text-link, :host ::ng-deep .expansion button { transition: none; }
 }
+
 @media (forced-colors: active) {
-  .button, .sidebar button, :host ::ng-deep .expansion button { border: 1px solid ButtonText; }
-  :is(button, .button, .call-control):focus-visible { outline-color: Highlight; box-shadow: none; }
-  :is(.section-tabs, .interview-navigation) button.active, .day-choices button.selected { outline: 2px solid Highlight; outline-offset: -3px; }
+  .button, .text-link, :is(.section-tabs, .interview-navigation) button.active, :host ::ng-deep .expansion button {
+    border: 1px solid ButtonText;
+  }
+  :is(button, .button):focus-visible {
+    outline: 3px solid Highlight;
+  }
 }

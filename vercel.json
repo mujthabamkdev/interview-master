@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "angular",
+  "git": {
+    "deploymentEnabled": false
+  },
   "installCommand": "npm ci",
   "buildCommand": "npm run build:web",
   "outputDirectory": "dist/web/browser"

@@ -5,6 +5,7 @@ import {VaultStore,decryptBackup,encryptBackup} from '../server/store.js';
 import {createArtifactRevision} from '../server/practice.js';
 import {profileHash} from '../server/target-packets.js';
 import {providerTesting} from '../server/providers.js';
+import {questionCatalog} from '../shared/question-catalog.js';
 const notAssessed={status:'not_assessed' as const,reason:'No supported answer assessment in this synthetic fixture.',strengths:[],improvements:[],evidence:[],nextExercise:'',rubricVersion:'interview-v1'};
 async function fixture(){
  const store=new VaultStore(':memory:',Buffer.alloc(32,8));let sequence=0;const inputs:any[]=[];let gate:(()=>Promise<void>)|undefined;
@@ -17,6 +18,61 @@ async function fixture(){
  const start=(packet:any,extra:any={})=>send('POST','/api/interviews',{provider:'codex',round:'technical',mode:'learn',durationMinutes:10,liveVoice:false,targetPacketId:packet.id,expectedVersion:packet.version,...extra});
  return {store,app,headers,get,send,profile,input,create,start,inputs,owner:login.json().user.id,setGate:(value:()=>Promise<void>)=>{gate=value;},close:async()=>{await app.close();store.close();}};
 }
+test('archive preserves frozen sessions, supports restore, and keeps catalog favorites portable',async()=>{
+ const f=await fixture();try{
+  const item=questionCatalog[0]!,catalogRef={itemId:item.itemId,contentVersion:item.contentVersion};
+  const packet=await f.create({questions:[{id:'catalog-question',text:item.text,enabled:true,catalogRef}],favorites:[{...catalogRef,text:item.text}]});
+  const session=(await f.start(packet,{questionMode:'candidate'})).json();
+  const archived=await f.send('POST',`/api/target-packets/${packet.id}/archive`,{expectedVersion:1,archived:true});assert.equal(archived.statusCode,200,archived.body);assert.equal(archived.json().version,2);
+  assert.equal((await f.get('/api/target-packets')).json().packets.length,0);
+  assert.equal((await f.get('/api/target-packets?includeArchived=true')).json().packets.length,1);
+  assert.equal((await f.start(archived.json())).statusCode,409);
+  assert.deepEqual((await f.get(`/api/interviews/${session.id}`)).json().targetPacket,session.targetPacket);
+  const passphrase='archived catalog portable target';const backup=(await f.send('POST','/api/export',{passphrase})).json();
+  await f.send('DELETE','/api/data',{});assert.equal((await f.send('POST','/api/import',{passphrase,backup})).statusCode,200);
+  assert.deepEqual((await f.get('/api/target-packets?includeArchived=true')).json().packets[0].favorites,packet.favorites);
+  const restored=await f.send('POST',`/api/target-packets/${packet.id}/archive`,{expectedVersion:2,archived:false});assert.equal(restored.statusCode,200,restored.body);assert.equal(restored.json().version,3);
+  assert.equal((await f.get('/api/target-packets')).json().packets.length,1);
+  assert.equal((await f.start(restored.json(),{questionMode:'candidate'})).statusCode,200);
+ }finally{await f.close();}
+});
+test('target source links are reviewable HTTP(S) metadata without credentials or fetches',async()=>{
+ const f=await fixture();try{
+  for(const url of ['javascript:alert(1)','file:///tmp/private','https://user:password@example.com/job','not a URL']){
+   assert.equal((await f.send('POST','/api/target-packets',{...f.input,source:{kind:'manual',label:'Job source',url}})).statusCode,400);
+  }
+  const packet=await f.create({source:{kind:'manual',label:'Candidate-reviewed job',url:'https://example.com/jobs/backend'}});
+  assert.equal(packet.source.url,'https://example.com/jobs/backend');assert.equal(f.inputs.length,0);
+ }finally{await f.close();}
+});
+test('target plans and story selection use reviewed owner-scoped target references without mutating general state',async()=>{
+ const f=await fixture(),other=await fixture();try{
+  const one=await f.create(),two=await f.create({name:'Other job',overrides:{role:'Product Manager',company:'Other',jobDescription:'Prioritize user problems'}});
+  const query=(packet:any)=>`targetPacketId=${packet.id}&expectedVersion=${packet.version}`;
+  const story={title:'My queue',situation:'Queue stalled.',action:'I retried safely.',ownership:'I owned recovery.',tradeoffs:'Latency versus durability.',outcome:'Recovered.',sourceQuote:'Queue stalled. I retried safely. I owned recovery. Latency versus durability. Recovered.',competencies:['behavioral.ownership.v1'],confirmed:true,useInPractice:true};
+  const saved=await f.send('PUT','/api/practice/stories',{...story,targetPacketId:one.id,expectedVersion:1});assert.equal(saved.statusCode,200,saved.body);assert.equal(saved.json().targetReference.contentHash,one.contentHash);
+  const general=await f.send('PUT','/api/practice/stories',{...story,title:'General story'});assert.equal(general.statusCode,200,general.body);
+  const originalProfile=(await f.get('/api/profile')).json();
+  const oneSession=(await f.start(one)).json(),twoSession=(await f.start(two)).json();
+  for(const [id,sessionId] of [['one-task',oneSession.id],['two-task',twoSession.id]])f.store.put(f.owner,'tasks',id!,{id,title:id,skill:'Reasoning',instruction:'Preserve this saved work.',durationMinutes:10,completed:false,dueAt:'2027-01-01',sessionId,source:'interview'});
+  assert.equal((await f.get(`/api/practice?${query(one)}`)).json().stories.length,2);
+  assert.deepEqual((await f.get(`/api/practice?${query(two)}`)).json().stories.map((item:any)=>item.id),[general.json().id]);
+  assert.equal((await f.get(`/api/practice/stories/${saved.json().id}/prompts?${query(two)}`)).statusCode,409);
+  const plan=await f.get(`/api/learning-plan?${query(two)}`);assert.equal(plan.statusCode,200,plan.body);assert.equal(plan.json().targetReference.role,'Product Manager');assert.deepEqual(plan.json().coachMessages,[]);
+  assert.ok(plan.json().outstanding.some((item:any)=>item.id==='two-task'));
+  assert.ok(!plan.json().outstanding.some((item:any)=>item.id==='one-task'));
+  assert.ok(f.store.get(f.owner,'tasks','one-task'),'Target preview preserves incompatible unfinished work');
+  assert.deepEqual((await f.get('/api/profile')).json(),originalProfile);
+  assert.equal((await other.get(`/api/learning-plan?${query(one)}`)).statusCode,404);
+  assert.equal((await f.get(`/api/learning-plan?targetPacketId=${one.id}`)).statusCode,400);
+  await f.send('PUT',`/api/target-packets/${one.id}`,{...f.input,name:'Revised',expectedVersion:1});
+  assert.equal((await f.get(`/api/practice?${query(one)}`)).statusCode,409);
+  const before=(await f.get('/api/practice')).json();assert.equal(before.stories.find((item:any)=>item.id===saved.json().id).targetReference.name,one.name);
+  const passphrase='story target reference archive';const backup=(await f.send('POST','/api/export',{passphrase})).json();assert.equal((await f.send('POST','/api/import',{passphrase,backup})).statusCode,200);
+  assert.deepEqual((await f.get('/api/practice')).json().stories.find((item:any)=>item.id===saved.json().id).targetReference,saved.json().targetReference);
+  const cleared=await f.send('PUT','/api/practice/stories',{...story,id:saved.json().id,targetPacketId:null});assert.equal(cleared.statusCode,200,cleared.body);assert.equal(cleared.json().targetReference,undefined);
+ }finally{await f.close();await other.close();}
+});
 test('reviewed owner-scoped packets pin profile, reject stale edits, and freeze deleted target context',async()=>{const f=await fixture(),other=await fixture();try{
  const packet=await f.create();assert.equal(packet.baseProfile.role,'Backend Engineer');assert.match(packet.contentHash,/^[a-f0-9]{64}$/);
  assert.equal((await other.start(packet)).statusCode,404);

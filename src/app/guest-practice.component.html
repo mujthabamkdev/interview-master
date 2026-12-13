@@ -35,7 +35,26 @@
       <p class="privacy-note">Your details and answers stay only in this tab and are cleared on exit or reload. No account or AI provider is needed.</p>
     </div>
 
-    <section *ngIf="stage === 'details'" class="guest-card" aria-labelledby="details-title">
+    <section *ngIf="pendingAction" class="guest-card" aria-labelledby="clear-title">
+      <h1 id="clear-title" #stepHeading tabindex="-1">Keep a copy before {{pendingAction === 'exit' ? 'exiting' : 'restarting'}}</h1>
+      <p class="intro">Exiting or restarting permanently clears your guest details, saved answers and current draft from this tab. You can copy or download your answers first. Your name and personal details are excluded.</p>
+      <div class="review-actions">
+        <button type="button" class="button secondary" (click)="cancelAction()">Keep practising</button>
+        <button type="button" class="button primary" (click)="confirmClear()">{{pendingAction === 'exit' ? 'Clear answers and exit' : 'Clear answers and restart'}}</button>
+      </div>
+    </section>
+    <section *ngIf="hasWork" class="export-panel" aria-label="Keep your guest answers">
+      <div class="review-actions">
+        <button type="button" class="button secondary" (click)="copyAnswers()" [disabled]="copying">{{copying ? 'Copying…' : 'Copy answers'}}</button>
+        <button type="button" class="button secondary" (click)="downloadAnswers()">Download answers (.txt)</button>
+      </div>
+      <p class="scope-note">Local plain text includes all five questions, saved answers, empty answers and your current draft. No account or AI assessment is created.</p>
+      <p role="status" aria-live="polite">{{exportStatus}}</p>
+      <label *ngIf="showExport" for="guest-export">Answers for manual copying</label>
+      <textarea *ngIf="showExport" id="guest-export" readonly rows="10" [value]="exportText" (focus)="$any($event.target).select()"></textarea>
+    </section>
+
+    <section *ngIf="!pendingAction && stage === 'details'" class="guest-card" aria-labelledby="details-title">
       <div class="guest-hero-row">
         <div>
           <h1 id="details-title" #stepHeading tabindex="-1">Try a default interview</h1>
@@ -82,7 +101,7 @@
       <p class="scope-note">Guest access includes this default interview only. Sign in separately to use your private workspace.</p>
     </section>
 
-    <section *ngIf="stage === 'interview'" class="guest-card" aria-labelledby="question-title">
+    <section *ngIf="!pendingAction && stage === 'interview'" class="guest-card" aria-labelledby="question-title">
       <div class="interview-context">
         <span class="context-pill">Default interview</span>
         <span>{{details.name}} · {{details.role}} · {{details.experience}}</span>
@@ -107,7 +126,7 @@
       </form>
     </section>
 
-    <section *ngIf="stage === 'review'" class="guest-card" aria-labelledby="review-title">
+    <section *ngIf="!pendingAction && stage === 'review'" class="guest-card" aria-labelledby="review-title">
       <div class="review-hero">
         <svg class="completion-ring" viewBox="0 0 110 110" aria-hidden="true">
           <circle class="ring-track" cx="55" cy="55" r="46"/>

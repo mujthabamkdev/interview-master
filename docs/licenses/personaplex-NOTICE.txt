@@ -1,0 +1,8 @@
+Licensed by NVIDIA Corporation under the NVIDIA Open Model License.
+
+This is PersonaPlex-7B-v1 (https://huggingface.co/nvidia/personaplex-7b-v1), with its language model
+re-packed to 4-bit MLX weights (group size 32) and its voice prompts converted from PyTorch .pt to
+NumPy .npz, for on-device inference on Apple silicon. Nothing else is changed.
+
+PersonaPlex was developed based on Moshi (Moshiko weights, https://huggingface.co/kyutai/moshiko-pytorch-bf16),
+licensed CC-BY-4.0.

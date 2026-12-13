@@ -27,7 +27,7 @@ Choose **Continue as guest** on the sign-in screen to try five fixed interview q
 
 Choose **Unlock local workspace** to open this computer’s private workspace, or **Sign in with GitHub** when configured. Review and confirm your profile before starting a personalized interview. **Sign out** in the header locks the workspace while retaining its encrypted vault. Local owner access has no password; this mode is for a trusted, single-owner OS account. Sessions last 12 hours and are lost when the companion restarts.
 
-AI setup lives only in **Settings → AI & voice**: choose your provider, sign in with its CLI on the service computer, then select **Check selected AI**. That choice applies to the tutor and new interviews and is kept for the current browser tab. Resumed interviews retain their original provider.
+Choose Codex, Antigravity (agy) or Claude Code during interview setup or in **Settings → AI & voice → Interview AI**. Sign in with the CLI on the service computer, then select **Check selected AI**. Open **More AI options** for OpenCode or local models. That choice applies to the tutor and new interviews and is kept for the current browser tab. Resumed interviews retain their original provider.
 
 Completed rounds show a visual summary of saved scores, answer coverage and rubric levels when available. Examples, assessment evidence and transcript corrections remain available in expandable sections. Unscored answers are labeled rather than assigned a score.
 
@@ -38,6 +38,40 @@ Before starting, create or select a named **reviewed target packet** with the ro
 During a round, **Optional local candidate rehearsal** offers explicit camera recording with microphone inclusion chosen separately. Replay stays in the current tab, with five-minute/50 MiB limits; delete, pause or exit clears it. It is never uploaded or included in a report, backup or assessment. See [CR implementation and validation limits](docs/cr-implementation.md).
 
 Choose **Work sample discussion** to attach an exact saved code, written or diagram revision. Preview its content, hash and checks before starting, then explicitly save/share edits or select another saved revision during the interview. Unsaved edits stay private. Questions retain their original revision reference, while each answer preserves the saved artifact and checks used for its assessment, including after resume and encrypted restore. Browser reports, stale checks and restricted-container results are labeled separately. See [work sample deep dive](docs/work-sample-deep-dive.md).
+
+## Local model setup
+
+Download or clone this project and install Node.js **22.22.3 or newer in the 22.x series**. Double-click **Start Interview Master.command** on Mac or **Start Interview Master.cmd** on Windows. Linux and terminal users can run:
+
+```sh
+npm run start:local
+```
+
+The launcher installs project dependencies if missing, builds the application, starts its companion on loopback, and opens the browser. Keep its terminal window open while practicing. It uses macOS Keychain for the encrypted vault; on other systems, when no vault key is configured, it creates a private `.data/local-vault.key`. Back up that file securely with the vault; losing the key makes the saved data unreadable. An existing local service is opened as-is; stop it first when you need the new build.
+
+Unlock the local workspace, then open **Settings → AI & voice**. Select your existing **Codex** or **Antigravity** provider for interview questions and keep **Piper** for speech. This path needs no Ollama model or large language-model download. Whisper handles microphone transcription separately. Starting the app does not load Ollama or the experimental native conversational model.
+
+For the optional offline AI path, first install [Ollama](https://ollama.com/download). No Ollama account or API key is needed:
+
+1. Choose **Use an installed model** to reuse a local Ollama model. Refresh after starting an existing Ollama service.
+2. Or select **Download Qwen3 8B** for experimental use. **This model failed the interview-quality evaluation and is not an accepted interview model.** This starts the installed Ollama runtime, checks memory and free disk space, and downloads about **5.2 GB**. Allow at least **12 GB RAM** and about **11 GB free disk space**. The download shows progress and supports cancellation and retry. Ollama verifies the downloaded layers before the app offers the model.
+3. Confirm your profile and start a guided interview. The chosen local model supplies interview questions, answer feedback and tutor replies. Installed availability and assessment quality are separate: model output still passes the app's response and evidence checks, and no downloaded model is automatically certified as accurate.
+
+Ollama runs as a separate process on the service computer, using that machine’s RAM; it does not run inside the browser. The project starts its managed runtime only after an explicit setup action, and stops that owned runtime when the companion closes. Existing independently started Ollama services are left under the user’s control.
+
+The managed runtime has Ollama cloud features disabled and listens only on loopback. Discovery uses fixed local Ollama addresses and excludes cloud-backed models; there is no cloud inference fallback. Downloads require internet access, while local inference runs on this computer. Qwen3 8B is distributed under Apache 2.0; see its [official model page](https://ollama.com/library/qwen3:8b) and Ollama's [local-only configuration](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features).
+
+Microphone input also needs the separately documented [local speech setup](#optional-speech-for-guided-rounds). You can type while those dependencies are unavailable; interviewer readback uses an available local voice. The experimental native conversational voice model is not a substitute for a verified interview model.
+
+A hosted browser page cannot install or use software on a visitor's computer. Its local setup link leads to this launcher workflow; interviews using local models run from the companion's local browser address, not from the hosted workspace.
+
+## Voice provider and voice selection
+
+In **Settings → AI & voice → Guided voice**, choose **Piper**, **Browser on-device**, or **Deepgram**, then choose one of that provider’s available voices. This choice is independent of Codex/Antigravity/Ollama question generation. Piper reuses the installed local voice; browser choices depend on the device. Whisper continues to transcribe microphone input.
+
+For Deepgram, enter the API key in the password field in the local or authenticated hosted setup panel. The companion stores it encrypted for the signed-in owner and never returns it to the browser. It is excluded from portable backups. Alternatively, a service owner can configure `DEEPGRAM_API_KEY` privately in the companion environment. Use **Load available voices** to retrieve the current Deepgram TTS catalog. Saving a key or selecting the provider does not synthesize speech.
+
+Deepgram sends the text being read to an external service. Enable the text-sharing consent before playback. Under this project’s no-charge policy, synthesis is disabled by default: the service owner must verify an eligible no-charge allowance, billing state and remaining limits before setting `INTERVIEW_DEEPGRAM_NO_CHARGE_VERIFIED=1` in private configuration. An API key alone does not establish this eligibility. No live Deepgram call is included in automated tests, and setup does not change a provider plan, billing or payment method. See the official [voice catalog API](https://developers.deepgram.com/reference/get-models) and [speech API](https://developers.deepgram.com/reference/text-to-speech-api/speak).
 
 ## Adaptive interview and tutor flow
 
@@ -143,11 +177,11 @@ The application's data controls export/import an encrypted JSON backup using a s
 
 ## Optional live voice on Mac
 
-With `uv` and Python 3.12 installed on Apple Silicon, run `npm run setup:live-voice`, then restart the companion. Setup downloads about 5.5 GB of verified model files into `.data/live-voice` (or `INTERVIEW_DATA_DIR/live-voice`). Calls offer natural female (NATF1) and male (NATM1) voices, with local English speech recognition. Voice selection changes the sound; Maya remains the interviewer. Choose a **Live call voice** in **Settings → AI & voice** or the interview setup; that choice stays fixed while reconnecting a call. No cloud model runs during the call, and only the transcript is saved. Use the microphone button to mute, **More call controls** to pause or switch to typing, and **End call** to save. Panels and work-sample discussions use guided voice.
+With `uv` and Python 3.12 installed on Apple Silicon, run `npm run setup:live-voice`, then restart the companion. Setup downloads about 5.5 GB of verified model files into `.data/live-voice` (or `INTERVIEW_DATA_DIR/live-voice`). Calls offer natural female (NATF1) and male (NATM1) voices, with local English speech recognition. Voice selection changes the sound; Maya remains the interviewer. Choose a **Live call voice** in **Settings → AI & voice** or the interview setup; that choice stays fixed while reconnecting a call. No cloud model runs during the call, and only the transcript is saved. Use the labelled controls to mute, repeat the current question, take thinking time, pause, switch to typing, or end and save. The complete current question remains readable above scrollable history. Panels and work-sample discussions use guided voice.
 
 Existing installations must rerun setup for the local Smart Turn v3.2 end-of-turn detector (an additional 8.7 MB); incomplete or older installations stay unavailable until updated. The detector and caption rules allow extra time for unfinished thoughts. **Thinking time** holds the interviewer until you resume speaking or choose **Keep going**. See [continuous-call behavior and measured limits](docs/mc03-continuous-voice.md).
 
-Interview setup offers **Live voice**, **Guided voice** and **Quick text drill** using separate service and browser readiness checks. Microphone permission, an optional camera check and your speaker-tone confirmation are shown independently. Text drills request no media. Unsupported hardware, missing assets, warming and busy services have distinct recovery states.
+Choose **Guided voice** to practise with your selected AI, **Live voice** for an interruptible local call on a supported Mac, or **Quick text drill** to type. Choose the local call voice under **Settings → AI & voice → Live voice**. **Start interview** wakes the installed local model on demand. If setup is incomplete, the button takes you to the missing step. Expand **Test microphone, speakers or camera** for optional device checks. Text drills request no media. Unsupported hardware, missing assets, warming and busy services have distinct recovery states.
 
 After a native call, the saved report offers an explicit **Review saved transcript** action with status, cancellation and safe retry. Supported feedback cites exact saved answers and opens source-linked correction practice. Recording availability is labelled separately. Transcript corrections supersede prior assessment while preserving saved work. See [the core implementation, tests and remaining device/calibration limits](docs/huru-core-implementation.md).
 

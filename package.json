@@ -36,7 +36,8 @@
     "evaluate:cr08": "node --import tsx scripts/check-cr08.ts",
     "test:cr": "node tests/cr-browser.mjs",
     "test:ux": "node tests/ui-ux-browser.mjs",
-    "test:controls": "node src/app/ui-controls/controls.browser.mjs"
+    "test:controls": "node src/app/ui-controls/controls.browser.mjs",
+    "start:local": "node scripts/start-local.mjs"
   },
   "dependencies": {
     "@angular/animations": "^22.3.0",

@@ -86,6 +86,32 @@ async function fixture() {
   };
 }
 
+test('native socket rejects unsupported frozen language before opening a worker or saving', async () => {
+  for (const language of ['fr', 'en,ms']) {
+    const f = await fixture();
+    try {
+      f.stored.profileSnapshot.language = language;
+      const before = structuredClone(f.stored);
+      const connection = await f.connect(randomUUID());
+      await tick();
+      assert.equal(f.opens, 0, 'Unsupported legacy/imported rounds cannot open an English worker');
+      assert.notEqual(connection.socket.readyState, connection.socket.OPEN);
+      assert.equal(f.saveAttempts, 0);
+      assert.deepEqual(f.stored, before);
+    } finally { await f.close(); }
+  }
+});
+
+test('native socket uses frozen English coverage over later snapshot defaults', async () => {
+  const f = await fixture();
+  try {
+    f.stored.profileSnapshot.language = 'fr';
+    f.stored.practiceLanguage = {locale:'en-GB',coverageVersion:'english-practice-v1'};
+    await f.connect(randomUUID());
+    assert.equal(f.opens, 1);
+  } finally { await f.close(); }
+});
+
 test('native socket checkpoints stable turns and deduplicates accepted frames across reconnect', async () => {
   const f = await fixture();
   try {

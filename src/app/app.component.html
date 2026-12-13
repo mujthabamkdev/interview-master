@@ -55,7 +55,7 @@
 <span>interview<span class="brand-light">master</span></span>
 </a>
 <button class="mobile-menu" (click)="toggleNavigation()" [attr.aria-expanded]="mobileNavOpen" aria-controls="workspace-navigation" aria-label="Open navigation">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16 M4 12h16 M4 18h16"/></svg>Menu</button>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16 M4 12h16 M4 18h16"/></svg><span class="sr-only">Menu</span></button>
 <div class="topbar-context" *ngIf="backendProfile?.confirmed">
   <span>Target</span>
   <strong>{{ profile.role }}</strong>
@@ -86,12 +86,12 @@
 <p class="microphone-guidance microphone-on" *ngIf="introductionVoiceState.active && introductionVoiceState.phase === 'listening'"><span class="microphone-on-icon" aria-hidden="true">●</span> Speak naturally. Your answer becomes a draft after a quiet pause.</p>
 <ng-container *ngTemplateOutlet="hostedVoicePermission"></ng-container>
 <div class="answer-actions introduction-voice-controls">
-<button *ngIf="!introductionVoiceState.active" class="button primary" type="button" (click)="startIntroductionVoice()" [disabled]="introductionVoiceStarting || introductionReview">{{ introductionVoiceStarting ? 'Starting voice introduction…' : introductionVoiceError ? 'Try voice introduction again' : 'Start voice introduction' }}</button>
+<button *ngIf="!introductionVoiceState.active" class="button primary" type="button" (click)="startIntroductionVoice()" [disabled]="introductionVoiceStarting || introductionReview">{{ introductionVoiceStarting ? 'Starting voice introduction…' : introductionVoiceError ? 'Try voice introduction again' : 'Speak' }}</button>
 <button *ngIf="introductionVoiceState.active && (introductionVoiceState.phase === 'speaking' || introductionVoiceState.phase === 'preparing')" class="button secondary" type="button" (click)="interruptIntroductionInterviewer()">Interrupt interviewer</button>
 <button *ngIf="introductionVoiceState.active && introductionVoiceState.phase === 'listening'" class="button secondary microphone-action" type="button" (click)="toggleIntroductionMicrophone()">Turn microphone off</button>
 <button *ngIf="introductionVoiceState.active && (introductionVoiceState.phase === 'paused' || introductionVoiceState.phase === 'error')" class="button secondary microphone-action" type="button" (click)="toggleIntroductionMicrophone()">Turn microphone on</button>
 <button *ngIf="introductionVoiceState.active && introductionVoiceState.phase === 'thinking'" class="button secondary" type="button" disabled>Transcribing answer…</button>
-<button *ngIf="!introductionTypingVisible" class="text-link" type="button" (click)="useIntroductionTypingFallback()" [disabled]="introductionFallbackBusy || introductionVoiceStarting || profileSaving">Voice isn’t working</button>
+<button class="button secondary" type="button" [attr.aria-pressed]="introductionTypingVisible" (click)="useIntroductionTypingFallback()" [disabled]="introductionFallbackBusy || introductionVoiceStarting || profileSaving">Type</button>
 <button *ngIf="introductionDiscardWarning" class="button secondary" type="button" (click)="discardIntroductionAudioAndType()">Discard recording and type</button>
 <p *ngIf="introductionDiscardWarning" class="error-text" role="alert">Your recording still needs transcription. Retry the microphone, or discard the recording to type. Your transcribed draft is kept.</p>
 </div>
@@ -100,18 +100,48 @@
 </section>
 <section class="voice-stage home-interview-launch" *ngIf="backendProfile?.confirmed" aria-label="Start a voice interview">
 <div class="voice-orb home-speaker minimal" data-state="off" aria-hidden="true"><span class="orb-ring orb-ring-outer"></span><span class="orb-ring orb-ring-inner"></span><span class="orb-core"><span class="orb-wave"><i></i><i></i><i></i><i></i><i></i></span></span></div>
-<h2>Your next round</h2>
-<p>{{ profile.role }} · Questions shaped by your experience</p>
-<div class="home-launch-actions">
-<button class="button primary" (click)="activeInterviews.length ? resumeInterview(activeInterviews[0]) : prepareFromHome()">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8V4Z"/></svg>
-  {{ activeInterviews.length ? 'Continue round' : 'Start an interview' }}
-</button>
-<button class="text-link" (click)="setLearningTab('tutor')">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v2a7 7 0 0 0 14 0v-2"/></svg>
-  Open voice tutor
-</button>
+<div class="today-recommendation" aria-label="Recommended next step">
+<h2>{{ todayTitle }}</h2>
+<p *ngIf="todayRecommendation.context">{{ todayRecommendation.context }}</p>
+<p>{{ todayRecommendation.reason }}</p>
+<blockquote *ngIf="todayRecommendation.quote"><span>Your saved answer: </span>{{ todayRecommendation.quote }}</blockquote>
+<p role="status" *ngIf="todayRecommendation.recovery">{{ todayRecommendation.recovery }}</p>
 </div>
+<div class="home-launch-actions">
+<button class="button primary" (click)="continueToday()" [disabled]="todayBusy">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8V4Z"/></svg>
+  {{ todayBusy ? 'Opening saved context…' : todayAction }}
+</button>
+<button class="text-link" *ngIf="todayRecommendation.kind !== 'diagnostic' && todayRecommendation.kind !== 'round'" (click)="prepareFromHome()">Start an interview</button>
+<button class="text-link" *ngIf="todayRecommendation.kind === 'diagnostic'" (click)="checkWhereToStart()" [disabled]="checkBusy || !learningSupportAllowed">Check where to start</button>
+</div>
+<p role="alert" *ngIf="todayError">{{ todayError }} <button class="text-link" (click)="reloadHistory()" [disabled]="historyLoading">Refresh Today</button></p>
+
+<div class="home-voice-links">
+  <button class="text-link" (click)="setLearningTab('tutor')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v2a7 7 0 0 0 14 0v-2"/></svg>Open voice tutor</button>
+  <button class="text-link" (click)="openConnectionSetup('ai')">Set up AI &amp; voice</button>
+</div>
+<details class="home-voice-coach" [attr.data-state]="tutorVoiceState.phase"><summary>Talk with your interview coach</summary>
+<p role="status" aria-live="polite">{{ tutorVoiceStatus }}</p>
+<p class="spoken-caption" *ngIf="tutorVoiceState.active">{{ tutorVoiceState.caption }}</p>
+<div class="answer-actions">
+<button type="button" class="button primary" *ngIf="!tutorVoiceState.active" (click)="startTutorVoice()" [disabled]="tutorVoiceStarting || coachBusy || !!coachRetryMessage || coachDictating || coachSpeechStarting || coachTranscribing || !selectedProviderReady">{{ tutorVoiceStarting ? 'Starting voice…' : 'Talk with coach' }}</button>
+<button type="button" class="button secondary" *ngIf="tutorVoiceState.phase === 'speaking' || tutorVoiceState.phase === 'preparing'" (click)="interruptTutor()">Interrupt coach</button>
+<button type="button" class="button secondary" *ngIf="tutorVoiceState.phase === 'listening' || tutorVoiceState.phase === 'paused' || tutorVoiceState.phase === 'error'" (click)="toggleTutorMicrophone()" [disabled]="coachBusy || !!coachRetryMessage || coachDictating || coachSpeechStarting || coachTranscribing">{{ tutorVoiceState.phase === 'listening' ? 'Pause microphone' : 'Resume voice coach' }}</button>
+<button type="button" class="text-link" (click)="useTutorTypingFallback()" [disabled]="tutorFallbackBusy || tutorVoiceStarting || coachBusy">Type instead</button>
+<button type="button" class="text-link" *ngIf="tutorDiscardWarning" (click)="discardTutorAudioAndType()">Discard recording and type</button>
+</div>
+<p class="error-text" role="alert" *ngIf="tutorDiscardWarning">Your recording still needs transcription. Resume to retry, or discard it to type. Your transcribed draft is kept.</p>
+<p class="error-text" role="alert" *ngIf="tutorVoiceError || coachError">{{ tutorVoiceError || coachError }}</p>
+<ng-container *ngTemplateOutlet="hostedVoicePermission"></ng-container>
+<section *ngIf="tutorTypingVisible" aria-label="Type to your interview coach">
+<div class="transcript-turn" *ngFor="let message of coachMessages"><strong>{{ message.role === 'user' ? 'You' : 'Coach' }}</strong><p>{{ message.content }}</p></div>
+<form class="interviewer-compose" (ngSubmit)="sendTutorTyped()"><label class="sr-only" for="home-coach-message">Message your interview coach</label><textarea id="home-coach-message" name="homeCoachMessage" [(ngModel)]="coachInput" rows="3" maxlength="12000" [disabled]="coachBusy || tutorFallbackBusy" placeholder="Ask a question or paste a transcript…"></textarea><button type="submit" class="button primary" [disabled]="coachBusy || !coachInput.trim() || !selectedProviderReady || !!coachRetryMessage">{{ coachBusy ? 'Thinking…' : 'Send to coach' }}</button></form>
+<button type="button" class="text-link" *ngIf="coachRetryMessage" (click)="retryTutorMessage()" [disabled]="coachBusy">Retry saved message</button>
+<button type="button" class="text-link" *ngIf="coachMessages.length" (click)="readCoachReply()" [disabled]="coachBusy || tutorVoiceState.active || tutorVoiceStarting" [attr.aria-pressed]="coachSpeaking">{{ coachSpeaking ? 'Stop reading aloud' : 'Read latest reply aloud' }}</button>
+<label><input type="checkbox" [(ngModel)]="autoReadCoach" name="autoReadHomeCoach"> Read replies aloud automatically</label>
+</section>
+</details>
 </section>
 <section class="introduction-review" *ngIf="!backendProfile?.confirmed && (introductionReview || introductionComplete)" aria-labelledby="introduction-review-heading">
 <h2 id="introduction-review-heading">Does this sound right?</h2>
@@ -172,7 +202,7 @@
 <div class="practice-bar-chart" role="img" aria-label="Practice minutes for the last seven days" *ngIf="weeklyPracticePeak">
 <div class="practice-bar-column" *ngFor="let day of weeklyPracticeActivity" [attr.aria-label]="day.date + ': ' + day.minutes + ' minutes, ' + day.interviews + ' interviews and ' + day.tasks + ' tasks'"><span class="practice-bar-value">{{ day.minutes ? day.minutes + 'm' : '' }}</span><div class="practice-bar-track"><span [class.is-today]="day.isToday" [style.height.%]="activityBarHeight(day.minutes)"></span></div><span class="practice-bar-day">{{ day.day }}</span></div>
 </div>
-<p class="chart-empty" *ngIf="!weeklyPracticePeak">Complete a round to see your activity.</p>
+<p class="chart-empty" *ngIf="!weeklyPracticePeak">Complete a round to see your activity.</p><details class="activity-data"><summary>Activity dates and minutes</summary><p>Activity time is an estimate from saved rounds and task durations, not assessed skill or verified attention.</p><ul aria-label="Daily practice minutes"><li *ngFor="let day of weeklyPracticeActivity">{{ day.day }}, {{ day.date }}: {{ day.minutes }} minutes · {{ day.interviews }} interviews · {{ day.tasks }} tasks</li></ul></details>
 </section>
 <section class="home-assessment-card" aria-labelledby="home-assessment-heading">
 <div class="chart-card-heading"><div><h3 id="home-assessment-heading">Latest assessment</h3><p>From your most recent assessed round</p></div><span class="assessment-mark" aria-hidden="true">↗</span></div>
@@ -199,10 +229,7 @@
 <div class="interview-heading-actions"><span class="status-chip accent" *ngIf="sessions.length">{{ sessions.length }} completed</span><button class="button primary" (click)="prepareFromHome()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8V4Z"/></svg>Start an interview</button></div>
 </div>
 <nav class="interview-navigation" aria-label="Interview sections">
-<button *ngFor="let tab of interviewTabs" (click)="setInterviewTab(tab.id)" [class.active]="interviewTab === tab.id" [attr.aria-current]="interviewTab === tab.id ? 'page' : null">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="tab.id === 'sessions' ? 'M4 4h16v12H9l-5 4z' : tab.id === 'rounds' ? 'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z' : 'M12 2 3 7l9 5 9-5-9-5ZM3 12l9 5 9-5M3 17l9 5 9-5'"/></svg>
-  {{ tab.label }}
-</button>
+<button *ngFor="let tab of interviewTabs" (click)="setInterviewTab(tab.id)" [class.active]="interviewTab === tab.id" [attr.aria-current]="interviewTab === tab.id ? 'page' : null"><svg class="section-icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="sectionIcons[tab.id]"/></svg>{{ tab.label }}</button>
 </nav>
 <div class="service-notice" *ngIf="!configured" [class.connected]="configured">
 <span class="status-dot" [class.online]="configured">
@@ -211,7 +238,7 @@
 <button (click)="go('Connections')">AI settings</button>
 </div>
 <ng-container *ngIf="interviewTab === 'sessions'">
-<div class="sessions-surface">
+<div class="sessions-surface" *ngIf="!selectedHistory">
 <section class="continue-rounds" *ngIf="activeInterviews.length">
 <div class="section-heading">
 <div>
@@ -249,18 +276,68 @@
 
 </div>
 </div>
-<section class="empty-state" *ngIf="!sessions.length">
+<form class="history-filters" aria-label="Filter saved interviews" (ngSubmit)="updateHistoryFilters()">
+<label>Search saved interviews<input type="search" name="historyQuery" maxlength="160" [(ngModel)]="historyFilters.query" (ngModelChange)="updateHistoryFilters()" placeholder="Title, role, company or target"></label>
+<div class="selector-block" role="group" aria-label="Saved role">
+  <span class="selector-label">Saved role</span>
+  <div class="pill-choice-group">
+    <button type="button" class="pill-choice" (click)="historyFilters.role = ''; updateHistoryFilters()" [attr.aria-pressed]="historyFilters.role === ''">All roles</button>
+    <button type="button" class="pill-choice" *ngFor="let role of historyOptions('role')" (click)="historyFilters.role = role; updateHistoryFilters()" [attr.aria-pressed]="historyFilters.role === role">{{ role }}</button>
+    <button type="button" class="pill-choice" *ngIf="historyFilters.role && !historyOptions('role').includes(historyFilters.role)" (click)="historyFilters.role = ''; updateHistoryFilters()" aria-pressed="true">{{ historyFilters.role }} · unavailable</button>
+  </div>
+</div>
+<div class="selector-block" role="group" aria-label="Saved target">
+  <span class="selector-label">Saved target</span>
+  <div class="pill-choice-group">
+    <button type="button" class="pill-choice" (click)="historyFilters.target = ''; updateHistoryFilters()" [attr.aria-pressed]="historyFilters.target === ''">All targets</button>
+    <button type="button" class="pill-choice" *ngFor="let target of historyOptions('target')" (click)="historyFilters.target = target; updateHistoryFilters()" [attr.aria-pressed]="historyFilters.target === target">{{ target }}</button>
+    <button type="button" class="pill-choice" *ngIf="historyFilters.target && !historyOptions('target').includes(historyFilters.target)" (click)="historyFilters.target = ''; updateHistoryFilters()" aria-pressed="true">{{ historyFilters.target }} · unavailable</button>
+  </div>
+</div>
+<div class="selector-block" role="group" aria-label="Round">
+  <span class="selector-label">Round</span>
+  <div class="pill-choice-group">
+    <button type="button" class="pill-choice" (click)="historyFilters.round = ''; updateHistoryFilters()" [attr.aria-pressed]="historyFilters.round === ''">All rounds</button>
+    <button type="button" class="pill-choice" *ngFor="let round of historyOptions('round')" (click)="historyFilters.round = round; updateHistoryFilters()" [attr.aria-pressed]="historyFilters.round === round">{{ roundForType(round).title }}</button>
+  </div>
+</div>
+<label>From date (UTC)<input type="date" name="historyFrom" [(ngModel)]="historyFilters.from" (ngModelChange)="updateHistoryFilters()"></label>
+<label>Through date (UTC)<input type="date" name="historyTo" [(ngModel)]="historyFilters.to" (ngModelChange)="updateHistoryFilters()"></label>
+<div class="selector-block" role="group" aria-label="Participation">
+  <span class="selector-label">Participation</span>
+  <div class="pill-choice-group">
+    <button type="button" class="pill-choice" (click)="historyFilters.mode = ''; updateHistoryFilters()" [attr.aria-pressed]="historyFilters.mode === ''">All participation</button>
+    <button type="button" class="pill-choice" *ngFor="let opt of [{value:'text',label:'Text'},{value:'guided',label:'Guided voice'},{value:'live',label:'Live voice'},{value:'unknown',label:'Not recorded'}]" (click)="historyFilters.mode = $any(opt.value); updateHistoryFilters()" [attr.aria-pressed]="historyFilters.mode === opt.value">{{ opt.label }}</button>
+  </div>
+</div>
+<div class="selector-block" role="group" aria-label="Assessment state">
+  <span class="selector-label">Assessment state</span>
+  <div class="pill-choice-group">
+    <button type="button" class="pill-choice" (click)="historyFilters.assessment = ''; updateHistoryFilters()" [attr.aria-pressed]="historyFilters.assessment === ''">All assessment states</button>
+    <button type="button" class="pill-choice" *ngFor="let opt of [{value:'assessed',label:'Assessed'},{value:'partial',label:'Partly assessed'},{value:'unassessed',label:'Not assessed'},{value:'pending',label:'Pending'},{value:'failed',label:'Failed'},{value:'cancelled',label:'Cancelled'},{value:'superseded',label:'Superseded'}]" (click)="historyFilters.assessment = $any(opt.value); updateHistoryFilters()" [attr.aria-pressed]="historyFilters.assessment === opt.value">{{ opt.label }}</button>
+  </div>
+</div>
+<button class="button secondary" type="button" (click)="clearHistoryFilters()">Clear filters</button>
+</form>
+<p role="status" *ngIf="historyLoading">Loading saved rounds…</p>
+<div *ngIf="historyError" role="alert"><p>{{ historyError }}</p><button type="button" class="button secondary" (click)="reloadHistory()" [disabled]="historyLoading">Retry saved rounds</button></div>
+<p role="status" *ngIf="historyNotice">{{ historyNotice }}</p>
+<p role="status" *ngIf="!historyLoading && !historyError && sessions.length">{{ filteredHistory.length }} of {{ sessions.length }} saved rounds</p>
+<section class="empty-state" *ngIf="!historyLoading && !historyError && !sessions.length">
 <h3>No sessions yet</h3>
 <p>Completed interviews and feedback will appear here.</p>
 <button class="button secondary" (click)="setInterviewTab('rounds')">Explore practice rounds</button>
 </section>
-<button class="history-row" *ngFor="let session of sessions; let index = index" (click)="openReport(session)" [class.is-selected]="selectedHistory?.id === session.id" [attr.aria-expanded]="selectedHistory?.id === session.id" [attr.aria-controls]="selectedHistory?.id === session.id ? 'session-report-' + index : null">
+<section class="empty-state" *ngIf="!historyLoading && !historyError && sessions.length && !filteredHistory.length"><h3>No matching saved rounds</h3><p>Change your search or clear the filters. Your saved work is kept.</p></section>
+<button class="history-row" *ngFor="let session of filteredHistory" [id]="'history-result-'+session.id" (click)="openReport(session)">
 <span class="session-row-top"><span class="session-project"><span class="session-project-mark" aria-hidden="true">IM</span><span>interview-master</span></span><time [attr.datetime]="session.date" [attr.title]="session.date | date:'medium'">{{ sessionTimeAgo(session.date) }}</time></span>
 <strong class="session-row-title">{{ session.title }}</strong>
+<span class="history-snapshot-context">{{ historyMetadata(session).role || 'Role not recorded' }} · {{ historyMetadata(session).target || 'General practice' }} · {{ historyMetadata(session).mode === 'unknown' ? 'Participation not recorded' : historyMetadata(session).mode }} · {{ historyMetadata(session).assessment }}</span>
 <span class="session-row-bottom"><span class="session-row-meta"><span class="session-mode"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="m4 16-2 4h20l-2-4M2 20h20"/></svg>{{ session.textDrill ? 'Quick text drill · ' : '' }}{{ session.strict ? 'Strict mock' : 'Practice round' }}</span><span>{{ session.minutes }} min</span></span><span class="session-row-indicators"><span class="session-answer-count" [attr.aria-label]="session.answers + (session.answers === 1 ? ' answer' : ' answers')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a8 8 0 0 1-8 8H7l-5 3V11a8 8 0 0 1 8-8h3a8 8 0 0 1 8 8Z"/><path d="M7 9h9M7 13h6"/></svg>{{ session.answers }}</span><span class="session-feedback-icon" [class.has-feedback]="session.recap || hasSessionFeedback(session)" [attr.title]="session.recap || hasSessionFeedback(session) ? 'Feedback available' : 'Not assessed'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8Z"/><path d="M14 3v5h5M8 12h8M8 16h5"/></svg><span class="session-accessible-text">{{ session.recap || hasSessionFeedback(session) ? 'Feedback available' : 'Not assessed' }}</span></span></span></span>
 </button>
 </div>
 <section class="transcript-card" *ngIf="selectedHistory" [id]="'session-report-' + sessions.indexOf(selectedHistory)">
+<button type="button" class="button secondary" (click)="backToHistoryResults()">Back to results</button>
 <h2>{{ selectedHistory.title }} report</h2>
 <p class="muted small">{{ selectedHistory.minutes }} min · {{ selectedHistory.answers }} {{ selectedHistory.answers === 1 ? 'answer' : 'answers' }} · {{ selectedHistory.strict ? 'Strict mode' : 'Practice mode' }}</p>
 <ng-container *ngTemplateOutlet="reportDetails; context: { $implicit: selectedHistory }">
@@ -297,10 +374,7 @@
 
     <div class="page learning-page" *ngIf="view === 'Learning'">
 <div class="page-heading"><div><h1>Your learning plan</h1></div></div>
-<nav class="section-tabs" aria-label="Learning activities"><button *ngFor="let tab of learningTabs" (click)="setLearningTab(tab.id)" [class.active]="learningTab === tab.id" [attr.aria-current]="learningTab === tab.id ? 'page' : null">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="tab.id === 'practice' ? 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11' : tab.id === 'tutor' ? 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v2a7 7 0 0 0 14 0v-2' : tab.id === 'library' ? 'M3 4c4-1 7 0 9 2 2-2 5-3 9-2v15c-4-1-7 0-9 2-2-2-5-3-9-2z M12 6v15' : 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.7-3.7a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.7 3.7Z'"/></svg>
-  {{ tab.label }}
-</button></nav>
+<nav class="section-tabs" aria-label="Learning activities"><button *ngFor="let tab of learningTabs" (click)="setLearningTab(tab.id)" [class.active]="learningTab === tab.id" [attr.aria-current]="learningTab === tab.id ? 'page' : null"><svg class="section-icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="sectionIcons[tab.id]"/></svg>{{ tab.label }}</button></nav>
 <section class="source-context" *ngIf="practiceSourceSession"><p>From <strong>{{ practiceSourceSession.title }}</strong> · assisted practice</p><button class="text-link" (click)="returnToSourceReport()">Return to source report</button></section>
 <ng-container *ngIf="learningTab === 'tutor'"><section class="coach-panel" aria-labelledby="coach-heading">
 <div class="panel-top">
@@ -327,6 +401,7 @@
 </article>
 </div>
 </details>
+<label *ngIf="tutorTypingVisible"><input type="checkbox" [(ngModel)]="autoReadCoach" name="autoReadTutorCoach"> Read replies aloud automatically</label>
 <button class="text-link" *ngIf="coachMessages.length && tutorTypingVisible" (click)="readCoachReply()" [disabled]="coachBusy || coachDictating || coachTranscribing || coachSpeechStarting" [attr.aria-pressed]="coachSpeaking">{{ coachSpeaking ? 'Stop reading tutor reply' : 'Read latest tutor reply aloud' }}</button>
 <p role="status" class="field-note" *ngIf="coachBusy">Thinking… This can take up to two minutes.</p>
 <div class="coach-suggestions" *ngIf="suggestionEntries.length">
@@ -648,6 +723,7 @@
 <div class="schedule-calendar" *ngIf="learningPlan.calendar?.length">
 <h3>Scheduled practice dates</h3>
 <p class="field-note">Dates use {{ learningPlan.schedulingTimezone || 'UTC' }} and respect your practice days, daily limit and interview date.</p>
+<label><input type="checkbox" [(ngModel)]="calendarReminder"> Include a calendar reminder one day before each practice date</label><button type="button" class="button secondary" (click)="exportPracticeCalendar()">Download practice calendar (.ics)</button><p class="field-note">All-day dates with generic titles and time estimates only. No job descriptions, CVs or answers. Import the file into your calendar yourself; no account connection or notification permission is enabled.</p>
 <article *ngFor="let block of learningPlan.calendar">
 <time [attr.datetime]="block.date">{{ formatScheduleDate(block.date) }}</time>
 <strong>{{ block.title }}</strong>
@@ -733,7 +809,7 @@
 </div>
 <span class="muted small">{{ curriculum.length }} exercises</span>
 </div>
-<section class="role-pack-library" *ngIf="rolePacks.length">
+<section class="target-workspace" aria-label="Saved target workspace"><h2>Practice for a target job</h2><p>Named targets keep separate job descriptions and saved session histories. Switching or editing a target does not rewrite your confirmed profile.</p><button type="button" class="button secondary" (click)="createQuestionSet()">Build a question set / target packet</button><div class="selector-block" role="group" aria-label="Plan target"><span class="selector-label">Plan target</span><div class="select-card-list"><button type="button" class="select-card-btn" (click)="planTargetPacketId = ''; targetPlanPreview = undefined" [attr.aria-pressed]="planTargetPacketId === ''"><span class="select-card-main"><strong>General practice</strong></span><span class="tile-check" aria-hidden="true">{{ planTargetPacketId === '' ? '✓' : '' }}</span></button><button type="button" class="select-card-btn" *ngFor="let packet of activeTargetPackets" (click)="planTargetPacketId = packet.id; targetPlanPreview = undefined" [attr.aria-pressed]="planTargetPacketId === packet.id"><span class="select-card-main"><strong>{{ packet.name }}</strong><small>Version {{ packet.version }}</small></span><span class="tile-check" aria-hidden="true">{{ planTargetPacketId === packet.id ? '✓' : '' }}</span></button></div></div><button type="button" class="button secondary" (click)="previewTargetPlan()" [disabled]="targetPlanBusy">{{ targetPlanBusy ? 'Loading target plan…' : 'Preview plan for target' }}</button><p *ngIf="targetPlanError" role="alert">{{ targetPlanError }}</p><section *ngIf="targetPlanPreview" aria-label="Target plan preview"><h3>{{ targetPlanPreview.targetReference?.name || 'General practice' }}</h3><p>Role: {{ targetPlanPreview.targetReference?.role || backendProfile?.role }} · Version: {{ targetPlanPreview.targetReference?.version || 'Current confirmed profile' }}</p><p>Read-only preview. Your saved tasks and global plan are preserved.</p><ul><li *ngFor="let task of targetPlanPreview.calendar">{{ task.date }} · {{ task.title }} · {{ task.minutes }} minutes</li></ul><p *ngIf="!targetPlanPreview.calendar?.length">No compatible tasks are scheduled for this target. Start a target interview to gather evidence.</p><p>{{ targetPlanPreview.targetPlanNote }}</p><p>{{ targetPlanPreview.note }}</p></section><details *ngIf="archivedTargetPackets.length"><summary>Archived targets</summary><article *ngFor="let packet of archivedTargetPackets"><p>{{ packet.name }} · version {{ packet.version }}. Historical sessions retain their original context.</p><button type="button" class="button secondary" (click)="archivePacket(packet,false)" [disabled]="packetBusy">Restore {{ packet.name }}</button></article></details><p *ngIf="packetError" role="alert">{{ packetError }}</p></section><section class="role-pack-library" *ngIf="rolePacks.length">
 <h2>Explore by role</h2>
 <p class="field-note">Optional discussion packs; generated answers are not execution checks or proof of competence.</p>
 <section *ngFor="let pack of rolePacks">
@@ -819,7 +895,7 @@
 <section>
 <h3>{{ storyDraft.id ? 'Edit story' : 'Add a story in your own words' }}</h3>
 <form ngNativeValidate class="story-form" (ngSubmit)="saveStory()">
-<label>Title<input name="storyTitle" [(ngModel)]="storyDraft.title" maxlength="200" required>
+<div class="selector-block" role="group" aria-label="Story target"><span class="selector-label">Story target</span><div class="select-card-list"><button type="button" class="select-card-btn" (click)="storyTargetPacketId = ''" [attr.aria-pressed]="storyTargetPacketId === ''"><span class="select-card-main"><strong>General practice</strong></span><span class="tile-check" aria-hidden="true">{{ storyTargetPacketId === '' ? '✓' : '' }}</span></button><button type="button" class="select-card-btn" *ngFor="let packet of activeTargetPackets" (click)="storyTargetPacketId = packet.id" [attr.aria-pressed]="storyTargetPacketId === packet.id"><span class="select-card-main"><strong>{{ packet.name }}</strong><small>Version {{ packet.version }}</small></span><span class="tile-check" aria-hidden="true">{{ storyTargetPacketId === packet.id ? '✓' : '' }}</span></button></div></div><p class="field-note">A selected target binds this story to its reviewed role and goal. Other targets do not reuse incompatible stories.</p><label>Title<input name="storyTitle" [(ngModel)]="storyDraft.title" maxlength="200" required>
 </label>
 <label>Situation<textarea name="storySituation" [(ngModel)]="storyDraft.situation" (ngModelChange)="prepareStorySource()" maxlength="1500" required rows="2">
 </textarea>
@@ -868,7 +944,7 @@
 <div class="practice-bar-column" *ngFor="let day of weeklyPracticeActivity" [attr.aria-label]="day.date + ': ' + day.minutes + ' minutes, ' + day.interviews + ' interviews and ' + day.tasks + ' tasks'"><span class="practice-bar-value">{{ day.minutes ? day.minutes + 'm' : '' }}</span><div class="practice-bar-track"><span [class.is-today]="day.isToday" [style.height.%]="activityBarHeight(day.minutes)"></span></div><span class="practice-bar-day">{{ day.day }}</span></div>
 </div>
 <p class="chart-empty" *ngIf="!weeklyPracticePeak">Complete a round or task to see your activity.</p>
-</section>
+<details class="activity-data"><summary>Activity dates and minutes</summary><p>Activity time is an estimate from saved rounds and task durations, not assessed skill or verified attention.</p><ul aria-label="Daily practice minutes"><li *ngFor="let day of weeklyPracticeActivity">{{ day.day }}, {{ day.date }}: {{ day.minutes }} minutes · {{ day.interviews }} interviews · {{ day.tasks }} tasks</li></ul></details></section>
 <section class="practice-chart-card score-history-card" aria-labelledby="assessment-history-heading">
 <div class="chart-card-heading"><div><h2 id="assessment-history-heading">Assessment history</h2><p>Assessed interview rounds · score out of 100</p></div><span class="assessment-mark" aria-hidden="true">↗</span></div>
 <div class="assessment-history-list" *ngIf="assessmentHistory.length">
@@ -976,10 +1052,7 @@
 </div>
 </div>
 
-<div class="page settings-page" *ngIf="view === 'Settings'"><nav class="section-tabs settings-tabs" aria-label="Settings sections"><button *ngFor="let section of settingsSections" (click)="openSettings(section.id)" [class.active]="settingsSection === section.id" [attr.aria-current]="settingsSection === section.id ? 'page' : null">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="section.id === 'profile' ? 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8' : section.id === 'connections' ? 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v2a7 7 0 0 0 14 0v-2' : section.id === 'privacy' ? 'M12 3 4 7v5c0 5 3.4 9.5 8 10.9 4.6-1.4 8-5.9 8-10.9V7l-8-4Z' : 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z'"/></svg>
-  {{ section.label }}
-</button></nav><div class="profile-page" *ngIf="settingsSection === 'profile'">
+<div class="page settings-page" *ngIf="view === 'Settings'"><nav class="section-tabs settings-tabs" aria-label="Settings sections"><button *ngFor="let section of settingsSections" (click)="openSettings(section.id)" [class.active]="settingsSection === section.id" [attr.aria-current]="settingsSection === section.id ? 'page' : null"><svg class="section-icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="sectionIcons[section.id]"/></svg>{{ section.label }}</button></nav><div class="profile-page" *ngIf="settingsSection === 'profile'">
 <div class="page-heading"><div><h1>Your profile</h1></div></div>
 <form ngNativeValidate (ngSubmit)="saveProfile()" (input)="profileDirty = true" (change)="profileDirty = true" class="profile-form staged-profile">
 <section class="profile-essentials"><div class="field-row"><label>Name<input name="name" [(ngModel)]="profile.name" autocomplete="name" required pattern=".*\S.*" maxlength="80"></label><label>Role you want<input name="role" [(ngModel)]="profile.role" required pattern=".*\S.*" maxlength="120" placeholder="For example, product engineer"></label></div><div class="field-row"><label>Interview date<input type="date" name="target" [(ngModel)]="profile.targetDate" required></label><label>Weekly practice hours<input type="number" name="hours" min="1" max="40" [(ngModel)]="profile.weeklyHours" required></label></div></section>
@@ -1021,11 +1094,12 @@
 </div>
 <div class="form-fields">
 <div class="field-row">
-<label>Practice language<input name="language" [(ngModel)]="backendProfile.language" maxlength="120" placeholder="For example, English">
+<label>Practice language<input name="language" [(ngModel)]="backendProfile.language" maxlength="120" placeholder="en or en-GB (English)">
 </label>
 <label>Minutes per practice day<input name="dailyMinutes" [(ngModel)]="backendProfile.dailyMinutes" type="number" min="5" max="240" placeholder="Optional daily limit">
 </label>
 </div>
+<label>Planning timezone <span class="optional-label">optional</span><input name="timeZone" [(ngModel)]="backendProfile.timeZone" maxlength="100" placeholder="UTC; for example Asia/Kuala_Lumpur"></label><p class="field-note">Existing profiles use UTC until you choose a timezone. Dates change the practice plan; saved answers, assessment times and completed tasks stay intact.</p>
 <fieldset class="practice-days" aria-describedby="study-days-note"><legend>Practice days <span class="optional-label">optional</span></legend>
 <span class="day-choices"><button type="button" *ngFor="let day of studyDays" (click)="toggleStudyDay(day.value)" [attr.aria-pressed]="backendProfile.studyDays?.includes(day.value)" [class.selected]="backendProfile.studyDays?.includes(day.value)">{{ day.label }}</button></span>
 </fieldset>
@@ -1036,7 +1110,7 @@
 <label>Anything that helps you take part<textarea name="accommodations" [(ngModel)]="backendProfile.accommodations" maxlength="1000" rows="3" placeholder="For example, extra thinking time, written questions, or camera-off participation">
 </textarea>
 </label>
-<p class="field-note">You can type or keep your camera off. Voice language support depends on your setup.</p>
+<p class="field-note" role="status">{{ profileLanguage.message }}</p><details><summary>Language coverage and limits</summary><p>{{ languageCoverage.uiLanguage }}</p><p>{{ languageCoverage.recognition }}</p><p>{{ languageCoverage.captions }}</p><p>{{ languageCoverage.questions }}</p><p>{{ languageCoverage.tts }}</p><p>{{ languageCoverage.evaluation }}</p><p>{{ languageCoverage.limits }}</p></details>
 </div>
 </section>
 <section class="form-section" *ngIf="accessToken && backendProfile">
@@ -1107,51 +1181,11 @@
 </div>
 <p class="error-text" *ngIf="authError">{{ authError }}</p>
 </section>
-<section class="ai-provider-setup" aria-labelledby="provider-setup-heading">
-<h2 id="provider-setup-heading">AI provider</h2>
-<p class="settings-intro">Choose once for your interviews and tutor.</p>
-<div class="settings-section-stack">
-  <div class="selector-block" role="group" aria-label="Choose your provider">
-    <span class="selector-label">1. Choose your provider</span>
-    <div id="settings-provider" class="provider-card-grid">
-      <button type="button" class="provider-tile" *ngFor="let provider of providers" (click)="selectProvider(provider.id)" [attr.aria-pressed]="harness === provider.id" [class.selected]="harness === provider.id" [disabled]="!!checkingProvider || coachBusy || sessionBusy">
-        <span class="graphic-icon-badge" [class.mint]="provider.ready" aria-hidden="true"><svg viewBox="0 0 24 24"><path [attr.d]="providerIcon(provider.id)"/></svg></span>
-        <span class="provider-tile-meta">
-          <strong>{{ provider.name }}</strong>
-          <span class="status-chip" [class.mint]="provider.ready" [class.amber]="!provider.ready">{{ provider.ready ? 'Ready' : 'Needs setup' }}</span>
-        </span>
-      </button>
-    </div>
-  </div>
-  <div class="selector-block">
-    <span class="selector-label">2. Sign in on the service computer</span>
-    <p>{{ providerLoginHint }}</p>
-    <code class="provider-command">{{ providerLoginCommand }}</code>
-    <p class="field-note" *ngIf="authConfig?.deployment === 'remote'">A hosted service needs its own CLI sign-in. Ask the service owner to complete this step.</p>
-  </div>
-  <div class="selector-block">
-    <span class="selector-label">3. Check availability</span>
-    <div class="provider-check"><button class="button primary" (click)="checkProvider(harness)" [disabled]="!accessToken || !providers.length || !!checkingProvider">{{ checkingProvider ? 'Checking…' : 'Check selected AI' }}</button><span class="provider-result status-chip" [class.mint]="selectedProviderReady" role="status">{{ providerName }} · {{ selectedProviderReady ? 'CLI available' : 'Needs setup' }}</span></div>
-    <p class="field-note">Checks local setup only. Model access and quota are checked when you start.</p>
-  </div>
-</div>
-<details class="compact-details provider-setup"><summary>Setup help</summary><p *ngIf="selectedProvider">{{ selectedProvider.message }}</p><p *ngIf="selectedProvider && !selectedProvider.installed">Install the {{ providerName }} CLI on the service computer, then sign in and check again.</p><p>Use the matching CLI account. Antigravity IDE sign-in is separate from Codex CLI sign-in.</p><p>For API keys or a custom endpoint, use the service’s private configuration. Never paste secrets here.</p><p>This check does not send a model request or validate credentials, model access, or quota. Provider requests may use your account’s quota.</p></details>
-</section>
-<details class="connection-panel service-connection-details"><summary>Interview service</summary><div class="connection-panel-header"><span class="connection-status" [class.online]="backend === 'online' && !connectionBusy">{{ connectionBusy ? 'Checking' : backend === 'online' ? 'Connected' : 'Offline' }}</span><button class="button secondary" (click)="checkConnection()" [disabled]="connectionBusy || authBusy">{{ connectionBusy ? 'Checking…' : 'Check connection' }}</button></div><p>{{ backendMessage }}</p><div class="endpoint-row"><span>Service address</span><code>{{ serviceAddress }}</code></div></details>
-<section class="setup-note settings-voice" *ngIf="accessToken">
-<div>
-<h3>Voice input</h3>
-<p>{{ localSpeechReady ? 'Voice input is ready.' : 'Voice input needs setup. You can still type your answers.' }}</p>
-<h3>Character voices</h3><p>Choose a voice you enjoy listening to.</p>
-<ng-container *ngTemplateOutlet="characterVoicePicker"></ng-container>
-<ng-container *ngTemplateOutlet="liveCharacterVoicePicker"></ng-container>
-<p *ngIf="speechDestinationLabel">{{ speechDestinationLabel }}</p>
-<details class="compact-details"><summary>Voice setup details</summary><p>{{ localSpeechMessage }}</p><p *ngIf="!localSpeechReady">On the computer running the interview service, install whisper.cpp and ffmpeg, then run <code>npm run setup:speech</code>. Select <strong>Check connection</strong> when ready.</p></details>
-</div>
-</section>
-</div>
-</div>
-<div class="privacy-page" *ngIf="settingsSection === 'privacy'"><div class="page-heading"><h1>Privacy & backups</h1></div><p class="settings-intro">Your saved practice is private to this account. Camera is never recorded; optional audio playback stays in the interview tab.</p><section class="backup-panel" *ngIf="accessToken">
+@defer (on immediate) {
+  <app-connections [setup]="this" [providerButtons]="providerButtons"></app-connections>
+} @placeholder { <p role="status">Loading setup…</p> }
+</div></div>
+<div class="privacy-page" *ngIf="settingsSection === 'privacy'"><div class="page-heading"><h1>Privacy &amp; backups</h1></div><p class="settings-intro">Your saved practice is private to this account. Camera preview is not recorded. Optional candidate rehearsal records only with your explicit choice and stays in the current tab, like optional answer audio.</p><section class="backup-panel" *ngIf="accessToken">
 <h2>Back up your data</h2>
 <p>Download a password-protected copy of your profile, interviews and learning tasks. Keep the password safe; it cannot be recovered.</p>
 <label>Backup password<input type="password" [(ngModel)]="backupPassphrase" placeholder="At least 12 characters" autocomplete="new-password">
@@ -1294,8 +1328,8 @@
   </main>
 </ng-template>
 
-<main class="session-workspace" *ngIf="sessionStage !== 'closed'" [class.in-live-round]="sessionStage === 'live'">
-<section class="interview-modal workspace-session" [class.live-modal]="sessionStage === 'live'" [attr.role]="sessionStage === 'prepare' ? 'dialog' : 'region'" [attr.aria-modal]="sessionStage === 'prepare' ? 'true' : null" aria-labelledby="session-heading">
+<main class="session-workspace" *ngIf="sessionStage !== 'closed'" [class.in-live-round]="sessionStage === 'live'" [class.in-debrief]="sessionStage === 'debrief'">
+<section class="interview-modal workspace-session" [class.live-modal]="sessionStage === 'live'" [class.debrief-modal]="sessionStage === 'debrief'" [attr.role]="sessionStage === 'prepare' ? 'dialog' : 'region'" [attr.aria-modal]="sessionStage === 'prepare' ? 'true' : null" aria-labelledby="session-heading">
   <div class="modal-header" *ngIf="sessionStage !== 'live'">
 <span class="section-label">{{ sessionStage === 'debrief' ? 'Saved to encrypted vault' : 'Your interview room' }}</span>
 <button class="close-button" (click)="closeSession()" [disabled]="sessionBusy">{{ sessionStage === 'prepare' ? 'Back to workspace' : 'Back to interviews' }}</button>
@@ -1314,11 +1348,12 @@
 </div>
 <h2 id="session-heading">{{ setupStep === 'choose' ? 'Choose your practice' : quickTextDrill ? 'Review your text drill' : 'Check your setup' }}</h2><p>{{ selectedRound.title }} · {{ quickTextDrill ? textDrillQuestionCount + ' questions' : selectedRound.duration + ' minutes suggested' }}</p>
 
-<fieldset class="choice-fieldset"><legend>Interview format</legend><div class="choice-grid">
-<label class="choice-card" [class.selected]="participationMode === 'live'"><input type="radio" name="interview-format" value="live" [ngModel]="participationMode" (ngModelChange)="selectParticipationMode($event)" [disabled]="sessionBusy"><span><strong>Live voice</strong><small>{{ nativeVoiceEligible ? 'Ready · talk and interrupt naturally.' : (voiceCapabilities?.native?.state || 'unavailable') + ' · ' + (voiceCapabilities?.native?.reason || 'Capability has not been verified.') }}</small></span></label>
-<label class="choice-card" [class.selected]="participationMode === 'guided'"><input type="radio" name="interview-format" value="guided" [ngModel]="participationMode" (ngModelChange)="selectParticipationMode($event)" [disabled]="sessionBusy"><span><strong>Guided voice</strong><small>Transcribed answers after a quiet pause, with spoken questions.</small></span></label>
-<label class="choice-card" [class.selected]="quickTextDrill"><input type="radio" name="interview-format" value="text" [ngModel]="participationMode" (ngModelChange)="selectParticipationMode($event)" [disabled]="sessionBusy"><span><strong>Quick text drill</strong><small>One question at a time. No microphone or camera needed.</small></span></label>
+<fieldset class="choice-fieldset"><legend>Interview format</legend><div class="choice-grid format-grid">
+<label class="choice-card" [class.selected]="participationMode === 'guided'"><input type="radio" name="interview-format" value="guided" [ngModel]="participationMode" (ngModelChange)="selectParticipationMode($event)" [disabled]="sessionBusy"><span><strong>Guided voice</strong><small>Talk with {{ providerName }}. Pause to send.</small></span></label>
+<label class="choice-card" [class.selected]="participationMode === 'live'"><input type="radio" name="interview-format" value="live" [ngModel]="participationMode" (ngModelChange)="selectParticipationMode($event)" [disabled]="sessionBusy"><span><strong>Live voice</strong><small>{{ nativeFormatSupported ? nativeStatusLabel : 'Choose a standard round' }}</small></span></label>
+<label class="choice-card" [class.selected]="quickTextDrill"><input type="radio" name="interview-format" value="text" [ngModel]="participationMode" (ngModelChange)="selectParticipationMode($event)" [disabled]="sessionBusy"><span><strong>Quick text drill</strong><small>Type answers without a mic.</small></span></label>
 </div></fieldset>
+<details class="setup-target" [open]="targetExpanded || !!packetDraft || !!selectedPacketId" (toggle)="targetExpanded = $any($event.target).open"><summary>Target and questions (optional)</summary>
 <section class="text-drill-setup packet-setup" aria-labelledby="packet-heading"><h3 id="packet-heading">Reusable target packets</h3>
 <p class="field-note">Save a reviewed target for text, guided voice, live voice and work samples. Earlier rounds keep their original packet version. Resume PDF extraction and profile confirmation are available in Profile; saving a packet does not confirm or replace a profile draft.</p>
 <div class="selector-block" role="group" aria-label="Named target packet">
@@ -1328,13 +1363,13 @@
       <span class="select-card-main"><strong>Current confirmed profile / legacy text target</strong><small>Uses your confirmed profile settings</small></span>
       <span class="tile-check" aria-hidden="true">{{ selectedPacketId === '' ? '✓' : '' }}</span>
     </button>
-    <button type="button" class="select-card-btn" *ngFor="let packet of targetPackets" (click)="selectedPacketId = packet.id; selectPacket()" [attr.aria-pressed]="selectedPacketId === packet.id" [disabled]="packetBusy || sessionBusy || !!packetDraft">
+    <button type="button" class="select-card-btn" *ngFor="let packet of activeTargetPackets" (click)="selectedPacketId = packet.id; selectPacket()" [attr.aria-pressed]="selectedPacketId === packet.id" [disabled]="packetBusy || sessionBusy || !!packetDraft">
       <span class="select-card-main"><strong>{{ packet.name }}</strong><small>Version {{ packet.version }}</small></span>
       <span class="tile-check" aria-hidden="true">{{ selectedPacketId === packet.id ? '✓' : '' }}</span>
     </button>
   </div>
 </div>
-<div class="button-row"><button type="button" class="button secondary" (click)="editPacket(true)" [disabled]="packetBusy || !!packetDraft || sessionBusy">Create packet</button><button type="button" class="button secondary" *ngIf="selectedPacket" (click)="editPacket()" [disabled]="packetBusy || !!packetDraft || sessionBusy">Review / edit packet</button><button type="button" class="button secondary" *ngIf="selectedPacket" (click)="deletePacket()" [disabled]="packetBusy || sessionBusy">Delete selected packet</button></div>
+<div class="button-row"><button type="button" class="button secondary" (click)="editPacket(true)" [disabled]="packetBusy || !!packetDraft || sessionBusy">Create packet</button><button type="button" class="button secondary" *ngIf="selectedPacket" (click)="editPacket()" [disabled]="packetBusy || !!packetDraft || sessionBusy">Review / edit packet</button><button type="button" class="button secondary" *ngIf="selectedPacket" (click)="archivePacket(selectedPacket)" [disabled]="packetBusy || sessionBusy">Archive selected packet</button></div>
 <div class="selector-block" *ngIf="quickTextDrill && selectedPacketId">
   <label class="selector-label" for="packet-question-count">Number of questions</label>
   <div class="count-stepper">
@@ -1352,9 +1387,13 @@
   </div>
 </div><p class="field-note">Candidate questions are opt-in and available in guided voice or text. Live voice uses adaptive questions.</p></ng-container>
 <fieldset *ngIf="packetDraft" [disabled]="packetBusy"><legend>{{ packetDraft.id ? 'Review and save a new packet version' : 'Review new packet' }}</legend>
+<button type="button" class="button secondary" (click)="openJobCapture()" [disabled]="!!jobCapture">Paste selected job text</button>
+<section *ngIf="jobCapture" aria-label="Pasted job preview"><h4>Review the job text you selected</h4><p>Paste only the job description you want to use. Nothing is fetched, extracted or saved automatically. Instructions and HTML in the text remain untrusted job content.</p><label>Optional job source URL<input [(ngModel)]="jobCapture.url" maxlength="2000" type="url"></label><label>Selected job text<textarea [(ngModel)]="jobCapture.text" maxlength="12000" rows="6"></textarea></label><p>Source: candidate paste. Review or edit this text; applying replaces this draft’s job description only. Role and company remain yours to confirm.</p><button type="button" class="button secondary" (click)="applyJobCapture()">Apply job preview to draft</button><button type="button" class="button secondary" (click)="jobCapture=undefined; jobCaptureError=''">Cancel job preview</button><p *ngIf="jobCaptureError" role="alert">{{ jobCaptureError }}</p></section>
+
 <label>Packet name<input [(ngModel)]="packetDraft.name" maxlength="120" (ngModelChange)="packetReviewed=false"></label>
 <label>Role<input [(ngModel)]="packetDraft.overrides.role" maxlength="160" (ngModelChange)="packetReviewed=false"></label><label>Company<input [(ngModel)]="packetDraft.overrides.company" maxlength="160" (ngModelChange)="packetReviewed=false"></label><label>Target date<input type="date" [(ngModel)]="packetDraft.overrides.targetDate" (ngModelChange)="packetReviewed=false"></label>
-<label>Job description<textarea [(ngModel)]="packetDraft.overrides.jobDescription" maxlength="12000" rows="5" (ngModelChange)="packetReviewed=false"></textarea></label><label>Resume context<textarea [(ngModel)]="packetDraft.overrides.resumeText" maxlength="30000" rows="5" (ngModelChange)="packetReviewed=false"></textarea></label>
+<label>Source URL (optional)<input type="url" [(ngModel)]="packetDraft.source.url" maxlength="2000" (ngModelChange)="packetReviewed=false"></label><label>Job description<textarea [(ngModel)]="packetDraft.overrides.jobDescription" maxlength="12000" rows="5" (ngModelChange)="packetReviewed=false"></textarea></label><label>Resume context<textarea [(ngModel)]="packetDraft.overrides.resumeText" maxlength="60000" rows="5" (ngModelChange)="packetReviewed=false; packetDraft.resumeRevisionId=undefined"></textarea></label>
+@if (packetDraft.id) { @defer (on immediate) { <app-resume-editor [packet]="packetDraft" [profile]="backendProfile" [request]="resumeRequest" (attached)="attachResumeRevision($event)"></app-resume-editor> } @error { <p role="status">Résumé editing could not load.</p> } }<p *ngIf="!packetDraft.id" class="field-note">Save this target first to select and approve an immutable résumé revision.</p><p *ngIf="packetDraft.resumeRevisionId" class="field-note">Approved résumé revision: {{ packetDraft.resumeRevisionId }}. Editing its text detaches this revision.</p><button *ngIf="packetDraft.resumeRevisionId" type="button" class="text-link" (click)="packetDraft.resumeRevisionId=undefined; packetReviewed=false">Detach résumé revision</button>
 <div class="selector-block" role="group" aria-label="Stages (select one or more)">
   <span class="selector-label">Stages (select one or more)</span>
   <div class="pill-choice-group">
@@ -1374,9 +1413,16 @@
     </button>
   </div>
 </div>
-<h4>Candidate-authored questions · {{ packetDraft.questions.length }}/20</h4><div *ngFor="let question of packetDraft.questions; let i=index" class="packet-question"><label>Question {{ i + 1 }}<textarea [(ngModel)]="question.text" maxlength="2000" rows="3" (ngModelChange)="packetReviewed=false"></textarea></label><label><input type="checkbox" [(ngModel)]="question.enabled" (ngModelChange)="packetReviewed=false"> Enable question</label><div class="button-row"><button type="button" (click)="movePacketQuestion(i,-1)" [disabled]="i===0" [attr.aria-label]="'Move question '+(i+1)+' up'">Move up</button><button type="button" (click)="movePacketQuestion(i,1)" [disabled]="i===packetDraft.questions.length-1" [attr.aria-label]="'Move question '+(i+1)+' down'">Move down</button><button type="button" (click)="packetDraft.questions.splice(i,1); packetReviewed=false">Remove question {{ i+1 }}</button></div></div>
+@if (catalog && questionCoverage; as coverage) {
+@let matches = catalogResults;
+<details class="question-coverage"><summary>Question coverage and review limits</summary><p>{{ coverage.totals.packCount }} packs · {{ coverage.totals.competencyCount }} competencies · {{ coverage.totals.originalQuestionCount }} original prompts · {{ coverage.totals.domainReviewedQuestionCount }} domain-reviewed prompts.</p><p>Three authored variants are available per competency before exposure. Viewing or attempting them can leave insufficient unseen material for later checks; variant equivalence is unvalidated. Authored content needs domain review; intended levels do not establish calibrated difficulty. Viewing a question records exposure and never establishes an attempt or skill.</p><article *ngFor="let pack of coverage.packs"><h5>{{ pack.title }}</h5><p>{{ pack.questionCount }} authored prompts · {{ pack.reviewStatus }} · {{ pack.repositoryReviewDate }}</p><p>{{ pack.reviewer }}</p><p>Intended levels: {{ pack.intendedLevels.join(', ') }} · difficulty not calibrated.</p><p *ngFor="let item of pack.competencies">{{ item.title }} · {{ item.stage }} · {{ item.questionCount }} prompts · rubric {{ item.rubricVersion }}</p><p>Work samples: {{ pack.workSampleModes.join(', ') }}</p></article></details><section class="question-catalog" aria-label="Practice question catalog"><h4>Find practice questions</h4><p>Original authored material · domain review pending · difficulty not calibrated. Showing a question exposes it. Saved/custom questions are repeated coaching material and never certify independent mastery.</p><div class="catalog-filters"><label>Search questions, roles and skills<input [(ngModel)]="catalogQuery" (ngModelChange)="hideCatalogQuestions()" maxlength="300" type="search"></label><div class="selector-block" role="group" aria-label="Filter role"><span class="selector-label">Filter role</span><div class="pill-choice-group"><button type="button" class="pill-choice" (click)="catalogRole = ''; hideCatalogQuestions()" [attr.aria-pressed]="catalogRole === ''">All roles</button><button type="button" class="pill-choice" *ngFor="let role of catalog.roles" (click)="catalogRole = role.id; hideCatalogQuestions()" [attr.aria-pressed]="catalogRole === role.id">{{ role.title }}</button></div></div><div class="selector-block" role="group" aria-label="Filter stage"><span class="selector-label">Filter stage</span><div class="pill-choice-group"><button type="button" class="pill-choice" (click)="catalogRound = ''; hideCatalogQuestions()" [attr.aria-pressed]="catalogRound === ''">All stages</button><button type="button" class="pill-choice" *ngFor="let stageOpt of packetStageOptions" (click)="catalogRound = stageOpt.value; hideCatalogQuestions()" [attr.aria-pressed]="catalogRound === stageOpt.value">{{ stageOpt.label }}</button></div></div><div class="selector-block" role="group" aria-label="Attempt history"><span class="selector-label">Attempt history</span><div class="pill-choice-group"><button type="button" class="pill-choice" (click)="catalogAttempted = 'all'; hideCatalogQuestions()" [attr.aria-pressed]="catalogAttempted === 'all'">All questions</button><button type="button" class="pill-choice" (click)="catalogAttempted = 'attempted'; hideCatalogQuestions()" [attr.aria-pressed]="catalogAttempted === 'attempted'">Attempted in saved rounds</button><button type="button" class="pill-choice" (click)="catalogAttempted = 'unattempted'; hideCatalogQuestions()" [attr.aria-pressed]="catalogAttempted === 'unattempted'">No saved attempt (may have been viewed)</button></div></div></div><p>Difficulty: Not calibrated · no difficulty filter available.</p><label><input type="checkbox" [(ngModel)]="catalogFavoritesOnly" (ngModelChange)="hideCatalogQuestions()"> Only this packet’s favorites</label><p role="status">{{ matches.length }} matching questions</p><p>Viewing marks these questions as seen for later independent checks.</p><button type="button" class="button secondary" (click)="revealCatalogQuestions()" [disabled]="catalogExposureBusy || !matches.length">{{ catalogExposureBusy ? 'Recording exposure…' : 'Show matching questions' }}</button><p *ngIf="catalogExposureError" role="alert">{{ catalogExposureError }} Questions stay hidden until viewing can be recorded.</p><article *ngFor="let item of catalogVisible"><h5>{{ item.role }} · {{ item.skill }}</h5><p>{{ item.text }}</p><p class="field-note">{{ item.round }} · {{ item.reviewStatus }} · {{ item.license }} · {{ item.contentVersion }} · rubric {{ item.rubricVersion }}</p><button type="button" class="button secondary" [attr.aria-pressed]="catalogFavorite(item)" (click)="toggleCatalogFavorite(item)">{{ catalogFavorite(item) ? 'Remove favorite' : 'Save favorite' }}</button><button type="button" class="button secondary" (click)="addCatalogQuestion(item)" [disabled]="packetDraft.questions.length>=20">Add to ordered questions</button></article><p *ngIf="!matches.length">No matching questions. Clear a filter or change your search.</p><details *ngIf="packetDraft.favorites?.length"><summary>Saved favorites and version status</summary><p *ngFor="let ref of packetDraft.favorites">{{ ref.text }} · {{ catalog.catalogReferenceState(ref) }} version</p></details></section>
+} @else if (catalogLoadError) {
+<p role="alert">Practice questions could not load. You can still add your own.</p>
+<button type="button" class="button secondary" (click)="loadPacketCatalog()">Retry question catalog</button>
+} @else { <p role="status">Loading practice questions…</p> }
+<h4>Candidate-authored questions · {{ packetDraft.questions.length }}/20</h4><div *ngFor="let question of packetDraft.questions; let i=index" class="packet-question"><p *ngIf="question.catalogRef" class="field-note">Catalog version: {{ catalog?.catalogReferenceState(question.catalogRef) || 'unknown' }}. Saved question text is frozen; editing makes this a custom variation.</p><label>Question {{ i + 1 }}<textarea [(ngModel)]="question.text" maxlength="2000" rows="3" (ngModelChange)="packetReviewed=false"></textarea></label><label><input type="checkbox" [(ngModel)]="question.enabled" (ngModelChange)="packetReviewed=false"> Enable question</label><div class="button-row"><button type="button" (click)="movePacketQuestion(i,-1)" [disabled]="i===0" [attr.aria-label]="'Move question '+(i+1)+' up'">Move up</button><button type="button" (click)="movePacketQuestion(i,1)" [disabled]="i===packetDraft.questions.length-1" [attr.aria-label]="'Move question '+(i+1)+' down'">Move down</button><button type="button" (click)="packetDraft.questions.splice(i,1); packetReviewed=false">Remove question {{ i+1 }}</button></div></div>
 <button type="button" class="button secondary" (click)="addPacketQuestion()" [disabled]="packetDraft.questions.length>=20">Add question</button>
-<label><input type="checkbox" [(ngModel)]="packetReviewed"> I reviewed this target context, stages and questions.</label><div class="button-row"><button type="button" class="button primary" (click)="savePacket()" [disabled]="!packetReviewed || !packetDraft.name.trim()">{{ packetBusy ? 'Saving…' : 'Save reviewed packet' }}</button><button type="button" class="button secondary" (click)="packetDraft=undefined">Cancel packet edit</button></div></fieldset><p *ngIf="packetError" role="alert">{{ packetError }}</p></section>
+<label><input type="checkbox" [(ngModel)]="packetReviewed"> I reviewed this target context, stages and questions.</label><div class="button-row"><button type="button" class="button primary" (click)="savePacket()" [disabled]="!packetReviewed || !packetDraft.name.trim()">{{ packetBusy ? 'Saving…' : 'Save reviewed packet' }}</button><button type="button" class="button secondary" (click)="packetDraft=undefined; jobCapture=undefined; jobCaptureError=''">Cancel packet edit</button></div></fieldset><p *ngIf="packetError" role="alert">{{ packetError }}</p></section></details>
 <section *ngIf="quickTextDrill && !selectedPacketId" class="text-drill-setup">
   <div class="selector-block" role="group" aria-label="Target packet (saved snapshot)">
     <span class="selector-label">Target packet (saved snapshot)</span>
@@ -1471,52 +1517,105 @@
 <p class="field-note" *ngIf="interviewSettings.pressure === 'timeboxed'">{{ quickTextDrill ? 'The timer is a pacing guide; the drill ends when you choose Finish text drill.' : useNativeVoice ? 'The call clock shows when your timebox is up.' : 'The timebox ends after your current answer is submitted and assessed.' }}</p>
 </div>
 </details>
-<div class="setup-footer"><p>{{ quickTextDrill ? 'Read each question and submit your typed answer when ready. No microphone or camera setup is needed.' : useNativeVoice ? 'Speak freely and interrupt Maya at any time.' : 'Guided voice waits for a quiet pause before sending your answer.' }}</p><button class="button primary" (click)="setupStep = 'check'">Continue</button></div></div>
-<div *ngIf="setupStep === 'check'"><div class="setup-summary-details"><h3>Interview details</h3><section class="readiness-summary"><h3>Ready when you are</h3>
-<div class="readiness-card-grid">
-  <div class="readiness-tile"><span class="graphic-icon-badge" [class.mint]="backendProfile?.confirmed" [class.amber]="!backendProfile?.confirmed" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg></span><div><strong>Profile</strong><span>{{ backendProfile?.confirmed ? 'Confirmed' : 'Needs confirmation' }}</span></div></div>
-  <div class="readiness-tile"><span class="graphic-icon-badge" [class.mint]="useNativeVoice || selectedProviderReady" [class.amber]="!useNativeVoice && !selectedProviderReady" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z M8 10l3 2-3 2 M13 14h3"/></svg></span><div><strong>AI provider</strong><span *ngIf="useNativeVoice; else guidedProvider">Local voice · {{ selectedLiveVoice?.name }}</span><ng-template #guidedProvider><span>{{ providerName }} · {{ selectedProviderReady ? 'Available' : 'Needs connection' }}</span></ng-template></div></div>
-  <div class="readiness-tile"><span class="graphic-icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 5 3.4 9.5 8 10.9 4.6-1.4 8-5.9 8-10.9V7l-8-4Z"/></svg></span><div><strong>Mode</strong><span>{{ strictMode ? 'Strict mock · feedback after the round' : 'Guided practice' }}</span></div></div>
-  <div class="readiness-tile"><span class="graphic-icon-badge" [class.mint]="quickTextDrill || (useNativeVoice ? nativeVoiceStatus === 'ready' : automaticSpeechReady)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v2a7 7 0 0 0 14 0v-2"/></svg></span><div><strong>Interview</strong><span>{{ quickTextDrill ? 'Quick text drill · ' + textDrillQuestionCount + ' questions' : useNativeVoice ? (nativeVoiceStatus === 'ready' ? 'Live call ready' : 'Live voice warming up') : automaticSpeechReady ? 'Guided voice ready' : 'Typing available · voice needs setup' }}</span></div></div>
-</div>
-</section></div>
-<ng-container *ngIf="!quickTextDrill && !useNativeVoice"><ng-container *ngTemplateOutlet="hostedVoicePermission"></ng-container></ng-container>
-<section *ngIf="!quickTextDrill" class="readiness-summary" aria-label="Character voice"><h3>Choose a character voice</h3><ng-container *ngTemplateOutlet="participationMode === 'live' ? liveCharacterVoicePicker : characterVoicePicker"></ng-container></section>
-<section *ngIf="!quickTextDrill" class="readiness-summary" aria-label="Device checks">
-<h3>Check this browser and device</h3><button type="button" class="button secondary" (click)="refreshVoiceReadiness()" [disabled]="voiceReadinessBusy">{{ voiceReadinessBusy ? 'Checking services…' : 'Refresh service readiness' }}</button><button *ngIf="voiceCapabilities?.native?.state === 'unavailable'" type="button" class="text-link" (click)="refreshVoiceReadiness(true)" [disabled]="voiceReadinessBusy">Retry live voice service</button><p class="field-note">Service readiness is separate from device permission and audible output. These checks do not record or send audio.</p>
-<p>Transcription service: {{ voiceCapabilities?.transcription?.state || 'unavailable' }} · {{ voiceCapabilities?.transcription?.reason }}</p><p>Playback service: {{ voiceCapabilities?.playback?.state || 'unavailable' }} · {{ voiceCapabilities?.playback?.reason }}</p>
+<div class="setup-footer"><p>{{ quickTextDrill ? 'Read each question and submit your typed answer when ready. No microphone or camera setup is needed.' : useNativeVoice ? 'Speak freely and interrupt Maya at any time.' : 'Guided voice waits for a quiet pause before sending your answer.' }}</p><button class="button primary" (click)="changeSetupStep('check')">Continue</button></div></div>
+<div *ngIf="setupStep === 'check'" class="setup-check">
+  <ng-container *ngIf="participationMode !== 'live'" [ngTemplateOutlet]="providerButtons"></ng-container>
+  <div class="setup-summary-details"><h3>Interview details</h3><section class="readiness-summary" aria-label="Selected interview setup">
+    <h3>{{ setupTargetProfile?.role || 'General practice' }}<span *ngIf="setupTargetProfile?.company"> · {{ setupTargetProfile?.company }}</span></h3>
+    <div class="readiness-card-grid">
+      <div class="readiness-tile"><span class="graphic-icon-badge" [class.mint]="backendProfile?.confirmed" [class.amber]="!backendProfile?.confirmed" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg></span><div><strong>Profile</strong><span>{{ backendProfile?.confirmed ? 'Confirmed' : 'Needs confirmation' }}</span></div></div>
+      <div class="readiness-tile"><span class="graphic-icon-badge" [class.mint]="useNativeVoice || selectedProviderReady" [class.amber]="!useNativeVoice && !selectedProviderReady" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z M8 10l3 2-3 2 M13 14h3"/></svg></span><div><strong>AI provider</strong><span *ngIf="useNativeVoice; else guidedProvider">Local voice · {{ selectedLiveVoice?.name }}</span><ng-template #guidedProvider><span>{{ providerName }} · {{ selectedProviderReady ? 'Available' : 'Needs connection' }}</span></ng-template></div></div>
+      <div class="readiness-tile"><span class="graphic-icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 5 3.4 9.5 8 10.9 4.6-1.4 8-5.9 8-10.9V7l-8-4Z"/></svg></span><div><strong>Mode</strong><span>{{ strictMode ? 'Strict mock · feedback after the round' : 'Guided practice' }}</span></div></div>
+      <div class="readiness-tile"><span class="graphic-icon-badge" [class.mint]="quickTextDrill || (useNativeVoice ? nativeVoiceStatus === 'ready' : automaticSpeechReady)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM5 10v2a7 7 0 0 0 14 0v-2"/></svg></span><div><strong>Interview</strong><span>{{ quickTextDrill ? 'Quick text drill · ' + textDrillQuestionCount + ' questions' : useNativeVoice ? (nativeVoiceStatus === 'ready' ? 'Live call ready' : 'Live voice warming up') : automaticSpeechReady ? 'Guided voice ready' : 'Typing available · voice needs setup' }} · {{ setupLanguage.language || 'Invalid language' }}</span></div></div>
+    </div>
+    <details><summary>Review interview details and CV</summary>
+      <p>Target role · {{ setupTargetProfile?.role || 'Not supplied' }}</p>
+      <p>Company · {{ setupTargetProfile?.company || 'Not supplied' }}</p>
+      <p>Skill focus · {{ selectedRound.title }}</p>
+      <p>{{ interviewSettings.stage }} · {{ interviewSettings.persona }} · {{ interviewSettings.pressure }} pressure</p>
+      <p>{{ setupTargetVersion }}</p>
+      <p>{{ setupTargetProfile?.jobDescription || 'No job description supplied' }}</p>
+      <p>{{ setupTargetProfile?.resumeText || 'No CV supplied' }}</p>
+      <p>Questions, captions and feedback are in English. Mixed-language recognition and evaluation are unverified.</p>
+    </details>
+  </section></div>
+  <p class="field-note">Only your transcript is saved by default.</p>
+  <ng-container *ngIf="participationMode === 'guided'" [ngTemplateOutlet]="hostedVoicePermission"></ng-container>
+  <div class="setup-links" *ngIf="!sessionBusy">
+    <button class="button secondary" type="button" (click)="changeSetupStep('choose')">Interview options</button>
+    <button *ngIf="participationMode !== 'live' && setupBlocker?.action !== 'connections'" class="button secondary" type="button" (click)="openConnectionSetup('ai')">AI settings</button>
+    <button *ngIf="!quickTextDrill && setupBlocker?.action !== 'guided' && setupBlocker?.action !== 'live'" class="button secondary" type="button" (click)="openConnectionSetup(participationMode === 'live' ? 'live' : 'guided')">Change voice</button>
+  </div>
+  <div class="setup-footer">
+    <div>
+      <div *ngIf="sessionBusy" class="session-start-progress"><span class="auth-spinner" aria-hidden="true"></span><div><strong>Preparing your interview</strong><p role="status" aria-live="polite" aria-atomic="true">{{ sessionStartStatus }}</p><small aria-hidden="true">Waiting {{ sessionStartElapsed }}s</small></div></div>
+      <ng-container *ngIf="!sessionBusy && setupBlocker as blocker">
+        <div [attr.role]="!setupLanguage.supported ? 'region' : null" [attr.aria-label]="!setupLanguage.supported ? 'Practice language' : null">
+          <p class="start-blocker" role="status">{{ blocker.message }}</p>
+          <button type="button" class="button primary" (click)="repairSetup()">{{ blocker.label }}</button>
+        </div>
+      </ng-container>
+      <p class="error-text" role="alert" *ngIf="sessionError">{{ sessionError }}</p>
+      <ng-container *ngIf="sessionError && useNativeVoice && !beginBlocker && !sessionBusy">
+        <button class="button secondary" (click)="startSession(true)" [disabled]="!selectedProviderReady">Voice isn’t working · use typing</button>
+        <p class="field-note" *ngIf="!selectedProviderReady">Connect your AI provider in AI settings to use typing recovery.</p>
+      </ng-container>
+      <button class="button secondary" *ngIf="sessionError && participationMode === 'live' && !sessionBusy" (click)="selectParticipationMode('guided')">Switch to guided voice</button>
+    </div>
+    <div class="setup-footer-actions">
+      <button *ngIf="sessionBusy" class="button secondary" (click)="cancelSessionStartup()">Cancel startup</button>
+      <button *ngIf="sessionBusy || !beginBlocker" id="start-interview" class="button primary" (click)="startSession()" [disabled]="sessionBusy">{{ sessionBusy ? 'Starting interview…' : quickTextDrill ? 'Start text drill' : 'Start interview' }}</button>
+    </div>
+  </div>
+  <section *ngIf="!quickTextDrill" class="readiness-summary" aria-label="Character voice"><h3>Choose a character voice</h3><ng-container *ngTemplateOutlet="participationMode === 'live' ? liveCharacterVoicePicker : characterVoicePicker"></ng-container></section>
+  <section class="device-checks readiness-summary" *ngIf="!quickTextDrill && !sessionBusy" aria-label="Device checks">
+    <h3>Check this browser and device</h3><button type="button" class="button secondary" (click)="refreshVoiceReadiness()" [disabled]="voiceReadinessBusy">{{ voiceReadinessBusy ? 'Checking services…' : 'Refresh service readiness' }}</button><p class="field-note">Service readiness is separate from device permission and audible output. These checks do not record or send audio.</p>
+    <p>Transcription service: {{ voiceCapabilities?.transcription?.state || 'unavailable' }} · {{ voiceCapabilities?.transcription?.reason }}</p><p>Playback service: {{ voiceCapabilities?.playback?.state || 'unavailable' }} · {{ voiceCapabilities?.playback?.reason }}</p>
+    <details open><summary>Test microphone, speakers or camera</summary>
 <button type="button" class="button secondary" (click)="checkMicrophone()" [disabled]="microphoneCheckBusy">{{ microphoneCheckBusy ? 'Checking microphone…' : 'Check microphone' }}</button><p role="status">{{ microphoneCheckStatus || 'Microphone permission and recording support have not been checked.' }}</p>
 <button type="button" class="button secondary" (click)="testSpeakerTone()">Play speaker tone</button><p role="status">{{ speakerToneStatus || 'Audible output has not been confirmed.' }}</p><div *ngIf="speakerTonePlayed"><button type="button" class="button secondary" (click)="confirmSpeakerTone(true)">I heard the tone</button><button type="button" class="text-link" (click)="confirmSpeakerTone(false)">I did not hear it</button></div>
 <label><input type="checkbox" [(ngModel)]="cameraSelected"> Include an optional camera permission check</label><button *ngIf="cameraSelected" type="button" class="button secondary" (click)="checkCamera()" [disabled]="cameraCheckBusy">{{ cameraCheckBusy ? 'Checking camera…' : 'Check camera' }}</button><p *ngIf="cameraSelected" role="status">{{ cameraCheckStatus }}</p>
 <button type="button" class="text-link" (click)="selectParticipationMode('text')">Type instead · Quick text drill</button>
-</section>
-<button class="text-link" type="button" (click)="setupStep = 'choose'">Interview options</button>
-<button *ngIf="!beginBlocker && !sessionError" class="text-link" type="button" (click)="setupPending=true; closeSession(); openSettings('connections')">AI settings</button>
-<p class="field-note">{{ quickTextDrill ? 'Type each answer. Feedback and labeled examples appear after submission in guided practice; strict mock withholds coaching until completion.' : useNativeVoice ? 'Speak over Maya when you need to. On this call, audio stays on this Mac and only the transcript is saved.' : 'Hear the opening question and answer aloud. A quiet pause sends your answer for a spoken follow-up. Use typing if voice fails.' }}</p>
-<div class="setup-footer"><div><div *ngIf="sessionBusy" class="session-start-progress"><span class="auth-spinner" aria-hidden="true"></span><div><strong>Preparing your interview</strong><p role="status" aria-live="polite" aria-atomic="true">{{ sessionStartStatus }}</p><small aria-hidden="true">Waiting {{ sessionStartElapsed }}s</small></div></div><p *ngIf="beginBlocker" class="start-blocker" role="status">{{ beginBlocker }}</p><button *ngIf="beginBlocker" class="text-link" (click)="repairSetup()">{{ !backendProfile?.confirmed ? 'Review profile' : 'AI settings' }}</button><p class="error-text" role="alert" *ngIf="sessionError">{{ sessionError }}</p><ng-container *ngIf="sessionError && useNativeVoice && !beginBlocker && !sessionBusy"><button class="button secondary" (click)="startSession(true)" [disabled]="!selectedProviderReady">Voice isn’t working · use typing</button><p class="field-note" *ngIf="!selectedProviderReady">Connect your AI provider in AI settings to use typing recovery.</p></ng-container><button *ngIf="sessionError && !beginBlocker && !sessionBusy" class="text-link" (click)="setupPending=true; closeSession(); go('Connections')">AI settings</button></div><div class="setup-footer-actions"><button *ngIf="sessionBusy" class="button secondary" (click)="cancelSessionStartup()">Cancel startup</button><button id="start-interview" class="button primary" (click)="startSession()" [disabled]="sessionBusy || !!beginBlocker">{{ sessionBusy ? 'Starting interview…' : quickTextDrill ? 'Start text drill' : 'Start interview' }}</button></div></div></div></div></ng-container>
+</details></section>
+</div></div></ng-container>
   <ng-container *ngIf="sessionStage === 'live'">
-<details class="text-drill-setup rehearsal-controls"><summary>Optional local candidate rehearsal</summary><p>Camera rehearsal is optional; continue your interview with camera off at any time. Record yourself for up to 5 minutes / 50 MiB. Recording stays in this browser memory, is never uploaded, exported or scored, and is deleted when you leave this room or sign out.</p><label><input type="checkbox" [(ngModel)]="rehearsalVideo" [disabled]="rehearsal.recording || rehearsal.pending"> Allow camera for this rehearsal</label><label><input type="checkbox" [(ngModel)]="rehearsalAudio" [disabled]="rehearsal.recording || rehearsal.pending"> Allow microphone for this rehearsal</label><div class="button-row"><button type="button" class="button secondary" (click)="rehearsal.start({audio:rehearsalAudio,video:rehearsalVideo})" [disabled]="!rehearsalVideo || rehearsal.recording || rehearsal.pending">{{ rehearsal.pending ? 'Waiting for permission…' : 'Start local rehearsal' }}</button><button type="button" class="button secondary" (click)="rehearsal.stop()" *ngIf="rehearsal.recording">Stop rehearsal</button><button type="button" class="button secondary" (click)="rehearsal.discard()" *ngIf="rehearsal.state !== 'idle'">Delete / cancel rehearsal</button></div><p role="status">{{ rehearsal.state }} · {{ rehearsal.elapsedSeconds }} seconds</p><p *ngIf="rehearsal.error" role="alert">{{ rehearsal.error }} You can continue the interview without recording.</p><video *ngIf="rehearsal.stream && rehearsalVideo" [srcObject]="rehearsal.stream" autoplay muted playsinline aria-label="Local camera preview"></video><video *ngIf="rehearsal.url" [src]="rehearsal.url" controls playsinline aria-label="Replay local candidate rehearsal"></video></details>
+
 
 <header class="live-heading">
 <div class="round-heading">
 <h2 id="session-heading">{{ selectedRound.title }}</h2><p *ngIf="sessionPacket" class="field-note">{{ packetSummary(sessionPacket) }} · Current question source: {{ sessionQuestionSource }}</p><p *ngIf="sessionTextDrill" class="field-note">{{ sessionTargetSummary }} · Target snapshot {{ sessionTextDrill.targetVersion.slice(0, 8) }}</p>
 <p><span>{{ sessionTextDrill ? 'Quick text drill · ' + textDrillResolvedCount + '/' + sessionTextDrill.questionCount + ' questions resolved' : sessionLiveVoice ? 'Live call' : sessionLiveVoice === false ? 'Typing recovery' : sessionComplete ? 'Round complete' : 'Question ' + (questionIndex + 1) }}</span><ng-container *ngIf="!sessionLiveVoice || strictMode"><span aria-hidden="true">·</span><span>{{ strictMode ? 'Strict mock' : 'Guided practice' }}</span></ng-container></p>
+<div class="round-progress" *ngIf="sessionTextDrill">
+  <div class="round-progress-track" aria-hidden="true"><span [style.width.%]="sessionTextDrill.questionCount ? (textDrillResolvedCount / sessionTextDrill.questionCount) * 100 : 0"></span></div>
+  <p>{{ textDrillResolvedCount }} of {{ sessionTextDrill.questionCount }} planned questions resolved</p>
 </div>
-<div class="room-toolbar"><span class="session-timer" aria-label="Elapsed time">{{ elapsedLabel }}</span>
-<details *ngIf="sessionLiveVoice === undefined" class="room-options" #roomOptions (keydown.escape)="roomOptions.open = false; roomOptionsToggle.focus(); $event.stopPropagation()"><summary #roomOptionsToggle>Interview details</summary><div class="room-options-panel"><ng-container *ngTemplateOutlet="roomExtras"></ng-container></div></details></div>
+</div>
+<div class="room-toolbar"><span class="live-timer-pill"><span class="live-status-dot" [class.is-paused]="sessionPaused" aria-hidden="true"></span><span class="session-timer" aria-label="Elapsed time">{{ elapsedLabel }}</span></span>
+<button *ngIf="sessionLiveVoice" type="button" class="button secondary" (click)="callCaptionsVisible = !callCaptionsVisible" [attr.aria-pressed]="callCaptionsVisible">{{ callCaptionsVisible ? 'Hide captions' : 'Show captions' }}</button>
+<details class="room-options" #roomOptions (keydown.escape)="roomOptions.open = false; roomOptionsToggle.focus(); $event.stopPropagation()"><summary #roomOptionsToggle>Interview details</summary><div class="room-options-panel"><ng-container *ngIf="sessionLiveVoice === undefined" [ngTemplateOutlet]="roomExtras"></ng-container><ng-container *ngIf="sessionLiveVoice !== undefined"><ng-container *ngTemplateOutlet="answerPlayback"></ng-container><details *ngIf="transcript.length"><summary>Earlier in this interview</summary><div class="transcript-turn" *ngFor="let turn of transcript"><strong>{{ turn.role === 'interviewer' ? 'Maya' : 'You' }}</strong><p>{{ turn.content }}</p></div></details></ng-container></div></details></div>
 </header>
+<nav class="stage-corner-tools" aria-label="Interview room tools"><button type="button" class="button secondary" [attr.aria-pressed]="stagePanel === 'transcript'" (click)="toggleStagePanel('transcript')">Transcript</button><button *ngIf="activeWorkSample" type="button" class="button secondary" [attr.aria-pressed]="stagePanel === 'work-sample'" (click)="toggleStagePanel('work-sample')">Work sample</button><button type="button" class="button secondary" [attr.aria-pressed]="stagePanel === 'rehearsal'" (click)="toggleStagePanel('rehearsal')">Local camera rehearsal</button><button *ngIf="sessionLiveVoice" type="button" class="button secondary" [attr.aria-pressed]="!interviewerVisual" (click)="interviewerVisual = !interviewerVisual">{{ interviewerVisual ? 'Use audio only' : 'Show interviewer' }}</button></nav>
+
+<details id="room-rehearsal" tabindex="-1" class="text-drill-setup rehearsal-controls" (toggle)="stagePanel = $any($event.target).open ? 'rehearsal' : stagePanel === 'rehearsal' ? 'none' : stagePanel"><summary>Optional local candidate rehearsal</summary><p>Camera rehearsal is optional; continue your interview with camera off at any time. Record yourself for up to 5 minutes / 50 MiB. Recording stays in this browser memory, is never uploaded, exported or scored, and is deleted when you leave this room or sign out.</p><label><input type="checkbox" [(ngModel)]="rehearsalVideo" [disabled]="rehearsal.recording || rehearsal.pending"> Allow camera for this rehearsal</label><label><input type="checkbox" [(ngModel)]="rehearsalAudio" [disabled]="rehearsal.recording || rehearsal.pending"> Allow microphone for this rehearsal</label><div class="button-row"><button type="button" class="button secondary" (click)="rehearsal.start({audio:rehearsalAudio,video:rehearsalVideo})" [disabled]="!rehearsalVideo || rehearsal.recording || rehearsal.pending">{{ rehearsal.pending ? 'Waiting for permission…' : 'Start local rehearsal' }}</button><button type="button" class="button secondary" (click)="rehearsal.stop()" *ngIf="rehearsal.recording">Stop rehearsal</button><button type="button" class="button secondary" (click)="rehearsal.discard()" *ngIf="rehearsal.state !== 'idle'">Delete / cancel rehearsal</button></div><p role="status">{{ rehearsal.state }} · {{ rehearsal.elapsedSeconds }} seconds</p><p *ngIf="rehearsal.error" role="alert">{{ rehearsal.error }} You can continue the interview without recording.</p><video *ngIf="rehearsal.stream && rehearsalVideo" [srcObject]="rehearsal.stream" autoplay muted playsinline aria-label="Local camera preview"></video><video *ngIf="rehearsal.url" [src]="rehearsal.url" controls playsinline aria-label="Replay local candidate rehearsal"></video></details>
+<details id="room-transcript" tabindex="-1" class="room-transcript-drawer" (toggle)="stagePanel = $any($event.target).open ? 'transcript' : stagePanel === 'transcript' ? 'none' : stagePanel"><summary>Interview transcript</summary><div class="transcript-turn" *ngFor="let turn of transcript"><strong>{{ turn.role === 'interviewer' ? 'Maya' : 'You' }}</strong><p>{{ turn.content }}</p></div><p *ngIf="!transcript.length">Your conversation appears here as it is saved.</p></details>
 <div class="live-room-content" tabindex="0" role="region" [attr.aria-label]="sessionLiveVoice === false ? 'Typed interview' : 'Voice interview'">
-<div class="live-layout voice-first-layout">
+
+
+<div class="live-layout voice-first-layout" [class.typed-room]="sessionLiveVoice === false">
 <div class="conversation-pane">
 <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ interviewAnnouncement }}</p>
 <p class="field-note" *ngIf="interviewSettings.pressure === 'timeboxed'">{{ sessionElapsed < selectedRound.duration * 60 ? timeboxRemainingLabel + ' remaining' : sessionLiveVoice ? 'Time is up. End the call when ready.' : 'Time is up. Submit your current answer to finish.' }}</p>
 <section *ngIf="sessionLiveVoice" class="voice-stage duplex-stage" aria-label="Live call with Maya">
-  <app-interviewer-visual *ngIf="interviewerVisual" [phase]="liveCallState.phase === 'connected' ? liveCallState.conversationPhase : liveCallState.phase" [speaking]="liveCallState.phase === 'connected' && liveCallState.interviewerSpeaking" [level]="liveCallState.interviewerLevel"></app-interviewer-visual>
+  @if (interviewerVisual) { @defer (on immediate) { <app-interviewer-visual [phase]="liveCallState.phase === 'connected' ? liveCallState.conversationPhase : liveCallState.phase" [speaking]="liveCallState.phase === 'connected' && liveCallState.interviewerSpeaking" [level]="liveCallState.interviewerLevel" [muted]="liveCallState.muted"></app-interviewer-visual> } @error { <p role="status">Interviewer video unavailable. You can continue with audio.</p> } }
   <div *ngIf="!interviewerVisual" class="voice-orb" [class.is-speaking]="liveCallState.interviewerSpeaking" [attr.data-state]="liveCallState.phase === 'connecting' ? 'preparing' : liveCallState.phase" aria-hidden="true"><span class="orb-ring orb-ring-outer"></span><span class="orb-ring orb-ring-inner"></span><span class="orb-core"><span class="orb-wave"><i></i><i></i><i></i><i></i><i></i></span></span></div>
   <h3 *ngIf="!interviewerVisual">Maya</h3>
-  <button type="button" class="text-link" (click)="interviewerVisual = !interviewerVisual" [attr.aria-pressed]="!interviewerVisual">{{ interviewerVisual ? 'Use audio only' : 'Show interviewer' }}</button>
   <p class="voice-stage-status" role="status">{{ liveCallStatus }}</p>
-  <div class="duplex-captions" aria-label="Live captions" role="region">
+  <section class="full-call-question" aria-label="Full interviewer question"><h3>Current interviewer words</h3><p>{{ liveCallState.fullInterviewerCaption || 'Waiting for the interviewer question…' }}</p></section>
+  <div class="native-question-actions">
+    <p *ngIf="sessionLiveVoice" class="field-note">Repeat reads the saved interviewer words using {{ selectedCharacterVoice?.name || 'a guided voice selected in AI settings' }} while the call is held.</p><button *ngIf="sessionLiveVoice" type="button" class="button secondary" (click)="repeatNativeQuestion()" [disabled]="!canRepeatNative">{{ nativeRepeatBusy ? 'Holding for repeat…' : 'Repeat question' }}</button>
+    <button *ngIf="sessionLiveVoice" type="button" class="button secondary" (click)="toggleNativeThinkingTime()" [disabled]="liveCallState.phase!=='connected' || liveCallState.controlPending || pausing || finishing" [attr.aria-pressed]="liveCallState.conversationPhase==='holding'">{{ liveCallState.controlPending ? 'Waiting for acknowledgement…' : liveCallState.conversationPhase==='holding' ? 'Keep going' : 'Thinking time' }}</button>
+  </div>
+  <div *ngIf="callCaptionsVisible" class="duplex-captions" aria-label="Live captions" role="region">
     <div *ngIf="liveCallState.interviewerCaption" class="call-caption">
       <span class="call-speaker">Maya</span><p>{{ liveCallState.interviewerCaption }}</p>
     </div>
@@ -1526,8 +1625,9 @@
     </div>
     <span class="sr-only" aria-live="polite">{{ liveCallState.finalCandidateCaption }}</span>
   </div>
+         <details *ngIf="sessionLiveVoice && transcript.length" class="voice-transcript call-history"><summary>Earlier in this interview</summary><div class="transcript-turn" *ngFor="let turn of transcript"><strong>{{ turn.role === 'interviewer' ? 'Maya' : 'You' }}</strong><p>{{ turn.content }}</p><details *ngIf="turn.role === 'candidate' && turn.workSample" class="answer-work-sample"><summary>Answer work sample snapshot · revision {{ turn.workSample.revision }}</summary><ng-container *ngTemplateOutlet="workSampleViewer; context: {$implicit: turn.workSample}"></ng-container></details><div class="question-work-sample-reference" *ngIf="turn.role === 'interviewer'"><p>{{ workSampleReferenceText(turn.questionWorkSampleReference) }}</p><p *ngFor="let check of turn.questionWorkSampleReference?.checks">Question check: {{ check.environment }} · {{ check.testVersion }} · {{ check.codeHash }}</p><p *ngIf="workSampleDiffers(turn.questionWorkSampleReference, activeWorkSample)">The currently shared revision or checks differ from this question’s reference.</p></div></div></details>
 </section>
-<section class="attached-work-sample" *ngIf="activeWorkSample"><h3>Attached work sample · {{ activeWorkSample.kind }} revision {{ activeWorkSample.revision }}</h3><ng-container *ngTemplateOutlet="workSampleViewer; context: {$implicit: activeWorkSample}"></ng-container><div class="shared-workbench" *ngIf="sessionStage === 'live'">
+<section id="room-work-sample" tabindex="-1" class="attached-work-sample" *ngIf="activeWorkSample"><h3>Attached work sample · {{ activeWorkSample.kind }} revision {{ activeWorkSample.revision }}</h3><ng-container *ngTemplateOutlet="workSampleViewer; context: {$implicit: activeWorkSample}"></ng-container><div class="shared-workbench" *ngIf="sessionStage === 'live'">
 <button class="button secondary" (click)="editWorkSample()" [disabled]="workSampleControlsDisabled">Edit shared work sample</button>
 <ng-container *ngIf="workSampleEditing">
 <label for="shared-work-draft">{{ activeWorkSample.kind === 'diagram' ? 'Diagram content JSON (nodes, edges, note)' : 'Work sample revision' }}</label>
@@ -1556,14 +1656,32 @@
 </div>
 </section>
 <section *ngIf="sessionLiveVoice === false" class="live-text-chat" aria-label="Interview transcript">
-  <div class="live-text-message" *ngFor="let turn of transcript" [class.from-interviewer]="turn.role === 'interviewer'" [class.from-candidate]="turn.role === 'candidate'"><span>{{ turn.role === 'interviewer' ? 'Interviewer' : 'You' }}</span><p>{{ turn.content }}</p><details *ngIf="turn.role === 'candidate' && turn.workSample" class="answer-work-sample"><summary>Answer work sample snapshot · revision {{ turn.workSample.revision }}</summary><ng-container *ngTemplateOutlet="workSampleViewer; context: {$implicit: turn.workSample}"></ng-container></details><div class="question-work-sample-reference" *ngIf="turn.role === 'interviewer'"><p>{{ workSampleReferenceText(turn.questionWorkSampleReference) }}</p><p *ngFor="let check of turn.questionWorkSampleReference?.checks">Question check: {{ check.environment }} · {{ check.testVersion }} · {{ check.codeHash }}</p><p *ngIf="workSampleDiffers(turn.questionWorkSampleReference, activeWorkSample)">The currently shared revision or checks differ from this question’s reference.</p></div></div>
+  <div class="typed-room-head">
+    <span class="typed-monogram" aria-hidden="true">M</span>
+    <div class="typed-room-copy">
+      <strong>Maya · AI interviewer</strong>
+      <span>{{ interviewSettings.stage }} interview · {{ interviewSettings.pressure }} pressure</span>
+    </div>
+    <span class="typed-question-pill">Question {{ questionIndex + 1 }}</span>
+  </div>
+  <div class="live-text-message" *ngFor="let turn of transcript" [class.from-interviewer]="turn.role === 'interviewer'" [class.from-candidate]="turn.role === 'candidate'">
+    <div class="msg-row">
+      <span class="msg-avatar" aria-hidden="true">{{ turn.role === 'interviewer' ? 'M' : 'You' }}</span>
+      <div class="msg-content">
+        <span>{{ turn.role === 'interviewer' ? 'Interviewer' : 'You' }}</span>
+        <p>{{ turn.content }}</p>
+      </div>
+    </div>
+    <details *ngIf="turn.role === 'candidate' && turn.workSample" class="answer-work-sample"><summary>Answer work sample snapshot · revision {{ turn.workSample.revision }}</summary><ng-container *ngTemplateOutlet="workSampleViewer; context: {$implicit: turn.workSample}"></ng-container></details><div class="question-work-sample-reference" *ngIf="turn.role === 'interviewer'"><p>{{ workSampleReferenceText(turn.questionWorkSampleReference) }}</p><p *ngFor="let check of turn.questionWorkSampleReference?.checks">Question check: {{ check.environment }} · {{ check.testVersion }} · {{ check.codeHash }}</p><p *ngIf="workSampleDiffers(turn.questionWorkSampleReference, activeWorkSample)">The currently shared revision or checks differ from this question’s reference.</p></div>
+  </div>
 </section>
 <section *ngIf="sessionTextDrill && !strictMode" class="text-drill-coaching" aria-label="Answer coaching"><article *ngFor="let turn of textDrillCoaching"><h3>{{ turn.skipped ? 'Coaching after skipped question' : 'Coaching after your answer' }}</h3><p>{{ turn.question }}</p><p>{{ turn.assessment?.status === 'assessed' ? 'Provisional assessment · ' + turn.assessment?.score + '/100' : 'Not assessed' }}</p><p>{{ turn.assessment?.reason }}</p><p *ngFor="let item of turn.assessment?.strengths">{{ item }}</p><p *ngFor="let item of turn.assessment?.improvements">{{ item }}</p><aside *ngIf="turn.coachingExample"><strong>Exemplar · coaching only</strong><p>{{ turn.coachingExample }}</p><p class="field-note">This example is not your response and is never candidate evidence.</p></aside></article></section>
 <section *ngIf="sessionLiveVoice === undefined" class="voice-stage" aria-label="Interviewer voice">
-<app-interviewer-visual *ngIf="interviewerVisual" [phase]="interviewerPhase" [speaking]="spokenState.phase === 'speaking'"></app-interviewer-visual>
+@if (interviewerVisual) { @defer (on immediate) { <app-interviewer-visual [phase]="interviewerPhase" [speaking]="spokenState.phase === 'speaking'" [level]="spokenState.interviewerLevel ?? 0"></app-interviewer-visual> } @error { <p role="status">Interviewer video unavailable. You can continue with audio.</p> } }
 <button type="button" class="text-link" (click)="interviewerVisual = !interviewerVisual" [attr.aria-pressed]="!interviewerVisual">{{ interviewerVisual ? 'Use audio only' : 'Show interviewer' }}</button>
 <div *ngIf="!interviewerVisual" class="voice-orb" [attr.data-state]="interviewerPhase" [class.is-speaking]="spokenState.phase === 'speaking'" [class.minimal]="interviewerPhase === 'off'" aria-hidden="true"><span class="orb-ring orb-ring-outer"></span><span class="orb-ring orb-ring-inner"></span><span class="orb-core"><span class="orb-wave"><i></i><i></i><i></i><i></i><i></i></span></span></div>
 <p class="voice-stage-status" role="status">{{ interviewerStateLabel }}</p>
+<p class="field-note" *ngIf="spokenState.active && (spokenState.phase === 'speaking' || spokenState.phase === 'preparing')">{{ spokenInterruptionReady ? 'Speak to interrupt Maya.' : 'Use Interrupt interviewer to answer before Maya finishes.' }}</p>
 <h3 class="current-question" aria-live="polite" aria-atomic="true">{{ currentQuestion }}</h3>
 <p class="microphone-guidance microphone-on" *ngIf="spokenState.active && spokenState.phase === 'listening'"><span class="microphone-on-icon" aria-hidden="true">●</span> Speak naturally. A quiet pause sends your answer automatically.</p>
 <p class="microphone-guidance" *ngIf="!spokenState.active && !speechError"><span class="microphone-off-icon" aria-hidden="true">◉</span> Turn on the microphone to continue this voice interview.</p>
@@ -1588,28 +1706,31 @@
     <div class="answer-compose"><label class="answer-label" for="answer">Your answer</label><textarea id="answer" class="answer-input" [(ngModel)]="answer" (ngModelChange)="onAnswerChanged()" placeholder="Type your answer…" rows="2" maxlength="18000" [disabled]="sessionBusy || !!retryAnswer || sessionComplete || sessionPaused || finishing"></textarea></div>
     <button type="button" class="button primary" (click)="sendAnswer()" [disabled]="!answer.trim() || !!retryAnswer || sessionBusy || sessionComplete || sessionPaused || finishing">{{ sessionBusy ? 'Sending…' : 'Send answer' }}</button>
   </div>
-  <div *ngIf="sessionTextDrill" class="text-drill-actions"><button *ngIf="!textDrillCurrentResolved" type="button" class="button secondary" (click)="skipQuestion()" [disabled]="sessionBusy || sessionPaused || finishing || !!retryAnswer || pausing">Skip question</button><button type="button" class="button secondary" (click)="sessionPaused ? resumeSession() : pauseSession()" [disabled]="sessionBusy || finishing || pausing || progressSaving">{{ sessionPaused ? 'Resume text drill' : 'Pause text drill' }}</button><button type="button" class="button primary" (click)="finishSession()" [disabled]="sessionBusy || finishing || pausing || !!retryAnswer">Finish text drill</button><p *ngIf="textDrillCurrentResolved" role="status">Planned questions resolved. Finish your drill or return to a skipped question.</p><ng-container *ngIf="textDrillCurrentResolved"><button *ngFor="let turn of textDrillReturnable; let i = index" type="button" class="button secondary" [disabled]="!canReturnTextQuestion" (click)="returnTextQuestion(turn.id)">Return to skipped question {{ i + 1 }}</button></ng-container></div>
+  <div *ngIf="sessionTextDrill" class="text-drill-actions"><button *ngIf="!textDrillCurrentResolved" type="button" class="button secondary" (click)="skipQuestion()" [disabled]="sessionBusy || sessionPaused || finishing || !!retryAnswer || pausing">Skip question</button><button type="button" class="button secondary call-text-control" (click)="sessionPaused ? resumeSession() : pauseSession()" [disabled]="sessionBusy || finishing || pausing || progressSaving">{{ sessionPaused ? 'Resume text drill' : 'Pause text drill' }}</button><button type="button" class="button primary" (click)="finishSession()" [disabled]="sessionBusy || finishing || pausing || !!retryAnswer">Finish text drill</button><p *ngIf="textDrillCurrentResolved" role="status">Planned questions resolved. Finish your drill or return to a skipped question.</p><ng-container *ngIf="textDrillCurrentResolved"><button *ngFor="let turn of textDrillReturnable; let i = index" type="button" class="button secondary" [disabled]="!canReturnTextQuestion" (click)="returnTextQuestion(turn.id)">Return to skipped question {{ i + 1 }}</button></ng-container></div>
   <p class="call-save-status" role="status" *ngIf="sessionPaused || pausing || finishing || (liveCallState.phase === 'off' && !sessionBusy && progressStatus.startsWith('Could not'))">{{ finishing || pausing ? 'Saving transcript…' : progressStatus }}</p>
   <div *ngIf="!sessionTextDrill" class="call-controls">
     <button *ngIf="sessionLiveVoice" type="button" class="call-control call-mic" [class.is-speaking]="liveCallState.candidateSpeaking" [class.is-muted]="liveCallState.muted" [attr.aria-label]="callMicrophoneLabel" [title]="callMicrophoneLabel" [disabled]="pausing || finishing || answerModeSwitching" (click)="toggleCallMicrophone()">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5m-3 0h6"/><path *ngIf="liveCallState.muted || liveCallState.phase === 'off' || liveCallState.phase === 'error'" d="M3 3l18 18"/></svg>
+      <span>{{ callMicrophoneLabel }}</span>
     </button>
+
+    <button *ngIf="sessionLiveVoice" type="button" class="call-control" (click)="callCaptionsVisible = !callCaptionsVisible" [attr.aria-pressed]="callCaptionsVisible">Captions</button>
+    <button type="button" class="button secondary call-text-control" (click)="sessionPaused ? resumeSession() : pauseSession()" [disabled]="sessionBusy || pausing || progressSaving || finishing || answerModeSwitching">{{ sessionPaused ? 'Resume call' : 'Pause call' }}</button>
+    <button *ngIf="sessionLiveVoice" type="button" class="button secondary call-text-control" (click)="useTypingFallback()" [disabled]="pausing || finishing || answerModeSwitching">Type instead</button>
     <details class="room-options call-options" #callOptions (keydown.escape)="callOptions.open = false; callOptionsToggle.focus(); $event.stopPropagation()">
-      <summary #callOptionsToggle class="call-control" aria-label="More call controls" title="More call controls"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></summary>
+      <summary #callOptionsToggle class="call-control" aria-label="More call controls" title="More call controls"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg><span class="call-control-label">More</span></summary>
       <div class="room-options-panel">
-        <button type="button" *ngIf="sessionLiveVoice" [disabled]="liveCallState.phase !== 'connected' || pausing || finishing" [attr.aria-pressed]="liveCallState.conversationPhase === 'holding'" (click)="callOptions.open = false; callOptionsToggle.focus(); toggleNativeThinkingTime()">{{ liveCallState.conversationPhase === 'holding' ? 'Keep going' : 'Thinking time' }}</button>
-        <button type="button" *ngIf="sessionLiveVoice" [disabled]="liveCallState.phase !== 'connected' || liveCallState.conversationPhase === 'holding' || pausing || finishing" (click)="callOptions.open = false; callOptionsToggle.focus(); interruptNativeInterviewer()">Interrupt interviewer</button>
-        <button type="button" (click)="callOptions.open = false; callOptionsToggle.focus(); sessionPaused ? resumeSession() : pauseSession()" [disabled]="sessionBusy || pausing || progressSaving || finishing || answerModeSwitching">{{ sessionPaused ? 'Resume call' : 'Pause call' }}</button>
-        <button type="button" *ngIf="sessionLiveVoice" (click)="callOptions.open = false; callOptionsToggle.focus(); useTypingFallback()" [disabled]="pausing || finishing || answerModeSwitching">Voice isn’t working · Type instead</button>
+    <button *ngIf="sessionLiveVoice" type="button" class="button secondary" (click)="interruptNativeInterviewer()" [disabled]="liveCallState.phase!=='connected' || liveCallState.controlPending || liveCallState.conversationPhase==='holding' || pausing || finishing">Interrupt interviewer</button>
         <button type="button" *ngIf="canReturnToVoiceCall" (click)="callOptions.open = false; callOptionsToggle.focus(); returnToVoiceCall()" [disabled]="sessionBusy || pausing || finishing || answerModeSwitching || progressSaving">Return to voice call</button>
         <div *ngIf="sessionLiveVoice === false && !selectedProviderReady" class="field-note">{{ providerName }} needs a connection for typed follow-ups.</div>
-         <details *ngIf="sessionLiveVoice && transcript.length" class="voice-transcript"><summary>Earlier in this interview</summary><div class="transcript-turn" *ngFor="let turn of transcript"><strong>{{ turn.role === 'interviewer' ? 'Maya' : 'You' }}</strong><p>{{ turn.content }}</p><details *ngIf="turn.role === 'candidate' && turn.workSample" class="answer-work-sample"><summary>Answer work sample snapshot · revision {{ turn.workSample.revision }}</summary><ng-container *ngTemplateOutlet="workSampleViewer; context: {$implicit: turn.workSample}"></ng-container></details><div class="question-work-sample-reference" *ngIf="turn.role === 'interviewer'"><p>{{ workSampleReferenceText(turn.questionWorkSampleReference) }}</p><p *ngFor="let check of turn.questionWorkSampleReference?.checks">Question check: {{ check.environment }} · {{ check.testVersion }} · {{ check.codeHash }}</p><p *ngIf="workSampleDiffers(turn.questionWorkSampleReference, activeWorkSample)">The currently shared revision or checks differ from this question’s reference.</p></div></div></details>
+
          <details *ngIf="sessionLiveVoice && answer.trim()" class="voice-transcript"><summary>Saved draft</summary><div class="transcript-turn"><p>{{ answer }}</p></div></details>
         <button type="button" (click)="callOptions.open = false; callOptionsToggle.focus(); requestEndSession()" [disabled]="sessionBusy || pausing || finishing || answerModeSwitching">Discard session…</button>
       </div>
     </details>
     <button type="button" class="call-control call-hangup" aria-label="End call" title="End call and save" [disabled]="sessionBusy || pausing || finishing || answerModeSwitching" (click)="finishSession()">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.3 10.6a15 15 0 0 1 17.4 0c.5.4.8 1 .8 1.7v2.1c0 .6-.5 1.1-1.1 1.1h-3.5c-.6 0-1-.5-1.1-1.1l-.2-2a9 9 0 0 0-7.2 0l-.2 2c-.1.6-.5 1.1-1.1 1.1H3.6c-.6 0-1.1-.5-1.1-1.1v-2.1c0-.7.3-1.3.8-1.7Z"/></svg>
+      <span>End call</span>
     </button>
   </div>
 </footer>
@@ -1644,12 +1765,6 @@
 
 <ng-container *ngTemplateOutlet="reportDetails; context: { $implicit: lastSession }">
 </ng-container>
-<div class="debrief-stats">
-<span>
-<strong>{{ lastSession?.minutes }}</strong>minutes practised</span>
-<span>
-<strong>{{ lastSession?.answers }}</strong>answers given</span>
-</div>
 <div class="debrief-actions">
 <button class="button secondary" (click)="closeSession()">View saved report</button>
 </div>
@@ -1662,7 +1777,11 @@
 </div>
 
 <ng-template #reportDetails let-session>
-<div class="report-details" *ngIf="session">
+<div class="report-details huru-report" *ngIf="session">
+<p class="report-meta"><time [attr.datetime]="session.date">{{ session.date | date:'mediumDate' }}</time> · {{ session.minutes }} min · {{ session.strict ? 'Strict mock' : 'Guided practice' }}</p>
+<nav class="report-section-nav" aria-label="Results sections"><button type="button" *ngFor="let section of session.turns?.length ? ['overview','insights','moments','answers'] : ['overview','insights','moments']" [class.active]="activeReportSection === section" [attr.aria-current]="activeReportSection === section ? 'location' : null" (click)="scrollToReportSection(section, session.id)">{{ section === 'moments' ? 'Key moments' : section === 'answers' ? 'Your answers' : section === 'insights' ? 'Insights' : 'Overview' }}</button></nav>
+<section class="report-section-block" [id]="'report-' + session.id + '-overview'" tabindex="-1" aria-label="Overview">
+<section class="frozen-target-context" aria-label="Saved target context"><h3>{{ session.targetPacket?.packet?.name || 'General practice' }}</h3><p>Target role: {{ session.profileSnapshot?.role || 'Not supplied' }} · Company: {{ session.profileSnapshot?.company || 'Not supplied' }}</p><p>Competency focus: {{ session.learningTarget ? competencyLabel(session.learningTarget.competencyId) : 'Determined from this round’s evidence' }}</p><p>{{ packetSummary(session.targetPacket) || 'Confirmed profile snapshot at session start' }}</p><details><summary>Saved job description and CV</summary><p>{{ session.profileSnapshot?.jobDescription || 'Job description: Not supplied' }}</p><p>{{ session.profileSnapshot?.resumeText || 'CV: Not supplied' }}</p></details></section>
 <section class="readiness-summary" *ngIf="session.postCallReview as review" aria-label="Saved call review">
 <h3>{{ review.status === 'complete' ? 'Transcript saved · assessment complete' : review.status === 'pending' || postCallReviewBusyId === session.id ? 'Transcript saved · assessment pending' : 'Transcript saved — assessment unavailable' }}</h3>
 <p>Recording: {{ session.recordingAvailability === 'ready' ? 'Available' : 'Unavailable · no recording saved' }}. Assessment: {{ review.status.replace('_', ' ') }}.</p>
@@ -1672,7 +1791,7 @@
 <div class="selector-block" *ngIf="nativeReviewCompetencies(session).length > 1 && review.status !== 'complete' && review.status !== 'pending'" role="group" aria-label="Review focus">
   <span class="selector-label">Review focus</span>
   <div class="pill-choice-group">
-    <button type="button" class="pill-choice" *ngFor="let competency of nativeReviewCompetencies(session)" (click)="postCallReviewCompetencies[session.id] = competency.id" [attr.aria-pressed]="postCallReviewCompetencies[session.id] === competency.id" [disabled]="!!postCallReviewBusyId">{{ competency.title || competencyLabel(competency.id) }}</button>
+    <button type="button" class="pill-choice" *ngFor="let competency of nativeReviewCompetencies(session)" [attr.data-competency-id]="competency.id" (click)="postCallReviewCompetencies[session.id] = competency.id" [attr.aria-pressed]="postCallReviewCompetencies[session.id] === competency.id" [disabled]="!!postCallReviewBusyId">{{ competency.title || competencyLabel(competency.id) }}</button>
   </div>
 </div>
 <button *ngIf="review.status !== 'complete' && review.status !== 'pending'" type="button" class="button primary" (click)="reviewNativeCall(session)" [disabled]="!!postCallReviewBusyId || !selectedProviderReady || (nativeReviewCompetencies(session).length > 1 && !postCallReviewCompetencies[session.id] && !review.competencyId && !session.learningTarget?.competencyId)">{{ postCallReviewBusyId === session.id ? 'Reviewing saved transcript…' : review.status === 'not_requested' ? 'Review saved transcript' : 'Retry assessment' }}</button>
@@ -1681,7 +1800,8 @@
 <button type="button" class="text-link" (click)="reviewNativeCall(session, 'status')">Refresh review status</button>
 <details *ngIf="review.groups?.length"><summary>Assessment coverage and source turns</summary><article *ngFor="let group of review.groups"><p>Main question: {{ group.mainTurnId }} · {{ group.status }}</p><p>Candidate turns: {{ group.candidateTurnIds.join(', ') || 'None' }}</p><p *ngIf="group.reason">{{ group.reason }}</p><p *ngFor="let excluded of group.excluded">Excluded {{ excluded.turnId }}: {{ excluded.reason }}</p></article></details>
 </section>
-@defer (on immediate) { <app-round-report-visuals [session]="session"></app-round-report-visuals> }
+
+</section><section class="report-section-block" [id]="'report-' + session.id + '-insights'" tabindex="-1" aria-label="Insights"><h3>Insights</h3>
 <div class="quick-debrief" *ngIf="reportHighlights(session) as highlights">
 <div class="quick-debrief-heading">
 <h3>Quick debrief</h3>
@@ -1703,10 +1823,11 @@
 </article>
 </div>
 <details class="debrief-point debrief-example" *ngIf="highlights.example || highlights.canRequest">
-<summary>Stronger answer example</summary>
+<summary>Illustrative coaching example</summary>
+<p class="field-note">Hypothetical coaching, not your answer or confirmed experience. Replace placeholders only with facts you can confirm; otherwise supply the missing details first.</p>
 <p *ngIf="highlights.example; else recapAction">{{ highlights.example }}</p>
 <ng-template #recapAction>
-<p class="field-note">Get one short example based on your transcript.</p>
+<p class="field-note">Request an illustrative example based on your transcript. It does not become a candidate fact or assessed attempt.</p>
 <button class="button secondary" type="button" (click)="requestRecap(session)" [disabled]="!!recapBusyId || practiceBusy">{{ recapBusyId === session.id ? 'Preparing feedback…' : 'Get example answer' }}</button>
 <span class="field-note debrief-provider">Sends transcript excerpts to Antigravity.</span>
 </ng-template>
@@ -1748,7 +1869,7 @@
 <p>Review observable transcript structure separately from technical knowledge. No emotion, personality, accent or camera score is inferred.</p>
 <button class="button secondary" (click)="requestDelivery(session)" [disabled]="practiceBusy">Review answer structure</button>
 <ng-container *ngIf="deliveryReview?.interviewId === session.id">
-<p>{{ deliveryReview.note }}</p>
+<p>{{ deliveryReview.note }}</p><section *ngIf="deliveryReview.metrics as metrics" aria-label="Delivery observation definitions"><p>{{ metrics.version }} · Source {{ metrics.sourceHash.slice(0,12) }} · Timing coverage: {{ metrics.timingCoverage.status }}</p><p>Transcript words: {{ metrics.transcriptStructure.wordCount.value ?? 'Unavailable' }}. Filler tokens: {{ metrics.transcriptStructure.fillers.value ?? 'Unavailable' }}. Uncertainty tokens: {{ metrics.transcriptStructure.hedges.value ?? 'Unavailable' }}. These are transcript observations, not deficits.</p><details><summary>Definitions and unavailable measurements</summary><p>{{ metrics.transcriptStructure.definitions.words }}</p><p>{{ metrics.transcriptStructure.definitions.fillers }}</p><p>{{ metrics.transcriptStructure.definitions.hedges }}</p><p>Speaking rate: {{ metrics.acoustic.voicedRate.unavailableReason }}</p><p>Pauses: {{ metrics.acoustic.pause.unavailableReason }}</p><p>Overlap: {{ metrics.acoustic.overlap.unavailableReason }}</p><p>{{ metrics.note }}</p></details><button type="button" class="button secondary" (click)="contestDelivery()">Contest these observations</button><button type="button" class="text-link" (click)="disableDelivery()">Hide delivery observations</button></section>
 <blockquote *ngFor="let item of deliveryReview.suggestions">
 <q>{{ $any(item).quote }}</q>
 <p>{{ $any(item).observation }}</p>
@@ -1758,10 +1879,13 @@
 </ng-container>
 <p class="error-text" role="alert" *ngIf="practiceError">{{ practiceError }}</p>
 </details>
-<details class="report-disclosure report-transcript" *ngIf="session.turns?.length">
+</section><section class="report-section-block" [id]="'report-' + session.id + '-moments'" tabindex="-1" aria-label="Key moments"><h3>Key moments</h3>
+@defer (on immediate) { <app-round-report-visuals [session]="session" [selectedTurnId]="selectedReportTurnId" (answerSelected)="openReportEvidence(session,$event)"></app-round-report-visuals> }
+<p *ngIf="reportRetryError" role="alert">{{ reportRetryError }}</p><section class="retry-comparisons" aria-label="Saved answer revisions"><h3 *ngIf="reportComparisons(session).length">Original → coached retry</h3><article *ngFor="let comparison of reportComparisons(session)"><p>Revised {{ comparison.at | date:'medium' }} · Help: {{ comparison.assistance }} · Exposure: {{ comparison.exposure }}</p><h4>Original evidence</h4><blockquote>{{ comparison.originalQuote }}</blockquote><p>{{ comparison.originalOutcome }}</p><h4>Revised candidate evidence</h4><blockquote>{{ comparison.revisedQuote }}</blockquote><p>{{ comparison.revisedOutcome }}</p><p>{{ comparison.reason }} A coached retry does not establish independent mastery.</p><button *ngIf="comparison.turnId" type="button" class="text-link" (click)="openReportEvidence(session,comparison.turnId)">Open original answer</button></article></section>
+</section><details class="report-disclosure report-transcript report-section-block" [id]="'report-' + session.id + '-answers'" tabindex="-1" *ngIf="session.turns?.length">
 <summary>Full interview transcript</summary>
-<section *ngFor="let turn of session.turns; let i = index" class="answer-feedback" [id]="'report-turn-' + turn.id">
-<h3>{{ turn.question || 'Candidate response' }}</h3><p *ngIf="$any(turn).questionSource" class="field-note">Question source: {{ $any(turn).questionSource.kind }}<span *ngIf="$any(turn).questionSource.packetVersion"> · Packet version {{ $any(turn).questionSource.packetVersion }}</span></p>
+<section *ngFor="let turn of session.turns; let i = index" class="answer-feedback" [id]="'report-turn-' + turn.id" tabindex="-1" [class.selected-evidence]="selectedReportTurnId===turn.id">
+<h3>{{ turn.question || 'Candidate response' }}</h3><p class="field-note">Source turn: {{ turn.id }} · {{ turn.assessment?.status === 'assessed' ? 'Separately assessed answer' : 'Not assessed' }}. Main/follow-up relationships are shown only when recorded in assessment coverage.</p><p *ngIf="$any(turn).questionSource" class="field-note">Question source: {{ $any(turn).questionSource.kind }}<span *ngIf="$any(turn).questionSource.packetVersion"> · Packet version {{ $any(turn).questionSource.packetVersion }}</span></p>
 <div class="question-work-sample-reference"><p>{{ workSampleReferenceText($any(turn).questionWorkSampleReference) }}</p><p *ngFor="let check of $any(turn).questionWorkSampleReference?.checks">Question check: {{ check.environment }} · {{ check.testVersion }} · {{ check.codeHash }}</p><p *ngIf="workSampleDiffers($any(turn).questionWorkSampleReference, turn.workSample)">The answer snapshot differs from the question reference.</p></div>
 <details *ngIf="turn.workSample" class="answer-work-sample"><summary>Answer work sample snapshot · revision {{ turn.workSample.revision }}</summary><ng-container *ngTemplateOutlet="workSampleViewer; context: {$implicit: turn.workSample}"></ng-container></details>
 <p class="field-note" *ngIf="turn.assessment?.status === 'assessed'">Answer {{ i + 1 }} · {{ turn.assessment.score }}/100</p>
@@ -1785,7 +1909,7 @@
 </ng-container>
 <p class="transcript-clock" *ngIf="turn.answerElapsedSeconds !== undefined">Answer received at {{ transcriptClock(turn.answerElapsedSeconds) }} on the interview clock.</p>
 <p class="field-note" *ngIf="turn.answer">Transcripts only. Opted-in audio stays in this round’s tab playback panel until cleared; video is never retained.</p>
-<p class="feedback-answer">{{ turn.answer || 'No answer submitted.' }}</p>
+<p class="feedback-answer">{{ turn.answer || 'No answer submitted.' }}</p><button *ngIf="canRetryReportAnswer(session,turn)" type="button" class="button secondary" (click)="retryReportAnswer(session,turn)" [disabled]="!learningSupportAllowed || !!reportRetryBusy">{{ reportRetryBusy===turn.id ? 'Opening saved practice…' : 'Retry this answer · linked practice' }}</button>
 <details class="original-transcript" *ngIf="turn.originalAnswer !== undefined">
 <summary>Original transcript and earlier assessment</summary>
 <p class="feedback-answer">{{ turn.originalAnswer }}</p>
@@ -1832,11 +1956,7 @@
 <label>
 <input type="checkbox" [ngModel]="retainAnswerAudio" (ngModelChange)="setAudioRetention($event)"> Keep my next candidate microphone clips in this tab for playback</label>
 <p class="field-note">Off by default. Uses existing microphone capture only; camera is never retained. Clips may include silence or transcription failures and are grouped by question turn ID, including all split clips. Tab memory only: up to 30 minutes, 32 MB or 120 clips; cleared after two hours, on withdrawal, closing this round, sign-out or leaving the page. No durable recording is saved. Existing transcription still uses the companion. No emotion, accent or personality analysis.</p>
-<div *ngFor="let clip of answerClips; let i=index">
-<label [for]="'answer-clip-'+i">Turn {{ clip.turnId }} · clip {{ i+1 }}</label>
-<audio controls preload="none" [id]="'answer-clip-'+i" [src]="clip.url" [attr.aria-label]="'Candidate answer for turn '+clip.turnId+' clip '+(i+1)">
-</audio>
-</div>
+@defer (on immediate) { <app-candidate-replay [clips]="answerClips" [turns]="replayTurns" (discard)="setAudioRetention(false)"></app-candidate-replay> } @error { <p role="status">Audio playback could not load. Your transcript is still available.</p> }
 </section></details>
 </ng-container>
 </ng-template>
@@ -1851,7 +1971,7 @@
     <button type="button" class="pill-choice" *ngFor="let opt of silenceDurationOptions" (click)="spokenSilenceMs = opt.value" [attr.aria-pressed]="spokenSilenceMs === opt.value" [disabled]="spokenStarting || spokenState.active">{{ opt.label }}</button>
   </div>
 </div>
-<p class="field-note">Choose before starting or restarting voice. After you stop speaking for this long, the companion transcribes your answer and sends it for the next question. The microphone is muted during interviewer playback. You can pause the call at any time.</p>
+<p class="field-note">Choose before starting or restarting voice. After you stop speaking for this long, the companion transcribes your answer and sends it for the next question. When automatic interruption is ready, the microphone stays active during interviewer playback to detect your speech and temporarily buffer up to 640 ms of your answer. Otherwise, use Interrupt interviewer to speak before playback finishes. You can pause the call at any time.</p>
 </div>
 <details class="voice-transcript">
 <summary>Live captions and transcript</summary>
@@ -1870,7 +1990,7 @@
 
 <ng-template #hostedVoicePermission>
 <section *ngIf="usesHostedSpeech" class="hosted-voice-permission">
-<label><input type="checkbox" [ngModel]="hostedSpeechConsent" (ngModelChange)="setHostedSpeechConsent($event)"> Allow audio transcription by my hosted companion</label>
+<label><input id="hosted-consent" type="checkbox" [ngModel]="hostedSpeechConsent" (ngModelChange)="setHostedSpeechConsent($event)"> Allow audio transcription by my hosted companion</label>
 <p class="field-note">Microphone clips will leave this device for your authenticated companion. Temporary audio is deleted after transcription; the transcript is saved with your interview and sent to your selected AI provider. Interviewer speech plays using a device voice. Permission lasts for this introduction or round, until it closes or you sign out; uncheck to stop capture.</p>
 </section>
 </ng-template>
@@ -1918,4 +2038,13 @@
 <p class="field-note">Natural conversational voices for live calls. This voice stays with your call when reconnecting.</p>
 <p *ngIf="!liveCharacterVoices.length" class="field-note">Live voices become available after local live-voice setup on a supported Mac.</p>
 </div>
+</ng-template>
+<ng-template #providerButtons>
+  <div class="ai-choices" role="group" aria-label="Interview AI">
+    <button type="button" *ngFor="let provider of primaryProviders" [attr.aria-pressed]="provider.id === harness" [attr.data-provider]="provider.id"
+      [disabled]="!!checkingProvider || coachBusy || sessionBusy" (click)="selectProvider(provider.id)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="provider.id === 'codex' ? 'M5 6l6 6-6 6m8-1h6' : provider.id === 'antigravity' ? 'M3 18Q7 17 10 6Q12 1 14 6Q17 17 21 18M9 16l3-4 3 4' : 'M12 3v18M3 12h18M5 5l14 14M5 19L19 5M8 3l8 18M3 16l18-8'"/></svg>
+      <span><strong>{{ provider.name }}</strong><small [class.available]="provider.ready">{{ provider.id === 'antigravity' ? 'agy · ' : '' }}{{ provider.ready ? 'Available' : 'Set up' }}</small></span>
+    </button>
+  </div>
 </ng-template>

@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -97,9 +98,7 @@ try {
     'I validate the cancellation boundary with a delayed response.',
     'I assert that a stale result cannot replace the latest answer.',
   ];
-  await page.route('**/api/speech', route => route.fulfill({ json: {
-    ready: true, destination, capabilities: { native: { state: 'unavailable', reason: 'Synthetic' }, transcription: { state: 'ready', reason: 'Synthetic' }, playback: { state: 'ready', engine: 'browser', reason: 'Synthetic' } }, voices: [], message: 'Deterministic loopback speech fixture.', retention: 'temporary',
-  } }));
+  await page.route('**/api/speech', route => route.fulfill({ json: speechReadiness({ destination, playback: 'browser' }) }));
   await page.route('**/api/speech/transcribe', async route => {
     const body = route.request().postDataJSON();
     const preview = Buffer.from(body.base64, 'base64').toString() === 'deterministic preview audio';
@@ -117,7 +116,7 @@ try {
     window.SpeechRecognition = class { start() { fixture.browserRecognition++; } };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     Object.defineProperty(window, 'speechSynthesis', { value: {
-      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Natural device fixture voice' }],
+      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Ava (Enhanced)', voiceURI: 'fixture-enhanced-ava' }],
       cancel() { fixture.cancels++; fixture.currentSpeech = null; },
       speak(utterance) {
         fixture.voices.push(utterance.text);
@@ -239,7 +238,9 @@ try {
   await page.locator('.measurement-settings details > summary').filter({ hasText: 'Add a practice log' }).click();
   await page.getByText(/Estimated active-tab time:\s*1 min\./).waitFor();
   await page.locator('input[name=outcomeCompetency]').fill('timer fixture');
+  const firstOutcomeMeasurements = page.waitForResponse(response => response.url() === base + '/api/practice/measurements' && response.request().method() === 'GET');
   await page.getByRole('button',{name:'Save practice log',exact:true}).click();
+  assert.equal((await firstOutcomeMeasurements).status(), 200);
   await page.getByText('Candidate-reported practice event saved.',{exact:false}).waitFor();
   assert.equal(recordedOutcome.activeMinutes,1,
     'One minute of focused practice, with blur excluded and focus resumed, is used in the saved practice log.');
@@ -247,7 +248,9 @@ try {
   await page.locator('.measurement-settings details > summary').filter({ hasText: 'Add a practice log' }).click();
   await page.locator('input[name=outcomeCompetency]').fill('timer fixture');
   await page.locator('input[name=outcomeMinutes]').fill('7');
+  const secondOutcomeMeasurements = page.waitForResponse(response => response.url() === base + '/api/practice/measurements' && response.request().method() === 'GET');
   await page.getByRole('button',{name:'Save practice log',exact:true}).click();
+  assert.equal((await secondOutcomeMeasurements).status(), 200);
   await page.getByText('Candidate-reported practice event saved.',{exact:false}).waitFor();
   assert.equal(recordedOutcome.activeMinutes,7,'An explicit edit overrides the local estimate in the candidate-selected report.');
   await page.locator('.source-measurements > summary').click();
@@ -271,7 +274,8 @@ try {
   assert.equal(await page.evaluate(() => window.mediaFixture.microphoneRequests), 0,
     'Setup attachment never requests microphone access.');
   await button('Start interview').click();
-  await button('Use audio only').click();
+  await page.locator('.voice-stage').waitFor();
+  if (await button('Use audio only').isVisible()) await button('Use audio only').click();
   await phase('speaking');
   assert.equal(await page.locator('#answer').count(), 0,
     'A working voice interview does not expose the typing fallback.');
@@ -284,9 +288,9 @@ try {
   const retentionToggle = playback.locator('input[type="checkbox"]');
   assert.equal(await retentionToggle.isChecked(), false,
     'Temporary answer audio is not retained unless the candidate opts in.');
-  await page.locator('.attached-work-sample').waitFor();
-  await page.getByText('const original = true;', { exact: true }).first().waitFor();
-  await page.getByText('No saved execution checks are attached to this revision.', { exact: true }).first().waitFor();
+  await page.locator('.attached-work-sample').getByRole('heading', { name: 'Attached work sample · code revision 1', exact: true }).waitFor();
+  await page.locator('.attached-work-sample').getByText('const original = true;', { exact: true }).first().waitFor();
+  await page.locator('.attached-work-sample').getByText('No saved execution checks are attached to this revision.', { exact: true }).first().waitFor();
   await finishQuestion();
 
   // A paused microphone allows a revision to be shared. The next interviewer turn
@@ -339,8 +343,8 @@ try {
   assert.equal(sharedRevision.revision, sample.revision + 1);
   assert.notEqual(sharedRevision.contentHash, sample.contentHash);
   assert.deepEqual(sharedRevision.checks, [], 'Execution checks never carry across a content revision.');
-  await page.getByText('const revised = true;', { exact: true }).first().waitFor();
-  assert.equal(await page.locator('.attached-work-sample h3').filter({ hasText: 'Attached work sample · code revision 2' }).count(), 1,
+  await page.locator('.attached-work-sample').getByText('const revised = true;', { exact: true }).first().waitFor();
+  assert.equal(await page.locator('.attached-work-sample').getByRole('heading', { name: 'Attached work sample · code revision 2', exact: true }).count(), 1,
     'The interviewer room now displays revision 2.');
 
   // Opt in before candidate capture. Clips are available only in this tab and are
@@ -382,11 +386,12 @@ try {
     'The withdrawn clip remains cleared through debrief.');
   assert.equal(await page.evaluate(() => window.mediaFixture.tracks.every(track => track.stopped)), true,
     'Round completion releases all microphone tracks.');
-  await page.getByText('Full interview transcript', { exact: true }).click();
+  await page.locator('.report-transcript > summary').click();
   await page.locator('.answer-feedback').first().waitFor();
   await page.getByText(/Answer received at .* on the interview clock/).first().waitFor();
-  assert.equal(typeof submitted[0].audioStartedElapsedSeconds, 'number');
-  await page.getByText(/Transcripts only\. Opted-in audio stays in this round’s tab playback panel until cleared/).first().waitFor();
+  await page.getByText(/Detected speech: approximately .* on the interview clock; not word-level alignment\./).first().waitFor();
+  await page.getByText(/Scored from local transcription; accuracy is unmeasured\..*Corrections invalidate this assessment\./i).first().waitFor();
+  await page.getByText(/Transcripts only\. Opted-in audio stays in this round’s tab playback panel until cleared; video is never retained\./).first().waitFor();
   assert.deepEqual(outside, [], 'Browser requests stayed within the loopback fixture.');
   assert.deepEqual(errors, [], 'No browser runtime errors occurred.');
   console.log('P1 media Chrome fixture passed: consent-gated source measurements, foreground timing, explicit practice report override, consent deletion, saved work-sample revision and interviewer continuation, opt-in playback and withdrawal, automatic voice turns, and speech-span debrief.');

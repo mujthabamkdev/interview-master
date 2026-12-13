@@ -66,7 +66,7 @@ Verified locally after this follow-up:
 
 1. Human-reviewed MC-07 calibration and real-candidate MC-08 difficulty/transfer evaluation remain open after deterministic local verification.
 2. MC-09–MC-10: opt-in answer playback now exists temporarily in the current browser tab, and the debrief can draft a priority correction. Durable recording/replay, broader recovery/timing/accessibility proof, and real completion/usefulness of the aloud redo remain open. Per-answer approximate timing is not word-level alignment. See [the P1 checkpoint](p1-continuation.md) for the implemented scope.
-3. MC-03/MC-04/MC-11: actual-device, live-media, candidate, and hosted evidence are still required. Batch local Whisper capture and an SVG speech-state illustration are not streaming, semantic end-of-turn, or video proof.
+3. MC-03/MC-04/MC-11: actual-device, live-media, candidate, and hosted evidence are still required. Batch local Whisper capture is not streaming or semantic end-of-turn proof. The December 7 canvas/video participant has deterministic decoded-frame tests; its simulated audio does not establish physical/hosted media. See `mc04-11-verification.md`.
 
 ## December 4 resumption verification
 

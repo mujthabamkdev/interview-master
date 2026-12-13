@@ -1,3 +1,4 @@
+import { piperVoices, nativeVoices } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -52,7 +53,7 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await mkdir('output/qa', { recursive: true });
-  await page.route('**/api/speech', route => route.fulfill({json:{ready:false,destination:'companion',playback:'piper',capabilities:{native:{state:'unavailable',reason:'Synthetic guided fixture'},transcription:{state:'ready',reason:'Synthetic local readiness'},playback:{state:'ready',engine:'piper',reason:'Synthetic local readiness'}}}}));
+  await page.route('**/api/speech', route => route.fulfill({json:{ready:false,destination:'companion',playback:'piper',voices:piperVoices,defaultVoiceId:'lessac',capabilities:{native:{state:'unavailable',reason:'Synthetic guided fixture'},transcription:{state:'ready',reason:'Synthetic local readiness'},playback:{state:'ready',engine:'piper',reason:'Synthetic local readiness'}}}}));
   await page.goto(base);
   await page.getByRole('heading', { name: 'Sign in to continue', exact: true }).waitFor();
   assert.equal(await page.locator('.sidebar').count(), 0, 'Only the login screen is exposed before authentication.');
@@ -73,7 +74,8 @@ try {
   const startRound = page.locator('.round-card').first().locator('.round-card-footer button');
   assert.equal((await startRound.innerText()).trim(), 'Start round', 'The available practice card opens its setup flow.');
   await startRound.click();
-  assert.equal(await page.getByRole('button', { name: 'Start interview', exact: true }).isDisabled(), true, 'Unconfirmed profiles cannot begin an interview.');
+  await page.getByRole('button', { name: 'Review profile', exact: true }).waitFor();
+  assert.equal(await page.locator('#start-interview').count(), 0, 'Unconfirmed profiles cannot begin an interview.');
   assert.equal(await page.getByRole('button', { name: 'Begin browser practice', exact: true }).count(), 0, 'Fixed sample practice is unavailable.');
   await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();
 
@@ -157,7 +159,7 @@ try {
   await page.screenshot({ path: 'output/qa/adaptive-tutor-desktop.png', fullPage: true });
 
   await nav('Today');
-  await page.getByRole('button', { name: 'Start an interview', exact: true }).click();await page.route('**/api/speech',r=>r.fulfill({json:{ready:true,destination:'companion',playback:'piper',voices:[{id:'joe',name:'Joe',description:'Natural voice',engine:'piper'}],defaultVoiceId:'joe',capabilities:{native:{state:'unavailable',reason:'Synthetic'},transcription:{state:'ready',reason:'Synthetic'},playback:{state:'ready',engine:'piper',reason:'Synthetic'}}}}));await page.getByRole('button',{name:'Refresh service readiness',exact:true}).click();
+  await page.getByRole('button', { name: 'Start an interview', exact: true }).click();await page.route('**/api/speech',r=>r.fulfill({json:{ready:true,destination:'companion',playback:'piper',voices:piperVoices,defaultVoiceId:'lessac',capabilities:{native:{state:'unavailable',reason:'Synthetic'},transcription:{state:'ready',reason:'Synthetic'},playback:{state:'ready',engine:'piper',reason:'Synthetic'}}}}));await page.getByRole('button',{name:'Refresh service readiness',exact:true}).click();
   await page.getByRole('button', { name: 'Interview options', exact: true }).click();
   await page.getByRole('radio', { name: 'Strict mock', exact: false }).check();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -177,14 +179,17 @@ try {
   assert.equal(await page.locator('.answer-feedback').count(), 2);
   await page.getByText('Full interview transcript', { exact: true }).click();
   await page.locator('.answer-feedback').first().getByRole('heading', { name: /Deterministic fixture:/ }).waitFor();
-  assert.equal(await page.locator('.answer-feedback').first().locator(':scope > summary').count(), 0, 'Per-question feedback is directly visible.');
+  assert.equal(await page.locator('.answer-feedback').first().locator(':scope > summary').count(), 0, 'Per-question transcript remains readable inside its report disclosure.');
   assert.equal(await page.locator('.answer-feedback').first().locator('.feedback-answer').innerText(), firstAnswer);
   assert.ok((await page.locator('.answer-feedback').first().innerText()).includes('Exact saved answer'));
   await page.screenshot({ path: 'output/qa/adaptive-report-desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'View saved report', exact: true }).click();
   await page.locator('.transcript-card').waitFor();
   assert.ok((await page.locator('.transcript-card').innerText()).includes('report'));
+  await page.getByRole('button', { name: 'Back to results', exact: true }).click();
   assert.equal(await page.locator('.history-row').count(), 1);
+  await page.locator('.history-row').click();
+  await page.locator('.transcript-card').waitFor();
   const messagesBeforeRedo = (await privateGet('/api/learning-plan')).coachMessages.length;
   await page.getByRole('button', { name: 'Practise this correction', exact: true }).click();
   await page.getByRole('heading', { name: 'Your learning plan', exact: true }).waitFor();

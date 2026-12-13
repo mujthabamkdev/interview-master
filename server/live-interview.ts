@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { practiceLanguagePreflight } from '../shared/practice-language.js';
 import type { WebSocket } from 'ws';
 import { LIVE_VOICE_CONNECT_TIMEOUT_MS, LIVE_VOICE_FRAME_BYTES, LIVE_VOICE_FRAME_MS, LIVE_VOICE_MAX_SECONDS, LIVE_VOICE_PENDING_FRAMES, LIVE_VOICE_RECONNECT_MS, LIVE_VOICE_WIRE_BYTES, type LiveVoiceEvent, type LiveVoiceIdentity, type LiveVoicePhase } from '../shared/live-voice.js';
 import type { Interview, Turn } from '../shared/types.js';
@@ -117,10 +118,13 @@ export function registerLiveInterview(
       keep &&= saveCall;
       if (done) return done;
       clearTimeout(timeout);
-      socket.close();
-      if (keep) for (const frame of queue) engine.send(frame.input, frame.start, true);
-      queue.length = 0;
-      done = engine.release().then(released => {
+      // Publish cleanup ownership before close/flush callbacks can reenter.
+      done = Promise.resolve().then(() => {
+        socket.close();
+        if (keep) for (const frame of queue) engine.send(frame.input, frame.start, true);
+        queue.length = 0;
+        return engine.release();
+      }).then(released => {
         missing ||= !released;
         persist();
       }).finally(() => {
@@ -197,7 +201,7 @@ export function registerLiveInterview(
           }
           lastInterviewerToken = start;
           savedTextLength += updates.interviewer.length;
-          identified({ type: 'caption', text: updates.interviewer, startMs: start, endMs: start + LIVE_VOICE_FRAME_MS }, 'interviewer');
+          identified({ type: 'caption', text: updates.interviewer, startMs: start, endMs: start + LIVE_VOICE_FRAME_MS, utteranceStartMs: captions.at(-1)!.start }, 'interviewer');
         }
         if (!done && socket.bufferedAmount > LIVE_VOICE_FRAME_BYTES * 12) return fail('The audio connection fell behind. Reconnect to continue.');
         if (!done && !awaitingControlPhase && phase !== 'holding') {
@@ -276,7 +280,7 @@ export function registerLiveInterview(
           if (latest) identified({ type: 'candidate-caption', text: latest.text, final: true, startMs: latest.start, endMs: latest.end }, 'candidate', latest.turnId);
           if (partial) identified({ type: 'candidate-caption', text: partial.text, final: false, startMs: partial.start, endMs: partial.end }, 'candidate', partial.turnId);
           const caption = captions.at(-1);
-          if (caption) identified({ type: 'caption', text: caption.text, startMs: caption.start, endMs: lastInterviewerToken + LIVE_VOICE_FRAME_MS }, 'interviewer', caption.turnId);
+          if (caption) identified({ type: 'caption', text: caption.text, startMs: caption.start, endMs: lastInterviewerToken + LIVE_VOICE_FRAME_MS, snapshot: true, utteranceStartMs: caption.start }, 'interviewer', caption.turnId);
           if (detachedAudio) { socket.send(detachedAudio); detachedAudio = undefined; }
           pump();
         }
@@ -290,8 +294,13 @@ export function registerLiveInterview(
 
   app.get<{ Params: { id: string } }>('/api/interviews/:id/live-voice', { websocket: true }, (socket, request) => {
     const interview = load(request.ownerId, request.params.id);
-    if (!request.liveVoiceAuthorized || !interview?.liveVoice || interview.status !== 'active') {
+    if (!request.liveVoiceAuthorized?.() || !interview?.liveVoice || interview.status !== 'active') {
       socket.close(1008, 'No active live interview');
+      return;
+    }
+    const language = practiceLanguagePreflight(interview.practiceLanguage?.locale ?? interview.profileSnapshot.language);
+    if (!language.supported) {
+      socket.close(1008, 'Unsupported practice language; review this round before using voice');
       return;
     }
     const { callId, voiceId } = request.query as {callId?: string; voiceId?: string};

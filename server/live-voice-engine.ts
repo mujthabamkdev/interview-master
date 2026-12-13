@@ -23,6 +23,7 @@ export class LiveVoiceEngine {
   private startup?: Promise<boolean>;
   private readonly supported: boolean;
   private onRelease?: (flushed: boolean) => void;
+  private releasing?: Promise<boolean>;
   private readonly assets: string;
   private readonly voice: string;
 
@@ -31,8 +32,7 @@ export class LiveVoiceEngine {
     this.voice = env.INTERVIEW_LIVE_VOICE?.trim() || 'NATF1';
     this.supported = !isRemoteDeployment(env) && env.NODE_ENV !== 'test' && process.platform === 'darwin' && process.arch === 'arm64';
     if (!this.supported) return;
-    if (!this.hasVoiceAssets()) return;
-    this.startup = this.warm();
+    // Native voice loads only on an explicit available() request.
   }
 
   get status(): LiveVoiceStatus {
@@ -96,18 +96,23 @@ export class LiveVoiceEngine {
     return true;
   }
 
-  async release(): Promise<boolean> {
+  release(): Promise<boolean> {
+    if (this.releasing) return this.releasing;
     const child = this.process;
-    if (!this.output || !child) return false;
-    return new Promise(resolveRelease => {
-      const timeout = setTimeout(() => { this.shutdown(); this.logFailure(); }, 5000);
-      this.onRelease = flushed => {
-        clearTimeout(timeout);
-        this.onRelease = undefined;
-        resolveRelease(flushed);
-      };
-      child.stdin.write(Buffer.from([2]));
-    });
+    if (!this.output || !child) return Promise.resolve(false);
+    // Install ownership before writing: stream failures can reenter cleanup.
+    let finish!: (flushed: boolean) => void;
+    const result = this.releasing = new Promise<boolean>(resolve => { finish = resolve; });
+    const timeout = setTimeout(() => { this.shutdown(); this.logFailure(); }, 5000);
+    this.onRelease = flushed => {
+      clearTimeout(timeout);
+      this.onRelease = undefined;
+      this.releasing = undefined;
+      finish(flushed);
+    };
+    try { child.stdin.write(Buffer.from([2])); }
+    catch { this.shutdown(); this.logFailure(); }
+    return result;
   }
 
   shutdown(): void {

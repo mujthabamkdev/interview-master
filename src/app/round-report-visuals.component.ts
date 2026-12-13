@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
-import { reportVisualData, type ReportVisualSession } from '../../shared/report-visuals';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { reportVisualData, type ReportRetryComparison, type ReportVisualSession } from '../../shared/report-visuals';
 
 @Component({
   selector: 'app-round-report-visuals',
@@ -10,6 +10,11 @@ import { reportVisualData, type ReportVisualSession } from '../../shared/report-
   styleUrl: './round-report-visuals.component.css',
 })
 export class RoundReportVisualsComponent {
-  @Input({ required: true }) session!: ReportVisualSession;
-  get data() { return reportVisualData(this.session); }
+  data?: ReturnType<typeof reportVisualData>;
+  @Input({ required: true }) set session(value: ReportVisualSession) {
+    this.data = reportVisualData(value);
+  }
+  @Input() selectedTurnId?: string;
+  @Input() retryComparison?: ReportRetryComparison;
+  @Output() answerSelected = new EventEmitter<string>();
 }

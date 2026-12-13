@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -44,9 +45,7 @@ try {
     'the request may time out.',
     'I need time to verify the captured draft.',
   ];
-  await page.route('**/api/speech', route => route.fulfill({ json: {
-    ready: true, destination, capabilities: { native: { state: 'unavailable', reason: 'Synthetic' }, transcription: { state: 'ready', reason: 'Synthetic' }, playback: { state: 'ready', engine: 'browser', reason: 'Synthetic' } }, voices: [], message: 'Deterministic loopback speech fixture.', retention: 'temporary',
-  } }));
+  await page.route('**/api/speech', route => route.fulfill({ json: speechReadiness({ destination, playback: 'browser' }) }));
   await page.route('**/api/speech/transcribe', async route => {
     const body = route.request().postDataJSON();
     const preview = Buffer.from(body.base64, 'base64').toString() === 'deterministic preview audio';
@@ -71,7 +70,7 @@ try {
     window.SpeechRecognition = class { start() { fixture.browserRecognition++; } };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     Object.defineProperty(window, 'speechSynthesis', { value: {
-      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Natural device fixture voice' }],
+      getVoices: () => [{ localService: true, lang: 'en-GB', name: 'Ava (Enhanced)', voiceURI: 'fixture-enhanced-ava' }],
       cancel() { fixture.cancels++; fixture.currentSpeech = null; },
       speak(utterance) {
         fixture.voices.push(utterance.text);
@@ -146,6 +145,10 @@ try {
   const openInterview = async () => {
     returnHashBeforeInterview = await routeToken();
     await button('Start an interview').click();
+    await page.getByRole('button', { name: 'Interview options', exact: true }).click();
+    await page.locator('.advanced-setup > summary').click();
+    await page.getByRole('group', { name: 'Interview stage', exact: true }).getByRole('button', { name: 'Work sample discussion', exact: true }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await button('Start interview').click();
     await page.locator('.voice-stage').waitFor();
     if (await button('Use audio only').isVisible()) await button('Use audio only').click();
@@ -268,7 +271,13 @@ try {
   // Permission denial and device loss both expose a recoverable error and release capture.
   await page.evaluate(() => { window.mediaFixture.microphoneDenied = true; });
   await button('Start an interview').click();
+  await page.getByRole('button', { name: 'Interview options', exact: true }).click();
+  await page.locator('.advanced-setup > summary').click();
+  await page.getByRole('group', { name: 'Interview stage', exact: true }).getByRole('button', { name: 'Work sample discussion', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await button('Start interview').click();
+  await page.locator('.voice-stage').waitFor();
+  if (await button('Use audio only').isVisible()) await button('Use audio only').click();
   await page.locator('#answer').waitFor();
   await page.locator('.speech-error[role="alert"]').waitFor();
   await phase('off');

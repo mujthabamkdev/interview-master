@@ -1,3 +1,4 @@
+import { speechReadiness } from './voice-readiness-fixture.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -32,7 +33,7 @@ try {
       if (failNext) return route.fulfill({ status: 503, json: { error: 'Synthetic provider connection unavailable.' } });
       return new Promise(resolve => held.push(async () => { try { await route.fulfill({ status: 503, json: { error: 'Late cancelled response.' } }); } catch {} finally { resolve(); } }));
     }
-    if (url.pathname === '/api/speech') return route.fulfill({ json: { ready: true, destination: 'companion', playback: 'piper', voices: [{ id: 'joe', name: 'Joe', description: 'Natural voice', engine: 'piper' }], defaultVoiceId: 'joe', capabilities: { native: { state: 'unavailable', reason: 'Synthetic' }, transcription: { state: 'ready', reason: 'Synthetic' }, playback: { state: 'ready', engine: 'piper', reason: 'Synthetic' } }, message: 'Synthetic guided fixture.' } });
+    if (url.pathname === '/api/speech') return route.fulfill({ json: speechReadiness() });
     if (url.pathname === '/runtime-config.js') return route.fulfill({ contentType: 'text/javascript', body: 'window.__INTERVIEW_API_BASE__ = "";' });
     const root = process.env.STARTUP_LOADING_WEB_ROOT;
     if (root && !url.pathname.startsWith('/api/')) {
@@ -60,7 +61,7 @@ try {
   const saved = await page.request.put(base + '/api/profile', { headers, data: { ...profile, name: 'Startup Fixture', role: 'Backend engineer', targetDate: '2027-04-01', weeklyHours: 5, confirmed: true } });
   assert.equal(saved.status(), 200);
   await page.reload();
-  await page.getByRole('button', { name: /Technical interview/ }).click();
+  await button('Start an interview').click();
   await page.getByRole('heading', { name: 'Check your setup', exact: true }).waitFor();
   // Guided work-sample rounds still generate an opening question before capture.
   // Native rounds now have a separate local warm-up status and explicit recovery.
@@ -72,11 +73,11 @@ try {
   const progress = page.locator('.session-start-progress');
   await progress.waitFor();
   assert.equal(await button('Starting interview…').isDisabled(), true);
-  assert.match(await progress.getByRole('status').innerText(), /Preparing your opening question|preparing the opening question/);
+  assert.match(await progress.getByRole('status').innerText(), /Preparing your opening question/i);
   assert.equal(await progress.locator('.auth-spinner').isVisible(), true);
-  assert.match(await progress.locator('.auth-spinner').evaluate(el => getComputedStyle(el).animationName), /auth-spin/);
+  assert.match(await progress.locator('.auth-spinner').evaluate(el => getComputedStyle(el).animationName), /im-spin/);
   await page.waitForTimeout(16000);
-  assert.match(await progress.getByRole('status').innerText(), /Still waiting|Still preparing/);
+  assert.match(await progress.getByRole('status').innerText(), /Still preparing your interview/);
   await page.waitForTimeout(30000);
   assert.match(await progress.getByRole('status').innerText(), /longer than usual/);
   assert.equal(starts, 1, 'Elapsed feedback never retries automatically.');
@@ -101,7 +102,7 @@ try {
   assert.equal(starts, 2);
   assert.equal(transcriptionRequests, 0);
   assert.equal(await page.evaluate(() => window.__microphoneRequests), 0, 'Pending, cancelled and failed startup never requests a microphone.');
-  await page.locator('.setup-footer').getByRole('button', { name: 'AI settings', exact: true }).click();
+  await button('AI settings').click();
   await page.getByRole('heading', { name: 'AI & voice', exact: true }).waitFor();
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);

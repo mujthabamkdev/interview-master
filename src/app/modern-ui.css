@@ -1267,3 +1267,9 @@
   .topbar { padding-inline: 12px; gap: 8px; }
   .topbar .brand > span:last-child { display: none; }
 }
+
+@media (max-height: 700px) {
+  .session-workspace.in-live-round .modal-header { min-height: 48px; padding-block: 6px; }
+  .workspace-session.live-modal .live-heading { padding-block: 10px; }
+  .workspace-session.live-modal .room-options-panel { max-height: calc(100dvh - 165px - var(--keyboard-inset, 0px)); }
+}

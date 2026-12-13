@@ -1,0 +1,20 @@
+<section class="candidate-replay" aria-label="Temporary candidate audio replay">
+ <div class="replay-heading"><h3>Replay your candidate clips</h3><button type="button" *ngIf="entries.length" (click)="discardAll()">Delete clips and stop retaining audio</button></div>
+ <p class="replay-note">Candidate microphone clips only. Interviewer audio is not included. Clips stay temporarily in this tab; this player does not upload or save recordings. Question links open a clip, without word-level transcript alignment.</p>
+ <p *ngIf="!entries.length" role="status">No temporary clips are available. Read your saved transcript below; recording is optional.</p>
+ <ol class="replay-clips" *ngIf="entries.length" aria-label="Candidate clips by question">
+  <li *ngFor="let clip of entries"><button type="button" (click)="select(clip.index)" [attr.aria-pressed]="clip.url === selectedUrl"><strong>Clip {{clip.index + 1}} · part {{clip.part}}</strong><span>{{clip.question}}</span><small>{{clip.available ? 'Approximate captured length: ' + time(clip.durationMs / 1000) : 'Media unavailable'}}</small></button></li>
+ </ol>
+ <div *ngIf="selected as clip" class="replay-selected">
+  <h4>{{clip.question}}</h4>
+  <p class="replay-note">Candidate transcript for this turn; split clips may cover only part of this answer. Transcription may be incorrect.</p>
+  <blockquote *ngIf="clip.answer; else noTranscript">{{clip.answer}}</blockquote>
+  <ng-template #noTranscript><p>Candidate transcript unavailable for this clip.</p></ng-template>
+  <audio #player [src]="selectedUrl" controls preload="metadata" aria-label="Selected candidate microphone clip" (loadedmetadata)="metadata(player)" (durationchange)="metadata(player)" (timeupdate)="update(player)" (playing)="playback(player,'playing')" (pause)="playback(player,'paused')" (waiting)="playback(player,'buffering')" (ended)="playback(player,'paused')" (error)="failed(player)"></audio>
+  <p role="status">{{state === 'loading' ? 'Loading clip…' : state === 'buffering' ? 'Buffering clip…' : state === 'ready' ? 'Ready to play' : state === 'playing' ? 'Playing' : state === 'paused' ? 'Paused' : 'Playback unavailable'}} · {{time(position)}}<span *ngIf="duration"> / {{time(duration)}}</span></p>
+  <div class="replay-actions"><button type="button" (click)="previous()" [disabled]="!canPrevious">Previous clip</button><button type="button" (click)="seek(0)" [disabled]="!canSeek">Go to clip start</button><button type="button" (click)="seek(position - 5)" [disabled]="!canSeek">Back 5 seconds</button><button type="button" (click)="seek(position + 5)" [disabled]="!canSeek">Forward 5 seconds</button><button type="button" (click)="next()" [disabled]="!canNext">Next clip</button><button type="button" *ngIf="state === 'error'" (click)="retry()">Retry clip</button></div>
+  <p class="replay-note">Positions refer to this clip only and are approximate. They do not identify exact words or the full interview timeline.</p>
+ </div>
+ <details *ngIf="missingTurns.length"><summary>Answered turns without temporary audio ({{missingTurns.length}})</summary><article *ngFor="let turn of missingTurns"><h4>{{turn.question}}</h4><p>Media unavailable; recording may have been off or the clip cleared.</p><blockquote>{{turn.answer}}</blockquote></article></details>
+ <p *ngIf="message" [attr.role]="state === 'error' ? 'alert' : 'status'">{{message}}</p>
+</section>

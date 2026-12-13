@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { buildApp, type AppOptions } from '../server/index.js';
 import { VaultStore } from '../server/store.js';
-import { rolePacks } from '../shared/role-packs.js';
+import { rolePacks } from '../server/role-packs.js';
 import type { Interview } from '../shared/types.js';
 
 const opening = async () => ({
@@ -63,6 +63,7 @@ test('role-pack API selects QA content and guided interviews retain immutable ro
   const flakeCompetency = qaPack.competencies.find(item => item.id === 'quality.flakiness.v1')!;
   const originalReviewedAt = qaPack.reviewedAt;
   const originalTitle = flakeCompetency.title;
+  const originalItemEvidence = flakeCompetency.questionItems![0]!.expectedObservableEvidence[0]!;
   try {
     await source.confirmProfile();
     const catalog = await source.call('GET', '/api/role-packs');
@@ -93,6 +94,16 @@ test('role-pack API selects QA content and guided interviews retain immutable ro
     const backup = await source.call('POST', '/api/export', { passphrase });
     assert.equal(backup.statusCode, 200, backup.body);
 
+    // New item metadata changes the content identity for future sessions only.
+    flakeCompetency.questionItems![0]!.expectedObservableEvidence[0] += ' Name the distinguishing trace.';
+    const metadataRevision = await source.call('POST', '/api/interviews', {
+      provider: 'codex', round: 'technical', mode: 'learn', durationMinutes: 30,
+    });
+    assert.equal(metadataRevision.statusCode, 200, metadataRevision.body);
+    const metadataPack = metadataRevision.json().contentSnapshot.packs.find((pack: {id:string})=>pack.id==='quality-engineering');
+    assert.notEqual(metadataPack.contentHash, snapshottedPack?.contentHash);
+    assert.deepEqual((await source.call('GET', `/api/interviews/${saved.id}`)).json().contentSnapshot, originalSnapshot);
+
     // A later catalog edit affects future sessions but must not rewrite the saved snapshot.
     qaPack.reviewedAt = '2026-12-08';
     flakeCompetency.title = `${originalTitle} revised`;
@@ -113,6 +124,7 @@ test('role-pack API selects QA content and guided interviews retain immutable ro
   } finally {
     qaPack.reviewedAt = originalReviewedAt;
     flakeCompetency.title = originalTitle;
+    flakeCompetency.questionItems![0]!.expectedObservableEvidence[0] = originalItemEvidence;
     await source.close();
     await target.close();
   }

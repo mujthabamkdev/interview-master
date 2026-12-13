@@ -246,8 +246,13 @@ test('delayed checks enforce due dates and distinguish unseen and repeated item 
     assert.equal(due.json().status, 'assessed');
     assert.equal(due.json().delay, 'delayed');
     const third = await f.recall('third');
-    assert.equal(third.exposure, 'repeated-item');
-    assert.ok([first.itemId, second.itemId].includes(third.itemId));
+    assert.equal(third.exposure, 'unseen-bank-item');
+    assert.ok(![first.itemId, second.itemId].includes(third.itemId));
+    f.store.put(f.owner, 'recall-checks', third.id, { ...f.store.get<RecallCheck>(f.owner, 'recall-checks', third.id)!, notBeforeAt: new Date(Date.now() - 1000).toISOString() });
+    assert.equal((await f.answer(third.id)).json().status, 'assessed');
+    const fourth = await f.recall('fourth');
+    assert.equal(fourth.exposure, 'repeated-item');
+    assert.ok([first.itemId, second.itemId, third.itemId].includes(fourth.itemId));
     assert.equal((await f.call('POST', '/api/retrieval', { requestId: 'second', competencyId: backend.competencies[1]!.id })).statusCode, 409);
   } finally { await f.close(); }
 });

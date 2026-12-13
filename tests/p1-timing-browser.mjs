@@ -44,6 +44,7 @@ try {
   await page.getByRole('button', { name: 'Start an interview', exact: true }).click();
   await page.getByRole('button', { name: 'Interview options', exact: true }).click();
   await page.locator('.advanced-setup > summary').click();
+  await page.getByRole('group', { name: 'Interview stage', exact: true }).getByRole('button', { name: 'Work sample discussion', exact: true }).click();
   await page.getByRole('group', { name: 'Time pressure', exact: true }).getByRole('button', { name: 'Timeboxed', exact: true }).click();
   await page.getByText(/timebox ends after your current answer is submitted and assessed/).waitFor();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -51,8 +52,10 @@ try {
   await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();
 
   // A saved duration that differs from the round's suggested duration catches resume regressions.
-  const interview = await api('/api/interviews', { provider: 'codex', round: 'technical', mode: 'learn', durationMinutes: 5, settings: { stage: 'technical', persona: 'neutral', pressure: 'timeboxed' } });
-  const legacy = await api('/api/interviews', { provider: 'codex', round: 'hr', mode: 'learn', durationMinutes: 10 });
+  const interview = await api('/api/interviews', { provider: 'codex', round: 'technical', mode: 'learn', durationMinutes: 5, settings: { stage: 'work_sample', persona: 'neutral', pressure: 'timeboxed' } });
+  // A legacy record has no settings; explicit typing recovery avoids converting it into a native call.
+  const legacy = await api('/api/interviews', { provider: 'codex', round: 'hr', mode: 'learn', durationMinutes: 10, liveVoice: false });
+  assert.equal(legacy.settings, undefined, 'The legacy fixture has no persisted interviewer settings.');
   await api(`/api/interviews/${interview.id}/save-progress`, { elapsedSeconds: 295, draft: 'I validate the cancellation boundary with a delayed response.' });
   await page.reload(); await nav('Interviews');
   await page.locator('.continue-round').filter({ hasText: 'Technical interview' }).getByRole('button', { name: 'Continue round', exact: true }).click();
@@ -71,10 +74,11 @@ try {
   assert.equal(saved.turns[0].interviewerAction, 'finish');
   assert.ok(saved.elapsedSeconds >= 300);
   await page.getByRole('button', { name: 'Back to interviews', exact: true }).click();
-  await nav('Interviews');
+  await page.getByRole('button', { name: 'Back to results', exact: true }).click();
+  assert.equal(await page.locator('.continue-round').count(), 1, 'The history list retains the other active legacy round.');
   await page.locator('.continue-round').getByRole('button', { name: 'Continue round', exact: true }).click();
   await page.locator('.live-heading').waitFor();
-  assert.equal(await page.getByText(/0:0[1-5] remaining|Time is up\. Submit your current answer/).count(), 0, 'A legacy session must not inherit the previous session’s timeboxed setting.');
+  assert.equal(await page.getByText(/\d+:\d{2} remaining|Time is up/).count(), 0, 'A legacy session must not inherit the previous session’s timeboxed setting.');
   assert.equal((await api(`/api/interviews/${legacy.id}`)).status, 'active');
   assert.deepEqual(errors, []); assert.deepEqual(outside, []);
   console.log('P1 timebox browser passed: saved duration, countdown, final-answer preservation, completion and legacy settings.');

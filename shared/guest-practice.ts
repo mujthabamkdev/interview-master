@@ -22,3 +22,12 @@ export function guestCoverage(answers: readonly string[]): { answered: number; t
   const answered = answers.slice(0, total).filter(validGuestAnswer).length;
   return { answered, total, percent: Math.round(answered / total * 100) };
 }
+
+/** Plain text is generated only from guest input and the fixed questions. No profile/name is exported. */
+export function guestAnswerExport(answers: readonly string[], draft = '', draftIndex = -1): string {
+  return ['Guest practice — Default interview', 'Candidate answers; not assessed by AI.', ...GUEST_QUESTIONS.map((question, index) => {
+    const answer = answers[index] ?? '';
+    const currentDraft = index === draftIndex && draft.length > 0;
+    return `Question ${index + 1}: ${question.title}\n${question.prompt}\nAnswer${currentDraft ? ' (draft, not submitted)' : answer.length ? '' : ' (empty / not answered)'}:\n${currentDraft ? draft : answer}`;
+  })].join('\n\n') + '\n';
+}
